@@ -18,6 +18,10 @@ Zwei Funktionen für Sprachen, Leseförderung und Barrierefreiheit:
 - Gewählte Stimme und Geschwindigkeit merkt sich der Browser. Ohne gewählte Stimme wird eine Stimme in der
   Sprache der Oberfläche genommen.
 
+- **Geteilte Seiten (ab v1.35.0):** Im Teilen-Dialog lässt sich pro Link **Vorlesen erlauben**
+  einschalten (Standard aus). Gäste sehen dann oben rechts den Knopf **Vorlesen**; ist Text markiert,
+  wird nur dieser gelesen. Siehe [Gastlinks](gastlinks.md#darstellung-für-gäste-ab-v1300).
+
 **Datenschutz:** Der Text wird nicht an den LT4-Server geschickt. Gelesen wird mit den Stimmen des
 Betriebssystems bzw. Browsers. Stimmen mit ☁ in der Auswahl sind Online-Stimmen des Browser-Herstellers
 (z. B. „Google …“ in Chrome, „… Online (Natural)“ in Edge) – dafür geht der Text an Google bzw. Microsoft.

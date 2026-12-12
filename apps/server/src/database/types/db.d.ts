@@ -1164,6 +1164,7 @@ export interface Lt4ShareSettings {
   workspaceId: string;
   fullWidth: Generated<boolean>;
   showPageInfo: Generated<boolean>;
+  readAloud: Generated<boolean>;
 }
 
 // LT4-Fork: zusätzlicher Benutzername für Konten mit E-Mail

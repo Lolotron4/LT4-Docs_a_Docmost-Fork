@@ -12,11 +12,16 @@ export type ShareGuardSettings = {
 export type ShareDisplay = {
   fullWidth: boolean;
   showPageInfo: boolean;
+  readAloud: boolean;
 };
 
 export async function getShareDisplay(shareId: string): Promise<ShareDisplay> {
   const data = (await api.post<ShareGuardSettings & ShareDisplay>("/lt4-shares/settings", { shareId })).data;
-  return { fullWidth: !!data.fullWidth, showPageInfo: !!data.showPageInfo };
+  return {
+    fullWidth: !!data.fullWidth,
+    showPageInfo: !!data.showPageInfo,
+    readAloud: !!data.readAloud,
+  };
 }
 
 export async function updateShareDisplay(data: { shareId: string } & Partial<ShareDisplay>) {

@@ -51,13 +51,17 @@ Im Teilen-Dialog unter den Link-Einstellungen:
   (Pfeil-Symbol) jederzeit zwischen normaler und voller Breite wechseln; ihr Browser merkt sich das.
 - **Seiteninfos anzeigen**: unter dem Titel "Erstellt am …", "Zuletzt bearbeitet am …" und die
   Wörterzahl. Standard aus.
+- **Vorlesen erlauben** (ab v1.35.0): Gäste bekommen oben rechts neben "Seite kopieren" den Knopf
+  **Vorlesen**. Ohne Markierung wird die ganze Seite gelesen (Titel + Text), mit markiertem Text nur
+  die Markierung. Es erscheint dieselbe Leiste wie in der App (Pause, Satz vor/zurück, Tempo, Stimme).
+  Standard aus. Siehe [Vorlesen](vorlesen-sprachaufnahme.md).
 
-Beide Einstellungen gelten auch für die Unterseiten des Links.
+Alle Einstellungen gelten auch für die Unterseiten des Links.
 
 ## Technik
 
 - Tabelle `lt4_share_settings` (eine Zeile pro Freigabe, `expires_at`, `password_hash` mit bcrypt,
-  ab v1.30.0 `full_width`, `show_page_info`). Gast-Freigaben: `lt4_page_guest_access` (eine Zeile
+  ab v1.30.0 `full_width`, `show_page_info`, ab v1.35.0 `read_aloud`). Gast-Freigaben: `lt4_page_guest_access` (eine Zeile
   pro Seite), Prüfung in `apps/server/src/lt4/share-guard/guest-access.ts`.
 - Alle öffentlichen Freigabe-Endpunkte (`/api/shares/page-info`, `/info`, `/tree`,
   `/transclusion/lookup`, `/api/search/share-search`, Meta-Tags unter `/share/...`) prüfen den

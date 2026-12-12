@@ -58,6 +58,8 @@ export type ShareDisplay = {
   fullWidth: boolean;
   /** Erstellt / zuletzt bearbeitet / Wörter unter dem Titel zeigen */
   showPageInfo: boolean;
+  /** Gäste dürfen sich die Seite vorlesen lassen */
+  readAloud: boolean;
 };
 
 export type ShareSettings = {
@@ -111,17 +113,19 @@ export class ShareGuardService {
 
   /**
    * Darstellung einer geteilten Seite: Breitmodus als Standard und ob
-   * Seiteninfos (erstellt, zuletzt bearbeitet, Wörter) angezeigt werden.
+   * Seiteninfos (erstellt, zuletzt bearbeitet, Wörter) angezeigt werden,
+   * und ob Gäste die Seite vorlesen lassen dürfen.
    */
   async getDisplay(shareId: string): Promise<ShareDisplay> {
     const row = await this.db
       .selectFrom('lt4ShareSettings')
-      .select(['fullWidth', 'showPageInfo'])
+      .select(['fullWidth', 'showPageInfo', 'readAloud'])
       .where('shareId', '=', shareId)
       .executeTakeFirst();
     return {
       fullWidth: !!row?.fullWidth,
       showPageInfo: !!row?.showPageInfo,
+      readAloud: !!row?.readAloud,
     };
   }
 
@@ -134,6 +138,7 @@ export class ShareGuardService {
     if (typeof changes.showPageInfo === 'boolean') {
       set.showPageInfo = changes.showPageInfo;
     }
+    if (typeof changes.readAloud === 'boolean') set.readAloud = changes.readAloud;
     if (Object.keys(set).length > 0) {
       await this.db
         .insertInto('lt4ShareSettings')

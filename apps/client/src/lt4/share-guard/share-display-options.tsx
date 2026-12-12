@@ -1,5 +1,5 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
-// Teilen-Dialog: Darstellung für Gäste (Breitmodus, Seiteninfos).
+// Teilen-Dialog: Darstellung für Gäste (Breitmodus, Seiteninfos, Vorlesen).
 import { Group, Stack, Switch, Text } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -73,6 +73,21 @@ export function ShareDisplayOptions({
           disabled={readOnly}
           onChange={(e) => save({ showPageInfo: e.currentTarget.checked })}
           aria-label={t("Show page info")}
+        />
+      </Group>
+      <Group justify="space-between" wrap="nowrap" gap="xl">
+        <div>
+          <Text size="sm">{t("Allow read aloud")}</Text>
+          <Text size="xs" c="dimmed">
+            {t("Guests can have the page or selected text read aloud")}
+          </Text>
+        </div>
+        <Switch
+          size="xs"
+          checked={data.readAloud}
+          disabled={readOnly}
+          onChange={(e) => save({ readAloud: e.currentTarget.checked })}
+          aria-label={t("Allow read aloud")}
         />
       </Group>
     </Stack>

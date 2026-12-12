@@ -42,8 +42,8 @@ export interface ISharedPage extends IShare {
     sharedPage: { id: string; slugId: string; title: string; icon: string };
   };
   features?: string[];
-  // LT4: Darstellung für Gäste (Breitmodus, Seiteninfos)
-  lt4Display?: { fullWidth: boolean; showPageInfo: boolean };
+  // LT4: Darstellung für Gäste (Breitmodus, Seiteninfos, Vorlesen)
+  lt4Display?: { fullWidth: boolean; showPageInfo: boolean; readAloud?: boolean };
 }
 
 export interface IShareForPage extends IShare {
@@ -77,6 +77,6 @@ export interface ISharedPageTree {
   share: IShare;
   pageTree: Partial<IPage[]>;
   features?: string[];
-  // LT4: Darstellung für Gäste (Breitmodus, Seiteninfos)
-  lt4Display?: { fullWidth: boolean; showPageInfo: boolean };
+  // LT4: Darstellung für Gäste (Breitmodus, Seiteninfos, Vorlesen)
+  lt4Display?: { fullWidth: boolean; showPageInfo: boolean; readAloud?: boolean };
 }
