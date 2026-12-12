@@ -70,7 +70,7 @@ export class ShareGuardController {
     };
   }
 
-  /** Darstellung für Gäste: Breitmodus, Seiteninfos. */
+  /** Darstellung für Gäste: Breitmodus, Seiteninfos, Vorlesen. */
   @HttpCode(HttpStatus.OK)
   @Post('display/update')
   async updateDisplay(
@@ -83,6 +83,7 @@ export class ShareGuardController {
     const after = await this.shareGuard.updateDisplay(share, {
       fullWidth: dto.fullWidth,
       showPageInfo: dto.showPageInfo,
+      readAloud: dto.readAloud,
     });
     this.auditService.log({
       event: AuditEvent.SHARE_UPDATED,

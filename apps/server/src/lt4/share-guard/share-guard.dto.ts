@@ -61,4 +61,8 @@ export class ShareDisplayUpdateDto extends ShareGuardIdDto {
   @IsOptional()
   @IsBoolean()
   showPageInfo?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  readAloud?: boolean;
 }

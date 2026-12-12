@@ -24,6 +24,7 @@ import { MAIN_CONTENT_ID, SkipToMain } from "@/components/ui/skip-to-main.tsx";
 import { SearchMobileControl } from "@/features/search/components/search-control.tsx";
 import AnnouncementBanners from "@/lt4/announcement/components/announcement-banners.tsx";
 import { ShareWideToggle } from "@/lt4/share-guard/share-wide-toggle.tsx";
+import { ShareReadAloudButton } from "@/lt4/read-aloud/share-read-aloud.tsx";
 import styles from "./docs.module.css";
 
 const MemoizedDocsSidebarTree = React.memo(DocsSidebarTree);
@@ -182,6 +183,8 @@ export default function DocsShell({
           <main className={styles.main} id={MAIN_CONTENT_ID} tabIndex={-1}>
             <div className={styles.article}>
               <div className={styles.articleActions}>
+                {/* LT4: Vorlesen, wenn die Freigabe es erlaubt */}
+                <ShareReadAloudButton />
                 <DocsCopyPage />
                 <span className={styles.tocOverlayControl}>
                   <Tooltip label={t("Table of contents")} withArrow>

@@ -17,6 +17,7 @@ import { PublicPageCover } from "@/features/page-cover/components/public-page-co
 import { getShareBlock } from "@/lt4/share-guard/share-guard-service.ts";
 import { ShareGate } from "@/lt4/share-guard/share-gate.tsx";
 import { SharePageInfo } from "@/lt4/share-guard/share-page-info.tsx";
+import { ShareReadAloudHost } from "@/lt4/read-aloud/share-read-aloud.tsx";
 
 export default function SharedPage() {
   const { t } = useTranslation();
@@ -104,6 +105,12 @@ export default function SharedPage() {
           ) : undefined
         }
         trailingSpace={false}
+      />
+
+      {/* LT4: Vorlesen, wenn beim Teilen erlaubt */}
+      <ShareReadAloudHost
+        allowed={!!data.lt4Display?.readAloud}
+        title={data.page.title}
       />
 
       <DocsPageNav />
