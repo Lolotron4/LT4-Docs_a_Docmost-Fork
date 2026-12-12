@@ -18,7 +18,7 @@ Zwei Funktionen für Sprachen, Leseförderung und Barrierefreiheit:
 - Gewählte Stimme und Geschwindigkeit merkt sich der Browser. Ohne gewählte Stimme wird eine Stimme in der
   Sprache der Oberfläche genommen.
 
-- **Geteilte Seiten (ab v1.35.0):** Im Teilen-Dialog lässt sich pro Link **Vorlesen erlauben**
+- **Geteilte Seiten (ab v1.34.1):** Im Teilen-Dialog lässt sich pro Link **Vorlesen erlauben**
   einschalten (Standard aus). Gäste sehen dann oben rechts den Knopf **Vorlesen**; ist Text markiert,
   wird nur dieser gelesen. Siehe [Gastlinks](gastlinks.md#darstellung-für-gäste-ab-v1300).
 
