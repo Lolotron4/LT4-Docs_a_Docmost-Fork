@@ -71,4 +71,5 @@ export * from "./lib/lt4-field-drag";
 export * from "./lib/mathtask";
 export * from "./lib/science";
 export * from "./lib/circuit";
+export * from "./lib/network";
 export * from "./lib/mindmap";
