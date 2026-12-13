@@ -5708,5 +5708,10 @@
   "to address": "an Adresse",
   "{{from}} should reach {{to}} on port {{port}}.": "{{from}} soll {{to}} auf Port {{port}} erreichen.",
   "VLANs, IPv6 and firewall": "VLANs, IPv6 und Firewall",
-  "Switch ports with VLANs and trunks, router subinterfaces (router-on-a-stick), IPv6 addresses, SLAAC, IPv6 routes and firewall rules (ACL) on routers.": "Switch-Ports mit VLANs und Trunks, Router-Subschnittstellen (Router-on-a-Stick), IPv6-Adressen, SLAAC, IPv6-Routen und Firewall-Regeln (ACL) auf Routern."
+  "Switch ports with VLANs and trunks, router subinterfaces (router-on-a-stick), IPv6 addresses, SLAAC, IPv6 routes and firewall rules (ACL) on routers.": "Switch-Ports mit VLANs und Trunks, Router-Subschnittstellen (Router-on-a-Stick), IPv6-Adressen, SLAAC, IPv6-Routen und Firewall-Regeln (ACL) auf Routern.",
+  "Rotate left": "Nach links drehen",
+  "Rotate right": "Nach rechts drehen",
+  "Image could not be rotated": "Bild konnte nicht gedreht werden",
+  "GIF and SVG images can't be rotated": "GIF- und SVG-Bilder lassen sich nicht drehen",
+  "The rotated image is larger than the upload limit": "Das gedrehte Bild ist größer als die Upload-Grenze"
 }

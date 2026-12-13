@@ -7,7 +7,7 @@
         <a href="docs/lt4"><strong>Anleitungen</strong></a> |
         <a href="https://github.com/Lolotron4/Docmost-LT4-Fork/releases/tag/client-latest"><strong>Client-App herunterladen</strong></a>
     </p>
-    <p><b>LT4-Docs v1.34.2</b> · basiert auf Docmost v0.98.0 · Client-App v0.20.1</p>
+    <p><b>LT4-Docs v1.35.0</b> · basiert auf Docmost v0.98.0 · Client-App v0.21.0</p>
 </div>
 <br />
 
@@ -22,6 +22,10 @@ Dazu kommen eigene Funktionen, vor allem für den Einsatz in der Schule (Übunge
 für private Notizen und für kleine Teams wie ein Minecraft-Serverteam.
 
 Die Versionsnummer von LT4-Docs steht in den Einstellungen unter der Docmost-Version.
+
+## Neu in v1.35.0
+
+- **Bilder drehen**: in der Bild-Symbolleiste mit „Nach links drehen“ und „Nach rechts drehen“ in 90°-Schritten, z. B. für seitlich fotografierte Handybilder. Die Bilddatei selbst wird gedreht, daher passt es auch beim Herunterladen, im Export, auf geteilten Seiten und in der Client-App; gedreht wird immer vom Original aus, ohne Qualitätsverlust bei mehrfachem Drehen (Web + Client-App 0.21.0)
 
 ## Neu in v1.34.2
 
