@@ -1,0 +1,46 @@
+diff --git a/dist/main.js b/dist/main.js
+index 06819b6..7302427 100644
+--- a/dist/main.js
++++ b/dist/main.js
+@@ -1824,7 +1824,8 @@ var $551eac79ded07bc8$var$isEmojiSupported = function() {
+         var x = CANVAS_WIDTH + i / 4 % CANVAS_WIDTH;
+         var y = Math.floor(i / 4 / CANVAS_WIDTH);
+         var b = ctx.getImageData(x, y, 1, 1).data;
+-        if (a[i] !== b[0] || a[i + 2] !== b[2]) return false;
++        // LT4: tolerate canvas noise (fingerprinting protection, e.g. Brave)
++        if (Math.abs(a[i] - b[0]) > 48 || Math.abs(a[i + 2] - b[2]) > 48) return false;
+         // Some emojis are a contraction of different ones, so if it's not
+         // supported, it will show multiple characters
+         if (ctx.measureText(unicode).width >= CANVAS_WIDTH) return false;
+@@ -2422,7 +2423,7 @@ function $47b4a70d4572a3b3$var$__init() {
+                     ignore();
+                     return _ctx.abrupt("continue", 102);
+                 case 109:
+-                    if (!(latestVersionSupport && emoji2.version > latestVersionSupport)) {
++                    if (!(latestVersionSupport && emoji2.version > Math.max(latestVersionSupport, 12.1))) {
+                         _ctx.next = 112;
+                         break;
+                     }
+diff --git a/dist/module.js b/dist/module.js
+index ccab701..cd86679 100644
+--- a/dist/module.js
++++ b/dist/module.js
+@@ -629,7 +629,8 @@ const $c84d045dcc34faf5$var$isEmojiSupported = (()=>{
+         const x = CANVAS_WIDTH + i / 4 % CANVAS_WIDTH;
+         const y = Math.floor(i / 4 / CANVAS_WIDTH);
+         const b = ctx.getImageData(x, y, 1, 1).data;
+-        if (a[i] !== b[0] || a[i + 2] !== b[2]) return false;
++        // LT4: tolerate canvas noise (fingerprinting protection, e.g. Brave)
++        if (Math.abs(a[i] - b[0]) > 48 || Math.abs(a[i + 2] - b[2]) > 48) return false;
+         // Some emojis are a contraction of different ones, so if it's not
+         // supported, it will show multiple characters
+         if (ctx.measureText(unicode).width >= CANVAS_WIDTH) return false;
+@@ -888,7 +889,7 @@ async function $7adb23b0109cc36a$var$_init(props) {
+                 ignore();
+                 continue;
+             }
+-            if (latestVersionSupport && emoji.version > latestVersionSupport) {
++            if (latestVersionSupport && emoji.version > Math.max(latestVersionSupport, 12.1)) {
+                 ignore();
+                 continue;
+             }
