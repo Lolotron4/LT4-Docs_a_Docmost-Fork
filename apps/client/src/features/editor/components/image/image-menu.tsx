@@ -9,7 +9,7 @@ import {
   EditorMenuProps,
   ShouldShowProps,
 } from "@/features/editor/components/table/types/types.ts";
-import { ActionIcon, Tooltip } from "@mantine/core";
+import { ActionIcon, Loader, Tooltip } from "@mantine/core";
 import clsx from "clsx";
 import {
   IconLayoutAlignCenter,
@@ -18,6 +18,8 @@ import {
   IconDownload,
   IconExternalLink,
   IconRefresh,
+  IconRotate,
+  IconRotateClockwise,
   IconTrash,
   IconZoomIn,
 } from "@tabler/icons-react";
@@ -28,12 +30,15 @@ import { useAltTextControl } from "@/features/editor/components/common/use-alt-t
 import { lightboxRequestAtom } from "@/features/editor/atoms/editor-atoms";
 import classes from "../common/toolbar-menu.module.css";
 import { useImageLinkNavigation } from "./use-image-link-navigation";
+import { useImageRotate } from "@/lt4/image-rotate/use-image-rotate";
 
 export function ImageMenu({ editor }: EditorMenuProps) {
   const { t } = useTranslation();
   const handleImageLink = useImageLinkNavigation();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const setLightboxRequest = useSetAtom(lightboxRequestAtom);
+  // LT4: Bilder drehen
+  const { busy: isRotating, rotateLeft, rotateRight } = useImageRotate(editor);
 
   const editorState = useEditorState({
     editor,
@@ -209,6 +214,32 @@ export function ImageMenu({ editor }: EditorMenuProps) {
             className={clsx({ [classes.active]: editorState?.isAlignRight })}
           >
             <IconLayoutAlignRight size={18} />
+          </ActionIcon>
+        </Tooltip>
+
+        <div className={classes.divider} />
+
+        <Tooltip position="top" label={t("Rotate left")} withinPortal={false}>
+          <ActionIcon
+            onClick={rotateLeft}
+            size="lg"
+            aria-label={t("Rotate left")}
+            variant="subtle"
+            disabled={isRotating}
+          >
+            {isRotating ? <Loader size={14} /> : <IconRotate size={18} />}
+          </ActionIcon>
+        </Tooltip>
+
+        <Tooltip position="top" label={t("Rotate right")} withinPortal={false}>
+          <ActionIcon
+            onClick={rotateRight}
+            size="lg"
+            aria-label={t("Rotate right")}
+            variant="subtle"
+            disabled={isRotating}
+          >
+            <IconRotateClockwise size={18} />
           </ActionIcon>
         </Tooltip>
 

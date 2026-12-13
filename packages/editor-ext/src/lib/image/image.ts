@@ -46,6 +46,17 @@ export interface ImageAttributes {
     id: string;
     name: string;
   };
+  /** LT4: Drehung in Grad (0/90/180/270) gegenüber dem Originalbild. */
+  lt4Rotation?: number;
+  /** LT4: Originalbild vor dem Drehen (wird immer vom Original aus gedreht). */
+  lt4Original?: {
+    src: string;
+    attachmentId?: string;
+    size?: number;
+    width?: number;
+    height?: number;
+    aspectRatio?: number;
+  } | null;
 }
 
 declare module "@tiptap/core" {
@@ -155,6 +166,16 @@ export const TiptapImage = Image.extend<ImageOptions>({
         }),
       },
       placeholder: {
+        default: null,
+        rendered: false,
+      },
+      // LT4: Bilder drehen. Die Datei selbst wird gedreht (neuer Anhang),
+      // damit Export, Download und geteilte Seiten ohne Sonderfall passen.
+      lt4Rotation: {
+        default: 0,
+        rendered: false,
+      },
+      lt4Original: {
         default: null,
         rendered: false,
       },
