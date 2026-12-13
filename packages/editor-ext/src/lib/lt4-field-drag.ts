@@ -19,6 +19,33 @@ function resetFieldDrag() {
   fieldDragActive = false;
 }
 
+/**
+ * ProseMirror setzt bei Block-Knoten ohne Inhalt draggable="true" auf das
+ * äußere Element der NodeView. Chrome macht dann aus jedem Markieren in einem
+ * Textfeld darin ein Ziehen des ganzen Blocks (auch neben dem Text, im leeren
+ * Teil des Feldes). Darum: solange die Maustaste in einem Feld gedrückt ist,
+ * ist der Block nicht ziehbar.
+ */
+function unlockBlockDrag(field: Element) {
+  const blocks: HTMLElement[] = [];
+  let el: HTMLElement | null = field.parentElement;
+  while (el && !el.classList?.contains('ProseMirror')) {
+    if (el.getAttribute('draggable') === 'true') blocks.push(el);
+    el = el.parentElement;
+  }
+  if (!blocks.length || typeof document === 'undefined') return;
+  for (const b of blocks) b.draggable = false;
+  const restore = () => {
+    document.removeEventListener('mouseup', restore, true);
+    document.removeEventListener('dragend', restore, true);
+    window.removeEventListener('blur', restore);
+    for (const b of blocks) if (b.isConnected) b.draggable = true;
+  };
+  document.addEventListener('mouseup', restore, true);
+  document.addEventListener('dragend', restore, true);
+  window.addEventListener('blur', restore);
+}
+
 /** Liegt das Ziel in einem Eingabefeld (Textauswahl gehört dem Browser)? */
 export function lt4IsInTextField(target: EventTarget | null): boolean {
   const el = (target as Node | null)?.nodeType === 3 ? (target as Node).parentElement : (target as Element | null);
@@ -31,6 +58,10 @@ export function lt4IsInTextField(target: EventTarget | null): boolean {
  */
 export function lt4FieldDragStop(event: Event): boolean | null {
   const type = event.type;
+  if (type === 'mousedown') {
+    if (lt4IsInTextField(event.target)) unlockBlockDrag(event.target as Element);
+    return null;
+  }
   if (type !== 'drop' && !type.startsWith('drag')) return null;
   const inField = lt4IsInTextField(event.target);
   if (type === 'dragstart') {

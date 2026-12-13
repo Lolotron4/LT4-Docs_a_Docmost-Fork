@@ -28,6 +28,21 @@ describe("Text in Block-Feldern ziehen", () => {
     expect(lt4FieldDragStop(ev("mousedown", textarea))).toBeNull();
   });
 
+  it("Block ist nicht ziehbar, solange die Maus im Textfeld gedrückt ist", () => {
+    const pm = document.createElement("div");
+    pm.className = "ProseMirror";
+    const nodeView = document.createElement("div");
+    nodeView.draggable = true;
+    const field = document.createElement("textarea");
+    nodeView.append(field);
+    pm.append(nodeView);
+    document.body.append(pm);
+    expect(lt4FieldDragStop(ev("mousedown", field))).toBeNull();
+    expect(nodeView.draggable).toBe(false);
+    document.dispatchEvent(new MouseEvent("mouseup"));
+    expect(nodeView.draggable).toBe(true);
+  });
+
   it("Tiptap-Zieh-Bild nur ohne Textfeld", () => {
     const stop = vi.fn();
     stopFieldDragStart({ target: textarea, stopPropagation: stop });
