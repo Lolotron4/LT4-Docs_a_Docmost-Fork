@@ -7,7 +7,7 @@
         <a href="docs/lt4"><strong>Anleitungen</strong></a> |
         <a href="https://github.com/Lolotron4/Docmost-LT4-Fork/releases/tag/client-latest"><strong>Client-App herunterladen</strong></a>
     </p>
-    <p><b>LT4-Docs v1.34.2</b> · basiert auf Docmost v0.98.0 · Client-App v0.20.0</p>
+    <p><b>LT4-Docs v1.34.2</b> · basiert auf Docmost v0.98.0 · Client-App v0.20.1</p>
 </div>
 <br />
 
@@ -25,7 +25,8 @@ Die Versionsnummer von LT4-Docs steht in den Einstellungen unter der Docmost-Ver
 
 ## Neu in v1.34.2
 
-- **Emoji-Wähler zeigt wieder alle Emojis**: gelbe, grüne, orange, lila und braune Kreise und Quadrate (und andere neuere Emojis) fehlten in manchen Browsern, weil die Erkennung der Emoji-Unterstützung durch Canvas-Schutz (z. B. Brave) gestört wurde
+- **Emoji-Wähler zeigt wieder alle Emojis**: gelbe, grüne, orange, lila und braune Kreise und Quadrate (und andere neuere Emojis) fehlten in manchen Browsern, weil die Erkennung der Emoji-Unterstützung durch Canvas-Schutz (z. B. Helium, Brave) gestört wurde
+- **Text in Block-Feldern markieren**: Markieren oder Ziehen von Text in Feldern von Blöcken (Code, Lückentext, Auswahlfragen …) zieht nicht mehr den ganzen Block als Doppelbild mit (Web + Client-App 0.20.1)
 
 ## Neu in v1.34.1
 
