@@ -543,7 +543,7 @@ export function PagePolicyBar({
         </Alert>
       )}
       {protectedList.length > 0 && (
-        <Group mx="md" mb="xs" gap={6} className="print-hide" wrap="nowrap">
+        <Group mx="md" mb="xs" gap={6} className="print-hide">
           <Tooltip
             multiline
             w={300}
@@ -554,8 +554,8 @@ export function PagePolicyBar({
                 : t("The admins of this space protected this page.")
             }
           >
-            <Group gap={4} wrap="nowrap" style={{ cursor: "default" }}>
-              <IconLock size={14} color="var(--mantine-color-dimmed)" />
+            <Group gap={4} wrap="nowrap" align="flex-start" style={{ cursor: "default" }}>
+              <IconLock size={14} color="var(--mantine-color-dimmed)" style={{ flexShrink: 0, marginTop: 2 }} />
               <Text size="xs" c="dimmed">
                 {t("Protected page")}: {protectedList.join(" · ")}
               </Text>

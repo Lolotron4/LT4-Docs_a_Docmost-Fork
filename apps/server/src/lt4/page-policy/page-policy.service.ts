@@ -114,13 +114,14 @@ export class PagePolicyService implements PagePolicyGate, OnModuleInit, OnModule
       WHERE anc.depth = 0 OR pp.include_children
       ORDER BY anc.depth
     `.execute(this.db);
+    // Kysely wandelt Spaltennamen (CamelCasePlugin) auch bei rohem SQL um
     return rows.map((r: any) => ({
-      pageId: r.page_id,
-      noCopy: r.no_copy,
-      noOffline: r.no_offline,
-      noOtherSpace: r.no_other_space,
-      noExport: r.no_export,
-      includeChildren: r.include_children,
+      pageId: r.pageId ?? r.page_id,
+      noCopy: !!(r.noCopy ?? r.no_copy),
+      noOffline: !!(r.noOffline ?? r.no_offline),
+      noOtherSpace: !!(r.noOtherSpace ?? r.no_other_space),
+      noExport: !!(r.noExport ?? r.no_export),
+      includeChildren: !!(r.includeChildren ?? r.include_children),
       depth: Number(r.depth),
     }));
   }
