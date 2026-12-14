@@ -20,6 +20,9 @@ import {
   mergeFlashcardProgress,
   normalizeFlashcardProgress,
   normalizeFlashcards,
+  normalizeVocabEntries,
+  vocabAsFlashcards,
+  VOCAB_MAX_ENTRIES,
 } from '@docmost/editor-ext';
 
 type DeckAttrs = {
@@ -28,6 +31,9 @@ type DeckAttrs = {
   cards?: unknown;
   direction?: FlashcardDirection;
 };
+
+/** Block-Typen mit Karteikasten: Lernkarten und Vokabeltrainer (LT4 v1.36.0). */
+const DECK_TYPES = new Set(['flashcards', 'vocab']);
 
 @Injectable()
 export class FlashcardsService {
@@ -56,13 +62,24 @@ export class FlashcardsService {
     }
   }
 
-  /** Lernkarten-Block im gespeicherten Seiteninhalt. */
+  /**
+   * Lernkarten- oder Vokabel-Block im gespeicherten Seiteninhalt. Beim
+   * Vokabeltrainer werden die Einträge als Karten (Wort/Bedeutung) gelesen.
+   */
   private findDeck(content: any, deckId: string): DeckAttrs | null {
     let found: DeckAttrs | null = null;
     const walk = (node: any) => {
       if (found || !node || typeof node !== 'object') return;
-      if (node.type === 'flashcards' && node.attrs?.deckId === deckId) {
-        found = node.attrs as DeckAttrs;
+      if (DECK_TYPES.has(node.type) && node.attrs?.deckId === deckId) {
+        found =
+          node.type === 'vocab'
+            ? {
+                deckId,
+                title: node.attrs.title,
+                cards: vocabAsFlashcards(normalizeVocabEntries(node.attrs.entries)),
+                direction: node.attrs.direction || 'both',
+              }
+            : (node.attrs as DeckAttrs);
         return;
       }
       if (Array.isArray(node.content)) node.content.forEach(walk);
@@ -73,13 +90,13 @@ export class FlashcardsService {
 
   private itemsOf(deck: DeckAttrs | null) {
     if (!deck) return [];
-    return flashcardItems(normalizeFlashcards(deck.cards), deck.direction || 'front');
+    return flashcardItems(normalizeFlashcards(deck.cards, VOCAB_MAX_ENTRIES), deck.direction || 'front');
   }
 
   /** Nur Einträge zu Karten, die es im Block (noch) gibt. */
   private onlyKnown(progress: FlashcardProgress, deck: DeckAttrs | null) {
     if (!deck) return progress;
-    const cardIds = new Set(normalizeFlashcards(deck.cards).map((c) => c.id));
+    const cardIds = new Set(normalizeFlashcards(deck.cards, VOCAB_MAX_ENTRIES).map((c) => c.id));
     const out: FlashcardProgress = {};
     for (const [key, e] of Object.entries(progress)) {
       if (cardIds.has(key.replace(/~r$/, ''))) out[key] = e;

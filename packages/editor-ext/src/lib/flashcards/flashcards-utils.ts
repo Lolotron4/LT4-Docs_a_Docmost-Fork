@@ -52,6 +52,8 @@ export interface FlashcardItem {
 }
 
 export const FLASHCARD_MAX_CARDS = 300;
+/** Höchstzahl Lernstand-Einträge (Vokabeltrainer: 500 Wörter × 2 Richtungen). */
+export const FLASHCARD_MAX_PROGRESS = 1000;
 export const FLASHCARD_MAX_TEXT = 2000;
 export const FLASHCARD_BOXES = 5;
 /** Tage bis zur nächsten Wiederholung, Index = Fach */
@@ -81,7 +83,7 @@ const cleanId = (v: unknown) =>
   typeof v === 'string' ? v.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 32) : '';
 
 /** Karten aus dem Knoten-Attribut sicher lesen (fremde/kaputte Daten abfangen). */
-export function normalizeFlashcards(value: unknown): Flashcard[] {
+export function normalizeFlashcards(value: unknown, max = FLASHCARD_MAX_CARDS): Flashcard[] {
   let raw: unknown = value;
   if (typeof raw === 'string') {
     try {
@@ -93,7 +95,7 @@ export function normalizeFlashcards(value: unknown): Flashcard[] {
   if (!Array.isArray(raw)) return [];
   const seen = new Set<string>();
   const out: Flashcard[] = [];
-  for (const c of raw.slice(0, FLASHCARD_MAX_CARDS)) {
+  for (const c of raw.slice(0, max)) {
     if (!c || typeof c !== 'object') continue;
     let id = cleanId((c as any).id);
     if (!id || seen.has(id)) id = createFlashcardShortId();
@@ -178,7 +180,7 @@ export function normalizeFlashcardProgress(value: unknown): FlashcardProgress {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
   let count = 0;
   for (const [key, e] of Object.entries(raw as Record<string, any>)) {
-    if (count >= FLASHCARD_MAX_CARDS * 2) break;
+    if (count >= FLASHCARD_MAX_PROGRESS) break;
     if (!/^[A-Za-z0-9_-]{1,32}(~r)?$/.test(key) || !e || typeof e !== 'object') continue;
     const b = Number(e.b);
     const d = typeof e.d === 'string' && DAY_RE.test(e.d) ? e.d : null;

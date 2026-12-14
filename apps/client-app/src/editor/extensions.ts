@@ -23,6 +23,7 @@ import {
   Freetext,
   VoiceAnswer,
   Flashcards,
+  Vocab,
   Matching,
   Timer,
   MinecraftStatus,
@@ -80,6 +81,7 @@ import SeatingView from "./seating-view";
 import FreetextView from "./freetext-view";
 import VoiceView from "./voice-view";
 import FlashcardsView from "./flashcards-view";
+import VocabView from "./vocab-view";
 import MatchingView from "./matching-view";
 import TimerView from "./timer-view";
 import MinecraftStatusView from "./minecraft-status-view";
@@ -147,6 +149,7 @@ export function buildExtensions(opts: { placeholder?: string } = {}) {
     Freetext.configure({ view: FreetextView }),
     VoiceAnswer.configure({ view: VoiceView }),
     Flashcards.configure({ view: FlashcardsView }),
+    Vocab.configure({ view: VocabView }),
     Matching.configure({ view: MatchingView }),
     Timer.configure({ view: TimerView }),
     MinecraftStatus.configure({ view: MinecraftStatusView }),

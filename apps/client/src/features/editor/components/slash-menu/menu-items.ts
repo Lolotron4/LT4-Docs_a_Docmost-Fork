@@ -27,6 +27,8 @@ import {
   IconWriting,
   IconMicrophone,
   IconCards,
+  IconLanguage,
+  IconSchool,
   IconPuzzle,
   IconLayoutColumns,
   IconArrowsSort,
@@ -345,6 +347,24 @@ const CommandGroups: SlashMenuGroupedItemsType = {
       icon: IconWriting,
       command: ({ editor, range }: CommandProps) =>
         editor.chain().focus().deleteRange(range).insertFreetext().run(),
+    },
+    {
+      // LT4: Vokabeltrainer (Sprachen)
+      title: "Vocabulary trainer",
+      description: "Learn words by typing, choosing or flipping cards.",
+      searchTerms: ["vokabeln", "vokabeltrainer", "vokabel", "wörter", "englisch", "französisch", "spanisch", "latein", "übersetzen", "vocabulary", "vocab", "words", "sprachen", "eintippen"],
+      icon: IconLanguage,
+      command: ({ editor, range }: CommandProps) =>
+        editor.chain().focus().deleteRange(range).insertVocab().run(),
+    },
+    {
+      // LT4: Fachwörtertrainer (Begriff <-> Erklärung)
+      title: "Technical terms trainer",
+      description: "Learn technical terms and their explanations.",
+      searchTerms: ["fachwörter", "fachbegriffe", "begriffe", "glossar", "definitionen", "fachwörtertrainer", "terms", "glossary", "lernfeld", "fachsprache"],
+      icon: IconSchool,
+      command: ({ editor, range }: CommandProps) =>
+        editor.chain().focus().deleteRange(range).insertVocab({ kind: "terms" }).run(),
     },
     {
       // LT4: Sprachaufnahme (mündliche Antwort mit Feedback und Punkten)

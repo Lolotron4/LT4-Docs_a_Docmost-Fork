@@ -7,7 +7,7 @@
         <a href="docs/lt4"><strong>Anleitungen</strong></a> |
         <a href="https://github.com/Lolotron4/Docmost-LT4-Fork/releases/tag/client-latest"><strong>Client-App herunterladen</strong></a>
     </p>
-    <p><b>LT4-Docs v1.35.0</b> · basiert auf Docmost v0.98.0 · Client-App v0.21.0</p>
+    <p><b>LT4-Docs v1.36.0</b> · basiert auf Docmost v0.98.0 · Client-App v0.22.0</p>
 </div>
 <br />
 
@@ -22,6 +22,10 @@ Dazu kommen eigene Funktionen, vor allem für den Einsatz in der Schule (Übunge
 für private Notizen und für kleine Teams wie ein Minecraft-Serverteam.
 
 Die Versionsnummer von LT4-Docs steht in den Einstellungen unter der Docmost-Version.
+
+## Neu in v1.36.0
+
+- **Vokabel- und Fachwörtertrainer**: Wortlisten mit Lektionen eintippen (tolerante Prüfung: mehrere Antworten, Klammern optional, Tippfehler und fehlende Akzente als „fast richtig“, Sonderzeichen-Leiste), aus vier Antworten auswählen oder als Karteikarte lernen, beide Richtungen, Vorlesen, Wortliste zum Abdecken, Karteikasten und Lernstand aller wie bei den Lernkarten. Fachwörter-Variante mit Begriff ↔ Erklärung (Web + Client-App 0.22.0, [Anleitung](docs/lt4/vokabeltrainer.md))
 
 ## Neu in v1.35.0
 
@@ -116,6 +120,7 @@ oder gar nicht gespeichert werden; Schreibberechtigte sehen eine Ergebnisübersi
 | Sprachaufnahme | Mündliche Antworten (z. B. Aussprache, Vortrag) direkt im Browser aufnehmen und abgeben; Text zum Nachsprechen mit Vorlesen; Lehrkraft hört an, gibt Feedback und Punkte | [vorlesen-sprachaufnahme.md](docs/lt4/vorlesen-sprachaufnahme.md) |
 | Peer-Feedback | Lernende bewerten Freitext-Antworten gegenseitig nach Kriterien, auf Wunsch anonym; die Lehrkraft verteilt und sieht alles | [peer-feedback.md](docs/lt4/peer-feedback.md) |
 | Lernkarten | Karteikarten mit Wiederholung nach Lernstand | [lernkarten.md](docs/lt4/lernkarten.md) |
+| Vokabel-/Fachwörtertrainer | Wortlisten eintippen, auswählen oder als Karteikarte lernen, mit Lektionen und Vorlesen | [vokabeltrainer.md](docs/lt4/vokabeltrainer.md) |
 | Umfragen | Abstimmungen und Terminumfragen, auf Wunsch anonym | [umfragen.md](docs/lt4/umfragen.md) |
 | Timer | Gemeinsamer Countdown für Arbeitsphasen | [timer.md](docs/lt4/timer.md) |
 | Funktionen zeichnen | Funktionsplotter mit Schiebereglern, besonderen Punkten, Wertetabelle und Aufgabe „Funktionsterm bestimmen“ | [funktionen.md](docs/lt4/funktionen.md) |
