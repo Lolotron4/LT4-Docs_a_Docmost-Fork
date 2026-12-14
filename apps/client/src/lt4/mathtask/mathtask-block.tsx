@@ -347,7 +347,7 @@ function MathRow(props: {
         <div className={classes.textWrap}>
           <Text component="span" className={classes.text}>
             {convert ? (
-              <ConvertText item={item} />
+              <ConvertText item={item} showTarget={props.hideInput && props.solution === null} />
             ) : q.text.trim() ? (
               <MathText text={q.text} values={item.values} />
             ) : (
@@ -412,6 +412,11 @@ function MathRow(props: {
           </span>
         )}
       </div>
+      {convert && props.error && !props.hideInput && (
+        <Text size="xs" c="red" ml={30} mt={-2}>
+          {props.error}
+        </Text>
+      )}
       {showSteps && <MathStepsView steps={props.steps!} />}
       </div>
     </>
@@ -419,7 +424,7 @@ function MathRow(props: {
 }
 
 /** Umrechnungsaufgabe: "(CA)₁₆ =" mit tiefgestellter Basis. */
-function ConvertText({ item }: { item: MathItem }) {
+function ConvertText({ item, showTarget }: { item: MathItem; showTarget: boolean }) {
   const q = item.question;
   const n = convertValue(q, item.values);
   return (
@@ -432,6 +437,13 @@ function ConvertText({ item }: { item: MathItem }) {
       <span className={classes.number}>{validBaseValue(n) ? formatInBase(n, q.fromBase) : "?"}</span>
       <span className={classes.baseSub}>{q.fromBase}</span>
       {" ="}
+      {showTarget && (
+        <>
+          {" "}
+          <span className={classes.convertGap}>?</span>
+          <span className={classes.baseSub}>{q.toBase}</span>
+        </>
+      )}
     </>
   );
 }

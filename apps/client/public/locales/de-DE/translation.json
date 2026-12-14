@@ -5735,5 +5735,9 @@
   "Convert number systems": "Zahlensysteme umrechnen",
   "Decimal, binary, octal and hex with random numbers and solution steps.": "Dezimal, Binär, Oktal und Hex mit Zufallszahlen und Rechenweg.",
   "Number systems: fixed tasks": "Zahlensysteme: feste Aufgaben",
-  "Given conversions for everyone, e.g. 202 to binary.": "Vorgegebene Umrechnungen für alle, z. B. 202 ins Binärsystem."
+  "Given conversions for everyone, e.g. 202 to binary.": "Vorgegebene Umrechnungen für alle, z. B. 202 ins Binärsystem.",
+  "Binärsystem": "Binärsystem",
+  "Oktalsystem": "Oktalsystem",
+  "Dezimalsystem": "Dezimalsystem",
+  "Hexadezimalsystem": "Hexadezimalsystem"
 }
