@@ -7,7 +7,7 @@
         <a href="docs/lt4"><strong>Anleitungen</strong></a> |
         <a href="https://github.com/Lolotron4/Docmost-LT4-Fork/releases/tag/client-latest"><strong>Client-App herunterladen</strong></a>
     </p>
-    <p><b>LT4-Docs v1.35.0</b> · basiert auf Docmost v0.98.0 · Client-App v0.21.0</p>
+    <p><b>LT4-Docs v1.36.0</b> · basiert auf Docmost v0.98.0 · Client-App v0.21.0</p>
 </div>
 <br />
 
@@ -22,6 +22,10 @@ Dazu kommen eigene Funktionen, vor allem für den Einsatz in der Schule (Übunge
 für private Notizen und für kleine Teams wie ein Minecraft-Serverteam.
 
 Die Versionsnummer von LT4-Docs steht in den Einstellungen unter der Docmost-Version.
+
+## Neu in v1.36.0
+
+- **Alte Seitenverläufe löschen**: einzelne Versionen im Verlaufsfenster löschen, alte Versionen einer Seite, eines Bereichs oder des ganzen Workspace gesammelt löschen (älter als X Tage oder auf eine Version pro Tag ausdünnen, die neuesten N Versionen bleiben immer) und automatisch aufräumen lassen. Gesteuert über das neue Rollenrecht „Seitenverläufe löschen“, jede Löschung steht im Audit-Log ([Anleitung](docs/lt4/seitenverlauf-loeschen.md))
 
 ## Neu in v1.35.0
 
@@ -96,6 +100,7 @@ Diagramme (Draw.io, Excalidraw, Mermaid), Einbettungen und Übersetzungen.
 - **Gastlinks**: öffentliche Links mit Ablaufdatum und Passwort ([Anleitung](docs/lt4/gastlinks.md))
 - **Aufgaben** mit Zuweisung und Fälligkeit ([Anleitung](docs/lt4/aufgaben.md)) und **Abgaben** für Gruppenarbeit mit Frist und Sperre ([Anleitung](docs/lt4/abgaben.md))
 - **Seitenstatistik** und Liste veralteter Seiten ([Anleitung](docs/lt4/seitenstatistik.md))
+- **Alte Seitenverläufe löschen**: einzeln, gesammelt oder automatisch ([Anleitung](docs/lt4/seitenverlauf-loeschen.md))
 - **Themes** und freier Farbwähler im Editor
 - **Offline-Lesen und App-Installation (PWA)** ([Anleitung](docs/lt4/offline-pwa.md))
 - **Push-Benachrichtigungen** im Browser, als installierte App und in der Client-App (Windows, macOS, Linux, Android): Aufgaben, Feedback, Erwähnungen usw. kommen auch bei geschlossenem Tab an, mit Auswahl pro Person, Ruhezeiten und Sperrbildschirm-Schutz ([Anleitung](docs/lt4/push.md))
