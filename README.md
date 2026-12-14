@@ -7,7 +7,7 @@
         <a href="docs/lt4"><strong>Anleitungen</strong></a> |
         <a href="https://github.com/Lolotron4/Docmost-LT4-Fork/releases/tag/client-latest"><strong>Client-App herunterladen</strong></a>
     </p>
-    <p><b>LT4-Docs v1.35.0</b> · basiert auf Docmost v0.98.0 · Client-App v0.21.0</p>
+    <p><b>LT4-Docs v1.36.0</b> · basiert auf Docmost v0.98.0 · Client-App v0.22.0</p>
 </div>
 <br />
 
@@ -22,6 +22,10 @@ Dazu kommen eigene Funktionen, vor allem für den Einsatz in der Schule (Übunge
 für private Notizen und für kleine Teams wie ein Minecraft-Serverteam.
 
 Die Versionsnummer von LT4-Docs steht in den Einstellungen unter der Docmost-Version.
+
+## Neu in v1.36.0
+
+- **Client-App: Fingerabdruck, Windows Hello und Touch ID** zum Entsperren (zusätzlich zu Muster, PIN oder Passwort), **automatische Updates** über GitHub Releases (Windows, macOS, AppImage; Android und .deb mit Download-Link) und **mehr Verschlüsselung**: Antworten in Aufgaben-Blöcken, Anwesenheit im Sitzplan und Push-Kopplungen liegen jetzt ebenfalls verschlüsselt auf dem Gerät (Client-App 0.22.0, [Anleitung](docs/lt4/client-app.md))
 
 ## Neu in v1.35.0
 
@@ -147,7 +151,8 @@ mit Notenschlüssel und CSV-Export ([Anleitung](docs/lt4/notenuebersicht.md)).
 ## Client-App (Windows, Linux, macOS, Android)
 
 Die LT4-Docs Client-App (Tauri 2) funktioniert **komplett ohne Internet und ohne Konto** als lokales
-Notizbuch, mit App-Sperre per Muster, PIN oder Passwort. Seiten lassen sich als `.lt4docs`
+Notizbuch, mit App-Sperre per Muster, PIN oder Passwort und auf Wunsch Fingerabdruck, Windows Hello
+oder Touch ID. Ab Version 0.22.0 aktualisiert sie sich selbst. Seiten lassen sich als `.lt4docs`
 (verlustfrei), Markdown, Word, PDF und Excel exportieren und auf einen LT4-Server hochladen.
 
 - Download ohne Login: [Releases › client-latest](https://github.com/Lolotron4/Docmost-LT4-Fork/releases/tag/client-latest)

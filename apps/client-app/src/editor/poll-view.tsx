@@ -3,6 +3,7 @@
 // Server, darum zählt nur die eigene Stimme auf diesem Gerät. Frage, Optionen
 // und Einstellungen wandern mit der Seite (.lt4docs / Server-Import); auf dem
 // Server stimmen dann alle ab.
+import { secureKv } from "../lib/secure-kv";
 import { useMemo, useState } from "react";
 import { NodeViewWrapper, type NodeViewProps } from "@tiptap/react";
 import { ActionIcon, Badge, Box, Button, Group, Text, Tooltip } from "@mantine/core";
@@ -24,7 +25,7 @@ const key = (id: string) => `lt4-app-poll:${id}`;
 
 function readVote(id: string): PollChoices | null {
   try {
-    const v = JSON.parse(localStorage.getItem(key(id)) || "null");
+    const v = JSON.parse(secureKv.getItem(key(id)) || "null");
     return v && typeof v === "object" ? v : null;
   } catch {
     return null;
@@ -32,8 +33,8 @@ function readVote(id: string): PollChoices | null {
 }
 function writeVote(id: string, v: PollChoices | null) {
   try {
-    if (v) localStorage.setItem(key(id), JSON.stringify(v));
-    else localStorage.removeItem(key(id));
+    if (v) secureKv.setItem(key(id), JSON.stringify(v));
+    else secureKv.removeItem(key(id));
   } catch {
     /* egal */
   }

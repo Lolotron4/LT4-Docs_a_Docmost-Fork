@@ -3,6 +3,7 @@
 // Web-Version. In der App bleiben die Antworten auf diesem Gerät; Karten und
 // Einstellungen wandern mit der Seite (.lt4docs / Server-Import) und gelten
 // dort wieder.
+import { secureKv } from "../lib/secure-kv";
 import { useMemo, useState } from "react";
 import { NodeViewWrapper, type NodeViewProps } from "@tiptap/react";
 import { ActionIcon, Badge, Box, Button, Group, Text, Tooltip } from "@mantine/core";
@@ -40,7 +41,7 @@ const KIND = {
 
 function readRaw(id: string): string[] {
   try {
-    const v = JSON.parse(localStorage.getItem(key(id)) || "[]");
+    const v = JSON.parse(secureKv.getItem(key(id)) || "[]");
     return Array.isArray(v) ? v.filter((x) => typeof x === "string") : [];
   } catch {
     return [];
@@ -48,8 +49,8 @@ function readRaw(id: string): string[] {
 }
 function writeRaw(id: string, v: string[] | null) {
   try {
-    if (v) localStorage.setItem(key(id), JSON.stringify(v));
-    else localStorage.removeItem(key(id));
+    if (v) secureKv.setItem(key(id), JSON.stringify(v));
+    else secureKv.removeItem(key(id));
   } catch {
     /* egal */
   }

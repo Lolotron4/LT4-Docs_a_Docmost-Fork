@@ -1,11 +1,22 @@
 # LT4-Fork: baut den LT4-Docs Client (Tauri) für Windows, Linux, macOS und Android (APK).
-# Die Dateien liegen danach unter "Actions" > Lauf > "Artifacts".
-# Bei einem Tag "client-v*" (z. B. client-v0.1.0) entsteht zusätzlich ein Release-Entwurf.
+# Die Dateien liegen danach unter "Actions" > Lauf > "Artifacts" und in einem Release:
+#   - Push auf main          -> client-latest (öffentlich, Quelle der Auto-Updates)
+#   - Pull Request           -> client-pr-<nummer> (Test-Build, wird beim Schließen gelöscht)
+#   - Manueller Start (Branch) -> client-test (überschreibt NICHT mehr client-latest)
+#   - Tag "client-v*"        -> Release-Entwurf
+# Kanäle und Versionen: apps/client-app/scripts/build-config.mjs
 # Anleitung: docs/lt4/client-app.md
 name: LT4 Client-App
 
 on:
   workflow_dispatch:
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+    paths:
+      - 'apps/client-app/**'
+      - 'packages/editor-ext/**'
+      - '.github/workflows/lt4-client-app.yml'
+      - '.github/workflows/lt4-client-app-macos.yml'
   push:
     tags:
       - 'client-v*'
@@ -23,8 +34,12 @@ concurrency:
   group: lt4-client-app-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  LT4_PR_NUMBER: ${{ github.event.pull_request.number }}
+
 jobs:
   build:
+    if: github.event.action != 'closed'
     strategy:
       fail-fast: false
       matrix:
@@ -70,9 +85,20 @@ jobs:
         working-directory: apps/client-app/src-tauri
         run: cargo test --lib
 
+      - name: Kanal, Version und Update-Signatur
+        working-directory: apps/client-app
+        shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: node scripts/build-config.mjs "$RUNNER_TEMP/lt4-build.json"
+
       - name: App bauen
         working-directory: apps/client-app
-        run: pnpm tauri build
+        shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: pnpm tauri build --config "$RUNNER_TEMP/lt4-build.json"
 
       - name: Dateien hochladen
         uses: actions/upload-artifact@v4
@@ -81,9 +107,12 @@ jobs:
           if-no-files-found: error
           path: |
             apps/client-app/src-tauri/target/release/bundle/msi/*.msi
+            apps/client-app/src-tauri/target/release/bundle/msi/*.msi.sig
             apps/client-app/src-tauri/target/release/bundle/nsis/*.exe
+            apps/client-app/src-tauri/target/release/bundle/nsis/*.exe.sig
             apps/client-app/src-tauri/target/release/bundle/deb/*.deb
             apps/client-app/src-tauri/target/release/bundle/appimage/*.AppImage
+            apps/client-app/src-tauri/target/release/bundle/appimage/*.AppImage.sig
 
       - name: Release-Entwurf
         if: startsWith(github.ref, 'refs/tags/client-v')
@@ -100,18 +129,22 @@ jobs:
   # macOS als Universal-App (Apple-Chip + Intel). Zuerst auf arm64; bekommt der Job
   # dort keinen Runner (GitHub-Kapazität) oder scheitert er, baut ein Intel-Runner.
   macos:
+    if: github.event.action != 'closed'
     uses: ./.github/workflows/lt4-client-app-macos.yml
+    secrets: inherit
     with:
       runner: macos-latest
 
   macos-intel:
     needs: macos
-    if: ${{ always() && needs.macos.result != 'success' }}
+    if: ${{ always() && github.event.action != 'closed' && needs.macos.result != 'success' }}
     uses: ./.github/workflows/lt4-client-app-macos.yml
+    secrets: inherit
     with:
       runner: macos-15-intel
 
   android:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-latest
     env:
       NDK_VERSION: 27.2.12479018
@@ -129,7 +162,7 @@ jobs:
         run: |
           SDKMANAGER=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -n 1)
           yes | "$SDKMANAGER" --licenses > /dev/null || true
-          "$SDKMANAGER" --install "platforms;android-35" "build-tools;${BUILD_TOOLS}" "ndk;${NDK_VERSION}"
+          "$SDKMANAGER" --install "platforms;android-35" "platforms;android-36" "build-tools;${BUILD_TOOLS}" "ndk;${NDK_VERSION}"
           echo "NDK_HOME=$ANDROID_HOME/ndk/${NDK_VERSION}" >> "$GITHUB_ENV"
 
       - uses: pnpm/action-setup@v4
@@ -153,6 +186,10 @@ jobs:
       - name: Editor-Bausteine bauen
         run: pnpm --filter @docmost/editor-ext build
 
+      - name: Kanal und Version
+        working-directory: apps/client-app
+        run: node scripts/build-config.mjs "$RUNNER_TEMP/lt4-build.json"
+
       - name: Android-Projekt erzeugen
         working-directory: apps/client-app
         run: |
@@ -171,7 +208,7 @@ jobs:
 
       - name: APK bauen
         working-directory: apps/client-app
-        run: pnpm tauri android build --apk --ci
+        run: pnpm tauri android build --apk --ci --config "$RUNNER_TEMP/lt4-build.json"
 
       - name: APK signieren
         working-directory: apps/client-app
@@ -193,7 +230,7 @@ jobs:
             PASS=lt4docs-test; ALIAS=lt4docs
           fi
           TOOLS="$ANDROID_HOME/build-tools/${BUILD_TOOLS}"
-          VERSION=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          VERSION="${LT4_APP_VERSION:-$(node -p "require('./src-tauri/tauri.conf.json').version")}"
           mkdir -p dist-apk
           "$TOOLS/zipalign" -p -f 4 "$UNSIGNED" "$RUNNER_TEMP/aligned.apk"
           "$TOOLS/apksigner" sign --ks "$RUNNER_TEMP/lt4.jks" --ks-pass "pass:$PASS" --key-pass "pass:$PASS" \
@@ -216,39 +253,77 @@ jobs:
           name: LT4-Docs Client ${{ github.ref_name }}
           files: apps/client-app/dist-apk/*.apk
 
-  # Alle Dateien als Vorab-Release "client-latest" veröffentlichen: ohne GitHub-Login
-  # herunterladbar unter Releases (nur bei main oder manuellem Start, nicht bei Tags).
+  # Alle Dateien als Vorab-Release veröffentlichen (ohne GitHub-Login herunterladbar),
+  # dazu latest.json für die automatischen Updates. main -> client-latest,
+  # Pull Request -> client-pr-<nummer>, manueller Start -> client-test. Nicht bei Tags.
   publish:
     needs: [build, macos, macos-intel, android]
     # Auch veröffentlichen, wenn einzelne Plattformen fehlen (z. B. macOS-Runner
     # nicht verfügbar): dann nur mit den Dateien, die fertig geworden sind.
-    if: ${{ always() && !startsWith(github.ref, 'refs/tags/') && (needs.android.result == 'success' || needs.build.result == 'success') }}
+    if: >-
+      ${{ always() && github.event.action != 'closed' && !startsWith(github.ref, 'refs/tags/')
+      && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+      && (needs.android.result == 'success' || needs.build.result == 'success') }}
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: apps/client-app
+
       - uses: actions/download-artifact@v4
         with:
           path: dl
           merge-multiple: true
 
-      - name: Release "Neueste Version" ersetzen
+      - name: Kanal und Version
+        working-directory: apps/client-app
+        run: node scripts/build-config.mjs "$RUNNER_TEMP/lt4-build.json"
+
+      - name: latest.json für automatische Updates
+        run: |
+          node apps/client-app/scripts/latest-json.mjs dl "$LT4_APP_VERSION" "$LT4_RELEASE_TAG" "$GITHUB_REPOSITORY" "$LT4_CHANNEL" \
+            "LT4-Docs Client $LT4_APP_VERSION, gebaut aus ${GITHUB_HEAD_REF:-$GITHUB_REF_NAME} (${GITHUB_SHA::7})."
+
+      - name: Release ersetzen
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          TARGET_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           set -e
-          mapfile -t FILES < <(find dl -type f \( -name '*.exe' -o -name '*.msi' -o -name '*.dmg' -o -name '*.deb' -o -name '*.AppImage' -o -name '*.apk' \))
+          mapfile -t FILES < <(find dl -type f \( -name '*.exe' -o -name '*.msi' -o -name '*.dmg' -o -name '*.deb' -o -name '*.AppImage' -o -name '*.apk' -o -name '*.app.tar.gz' -o -name 'latest.json' \))
           printf '%s\n' "${FILES[@]}"
-          test ${#FILES[@]} -gt 0
-          gh release delete client-latest --cleanup-tag --yes || true
-          gh release create client-latest "${FILES[@]}" \
+          test ${#FILES[@]} -gt 1
+          if [ "$LT4_CHANNEL" = "latest" ]; then
+            TITLE="LT4-Docs Client – neueste Version"
+          elif [ "$LT4_CHANNEL" = "test" ]; then
+            TITLE="LT4-Docs Client – Test (${GITHUB_REF_NAME})"
+          else
+            TITLE="LT4-Docs Client – Test PR #${LT4_PR_NUMBER}"
+          fi
+          gh release delete "$LT4_RELEASE_TAG" --cleanup-tag --yes || true
+          gh release create "$LT4_RELEASE_TAG" "${FILES[@]}" \
             --prerelease \
-            --target "$GITHUB_SHA" \
-            --title "LT4-Docs Client – neueste Version" \
-            --notes "Automatisch gebaut aus ${GITHUB_REF_NAME} (${GITHUB_SHA::7}).
+            --latest=false \
+            --target "$TARGET_SHA" \
+            --title "$TITLE" \
+            --notes "Automatisch gebaut aus ${GITHUB_HEAD_REF:-$GITHUB_REF_NAME} (${TARGET_SHA::7}), Version ${LT4_APP_VERSION}.
 
           - Windows: \`*-setup.exe\` oder \`.msi\`
           - macOS: \`.dmg\` (Universal: Apple-Chip und Intel)
           - Linux: \`.deb\` oder \`.AppImage\`
           - Android: \`LT4-Docs_*.apk\`
 
-          Die Dateien sind nicht signiert. Hinweise: docs/lt4/client-app.md"
+          Ab Client 0.22.0 aktualisiert sich die App selbst (Windows, macOS, AppImage) bzw. zeigt einen Download-Link (Android, .deb).
+          Die Installer sind nicht signiert. Hinweise: docs/lt4/client-app.md"
+
+  # Test-Release eines Pull Requests wieder entfernen, sobald er geschlossen/gemergt ist.
+  cleanup:
+    if: github.event_name == 'pull_request' && github.event.action == 'closed' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - name: Release client-pr-${{ github.event.pull_request.number }} löschen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release delete "client-pr-${LT4_PR_NUMBER}" --cleanup-tag --yes || true

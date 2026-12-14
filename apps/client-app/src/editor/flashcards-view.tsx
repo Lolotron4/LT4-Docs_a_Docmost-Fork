@@ -2,6 +2,7 @@
 // Lernkarten (Knoten "flashcards") wie in der Web-Version. In der App bleibt
 // der Lernstand auf diesem Gerät (komplett offline); Karten und Einstellungen
 // wandern mit der Seite (.lt4docs / Server-Import) und gelten dort wieder.
+import { secureKv } from "../lib/secure-kv";
 import { useState } from "react";
 import { NodeViewWrapper, type NodeViewProps } from "@tiptap/react";
 import { ActionIcon, Box, Group, Text, Tooltip } from "@mantine/core";
@@ -23,15 +24,15 @@ const key = (id: string) => `lt4-app-flashcards:${id}`;
 
 function readProgress(id: string): FlashcardProgress {
   try {
-    return normalizeFlashcardProgress(localStorage.getItem(key(id)) || "{}");
+    return normalizeFlashcardProgress(secureKv.getItem(key(id)) || "{}");
   } catch {
     return {};
   }
 }
 function writeProgress(id: string, v: FlashcardProgress | null) {
   try {
-    if (v) localStorage.setItem(key(id), JSON.stringify(v));
-    else localStorage.removeItem(key(id));
+    if (v) secureKv.setItem(key(id), JSON.stringify(v));
+    else secureKv.removeItem(key(id));
   } catch {
     /* egal */
   }

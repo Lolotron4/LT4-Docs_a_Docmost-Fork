@@ -8,7 +8,11 @@
 //! (/api/lt4-push/app/poll) und zeigt neue Meldungen als System-Benachrichtigung.
 //!
 //! Die Tokens liegen bewusst außerhalb des verschlüsselten Tresors (push.json im
-//! App-Datenordner), damit Meldungen auch bei gesperrter App ankommen.
+//! App-Datenordner), damit Meldungen auch bei gesperrter App ankommen. Ab Client
+//! 0.22.0 ist push.json trotzdem verschlüsselt: mit einem eigenen Geräteschlüssel
+//! im Schlüsselbund des Systems (Windows, macOS, Linux mit Secret Service). Ohne
+//! Schlüsselbund (Android, manche Linux-Systeme) bleibt die Datei lesbar, liegt
+//! dort aber im privaten App-Ordner.
 
 use serde::{Deserialize, Serialize};
 use std::fs;
@@ -17,6 +21,8 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Manager};
 use tauri_plugin_notification::NotificationExt;
+
+use crate::vault;
 
 #[derive(Serialize, Deserialize, Clone, Default)]
 #[serde(rename_all = "camelCase")]
@@ -118,10 +124,49 @@ fn file_path(app: &AppHandle) -> Result<PathBuf, String> {
     Ok(base.join("push.json"))
 }
 
+/// Kennung einer verschlüsselten push.json.
+const ENC_MAGIC: &[u8] = b"LT4ENC1\n";
+
+fn push_key(create: bool) -> Option<[u8; 32]> {
+    if let Some(k) = vault::keyring_load_named(vault::KEYRING_PUSH) {
+        return Some(k);
+    }
+    if !create {
+        return None;
+    }
+    let k = vault::random_key();
+    if vault::keyring_store_named(vault::KEYRING_PUSH, &k) {
+        Some(k)
+    } else {
+        None
+    }
+}
+
+/// Liest push.json, verschlüsselt oder (alt / ohne Schlüsselbund) als Klartext.
+pub fn decode_file(bytes: &[u8], key: Option<[u8; 32]>) -> Option<Vec<u8>> {
+    if let Some(blob) = bytes.strip_prefix(ENC_MAGIC) {
+        return vault::decrypt(&key?, blob).ok();
+    }
+    Some(bytes.to_vec())
+}
+
+pub fn encode_file(json: Vec<u8>, key: Option<[u8; 32]>) -> Result<Vec<u8>, String> {
+    match key {
+        Some(k) => {
+            let mut out = ENC_MAGIC.to_vec();
+            out.extend(vault::encrypt(&k, &json)?);
+            Ok(out)
+        }
+        None => Ok(json),
+    }
+}
+
 fn load(app: &AppHandle) -> PushFile {
-    file_path(app)
-        .ok()
-        .and_then(|p| fs::read(p).ok())
+    let Some(bytes) = file_path(app).ok().and_then(|p| fs::read(p).ok()) else {
+        return PushFile::default();
+    };
+    let key = if bytes.starts_with(ENC_MAGIC) { push_key(false) } else { None };
+    decode_file(&bytes, key)
         .and_then(|b| serde_json::from_slice(&b).ok())
         .unwrap_or_default()
 }
@@ -132,8 +177,9 @@ fn save(app: &AppHandle, f: &PushFile) -> Result<(), String> {
         fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     }
     let tmp = path.with_extension("tmp");
-    fs::write(&tmp, serde_json::to_vec_pretty(f).map_err(|e| e.to_string())?)
-        .map_err(|e| e.to_string())?;
+    let json = serde_json::to_vec_pretty(f).map_err(|e| e.to_string())?;
+    let data = if f.servers.is_empty() { json } else { encode_file(json, push_key(true))? };
+    fs::write(&tmp, data).map_err(|e| e.to_string())?;
     fs::rename(&tmp, &path).map_err(|e| e.to_string())
 }
 
@@ -327,5 +373,21 @@ mod tests {
         assert_eq!(normalize_url("http://10.0.0.5:3000/s/abc").unwrap(), "http://10.0.0.5:3000");
         assert!(normalize_url("ftp://x").is_err());
         assert!(normalize_url("").is_err());
+    }
+
+    #[test]
+    fn push_datei_verschluesselt() {
+        let key = vault::random_key();
+        let json = br#"{"servers":[]}"#.to_vec();
+        let enc = encode_file(json.clone(), Some(key)).unwrap();
+        assert!(enc.starts_with(ENC_MAGIC));
+        assert!(!enc.windows(7).any(|w| w == b"servers"));
+        assert_eq!(decode_file(&enc, Some(key)).unwrap(), json);
+        // Falscher oder fehlender Schlüssel -> nichts lesbar
+        assert!(decode_file(&enc, Some(vault::random_key())).is_none());
+        assert!(decode_file(&enc, None).is_none());
+        // Alte Klartext-Datei wird weiter gelesen
+        assert_eq!(decode_file(&json, None).unwrap(), json);
+        assert_eq!(encode_file(json.clone(), None).unwrap(), json);
     }
 }

@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "LT4-Docs",
-  "version": "0.21.0",
+  "version": "0.22.0",
   "identifier": "de.lolotron4.lt4docs",
   "build": {
     "beforeDevCommand": "pnpm dev",
@@ -35,6 +35,18 @@
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ]
+    ],
+    "createUpdaterArtifacts": true
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "",
+      "endpoints": [
+        "https://github.com/Lolotron4/LT4-Docs_a_Docmost-Fork/releases/download/client-latest/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
   }
 }

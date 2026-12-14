@@ -4,7 +4,7 @@ Ab LT4 v1.12.0 gibt es einen eigenen Client. Er funktioniert **komplett ohne Int
 Konto** als lokales Notizbuch und kann später mit einem LT4-Server zusammenarbeiten.
 Android folgt in Phase 4, iPadOS ist vorerst nicht geplant.
 
-Stand: Phase 1 (lokales Notizbuch, App-Sperre, Export/Import, Server öffnen).
+Stand: lokales Notizbuch, App-Sperre mit Fingerabdruck/Windows Hello, Export/Import, Server öffnen, automatische Updates (Client 0.22.0).
 Plan für die weiteren Phasen: Dokument „LT4-Docs Client für Desktop und Android – Plan“.
 
 ## Installieren
@@ -51,10 +51,48 @@ Die Datei `lt4docs.jks` gut aufheben, sie lässt sich nicht neu erzeugen.
 
 - Server öffnen sich im Browser des Handys (eigene Fenster gibt es dort nicht).
 - PDF-Export fehlt noch (kein Druckdialog in der App); Word, Excel, .lt4docs und Markdown gehen.
-- Fingerabdruck kommt mit Phase 4.
+- Fingerabdruck zum Entsperren ab Client 0.22.0 (siehe [App-Sperre](#fingerabdruck-windows-hello-touch-id)).
 - Ab Client 0.3.3 rückt die App ihre Oberfläche unter die Statusleiste (Uhrzeit, Akku) und über die Navigationsleiste bzw. Tastatur ein. Die eigene `MainActivity` liegt in `apps/client-app/android/` und wird beim APK-Bau über die erzeugte Datei kopiert.
 
 Für eine feste Version einen Tag `client-vX.Y.Z` pushen, dann entsteht ein Release-Entwurf mit allen Dateien.
+
+### Releases und Test-Builds
+
+| Auslöser | Release | Version |
+|---|---|---|
+| Push auf `main` | `client-latest` („neueste Version“, Quelle der Auto-Updates) | aus `tauri.conf.json` |
+| Pull Request, der die App ändert | `client-pr-<Nummer>` (wird beim Schließen/Mergen gelöscht) | `<major>.<minor>.<Laufnummer>` |
+| Workflow manuell von einem Branch starten | `client-test` | `<major>.<minor>.<Laufnummer>` |
+| Tag `client-v*` | Release-Entwurf | aus `tauri.conf.json` |
+
+Test-Builds zählen die letzte Stelle mit der Laufnummer hoch und suchen Updates nur in ihrem eigenen
+Release. So lässt sich das automatische Update vor dem Mergen ausprobieren: Test-Build installieren,
+einen neueren Lauf abwarten, „Nach Updates suchen“. Ab dieser Version überschreibt ein manueller
+Start von einem Branch **nicht mehr** `client-latest` (ältere Branches ohne diese Änderung schon).
+
+### Schlüssel für automatische Updates (einmal einrichten)
+
+Die App installiert nur Updates, deren Signatur zu dem öffentlichen Schlüssel in
+`apps/client-app/src-tauri/tauri.conf.json` (`plugins.updater.pubkey`) passt. Solange dort nichts
+steht, zeigt die App statt „Jetzt aktualisieren“ nur einen Download-Link.
+
+1. Schlüsselpaar erzeugen (Node.js nötig, ein Passwort vergeben):
+   ```bash
+   npx @tauri-apps/cli@2 signer generate -w lt4docs-updater.key
+   ```
+   Es entstehen `lt4docs-updater.key` (privat) und `lt4docs-updater.key.pub` (öffentlich).
+2. Secrets anlegen (GitHub › Settings › Secrets and variables › Actions):
+
+   | Secret | Inhalt |
+   |---|---|
+   | `TAURI_SIGNING_PRIVATE_KEY` | Inhalt von `lt4docs-updater.key` |
+   | `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | das Passwort aus Schritt 1 |
+3. Inhalt von `lt4docs-updater.key.pub` in `tauri.conf.json` bei `plugins.updater.pubkey` eintragen
+   (öffentlich, darf ins Repo).
+
+Ohne Secrets baut der Workflow trotzdem, nur ohne Update-Signaturen. **Privaten Schlüssel und Passwort
+gut aufheben:** Gehen sie verloren, braucht es ein neues Paar, und alle müssen die App einmal von Hand
+neu installieren.
 
 ## Erster Start
 
@@ -75,7 +113,47 @@ XChaCha20-Poly1305). Ohne Sperre liegt der Schlüssel im Schlüsselbund des Syst
 - **Code vergessen = lokale Daten weg.** Darum erinnert der Client alle 14 Tage an einen Export.
 - Ehrliche Grenze: Muster und kurze PIN schützen gegen Mitschüler am Gerät. Gegen eine
   ausgebaute Festplatte schützt nur ein langes Passwort.
-- Fingerabdruck (Android, Touch ID, Windows Hello) kommt mit Phase 4.
+
+### Fingerabdruck, Windows Hello, Touch ID
+
+Ab Client 0.22.0: **Einstellungen › App-Sperre › „Mit … entsperren“**. Geht nur zusätzlich zu einer
+Sperre (Muster, PIN oder Passwort); der Code bleibt immer gültig. Beim Start und nach dem automatischen
+Sperren fragt die App direkt nach dem Finger, „Code verwenden“ bricht ab.
+
+| System | Wie | Sicherheit |
+|---|---|---|
+| Windows | Windows Hello (Gesicht, Finger oder Windows-Hello-PIN) | Windows erzeugt einen Schlüssel im TPM; dessen Signatur einer zufälligen Nachricht ergibt den Schlüssel für den Tresor. Ohne Windows Hello gibt es ihn nicht. |
+| Android | Fingerabdruck (starke Biometrie) | AES-Schlüssel im Android-Keystore, nur nach Fingerabdruck nutzbar. Neue Fingerabdrücke im System machen ihn ungültig: dann einmal mit Code entsperren und neu einschalten. |
+| macOS | Touch ID | Touch ID-Abfrage, danach kommt der Schlüssel aus dem Schlüsselbund. |
+| Linux | – | keine einheitliche Schnittstelle |
+
+Fehlversuche mit dem Finger zählen nicht zu den Wartezeiten (das regelt das System). Ein
+erfolgreiches Entsperren per Finger setzt die Fehlversuche zurück. Wer die Sperre auf „Keine“ stellt,
+schaltet den Fingerabdruck mit aus; ein Wechsel zwischen Muster, PIN und Passwort behält ihn.
+
+### Was ist verschlüsselt?
+
+| Daten | Ort | Schutz |
+|---|---|---|
+| Seiten, Datenbanken, Bilder/Anhänge, Server-Liste, Einstellungen | `vault/data`, `vault/files` | Tresor (XChaCha20-Poly1305) |
+| Antworten in Blöcken (Lückentext, Quiz, Zuordnen, Rechen-/Funktions-/Chemie-Aufgaben, Freitext, Umfragen, Lernkarten), **Anwesenheit im Sitzplan**, eigene Schaltungs-Bausteine | `vault/data/kv.bin` | Tresor – ab 0.22.0; vorher unverschlüsselt im Speicher der WebView. Alte Einträge werden beim ersten Entsperren übernommen und dort gelöscht. |
+| Tokens der Push-Kopplung | `push.json` | eigener Geräteschlüssel im Schlüsselbund (ab 0.22.0), damit Meldungen auch bei gesperrter App kommen. Ohne Schlüsselbund (Android, Linux ohne Secret Service) lesbar, aber im privaten App-Ordner. |
+| Exporte (.lt4docs, Word, PDF …) | wo du speicherst | **nicht** verschlüsselt (sollen ja woanders geöffnet werden) |
+
+## Updates
+
+Ab Client 0.22.0 sucht die App beim Start (abschaltbar unter **Einstellungen › Updates**) auf GitHub nach
+einer neueren Version. Gesendet wird dabei nur die Anfrage nach `latest.json`, nichts aus dem Notizbuch.
+
+- **Windows, macOS, Linux-AppImage:** Hinweis „Neue Version verfügbar“ › **Jetzt aktualisieren**. Die
+  App speichert alles, lädt die neue Version, prüft die Signatur und startet neu. Unter Windows läuft
+  der Installer kurz sichtbar (ohne Fragen).
+- **Android und Linux-.deb:** Knopf **Herunterladen** öffnet die neue APK bzw. .deb im Browser; einfach
+  über die alte installieren, die Daten bleiben. (Android braucht dafür den festen APK-Schlüssel, siehe oben.)
+- **Später** blendet den Hinweis für diese Version aus; unter Einstellungen › Updates lässt sich jederzeit
+  von Hand suchen.
+- Updates kommen erst, wenn eine Version mit Update-Funktion (0.22.0 oder neuer) **einmal von Hand**
+  installiert ist.
 
 ## Notizbuch
 
@@ -150,6 +228,11 @@ Erwähnungen …) erscheinen dann als System-Meldung, solange die App läuft. De
   (`services/base-service.ts`) leitet `apps/client-app/vite.config.ts` auf
   `apps/client-app/src/base/base-service.ts` um (lokaler Tresor, gleiche Regeln wie der Server).
 - Daten: App-Datenordner › `vault/` (`vault.json`, `data/*.bin`, `files/*.bin`, alles verschlüsselt).
+  Block-Antworten über `src/lib/secure-kv.ts` (Ersatz für localStorage, Datei `kv`).
+- Fingerabdruck: `src-tauri/src/bio.rs` (Windows: `KeyCredentialManager`, Android/macOS:
+  `tauri-plugin-biometric`), verpackter Schlüssel in `vault.json` › `bio`.
+- Updates: `src-tauri/src/updates.rs` + `tauri-plugin-updater`; `latest.json` und Kanäle erzeugen
+  `apps/client-app/scripts/latest-json.mjs` und `build-config.mjs` im Workflow.
 - Server-Import: `apps/server/src/lt4/lt4docs-import`, Quelle `lt4docs` in `POST /api/pages/import-zip`.
 - Format: [lt4docs-format.md](lt4docs-format.md).
 - Entwickeln: `cd apps/client-app && pnpm tauri dev` (Linux braucht `libwebkit2gtk-4.1-dev`).

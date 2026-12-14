@@ -2,6 +2,7 @@
 // Freitext-Aufgabe (Knoten "freetext") in der App. Die Antwort bleibt auf
 // diesem Gerät; Abgeben, Feedback und Punkte gibt es nur auf dem Server. Frage
 // und Einstellungen wandern mit der Seite (.lt4docs / Server-Import).
+import { secureKv } from "../lib/secure-kv";
 import { useState } from "react";
 import { NodeViewWrapper, type NodeViewProps } from "@tiptap/react";
 import { ActionIcon, Box, Button, Collapse, Group, Text, Textarea, Tooltip } from "@mantine/core";
@@ -21,15 +22,15 @@ const key = (id: string) => `lt4-app-freetext:${id}`;
 
 function readAnswer(id: string): string {
   try {
-    return localStorage.getItem(key(id)) ?? "";
+    return secureKv.getItem(key(id)) ?? "";
   } catch {
     return "";
   }
 }
 function writeAnswer(id: string, v: string) {
   try {
-    if (v) localStorage.setItem(key(id), v);
-    else localStorage.removeItem(key(id));
+    if (v) secureKv.setItem(key(id), v);
+    else secureKv.removeItem(key(id));
   } catch {
     /* egal */
   }
