@@ -25,6 +25,8 @@ Rollen stehen von oben nach unten. Ganz oben steht immer der **Owner**.
 | Bereiche verwalten | Bereiche anlegen und alle Bereiche verwalten |
 | Vorlagen erstellen | Neue Vorlagen anlegen (Arbeitsbereich oder eigene Bereiche) und eigene Vorlagen verwalten: wo nutzbar, bearbeiten, löschen |
 | Vorlagen verwalten | Vorlagen anderer verwalten: wo nutzbar, bearbeiten, löschen |
+| Hauptseiten erstellen | Seiten auf oberster Ebene eines Bereichs anlegen (auch Import, ganz nach oben ziehen, in anderen Bereich kopieren/verschieben). Ohne: nur Unterseiten. Standardmäßig in jeder Rolle, siehe [seitenregeln.md](seitenregeln.md) |
+| Seiten löschen | Seiten direkt in den Papierkorb legen. Ohne: nur zum Löschen markieren, ein Admin bestätigt. Standardmäßig in jeder Rolle |
 | Seiten in andere Bereiche kopieren | Kopie in einen Bereich mit Schreibrecht, auch aus Bereichen mit nur Leserecht |
 | KI-Assistent nutzen | KI immer nutzen, auch wenn sie auf bestimmte Personen beschränkt ist |
 | KI-Assistent verwalten | Anbieter, Schlüssel und Freigabe einrichten |

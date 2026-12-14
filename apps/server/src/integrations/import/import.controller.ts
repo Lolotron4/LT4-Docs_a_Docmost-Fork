@@ -31,6 +31,7 @@ import {
   AUDIT_SERVICE,
   IAuditService,
 } from '../../integrations/audit/audit.service';
+import { assertCanCreateRootPage } from '../../lt4/page-policy/page-policy-gate';
 
 @Controller()
 export class ImportController {
@@ -91,6 +92,8 @@ export class ImportController {
     if (ability.cannot(SpaceCaslAction.Edit, SpaceCaslSubject.Page)) {
       throw new ForbiddenException();
     }
+    // LT4: Importe landen als Hauptseiten im Bereich
+    await assertCanCreateRootPage(user, spaceId);
 
     let createdPage = null;
     try {
@@ -189,6 +192,8 @@ export class ImportController {
     if (ability.cannot(SpaceCaslAction.Edit, SpaceCaslSubject.Page)) {
       throw new ForbiddenException();
     }
+    // LT4: Importe landen als Hauptseiten im Bereich
+    await assertCanCreateRootPage(user, spaceId);
 
     let fileTask = null;
     try {

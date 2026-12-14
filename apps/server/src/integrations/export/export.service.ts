@@ -10,7 +10,7 @@ import {
 import { jsonToNode, templateExtensions } from '../../collaboration/collaboration.util';
 import { generateHTML } from '../../common/helpers/prosemirror/html';
 import { ExportFormat } from './dto/export-dto';
-import { Page } from '@docmost/db/types/entity.types';
+import { Page, User } from '@docmost/db/types/entity.types';
 import { InjectKysely } from 'nestjs-kysely';
 import { KyselyDB } from '@docmost/db/types/kysely.types';
 import * as JSZip from 'jszip';
@@ -48,6 +48,7 @@ import {
 import { htmlToMarkdown, ItemsByLabel } from '@docmost/editor-ext';
 import { validate as isValidUUID } from 'uuid';
 import { buildLt4DocsZip } from '../../lt4/lt4docs-export/lt4docs-export';
+import { filterProtectedPages } from '../../lt4/page-policy/page-policy-gate';
 
 type AllowedAttachment = { id: string; fileName: string; filePath: string };
 
@@ -119,6 +120,7 @@ export class ExportService {
     includeChildren: boolean,
     userId?: string,
     ignorePermissions = false,
+    lt4User?: User,
   ) {
     let pages: Page[];
 
@@ -151,6 +153,17 @@ export class ExportService {
       if (pages.length === 0) {
         throw new BadRequestException('No accessible pages to export');
       }
+    }
+
+    // LT4: geschützte Unterseiten (Seitenschutz "nicht exportieren") weglassen
+    if (lt4User && pages.length > 1) {
+      pages = await filterProtectedPages(
+        lt4User,
+        pages[0].spaceId,
+        pageId,
+        pages,
+        'export',
+      );
     }
 
     const parentPageIndex = pages.findIndex((obj) => obj.id === pageId);

@@ -43,6 +43,8 @@ export interface OfflinePageSource {
   isBase?: boolean;
   deletedAt?: string | Date | null;
   space?: { slug?: string; name?: string } | null;
+  // LT4: Seitenschutz "nicht offline speichern"
+  lt4Protection?: { noOffline?: boolean } | null;
 }
 
 let dbPromise: Promise<IDBDatabase> | null = null;
@@ -118,7 +120,13 @@ export function onOfflineChanged(cb: () => void): () => void {
 const keyOf = (userId: string, pageId: string) => `${userId}:${pageId}`;
 
 export function canStoreOffline(page?: OfflinePageSource | null): boolean {
-  return !!page && !page.isBase && !page.deletedAt && page.content != null;
+  return (
+    !!page &&
+    !page.isBase &&
+    !page.deletedAt &&
+    page.content != null &&
+    !page.lt4Protection?.noOffline
+  );
 }
 
 export function isAutoSaveEnabled(): boolean {

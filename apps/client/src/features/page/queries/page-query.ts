@@ -100,8 +100,13 @@ export function useCreatePageMutation() {
     onSuccess: (data) => {
       invalidateOnCreatePage(data);
     },
-    onError: (error) => {
-      notifications.show({ message: t("Failed to create page"), color: "red" });
+    onError: (error: any) => {
+      // LT4: Grund aus dem Rollensystem (z. B. nur Unterseiten erlaubt)
+      const data = error?.response?.data;
+      notifications.show({
+        message: data?.lt4Code ? t(data.message) : t("Failed to create page"),
+        color: "red",
+      });
     },
   });
 }
@@ -168,8 +173,12 @@ export function useRemovePageMutation(spaceId?: string) {
       });
       return invalidateOnDeletePage(pageId, spaceId ?? cached?.spaceId);
     },
-    onError: (error) => {
-      notifications.show({ message: t("Failed to delete page"), color: "red" });
+    onError: (error: any) => {
+      const data = error?.response?.data;
+      notifications.show({
+        message: data?.lt4Code ? t(data.message) : t("Failed to delete page"),
+        color: "red",
+      });
     },
   });
 }

@@ -43,6 +43,7 @@ import {
   IAuditService,
 } from '../../integrations/audit/audit.service';
 import { ApiKeyScope } from '../../common/decorators/api-key-scope.decorator';
+import { guestProtection } from '../../lt4/page-policy/page-policy-gate';
 
 @UseGuards(JwtAuthGuard)
 @Controller('shares')
@@ -100,6 +101,10 @@ export class ShareController {
       ...shareData,
       // LT4: Darstellung (Breitmodus, Seiteninfos)
       lt4Display: await this.shareGuard.getDisplay(shareData.share.id),
+      // LT4: Seitenschutz (Kopieren/Export für Gäste ausblenden)
+      lt4Protection: shareData.page?.id
+        ? await guestProtection(shareData.page.id)
+        : undefined,
       features: this.licenseCheckService.resolveFeatures(
         workspace.licenseKey,
         workspace.plan,

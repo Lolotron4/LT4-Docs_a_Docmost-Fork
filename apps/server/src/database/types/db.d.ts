@@ -1154,6 +1154,29 @@ export interface Lt4GroupRoles {
   workspaceId: string;
 }
 
+// LT4-Fork: Seitenschutz (nicht kopieren / offline / anderer Bereich / Export)
+export interface Lt4PageProtection {
+  pageId: string;
+  workspaceId: string;
+  noCopy: Generated<boolean>;
+  noOffline: Generated<boolean>;
+  noOtherSpace: Generated<boolean>;
+  noExport: Generated<boolean>;
+  includeChildren: Generated<boolean>;
+  updatedById: string | null;
+  updatedAt: Generated<Timestamp>;
+}
+
+// LT4-Fork: Löschanfragen (Seite zum Löschen markiert, Admin bestätigt)
+export interface Lt4PageDeleteRequests {
+  id: Generated<string>;
+  pageId: string;
+  workspaceId: string;
+  requestedById: string | null;
+  reason: string | null;
+  createdAt: Generated<Timestamp>;
+}
+
 // LT4-Fork: Gastlinks (Ablauf und Passwort für Freigaben)
 export interface Lt4ShareSettings {
   createdAt: Generated<Timestamp>;
@@ -1249,6 +1272,8 @@ export interface Lt4AssignmentSubmissions {
 
 export interface DB {
   lt4ShareSettings: Lt4ShareSettings;
+  lt4PageProtection: Lt4PageProtection;
+  lt4PageDeleteRequests: Lt4PageDeleteRequests;
   lt4PageGuestAccess: Lt4PageGuestAccess;
   lt4Usernames: Lt4Usernames;
   lt4Webhooks: Lt4Webhooks;

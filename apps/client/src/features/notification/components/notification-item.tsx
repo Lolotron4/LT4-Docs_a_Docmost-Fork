@@ -85,6 +85,12 @@ export function NotificationItem({
         return notification.actor && !notification.data?.anonymous
           ? "<bold>{{name}}</bold> gave you peer feedback"
           : "You received peer feedback";
+      case "lt4.delete_requested":
+        return "<bold>{{name}}</bold> marked a page for deletion";
+      case "lt4.delete_decided":
+        return notification.data?.approved
+          ? "<bold>{{name}}</bold> confirmed the deletion of a page you marked"
+          : "<bold>{{name}}</bold> rejected your deletion request";
       case "lt4.task_assigned":
         return notification.actor
           ? "<bold>{{name}}</bold> assigned a task to you"
