@@ -16,6 +16,7 @@ import {
   IconEyeOff,
   IconPencil,
   IconRefresh,
+  IconStairs,
   IconTrash,
   IconX,
 } from "@tabler/icons-react";
@@ -25,12 +26,17 @@ import {
   type MathItem,
   type MathTaskAttributes,
   checkMathAnswer,
+  convertValue,
+  formatInBase,
   formatMathSolution,
+  mathSteps,
+  validBaseValue,
   mathTaskConfig,
   mathTaskHasRandom,
   mathTaskItems,
 } from "@docmost/editor-ext";
 import MathTaskEditModal from "./mathtask-edit-modal";
+import { MathStepsView } from "./mathtask-steps-view";
 import { MathText } from "./mathtask-text";
 import classes from "./mathtask.module.css";
 
@@ -101,6 +107,25 @@ export default function MathTaskBlock(props: Props) {
   }, [blockId]);
 
   useEffect(() => setShowSolution(false), [task.answers.variant]);
+
+  // Rechenwege: pro Aufgabe aufklappbar (nur zusammen mit der Lösung)
+  const stepsAllowed = attrs.showSteps !== false;
+  const [openSteps, setOpenSteps] = useState<Set<string>>(() => new Set());
+  const stepsByKey = useMemo(() => {
+    const out: Record<string, ReturnType<typeof mathSteps>> = {};
+    if (!stepsAllowed || !seeSolutions) return out;
+    for (const it of items) out[it.key] = mathSteps(it);
+    return out;
+  }, [items, stepsAllowed, seeSolutions]);
+  const stepKeys = Object.keys(stepsByKey).filter((k) => stepsByKey[k].length);
+  const allStepsOpen = stepKeys.length > 0 && stepKeys.every((k) => openSteps.has(k));
+  const toggleSteps = (key: string) =>
+    setOpenSteps((s) => {
+      const n = new Set(s);
+      if (n.has(key)) n.delete(key);
+      else n.add(key);
+      return n;
+    });
 
   const checks = useMemo(() => {
     const out: Record<string, ReturnType<typeof checkMathAnswer>> = {};
@@ -207,6 +232,9 @@ export default function MathTaskBlock(props: Props) {
                 error={check.error}
                 result={showResult ? check.ok : null}
                 solution={seeSolutions ? formatMathSolution(it.question, it.values) : null}
+                steps={stepsByKey[it.key]?.length ? stepsByKey[it.key] : null}
+                stepsOpen={openSteps.has(it.key)}
+                onToggleSteps={() => toggleSteps(it.key)}
                 onChange={(v) => task.setAnswer(it.key, v)}
                 onEnter={task.check}
               />
@@ -231,6 +259,17 @@ export default function MathTaskBlock(props: Props) {
                 onClick={() => setShowSolution((v) => !v)}
               >
                 {showSolution ? t("Hide solution") : t("Show solution")}
+              </Button>
+            )}
+            {stepKeys.length > 1 && (
+              <Button
+                size="xs"
+                variant={allStepsOpen ? "light" : "default"}
+                color={allStepsOpen ? "green" : undefined}
+                leftSection={<IconStairs size={14} />}
+                onClick={() => setOpenSteps(allStepsOpen ? new Set() : new Set(stepKeys))}
+              >
+                {allStepsOpen ? t("Hide all solution steps") : t("Show all solution steps")}
               </Button>
             )}
             {attrs.allowNewNumbers && hasRandom && !task.readOnly && !task.solutionOnly && (
@@ -288,19 +327,32 @@ function MathRow(props: {
   error: string | null;
   result: boolean | null;
   solution: string | null;
+  steps: ReturnType<typeof mathSteps> | null;
+  stepsOpen: boolean;
+  onToggleSteps: () => void;
   onChange: (v: string) => void;
   onEnter: () => void;
 }) {
   const { t } = useTranslation();
   const { item } = props;
+  const q = item.question;
+  const convert = q.kind === "convert";
+  const showSteps = !!props.steps && props.stepsOpen;
   return (
     <>
       {props.roundHeader && <div className={classes.round}>{props.roundHeader}</div>}
+      <div className={clsx(showSteps && classes.itemWithSteps)}>
       <div className={clsx(classes.item, props.result === true && classes.itemOk, props.result === false && classes.itemWrong)}>
         <span className={classes.nr}>{props.index + 1}.</span>
         <div className={classes.textWrap}>
           <Text component="span" className={classes.text}>
-            {item.question.text.trim() ? <MathText text={item.question.text} values={item.values} /> : "…"}
+            {convert ? (
+              <ConvertText item={item} />
+            ) : q.text.trim() ? (
+              <MathText text={q.text} values={item.values} />
+            ) : (
+              "…"
+            )}
           </Text>
         </div>
         {!props.hideInput && (
@@ -312,7 +364,7 @@ function MathRow(props: {
               disabled={props.disabled}
               error={props.error ? true : undefined}
               title={props.error || undefined}
-              inputMode="decimal"
+              inputMode={convert ? (q.toBase > 10 ? "text" : "numeric") : "decimal"}
               autoComplete="off"
               spellCheck={false}
               aria-label={t("Answer {{n}}", { n: props.index + 1 })}
@@ -324,14 +376,34 @@ function MathRow(props: {
                 }
               }}
             />
-            {item.question.unit && <span className={classes.unit}>{item.question.unit}</span>}
+            {convert ? (
+              <span className={classes.unit}>
+                <span className={classes.baseSub}>{q.toBase}</span>
+              </span>
+            ) : (
+              item.question.unit && <span className={classes.unit}>{item.question.unit}</span>
+            )}
           </>
         )}
         {props.solution !== null && (
           <span className={classes.solution}>
-            {!props.hideInput ? "→ " : /=\s*$/.test(item.text) ? "" : "= "}
+            {!props.hideInput ? "→ " : convert || /=\s*$/.test(item.text) ? "" : "= "}
             {props.solution}
           </span>
+        )}
+        {props.steps && (
+          <Tooltip label={props.stepsOpen ? t("Hide solution steps") : t("Show solution steps")} withArrow>
+            <ActionIcon
+              variant={props.stepsOpen ? "light" : "subtle"}
+              color={props.stepsOpen ? "green" : "gray"}
+              size="sm"
+              onClick={props.onToggleSteps}
+              aria-label={props.stepsOpen ? t("Hide solution steps") : t("Show solution steps")}
+              aria-expanded={props.stepsOpen}
+            >
+              <IconStairs size={16} />
+            </ActionIcon>
+          </Tooltip>
         )}
         {!props.hideInput && (
           <span className={classes.checkSlot}>
@@ -340,6 +412,26 @@ function MathRow(props: {
           </span>
         )}
       </div>
+      {showSteps && <MathStepsView steps={props.steps!} />}
+      </div>
+    </>
+  );
+}
+
+/** Umrechnungsaufgabe: "(CA)₁₆ =" mit tiefgestellter Basis. */
+function ConvertText({ item }: { item: MathItem }) {
+  const q = item.question;
+  const n = convertValue(q, item.values);
+  return (
+    <>
+      {q.text.trim() && (
+        <>
+          <MathText text={q.text.trim()} values={item.values} />{" "}
+        </>
+      )}
+      <span className={classes.number}>{validBaseValue(n) ? formatInBase(n, q.fromBase) : "?"}</span>
+      <span className={classes.baseSub}>{q.fromBase}</span>
+      {" ="}
     </>
   );
 }
