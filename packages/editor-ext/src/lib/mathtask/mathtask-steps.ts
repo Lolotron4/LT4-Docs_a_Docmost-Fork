@@ -31,6 +31,7 @@ import {
   stripMarks,
   useSciNotation,
   wordAnswerSentence,
+  wordSymbol,
 } from './mathtask-utils';
 
 /** Zeile der schriftlichen Rechnung: eine Zelle pro Ziffer */
@@ -617,9 +618,11 @@ export function wordSteps(item: MathItem, vars: { name: string; unit: string; la
     });
     steps.push({ t: 'text', text: `Gegeben: ${given.join('; ')}` });
   }
-  const sym = q.symbol ? prettySymbol(q.symbol) : '';
+  const rawSym = wordSymbol(q);
+  const sym = rawSym ? prettySymbol(rawSym) : '';
   if (sym || q.symbolLabel.trim()) {
-    const what = [q.symbolLabel.trim(), sym].filter(Boolean).join(' ');
+    const label = q.symbolLabel.trim() === rawSym ? '' : q.symbolLabel.trim();
+    const what = [label, sym].filter(Boolean).join(' ');
     steps.push({ t: 'text', text: `Gesucht: ${what}${q.unit ? ` in ${q.unit}` : ''}` });
   }
   let pretty = '';

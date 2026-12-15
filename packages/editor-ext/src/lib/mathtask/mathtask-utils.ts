@@ -389,7 +389,8 @@ export function drawMathValues(vars: MathVar[], conditions: string[], seed: stri
 /** Zahl in deutscher Schreibweise: Komma, Minuszeichen, höchstens `digits` Nachkommastellen. */
 export function formatMathNumber(v: number, digits = 6): string {
   if (!Number.isFinite(v)) return '?';
-  if (useSciNotation(v)) return formatSciNumber(v);
+  // Bei Zehnerpotenzen gilt "Runden auf n Nachkommastellen" für die Zahl vor dem · 10ⁿ
+  if (useSciNotation(v)) return formatSciNumber(v, digits < 6 ? digits + 1 : 6);
   return formatPlotNumber(v, digits);
 }
 
@@ -400,6 +401,12 @@ export function useSciNotation(v: number): boolean {
   if (a < 1e-4 || a >= 1e15) return true;
   // Ab 10⁸ nur, wenn höchstens 6 gültige Ziffern verloren gehen würden (2,998 · 10⁸, aber 123456789 bleibt)
   return a >= 1e8 && Number(a.toPrecision(6)) === a;
+}
+
+/** Exponent der Zehnerpotenz (1,6 · 10⁻¹⁹ -> −19). */
+export function sciExponent(v: number): number {
+  const exp = Math.floor(Math.log10(Math.abs(v)));
+  return Math.abs(v) / Math.pow(10, exp) >= 9.9999999995 ? exp + 1 : exp;
 }
 
 /** "1,602 · 10⁻¹⁹" (höchstens `sig` gültige Ziffern). */
@@ -501,6 +508,11 @@ export function mathSolution(q: MathQuestion, values: Record<string, number>): n
   if (q.kind === 'convert') return convertValue(q, values);
   const v = evalFormula(q.answer, values);
   if (!Number.isFinite(v) || q.decimals === null) return v;
+  if (useSciNotation(v)) {
+    // 1,24844 · 10¹⁸ auf 2 Nachkommastellen -> 1,25 · 10¹⁸
+    const fs = Math.pow(10, q.decimals - sciExponent(v));
+    return Number((Math.round(v * fs) / fs).toPrecision(15));
+  }
   const f = Math.pow(10, q.decimals);
   return Math.round(v * f + (v >= 0 ? 1e-9 : -1e-9)) / f;
 }
@@ -516,7 +528,15 @@ export function formatMathSolution(q: MathQuestion, values: Record<string, numbe
 
 /** Formelzeichen mit Index lesbar: F_G -> F_G bleibt, aber "a_1" -> "a₁" bei Ziffern. */
 export function prettySymbol(s: string): string {
+  if (!s) return s;
   return s.replace(/_([0-9])/g, (_m, d) => '₀₁₂₃₄₅₆₇₈₉'[Number(d)]);
+}
+
+/** Formelzeichen einer Textaufgabe; steht dort nichts, aber bei "Gesuchte Größe" nur ein Zeichen (N, F_G), gilt das. */
+export function wordSymbol(q: Pick<MathQuestion, 'symbol' | 'symbolLabel'>): string {
+  if (q.symbol.trim()) return q.symbol.trim();
+  const l = q.symbolLabel.trim();
+  return /^[A-Za-zΑ-Ωα-ω](_[0-9A-Za-z]+)?$/.test(l) ? l : '';
 }
 
 /** Antwortsatz einer Textaufgabe mit eingesetzter Lösung ("" ohne Vorlage). */
@@ -795,7 +815,12 @@ export function checkMathAnswer(item: MathItem, src: string): MathAnswerCheck {
   const want = evalFormula(item.question.answer, item.values);
   if (!Number.isFinite(want)) return { ok: false, value: p.value, error: null, empty: false };
   const q = item.question;
-  const roundTol = q.decimals === null ? 0 : 0.5 * Math.pow(10, -q.decimals);
+  const roundTol =
+    q.decimals === null
+      ? 0
+      : useSciNotation(want)
+        ? 0.5 * Math.pow(10, sciExponent(want) - q.decimals)
+        : 0.5 * Math.pow(10, -q.decimals);
   // Relativ, damit auch sehr kleine Werte (1,6 · 10⁻¹⁹) genau geprüft werden
   const eps = Math.max(1e-9 * Math.abs(want), 1e-300);
   const relTol = q.relTolerance > 0 ? (q.relTolerance / 100) * Math.abs(want) : 0;
@@ -842,7 +867,7 @@ export function mathTaskToPlainText(attrs: MathTaskAttrsLike): string {
     it.question.kind === 'convert'
       ? it.text
       : it.question.kind === 'word'
-        ? `${it.text.replace(/\s*\n+\s*/g, ' ').trim() || '…'} ${it.question.symbol ? `${prettySymbol(it.question.symbol)} = ` : ''}____${it.question.unit ? ` ${it.question.unit}` : ''}`
+        ? `${it.text.replace(/\s*\n+\s*/g, ' ').trim() || '…'} ${wordSymbol(it.question) ? `${prettySymbol(wordSymbol(it.question))} = ` : ''}____${it.question.unit ? ` ${it.question.unit}` : ''}`
         : `${it.text || '…'} = ____${it.question.unit ? ` ${it.question.unit}` : ''}`,
   );
   const rounds = cfg.rounds > 1 ? ` (${cfg.rounds} Durchgänge)` : '';

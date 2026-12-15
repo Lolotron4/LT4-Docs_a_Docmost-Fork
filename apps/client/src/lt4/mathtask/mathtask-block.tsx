@@ -35,6 +35,7 @@ import {
   mathTaskHasRandom,
   mathTaskItems,
   prettySymbol,
+  wordSymbol,
 } from "@docmost/editor-ext";
 import MathTaskEditModal from "./mathtask-edit-modal";
 import { MathStepsView } from "./mathtask-steps-view";
@@ -346,7 +347,7 @@ function MathRow(props: {
   const convert = q.kind === "convert";
   const showSteps = !!props.steps && props.stepsOpen;
   const word = q.kind === "word";
-  const symbol = word && q.symbol ? prettySymbol(q.symbol) : "";
+  const symbol = word ? prettySymbol(wordSymbol(q)) : "";
 
   const controls = (
     <>

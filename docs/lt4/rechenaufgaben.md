@@ -94,6 +94,10 @@ Beispiel aus der Physik:
 - **Erlaubte Abweichung in %**: z. B. 1 %, damit `1,6 · 10⁻¹⁶ C` statt
   `1,602 · 10⁻¹⁶ C` auch zählt. Daneben gibt es wie bisher Runden und eine
   feste Abweichung.
+- **Runden** bei Zehnerpotenzen gilt für die Zahl vor dem `· 10ⁿ`:
+  1,24844 · 10¹⁸ auf 2 Nachkommastellen ist 1,25 · 10¹⁸.
+- Steht bei *Gesuchte Größe* nur ein Zeichen (`N`) und das Formelzeichen ist
+  leer, gilt es als Formelzeichen. Für Anzahlen die **Einheit leer lassen**.
 - **Antwortsatz** (optional): `Die Ladungsmenge beträgt {Lösung}.` steht am
   Ende des Rechenwegs, `{Lösung}` wird durch Ergebnis und Einheit ersetzt.
 - **Teilaufgaben**: einfach mehrere Textaufgaben untereinander; eine

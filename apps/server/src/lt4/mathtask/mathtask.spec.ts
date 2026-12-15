@@ -405,4 +405,25 @@ describe('Textaufgaben', () => {
     expect(items).toHaveLength(2);
     expect(items.every((i) => Number.isFinite(i.solution) && !i.conditionFailed)).toBe(true);
   });
+
+  it('rundet Zehnerpotenzen auf Nachkommastellen vor dem · 10ⁿ', () => {
+    const cfg = mathTaskConfig({
+      mathTaskId: 'n',
+      variables: [
+        v('Q', { kind: 'fixed', formula: '0,2' }),
+        v('e', { kind: 'fixed', formula: '1,602 · 10^(-19)', unit: 'C', label: 'Elementarladung' } as any),
+      ],
+      questions: [{ id: 'q', kind: 'word', text: 'Wie viele?', answer: 'Q / e', symbolLabel: 'N', decimals: 2 }],
+    });
+    const it0 = mathTaskItems(cfg, 'all')[0];
+    expect(it0.solution).toBe(1.25e18);
+    expect(formatMathNumber(it0.solution, 2)).toBe('1,25 · 10¹⁸');
+    expect(checkMathAnswer(it0, '1,25e18').ok).toBe(true);
+    expect(checkMathAnswer(it0, '1,248 · 10^18').ok).toBe(true);
+    expect(checkMathAnswer(it0, '1,3e18').ok).toBe(false);
+    const texts = wordSteps(it0, cfg.variables).map((s: any) => s.text);
+    expect(texts).toContain('Gesucht: N');
+    expect(texts).toContain('Formel: N = Q : e');
+    expect(texts.find((t: string) => t.startsWith('Rechnung'))).toBe('Rechnung: N = 0,2 : (1,602 · 10⁻¹⁹) = 1,24844 · 10¹⁸ ≈ 1,25 · 10¹⁸');
+  });
 });

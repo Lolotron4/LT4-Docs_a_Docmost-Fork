@@ -68,6 +68,7 @@ import {
   mathTaskItems,
   parseFixedTasks,
   prettySymbol,
+  wordSymbol,
   normalizeMathQuestions,
   normalizeMathSaveMode,
   normalizeMathVars,
@@ -894,8 +895,8 @@ export default function MathTaskEditModal({ opened, attrs: saved, onClose, onSav
                   )}{" "}
                   <span className={classes.solution}>
                     {it.question.kind === "word"
-                      ? it.question.symbol
-                        ? `→ ${prettySymbol(it.question.symbol)} = `
+                      ? wordSymbol(it.question)
+                        ? `→ ${prettySymbol(wordSymbol(it.question))} = `
                         : "→ "
                       : it.question.kind === "convert" || /=\s*$/.test(it.text)
                         ? ""
