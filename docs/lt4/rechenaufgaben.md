@@ -2,7 +2,7 @@
 
 Auch für **Zahlensysteme** (Dezimal, Binär, Oktal, Hex) und mit
 **Rechenweg** zu jeder Lösung (ab LT4-Docs v1.36.0), dazu **Textaufgaben**
-mit Einheiten und Gegeben/Gesucht/Formel/Rechnung (ab LT4-Docs v1.37.0).
+mit Einheiten und Gegeben/Gesucht/Formel/Rechnung (ab LT4-Docs v1.36.1).
 
 Der Block **Rechenaufgaben** enthält feste Aufgaben (für alle gleich) und/oder
 Aufgaben mit Zufallszahlen. Jede Person
