@@ -22,7 +22,7 @@ import { useStore, newId } from "../lib/store";
 import { bio, bioLabel, errorText, openServerWindow, vault } from "../lib/native";
 import type { BioStatus, LockKind, ServerEntry, VaultStatus } from "../lib/types";
 import { LOCK_LABELS, LockSetup } from "./lock";
-import { APP_VERSION } from "../version";
+import { useAppVersion } from "../lib/use-app-version";
 import { PushSettings } from "./push-settings";
 import { UpdateSettings } from "./updates";
 
@@ -294,6 +294,7 @@ function BioSettings({ status, onStatus }: { status: VaultStatus; onStatus: (s: 
 }
 
 function DataSettings({ onWiped }: { onWiped: () => void }) {
+  const version = useAppVersion();
   const [word, setWord] = useState("");
   return (
     <Stack>
@@ -314,7 +315,7 @@ function DataSettings({ onWiped }: { onWiped: () => void }) {
         Alle lokalen Daten löschen
       </Button>
       <Text size="xs" c="dimmed">
-        LT4-Docs Client {APP_VERSION} · Based on Docmost · AGPL-3.0
+        LT4-Docs Client {version} · Based on Docmost · AGPL-3.0
       </Text>
     </Stack>
   );
