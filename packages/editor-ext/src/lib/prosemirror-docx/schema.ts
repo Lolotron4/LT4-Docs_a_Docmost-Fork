@@ -38,6 +38,7 @@ import { normalizeSeatingAttrs, seatingToPlainText } from '../seating/seating-ut
 import { formatFreetextPoints, freetextMaxPoints } from '../freetext/freetext-utils';
 import { voiceToPlainText } from '../voice-answer/voice-answer-utils';
 import { flashcardUsableCards, normalizeFlashcards } from '../flashcards/flashcards-utils';
+import { normalizeVocabEntries, vocabUsableEntries } from '../vocab/vocab-utils';
 import { matchingTask, matchingToPlainLines } from '../matching/matching-utils';
 import { timerToPlainText } from '../timer/timer-utils';
 import { mcStatusToPlainText } from '../minecraft-status/minecraft-status-utils';
@@ -439,6 +440,28 @@ export const defaultAsyncNodes: NodeSerializerAsync = {
       state.text(`${i + 1}. `);
       state.text(c.front, { bold: true });
       state.text(` – ${c.back}`);
+      state.closeBlock(node);
+    });
+  },
+  // LT4: Vokabeltrainer als Liste "Wort – Bedeutung" (mit Lektionen)
+  vocab(state, node) {
+    const a = node.attrs as any;
+    state.text(a.title || (a.kind === 'terms' ? 'Fachwörter' : 'Vokabeln'), { bold: true });
+    state.closeBlock(node);
+    if (a.instruction) {
+      state.text(a.instruction);
+      state.closeBlock(node);
+    }
+    let unit = '';
+    vocabUsableEntries(normalizeVocabEntries(a.entries)).forEach((e, i) => {
+      if (e.unit && e.unit !== unit) {
+        unit = e.unit;
+        state.text(unit, { bold: true });
+        state.closeBlock(node);
+      }
+      state.text(`${i + 1}. `);
+      state.text(e.term, { bold: true });
+      state.text(` – ${e.answer}`);
       state.closeBlock(node);
     });
   },

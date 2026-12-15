@@ -81,6 +81,7 @@ import {
   Freetext,
   VoiceAnswer,
   Flashcards,
+  Vocab,
   Matching,
   Timer,
   MinecraftStatus,
@@ -134,6 +135,7 @@ import SeatingView from "@/lt4/seating/seating-view";
 import FreetextView from "@/lt4/freetext/freetext-view";
 import VoiceView from "@/lt4/voice/voice-view";
 import FlashcardsView from "@/lt4/flashcards/flashcards-view";
+import VocabView from "@/lt4/vocab/vocab-view";
 import MatchingView from "@/lt4/matching/matching-view";
 import TimerView from "@/lt4/timer/timer-view";
 import MinecraftStatusView from "@/lt4/minecraft-status/minecraft-status-view";
@@ -533,6 +535,10 @@ export const mainExtensions = [
   // LT4: Lernkarten mit Wiederholung nach Lernstand
   Flashcards.configure({
     view: FlashcardsView,
+  }),
+  // LT4: Vokabel- und Fachwörtertrainer (eintippen, auswählen, Karteikarte)
+  Vocab.configure({
+    view: VocabView,
   }),
   // LT4: Zuordnen / Gruppen / Reihenfolge
   Matching.configure({
