@@ -5880,5 +5880,9 @@
   "Binärsystem": "Binärsystem",
   "Oktalsystem": "Oktalsystem",
   "Dezimalsystem": "Dezimalsystem",
-  "Hexadezimalsystem": "Hexadezimalsystem"
+  "Hexadezimalsystem": "Hexadezimalsystem",
+  "Only the word list is shown, nothing is learned or saved.": "Es wird nur die Wortliste gezeigt, nichts wird gelernt oder gespeichert.",
+  "Word list only": "Nur Wortliste",
+  "Do not save – word list only": "Nicht speichern – nur Wortliste",
+  "Readers only see the word list with read-aloud buttons, without learning modes.": "Lesende sehen nur die Wortliste mit Vorlese-Knöpfen, ohne Lernarten."
 }

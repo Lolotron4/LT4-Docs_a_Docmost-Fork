@@ -53,7 +53,9 @@ Höchstens 500 Wörter pro Block.
   - Groß-/Kleinschreibung ignorieren (Standard an; aus = falsche Schreibung zählt „fast richtig“).
   - Kleine Tippfehler erlauben (1 Fehler ab 5 Buchstaben, 2 ab 9). Zählt „fast richtig“.
   - Fehlende Akzente (é, ü, ñ, ß → ss, ä → ae …): als fast richtig, richtig oder falsch werten.
-- Lernstand speichern (pro Person oder gar nicht), neue Wörter pro Runde, zufällige Reihenfolge.
+- Lernstand speichern: pro Person, gar nicht (nur üben) oder **„Nicht speichern – nur Wortliste“**:
+  Lesende sehen dann nur die Wortliste (mit Lektionen, Beispielsätzen und Vorlese-Knöpfen), ohne Lernarten und Lernstand.
+- Neue Wörter pro Runde, zufällige Reihenfolge.
 
 ## Lernen
 

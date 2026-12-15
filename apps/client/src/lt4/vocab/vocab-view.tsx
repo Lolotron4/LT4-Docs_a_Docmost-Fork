@@ -50,7 +50,8 @@ export default function VocabView(props: NodeViewProps) {
   const pageId: string | null = editor.storage?.pageId ?? null;
   const [currentUser] = useAtom(currentUserAtom);
   const userId = currentUser?.user?.id ?? "guest";
-  const persist = attrs.saveMode !== "none";
+  const persist = attrs.saveMode === "person" || !attrs.saveMode;
+  const listOnly = attrs.saveMode === "list";
   const serverMode = !!pageId && !!currentUser?.user?.id && persist;
   const queryClient = useQueryClient();
 
@@ -172,7 +173,9 @@ export default function VocabView(props: NodeViewProps) {
     });
 
   const status =
-    attrs.saveMode === "none"
+    listOnly
+      ? null
+      : attrs.saveMode === "none"
       ? t("Progress is not saved")
       : saveState === "saving"
         ? t("Saving...")
@@ -206,7 +209,9 @@ export default function VocabView(props: NodeViewProps) {
         <Group gap={6} wrap="nowrap" data-vocab-interactive>
           <Tooltip
             label={
-              persist
+              listOnly
+                ? t("Only the word list is shown, nothing is learned or saved.")
+                : persist
                 ? t("Everyone has their own progress. Words come back depending on how well you know them.")
                 : t("Progress is not saved, every visit starts from the beginning.")
             }
@@ -215,7 +220,7 @@ export default function VocabView(props: NodeViewProps) {
             w={260}
           >
             <Badge variant="dot" color={persist ? "blue" : "gray"} tt="none" radius="sm" className={clozeClasses.modeBadge}>
-              {persist ? t("Saved per person") : t("Not saved")}
+              {listOnly ? t("Word list only") : persist ? t("Saved per person") : t("Not saved")}
             </Badge>
           </Tooltip>
           {canViewResults && (

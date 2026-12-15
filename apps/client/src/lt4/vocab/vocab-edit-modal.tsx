@@ -493,14 +493,19 @@ export default function VocabEditModal({ opened, attrs, onClose, onSave, saveMod
                 data={[
                   { value: "person", label: t("Per person (repetition by learning progress)") },
                   { value: "none", label: t("Do not save (practice only)") },
+                  { value: "list", label: t("Do not save – word list only") },
                 ]}
                 description={
                   saveModeHint ??
-                  (saveMode === "none"
+                  (saveMode === "list"
+                    ? t("Readers only see the word list with read-aloud buttons, without learning modes.")
+                    : saveMode === "none"
                     ? t("Nothing is stored, every visit starts from the beginning.")
                     : t("Everyone has their own card box. You see everyone's progress via the chart icon."))
                 }
               />
+              {saveMode !== "list" && (
+                <>
               <NumberInput
                 label={t("New words per round")}
                 description={t("0 = all new words at once. Useful for long lists.")}
@@ -511,6 +516,8 @@ export default function VocabEditModal({ opened, attrs, onClose, onSave, saveMod
                 w={240}
               />
               <Switch label={t("Ask new words in random order")} checked={shuffle} onChange={(e) => setShuffle(e.currentTarget.checked)} />
+                </>
+              )}
             </Stack>
           </Tabs.Panel>
         </Tabs>

@@ -219,6 +219,23 @@
   border-bottom: 1px solid var(--mantine-color-default-border);
 }
 
+.listFull {
+  max-height: none;
+}
+
+.listHead.noBox,
+.listRow.noBox {
+  grid-template-columns: 2.2em minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.listExample {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.8rem;
+  font-style: italic;
+  color: var(--mantine-color-dimmed);
+}
+
 .listRow:last-child {
   border-bottom: 0;
 }

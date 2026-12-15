@@ -49,8 +49,9 @@ export const VOCAB_MODES: VocabMode[] = ['type', 'choice', 'cards'];
 export type VocabAccents = 'almost' | 'ignore' | 'strict';
 export const VOCAB_ACCENTS: VocabAccents[] = ['almost', 'ignore', 'strict'];
 
-export type VocabSaveMode = 'person' | 'none';
-export const VOCAB_SAVE_MODES: VocabSaveMode[] = ['person', 'none'];
+/** person = Lernstand pro Person, none = nur üben, list = nur die Wortliste anzeigen (kein Lernen) */
+export type VocabSaveMode = 'person' | 'none' | 'list';
+export const VOCAB_SAVE_MODES: VocabSaveMode[] = ['person', 'none', 'list'];
 
 export const VOCAB_MAX_ENTRIES = 500;
 export const VOCAB_MAX_TEXT = 500;

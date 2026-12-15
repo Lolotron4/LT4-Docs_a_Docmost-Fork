@@ -766,7 +766,124 @@ export default function VocabPanel({
   // ------------------------------------------------------------ Übersicht / Liste
   const maxBox = Math.max(1, ...stats.boxes);
   const listItems = vocabUsableEntries(entries).filter((e) => !selectedUnits.length || selectedUnits.includes(e.unit));
-  let lastUnit = "";
+  const unitChips = (
+    <>
+      {units.length > 1 && (
+        <div className={classes.units}>
+          <Chip size="xs" checked={!selectedUnits.length} onChange={() => updatePrefs({ units: [] })} variant="light">
+            {t("All units / lessons")}
+          </Chip>
+          {units.map((u) => (
+            <Chip
+              key={u}
+              size="xs"
+              variant="light"
+              checked={selectedUnits.includes(u)}
+              onChange={(on) =>
+                updatePrefs({ units: on ? [...selectedUnits, u] : selectedUnits.filter((x) => x !== u) })
+              }
+            >
+              {u}
+            </Chip>
+          ))}
+        </div>
+      )}
+
+    </>
+  );
+
+  const wordList = (listOnly: boolean) => {
+    let lastUnit = "";
+    return (
+        <>
+          {!listOnly && (
+          <Group gap="xs" mt="sm">
+            <Text size="xs" c="dimmed">
+              {t("Cover to test yourself:")}
+            </Text>
+            <SegmentedControl
+              size="xs"
+              value={cover}
+              onChange={(v) => {
+                setCover(v as any);
+                setRevealed(new Set());
+              }}
+              data={[
+                { value: "none", label: t("Nothing") },
+                { value: "a", label: labelA },
+                { value: "b", label: labelB },
+              ]}
+            />
+          </Group>
+          )}
+          <div className={`${classes.list} ${listOnly ? classes.listFull : ""}`}>
+            <div className={`${classes.listHead} ${listOnly ? classes.noBox : ""}`}>
+              <span />
+              <span>{labelA}</span>
+              <span>{labelB}</span>
+              {!listOnly && <span>{t("Box")}</span>}
+            </div>
+            {listItems.map((e, i) => {
+              const b = Math.max(effective[e.id]?.b ?? 0, effective[`${e.id}~r`]?.b ?? 0);
+              const head =
+                e.unit && e.unit !== lastUnit && units.length > 0 ? (
+                  <div className={classes.listUnit} key={`u-${e.id}`}>
+                    {e.unit}
+                  </div>
+                ) : null;
+              lastUnit = e.unit;
+              const coveredA = cover === "a" && !revealed.has(e.id);
+              const coveredB = cover === "b" && !revealed.has(e.id);
+              const reveal = () => setRevealed((s) => new Set(s).add(e.id));
+              return [
+                head,
+                <div className={`${classes.listRow} ${listOnly ? classes.noBox : ""}`} key={e.id}>
+                  <Text size="xs" c="dimmed" ta="right">
+                    {i + 1}.
+                  </Text>
+                  <span className={`${classes.cell} ${coveredA ? classes.covered : ""}`} onClick={coveredA ? reveal : undefined}>
+                    <b>{e.term}</b>
+                    {speakButton(e.term, attrs.langA, 14)}
+                  </span>
+                  <span className={`${classes.cell} ${coveredB ? classes.covered : ""}`} onClick={coveredB ? reveal : undefined}>
+                    <span>
+                      {pretty(e.answer)}
+                      {listOnly && e.example && <span className={classes.listExample}>{e.example}</span>}
+                    </span>
+                    {speakButton(e.answer, attrs.langB, 14)}
+                  </span>
+                  {!listOnly && (
+                    <Badge size="sm" variant="light" color={BOX_COLORS[b]} tt="none" radius="sm">
+                      {boxLabel(b)}
+                    </Badge>
+                  )}
+                </div>,
+              ];
+            })}
+          </div>
+          {cover !== "none" && (
+            <Group gap={6} mt={6}>
+              <Button size="compact-xs" variant="subtle" color="gray" leftSection={<IconEye size={14} />} onClick={() => setRevealed(new Set(listItems.map((e) => e.id)))}>
+                {t("Reveal all")}
+              </Button>
+              <Button size="compact-xs" variant="subtle" color="gray" leftSection={<IconEyeOff size={14} />} onClick={() => setRevealed(new Set())}>
+                {t("Cover all")}
+              </Button>
+            </Group>
+          )}
+        </>
+    );
+  };
+
+  // Nur Wortliste: kein Lernen, kein Lernstand
+  if (attrs.saveMode === "list") {
+    return (
+      <Box data-vocab-interactive>
+        {unitChips}
+        {wordList(true)}
+      </Box>
+    );
+  }
 
   return (
     <Box data-vocab-interactive>
@@ -817,26 +934,7 @@ export default function VocabPanel({
         )}
       </div>
 
-      {units.length > 1 && (
-        <div className={classes.units}>
-          <Chip size="xs" checked={!selectedUnits.length} onChange={() => updatePrefs({ units: [] })} variant="light">
-            {t("All units / lessons")}
-          </Chip>
-          {units.map((u) => (
-            <Chip
-              key={u}
-              size="xs"
-              variant="light"
-              checked={selectedUnits.includes(u)}
-              onChange={(on) =>
-                updatePrefs({ units: on ? [...selectedUnits, u] : selectedUnits.filter((x) => x !== u) })
-              }
-            >
-              {u}
-            </Chip>
-          ))}
-        </div>
-      )}
+      {unitChips}
 
       <div className={fcClasses.boxes}>
         {stats.boxes.map((count, b) => (
@@ -931,78 +1029,7 @@ export default function VocabPanel({
         </Text>
       </Group>
 
-      {phase === "list" && (
-        <>
-          <Group gap="xs" mt="sm">
-            <Text size="xs" c="dimmed">
-              {t("Cover to test yourself:")}
-            </Text>
-            <SegmentedControl
-              size="xs"
-              value={cover}
-              onChange={(v) => {
-                setCover(v as any);
-                setRevealed(new Set());
-              }}
-              data={[
-                { value: "none", label: t("Nothing") },
-                { value: "a", label: labelA },
-                { value: "b", label: labelB },
-              ]}
-            />
-          </Group>
-          <div className={classes.list}>
-            <div className={classes.listHead}>
-              <span />
-              <span>{labelA}</span>
-              <span>{labelB}</span>
-              <span>{t("Box")}</span>
-            </div>
-            {listItems.map((e, i) => {
-              const b = Math.max(effective[e.id]?.b ?? 0, effective[`${e.id}~r`]?.b ?? 0);
-              const head =
-                e.unit && e.unit !== lastUnit && units.length > 0 ? (
-                  <div className={classes.listUnit} key={`u-${e.id}`}>
-                    {e.unit}
-                  </div>
-                ) : null;
-              lastUnit = e.unit;
-              const coveredA = cover === "a" && !revealed.has(e.id);
-              const coveredB = cover === "b" && !revealed.has(e.id);
-              const reveal = () => setRevealed((s) => new Set(s).add(e.id));
-              return [
-                head,
-                <div className={classes.listRow} key={e.id}>
-                  <Text size="xs" c="dimmed" ta="right">
-                    {i + 1}.
-                  </Text>
-                  <span className={`${classes.cell} ${coveredA ? classes.covered : ""}`} onClick={coveredA ? reveal : undefined}>
-                    <b>{e.term}</b>
-                    {speakButton(e.term, attrs.langA, 14)}
-                  </span>
-                  <span className={`${classes.cell} ${coveredB ? classes.covered : ""}`} onClick={coveredB ? reveal : undefined}>
-                    <span>{pretty(e.answer)}</span>
-                    {speakButton(e.answer, attrs.langB, 14)}
-                  </span>
-                  <Badge size="sm" variant="light" color={BOX_COLORS[b]} tt="none" radius="sm">
-                    {boxLabel(b)}
-                  </Badge>
-                </div>,
-              ];
-            })}
-          </div>
-          {cover !== "none" && (
-            <Group gap={6} mt={6}>
-              <Button size="compact-xs" variant="subtle" color="gray" leftSection={<IconEye size={14} />} onClick={() => setRevealed(new Set(listItems.map((e) => e.id)))}>
-                {t("Reveal all")}
-              </Button>
-              <Button size="compact-xs" variant="subtle" color="gray" leftSection={<IconEyeOff size={14} />} onClick={() => setRevealed(new Set())}>
-                {t("Cover all")}
-              </Button>
-            </Group>
-          )}
-        </>
-      )}
+      {phase === "list" && wordList(false)}
     </Box>
   );
 }
