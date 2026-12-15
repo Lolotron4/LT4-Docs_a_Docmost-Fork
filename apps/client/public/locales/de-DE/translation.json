@@ -5983,5 +5983,7 @@
   "Add constant": "Konstante einfügen",
   "Result": "Ergebnis",
   "Word problems": "Textaufgaben",
-  "Word problems with random numbers, units and solution steps.": "Sachaufgaben mit Zufallszahlen, Einheiten und Rechenweg."
+  "Word problems with random numbers, units and solution steps.": "Sachaufgaben mit Zufallszahlen, Einheiten und Rechenweg.",
+  "e is Euler's number (2.718…) here. For the elementary charge, add the letter e.": "e ist hier die Eulersche Zahl (2,718…). Für die Elementarladung den Buchstaben e anlegen.",
+  "Add e as elementary charge": "e als Elementarladung anlegen"
 }

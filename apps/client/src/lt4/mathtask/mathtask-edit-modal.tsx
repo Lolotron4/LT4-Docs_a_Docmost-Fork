@@ -61,6 +61,7 @@ import {
   MATH_CONSTANTS,
   normalizeSciNotation,
   formulaError,
+  formulaVars,
   mathConditions,
   mathTaskConfig,
   mathTaskHasRandom,
@@ -86,6 +87,12 @@ type Props = {
 };
 
 const BASE_OPTIONS = [2, 8, 10, 16, 3, 4, 5, 6, 7, 9, 12, 20, 36];
+
+/** Nutzt die Lösung (oder ein Platzhalter) das e der Eulerschen Zahl? */
+function usesEuler(q: MathQuestion): boolean {
+  const parts = [q.answer, ...[...q.text.matchAll(/\{([^{}]+)\}/g)].map((m) => m[1])];
+  return parts.some((p) => formulaVars(p).includes("e"));
+}
 
 const NEXT_NAMES = ["a", "b", "c", "d", "n", "m", "p", "q", "r", "s", "u", "v", "w", "x", "y", "z"];
 
@@ -466,6 +473,27 @@ export default function MathTaskEditModal({ opened, attrs: saved, onClose, onSav
                         >
                           {t("Write own solution steps")}
                         </Button>
+                      )}
+                      {q.kind !== "convert" && !names.includes("e") && usesEuler(q) && (
+                        <Group gap={6} wrap="wrap">
+                          <Text size="xs" c="orange">
+                            {t("e is Euler's number (2.718…) here. For the elementary charge, add the letter e.")}
+                          </Text>
+                          <Button
+                            size="compact-xs"
+                            variant="light"
+                            color="orange"
+                            onClick={() => {
+                              const c = MATH_CONSTANTS.find((x) => x.name === "e")!;
+                              setVariables((l) => [
+                                ...l,
+                                { ...defaultMathVar("e"), kind: "fixed", formula: c.value, unit: c.unit, label: c.label },
+                              ]);
+                            }}
+                          >
+                            {t("Add e as elementary charge")}
+                          </Button>
+                        </Group>
                       )}
                       {questionErrors[i] && (
                         <Text size="xs" c="red">

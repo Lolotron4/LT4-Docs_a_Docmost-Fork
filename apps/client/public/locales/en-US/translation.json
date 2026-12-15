@@ -3585,5 +3585,7 @@
   "Add constant": "Add constant",
   "Result": "Result",
   "Word problems": "Word problems",
-  "Word problems with random numbers, units and solution steps.": "Word problems with random numbers, units and solution steps."
+  "Word problems with random numbers, units and solution steps.": "Word problems with random numbers, units and solution steps.",
+  "e is Euler's number (2.718…) here. For the elementary charge, add the letter e.": "e is Euler's number (2.718…) here. For the elementary charge, add the letter e.",
+  "Add e as elementary charge": "Add e as elementary charge"
 }
