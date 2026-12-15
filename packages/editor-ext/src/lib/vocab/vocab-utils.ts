@@ -186,6 +186,38 @@ export function vocabItems(
 }
 
 // ---------------------------------------------------------------------------
+// Wiederholungsabstände
+
+/** Standard wie bei den Lernkarten: Fach 1–5 nach 1, 3, 7, 14, 30 Tagen, "Unsicher" morgen. */
+export const VOCAB_DEFAULT_INTERVALS = [1, 3, 7, 14, 30];
+export const VOCAB_DEFAULT_HARD_DAYS = 1;
+export const VOCAB_MAX_INTERVAL = 365;
+
+/** Vorlagen für die Abstände (Tage für Fach 1–5). */
+export const VOCAB_INTERVAL_PRESETS: { key: string; boxes: number[]; hard: number }[] = [
+  { key: 'standard', boxes: [1, 3, 7, 14, 30], hard: 1 },
+  { key: 'test', boxes: [1, 1, 2, 3, 5], hard: 1 },
+  { key: 'daily', boxes: [1, 1, 1, 1, 1], hard: 1 },
+  { key: 'long', boxes: [2, 7, 21, 60, 180], hard: 2 },
+];
+
+const clampDays = (v: unknown, def: number) => {
+  const n = Math.round(Number(v));
+  return Number.isFinite(n) ? Math.max(0, Math.min(VOCAB_MAX_INTERVAL, n)) : def;
+};
+
+export function normalizeVocabIntervals(value: unknown): number[] {
+  let raw: unknown = value;
+  if (typeof raw === 'string') raw = raw.split(',');
+  if (!Array.isArray(raw) || raw.length !== 5) return [...VOCAB_DEFAULT_INTERVALS];
+  return raw.map((v, i) => clampDays(v, VOCAB_DEFAULT_INTERVALS[i]));
+}
+
+export function normalizeVocabHardDays(value: unknown) {
+  return value === '' || value == null ? VOCAB_DEFAULT_HARD_DAYS : clampDays(value, VOCAB_DEFAULT_HARD_DAYS);
+}
+
+// ---------------------------------------------------------------------------
 // Antworten prüfen
 
 /**

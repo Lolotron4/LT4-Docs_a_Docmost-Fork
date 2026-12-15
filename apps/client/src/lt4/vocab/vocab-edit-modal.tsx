@@ -45,7 +45,11 @@ import {
   type VocabSaveMode,
   newVocabEntry,
   normalizeVocabEntries,
+  normalizeVocabHardDays,
+  normalizeVocabIntervals,
   normalizeVocabModes,
+  VOCAB_INTERVAL_PRESETS,
+  VOCAB_MAX_INTERVAL,
   parseVocabBulk,
   VOCAB_LANGUAGES,
   VOCAB_MAX_ENTRIES,
@@ -88,6 +92,8 @@ export default function VocabEditModal({ opened, attrs, onClose, onSave, saveMod
   const [shuffle, setShuffle] = useState(attrs.shuffle ?? true);
   const [saveMode, setSaveMode] = useState<VocabSaveMode>(attrs.saveMode || "person");
   const [newPerSession, setNewPerSession] = useState<number>(attrs.newPerSession || 0);
+  const [intervals, setIntervals] = useState<number[]>(normalizeVocabIntervals(attrs.intervals));
+  const [hardDays, setHardDays] = useState<number>(normalizeVocabHardDays(attrs.hardDays));
   const [bulkOpen, setBulkOpen] = useState(false);
   const [bulk, setBulk] = useState("");
   const [bulkUnit, setBulkUnit] = useState("");
@@ -179,11 +185,24 @@ export default function VocabEditModal({ opened, attrs, onClose, onSave, saveMod
       shuffle,
       saveMode,
       newPerSession: Math.max(0, Math.round(newPerSession || 0)),
+      intervals: normalizeVocabIntervals(intervals),
+      hardDays: normalizeVocabHardDays(hardDays),
     });
   };
 
   const modeLabel = (m: VocabMode) =>
     m === "type" ? t("Type in") : m === "choice" ? t("Choose") : t("Flip cards");
+
+  const presetLabel = (key: string) =>
+    key === "standard"
+      ? t("Standard (1, 3, 7, 14, 30 days)")
+      : key === "test"
+        ? t("Before a test (1, 1, 2, 3, 5 days)")
+        : key === "daily"
+          ? t("Every day")
+          : t("Long-term (2, 7, 21, 60, 180 days)");
+  const currentPreset =
+    VOCAB_INTERVAL_PRESETS.find((p) => p.boxes.join(",") === intervals.join(",") && p.hard === hardDays)?.key ?? "custom";
 
   return (
     <Modal opened={opened} onClose={onClose} title={terms ? t("Edit technical terms") : t("Edit vocabulary")} size="xl" onKeyDown={(e) => e.stopPropagation()}>
@@ -480,8 +499,63 @@ export default function VocabEditModal({ opened, attrs, onClose, onSave, saveMod
                 w={280}
               />
               <Text size="xs" c="dimmed" mt={-4}>
-                {t("Almost right counts like \"unsure\": the word comes back tomorrow.")}
+                {t("Almost right counts like \"unsure\" (see repetition below).")}
               </Text>
+
+              {saveMode !== "list" && (
+                <div>
+                  <Text size="sm" fw={500} mt="xs">
+                    {t("Repetition")}
+                  </Text>
+                  <Text size="xs" c="dimmed">
+                    {t("After how many days a word comes back, depending on its box. Known words move one box up, unknown words go back to box 1.")}
+                  </Text>
+                  <Select
+                    mt={6}
+                    w={320}
+                    value={currentPreset}
+                    allowDeselect={false}
+                    comboboxProps={{ withinPortal: true }}
+                    onChange={(v) => {
+                      const p = VOCAB_INTERVAL_PRESETS.find((x) => x.key === v);
+                      if (p) {
+                        setIntervals([...p.boxes]);
+                        setHardDays(p.hard);
+                      }
+                    }}
+                    data={[
+                      ...VOCAB_INTERVAL_PRESETS.map((p) => ({ value: p.key, label: presetLabel(p.key) })),
+                      { value: "custom", label: t("Custom"), disabled: true },
+                    ]}
+                  />
+                  <SimpleGrid cols={{ base: 3, sm: 6 }} spacing="xs" mt="xs">
+                    {intervals.map((d, i) => (
+                      <NumberInput
+                        key={i}
+                        label={t("Box {{n}}", { n: i + 1 })}
+                        suffix={` ${t("days (short)")}`}
+                        min={0}
+                        max={VOCAB_MAX_INTERVAL}
+                        value={d}
+                        onChange={(v) =>
+                          setIntervals((list) => list.map((x, j) => (j === i ? Math.max(0, Math.min(VOCAB_MAX_INTERVAL, Number(v) || 0)) : x)))
+                        }
+                      />
+                    ))}
+                    <NumberInput
+                      label={t("Unsure")}
+                      suffix={` ${t("days (short)")}`}
+                      min={0}
+                      max={VOCAB_MAX_INTERVAL}
+                      value={hardDays}
+                      onChange={(v) => setHardDays(Math.max(0, Math.min(VOCAB_MAX_INTERVAL, Number(v) || 0)))}
+                    />
+                  </SimpleGrid>
+                  <Text size="xs" c="dimmed" mt={4}>
+                    {t("d = days. 0 = again on the same day. \"Unsure\" also applies to almost right answers. Changes apply to the next answer, not to dates already planned.")}
+                  </Text>
+                </div>
+              )}
 
               <Select
                 mt="xs"

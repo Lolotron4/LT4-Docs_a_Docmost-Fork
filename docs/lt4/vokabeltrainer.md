@@ -20,7 +20,7 @@ Ein Block mit einer Wortliste, die man **eintippen**, **auswählen** (vier Antwo
 | Lektionen | – | Lernende wählen, welche Lektionen sie üben |
 | Vorlesen | – | Lautsprecher-Knopf, auf Wunsch automatisch |
 
-Der Karteikasten (fünf Fächer, Wiederholung nach 1, 3, 7, 14, 30 Tagen) und die Auswertung
+Der Karteikasten (fünf Fächer, Standard: Wiederholung nach 1, 3, 7, 14, 30 Tagen, im Vokabeltrainer einstellbar) und die Auswertung
 „Lernstand aller“ sind dieselben wie bei den Lernkarten.
 
 ## Liste anlegen
@@ -55,6 +55,9 @@ Höchstens 500 Wörter pro Block.
   - Fehlende Akzente (é, ü, ñ, ß → ss, ä → ae …): als fast richtig, richtig oder falsch werten.
 - Lernstand speichern: pro Person, gar nicht (nur üben) oder **„Nicht speichern – nur Wortliste“**:
   Lesende sehen dann nur die Wortliste (mit Lektionen, Beispielsätzen und Vorlese-Knöpfen), ohne Lernarten und Lernstand.
+- **Wiederholung**: nach wie vielen Tagen ein Wort aus Fach 1–5 wiederkommt und wann „Unsicher“/fast richtig
+  wiederkommt. Vorlagen: Standard (1, 3, 7, 14, 30), Vor einem Test (1, 1, 2, 3, 5), Jeden Tag, Langfristig
+  (2, 7, 21, 60, 180), oder eigene Werte (0–365 Tage, 0 = am selben Tag). Gilt ab der nächsten Antwort.
 - Neue Wörter pro Runde, zufällige Reihenfolge.
 
 ## Lernen

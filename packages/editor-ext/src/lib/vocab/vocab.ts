@@ -16,6 +16,10 @@ import {
 import {
   newVocabEntry,
   normalizeVocabEntries,
+  normalizeVocabHardDays,
+  normalizeVocabIntervals,
+  VOCAB_DEFAULT_HARD_DAYS,
+  VOCAB_DEFAULT_INTERVALS,
   VOCAB_ACCENTS,
   VOCAB_KINDS,
   VOCAB_MODES,
@@ -53,6 +57,10 @@ export interface VocabAttributes {
   saveMode: VocabSaveMode;
   /** höchstens so viele neue Wörter pro Lernrunde (0 = alle) */
   newPerSession: number;
+  /** Tage bis zur Wiederholung für Fach 1–5 */
+  intervals: number[];
+  /** Tage bis zur Wiederholung bei "Unsicher" / fast richtig */
+  hardDays: number;
 }
 
 export interface VocabOptions {
@@ -161,6 +169,20 @@ export const Vocab = Node.create<VocabOptions, VocabStorage>({
       typos: bool('data-typos', 'typos', true),
       shuffle: bool('data-shuffle', 'shuffle', true),
       saveMode: oneOf('data-save-mode', 'saveMode', VOCAB_SAVE_MODES, 'person'),
+      intervals: {
+        default: [...VOCAB_DEFAULT_INTERVALS],
+        parseHTML: (el: HTMLElement) => normalizeVocabIntervals(el.getAttribute('data-intervals') || ''),
+        renderHTML: (attrs: Record<string, any>) => ({
+          'data-intervals': normalizeVocabIntervals(attrs.intervals).join(','),
+        }),
+      },
+      hardDays: {
+        default: VOCAB_DEFAULT_HARD_DAYS,
+        parseHTML: (el: HTMLElement) => normalizeVocabHardDays(el.getAttribute('data-hard-days')),
+        renderHTML: (attrs: Record<string, any>) => ({
+          'data-hard-days': String(normalizeVocabHardDays(attrs.hardDays)),
+        }),
+      },
       newPerSession: {
         default: 0,
         parseHTML: (el: HTMLElement) => {

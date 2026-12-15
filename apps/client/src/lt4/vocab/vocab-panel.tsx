@@ -53,6 +53,8 @@ import {
   flashcardStats,
   flashcardToday,
   normalizeVocabEntries,
+  normalizeVocabHardDays,
+  normalizeVocabIntervals,
   normalizeVocabModes,
   rateFlashcard,
   vocabAcceptedAnswers,
@@ -134,6 +136,11 @@ export default function VocabPanel({
   const modes = normalizeVocabModes(attrs.modes);
   const terms = attrs.kind === "terms";
   const tts = ttsSupported();
+  const intervals = normalizeVocabIntervals(attrs.intervals);
+  const schedule = useMemo(
+    () => ({ boxes: intervals, hard: normalizeVocabHardDays(attrs.hardDays) }),
+    [intervals.join(","), attrs.hardDays],
+  );
 
   const labelA =
     attrs.labelA?.trim() || (terms ? t("Term") : vocabLanguageLabel(attrs.langA, english) || t("Word"));
@@ -273,7 +280,7 @@ export default function VocabPanel({
       if (rating !== "good") setMissed((m) => [...m, current]);
     }
     if (!practice) {
-      const entry = rateFlashcard(currentEntry, rating, today);
+      const entry = rateFlashcard(currentEntry, rating, today, new Date(), schedule);
       if (persist) onRate(current.key, entry);
       else setLocalProgress((p) => ({ ...p, [current.key]: entry }));
     }
@@ -566,7 +573,7 @@ export default function VocabPanel({
                         ? rating === "again"
                           ? t("again now")
                           : "–"
-                        : formatDay(rateFlashcard(currentEntry, rating, today).d)}
+                        : formatDay(rateFlashcard(currentEntry, rating, today, new Date(), schedule).d)}
                     </span>
                   </button>
                 ))}
@@ -945,8 +952,8 @@ export default function VocabPanel({
               b === 0
                 ? t("Not learned yet")
                 : b === FLASHCARD_BOXES
-                  ? t("Box {{n}}: learned, again in 30 days", { n: b })
-                  : t("Box {{n}}: again after {{days}} days", { n: b, days: [0, 1, 3, 7, 14, 30][b] })
+                  ? t("Box {{n}}: learned, again after {{days}} days", { n: b, days: intervals[b - 1] })
+                  : t("Box {{n}}: again after {{days}} days", { n: b, days: intervals[b - 1] })
             }
           >
             <div className={fcClasses.box}>

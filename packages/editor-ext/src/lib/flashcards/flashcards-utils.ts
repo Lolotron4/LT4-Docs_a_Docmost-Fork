@@ -138,26 +138,43 @@ export function flashcardAddDays(day: string, days: number) {
   return `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())}`;
 }
 
+/** Eigene Wiederholungsabstände (Vokabeltrainer): Tage für Fach 1–5 und für "Unsicher". */
+export interface FlashcardSchedule {
+  /** Index 0 = Fach 1 ... Index 4 = Fach 5 */
+  boxes: number[];
+  /** Tage bis zur Wiederholung bei "Unsicher" / fast richtig */
+  hard: number;
+}
+
+/** Tage bis zur nächsten Wiederholung für ein Fach (1..5). */
+export function flashcardIntervalDays(box: number, schedule?: FlashcardSchedule | null) {
+  if (schedule && Number.isFinite(schedule.boxes?.[box - 1])) return schedule.boxes[box - 1];
+  return FLASHCARD_INTERVALS[box] ?? 0;
+}
+
 /** Neuer Lernstand nach einer Antwort. */
 export function rateFlashcard(
   entry: FlashcardProgressEntry | null | undefined,
   rating: FlashcardRating,
   today: string = flashcardToday(),
   now: Date = new Date(),
+  schedule?: FlashcardSchedule | null,
 ): FlashcardProgressEntry {
   const box = entry ? Math.max(0, Math.min(FLASHCARD_BOXES, entry.b)) : 0;
   const n = (entry?.n ?? 0) + 1;
   const w = (entry?.w ?? 0) + (rating === 'again' ? 1 : 0);
   const l = now.toISOString();
   if (rating === 'again') return { b: 1, d: today, n, w, l };
-  if (rating === 'hard') return { b: Math.max(1, box), d: flashcardAddDays(today, 1), n, w, l };
+  if (rating === 'hard') {
+    return { b: Math.max(1, box), d: flashcardAddDays(today, schedule ? schedule.hard : 1), n, w, l };
+  }
   // Heute schon einmal nicht gewusst: auch wenn sie jetzt sitzt, erst morgen
   // wieder (kein Sprung in Fach 2 am selben Tag).
   if (entry && entry.b === 1 && entry.d === today && entry.w > 0 && flashcardToday(new Date(entry.l)) === today) {
     return { b: 1, d: flashcardAddDays(today, 1), n, w, l };
   }
   const next = Math.min(FLASHCARD_BOXES, box + 1);
-  return { b: next, d: flashcardAddDays(today, FLASHCARD_INTERVALS[next]), n, w, l };
+  return { b: next, d: flashcardAddDays(today, flashcardIntervalDays(next, schedule)), n, w, l };
 }
 
 export function isFlashcardDue(entry: FlashcardProgressEntry | null | undefined, today: string) {

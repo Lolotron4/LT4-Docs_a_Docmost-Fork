@@ -121,3 +121,22 @@ describe('Vokabeltrainer', () => {
     expect(node.attrs.entries.map((e: any) => e.id)).toEqual(['a', 'b', 'c', 'd', 'e']);
   });
 });
+
+describe('Vokabeltrainer: eigene Wiederholungsabstände', () => {
+  it('nutzt die Tage aus dem Block', () => {
+    const { rateFlashcard, normalizeVocabIntervals, normalizeVocabHardDays } = require('@docmost/editor-ext');
+    const schedule = { boxes: [2, 4, 6, 8, 10], hard: 3 };
+    const now = new Date('2026-12-15T10:00:00Z');
+    let e = rateFlashcard(null, 'good', '2026-12-15', now, schedule);
+    expect(e).toMatchObject({ b: 1, d: '2026-12-17' });
+    e = rateFlashcard(e, 'good', '2026-12-17', now, schedule);
+    expect(e).toMatchObject({ b: 2, d: '2026-12-21' });
+    expect(rateFlashcard(e, 'hard', '2026-12-21', now, schedule)).toMatchObject({ b: 2, d: '2026-12-24' });
+    // ohne Zeitplan wie bisher
+    expect(rateFlashcard(null, 'good', '2026-12-15', now)).toMatchObject({ b: 1, d: '2026-12-16' });
+    expect(normalizeVocabIntervals('1,2,3')).toEqual([1, 3, 7, 14, 30]);
+    expect(normalizeVocabIntervals([0, 1, 999, -4, 'x'])).toEqual([0, 1, 365, 0, 30]);
+    expect(normalizeVocabHardDays(undefined)).toBe(1);
+    expect(normalizeVocabHardDays('0')).toBe(0);
+  });
+});
