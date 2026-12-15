@@ -14,6 +14,7 @@ import {
   Modal,
   MultiSelect,
   NumberInput,
+  SegmentedControl,
   Select,
   SimpleGrid,
   Stack,
@@ -24,7 +25,16 @@ import {
   TextInput,
   Tooltip,
 } from "@mantine/core";
-import { IconArrowDown, IconArrowUp, IconDice5, IconListNumbers, IconPlus, IconTrash } from "@tabler/icons-react";
+import {
+  IconArrowDown,
+  IconArrowUp,
+  IconBinary,
+  IconDice5,
+  IconListNumbers,
+  IconPlus,
+  IconStairs,
+  IconTrash,
+} from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import {
@@ -36,6 +46,9 @@ import {
   MATHTASK_MAX_QUESTIONS,
   MATHTASK_MAX_ROUNDS,
   VAR_NAME_RE,
+  baseName,
+  convertValueError,
+  defaultConvertQuestion,
   defaultMathQuestion,
   defaultMathVar,
   formatMathSolution,
@@ -63,6 +76,8 @@ type Props = {
   onDraft?: (draft: Partial<MathTaskAttributes>) => void;
 };
 
+const BASE_OPTIONS = [2, 8, 10, 16, 3, 4, 5, 6, 7, 9, 12, 20, 36];
+
 const NEXT_NAMES = ["a", "b", "c", "d", "n", "m", "p", "q", "r", "s", "u", "v", "w", "x", "y", "z"];
 
 export default function MathTaskEditModal({ opened, attrs: saved, onClose, onSave, loadGroups, draft, onDraft }: Props) {
@@ -82,6 +97,10 @@ export default function MathTaskEditModal({ opened, attrs: saved, onClose, onSav
   const [allowCheck, setAllowCheck] = useState(attrs.allowCheck !== false);
   const [allowSolution, setAllowSolution] = useState(!!attrs.allowSolution);
   const [allowNewNumbers, setAllowNewNumbers] = useState(!!attrs.allowNewNumbers);
+  const [showSteps, setShowSteps] = useState(attrs.showSteps !== false);
+  const [stepsOpen, setStepsOpen] = useState<Set<string>>(
+    () => new Set(normalizeMathQuestions(attrs.questions).filter((q) => q.steps.trim()).map((q) => q.id)),
+  );
   const [previewSeed, setPreviewSeed] = useState(0);
   const [bulkOpen, setBulkOpen] = useState(false);
   const [bulkText, setBulkText] = useState("");
@@ -118,11 +137,12 @@ export default function MathTaskEditModal({ opened, attrs: saved, onClose, onSav
     allowCheck,
     allowSolution,
     allowNewNumbers,
+    showSteps,
   });
 
   useEffect(() => {
     onDraft?.(next());
-  }, [title, prompt, variables, conditions, questions, rounds, saveMode, groupIds, allowCheck, allowSolution, allowNewNumbers]);
+  }, [title, prompt, variables, conditions, questions, rounds, saveMode, groupIds, allowCheck, allowSolution, allowNewNumbers, showSteps]);
 
   // Fehler: Namen, Formeln, Platzhalter
   const names = variables.map((v) => v.name.trim());
@@ -138,6 +158,13 @@ export default function MathTaskEditModal({ opened, attrs: saved, onClose, onSav
     return null;
   });
   const questionErrors = questions.map((q) => {
+    if (q.kind === "convert") {
+      if (!q.answer.trim()) return t("Enter a number");
+      const err = convertValueError(q, names);
+      if (err) return t("Number: {{msg}}", { msg: err });
+      if (q.fromBase === q.toBase) return t("Choose two different number systems");
+      return null;
+    }
     if (!q.answer.trim()) return t("Enter a solution formula");
     const err = formulaError(q.answer, names);
     if (err) return t("Solution: {{msg}}", { msg: err });
@@ -199,6 +226,65 @@ export default function MathTaskEditModal({ opened, attrs: saved, onClose, onSav
                       {i + 1}.
                     </Text>
                     <Stack gap={6} style={{ flex: 1 }}>
+                      <SegmentedControl
+                        size="xs"
+                        value={q.kind}
+                        onChange={(k) =>
+                          setQ(
+                            q.id,
+                            k === "convert"
+                              ? { kind: "convert", answer: q.kind === "convert" ? q.answer : "" }
+                              : { kind: "calc", answer: q.kind === "calc" ? q.answer : "" },
+                          )
+                        }
+                        data={[
+                          { value: "calc", label: t("Calculate") },
+                          { value: "convert", label: t("Convert number system") },
+                        ]}
+                        style={{ alignSelf: "flex-start" }}
+                      />
+                      {q.kind === "convert" ? (
+                        <>
+                          <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="xs">
+                            <TextInput
+                              size="xs"
+                              label={t("Number")}
+                              placeholder={q.fromBase === 16 ? "CA" : q.fromBase === 2 ? "1100 1010" : "202"}
+                              classNames={{ input: classes.mono }}
+                              value={q.answer}
+                              onChange={(e) => setQ(q.id, { answer: e.currentTarget.value })}
+                              inputWrapperOrder={["label", "input", "description", "error"]}
+                              description={t("Written in the source system, or a letter for random numbers (e.g. a)")}
+                            />
+                            <Select
+                              size="xs"
+                              label={t("From")}
+                              value={String(q.fromBase)}
+                              onChange={(v) => v && setQ(q.id, { fromBase: Number(v) })}
+                              allowDeselect={false}
+                              comboboxProps={{ withinPortal: true }}
+                              data={BASE_OPTIONS.map((b) => ({ value: String(b), label: `${t(baseName(b))} (${b})` }))}
+                            />
+                            <Select
+                              size="xs"
+                              label={t("To")}
+                              value={String(q.toBase)}
+                              onChange={(v) => v && setQ(q.id, { toBase: Number(v) })}
+                              allowDeselect={false}
+                              comboboxProps={{ withinPortal: true }}
+                              data={BASE_OPTIONS.map((b) => ({ value: String(b), label: `${t(baseName(b))} (${b})` }))}
+                            />
+                          </SimpleGrid>
+                          <TextInput
+                            size="xs"
+                            label={t("Text before the number (optional)")}
+                            placeholder={t("e.g. IP address part:")}
+                            value={q.text}
+                            onChange={(e) => setQ(q.id, { text: e.currentTarget.value })}
+                          />
+                        </>
+                      ) : (
+                      <>
                       <Textarea
                         size="sm"
                         autosize
@@ -249,6 +335,33 @@ export default function MathTaskEditModal({ opened, attrs: saved, onClose, onSav
                           onChange={(v) => setQ(q.id, { tolerance: Math.max(0, Number(v) || 0) })}
                         />
                       </SimpleGrid>
+                      </>
+                      )}
+                      {stepsOpen.has(q.id) ? (
+                        <Textarea
+                          size="xs"
+                          autosize
+                          minRows={2}
+                          label={t("Own solution steps")}
+                          inputWrapperOrder={["label", "input", "description", "error"]}
+                          description={t("One step per line, placeholders like {a} are allowed. Leave empty for automatic solution steps.")}
+                          placeholder={q.kind === "convert" ? "202 : 16 = 12 Rest 10 (A)\n12 : 16 = 0 Rest 12 (C)\n→ CA" : "24 · 15 = 24 · 10 + 24 · 5\n= 240 + 120\n= 360"}
+                          classNames={{ input: classes.mono }}
+                          value={q.steps}
+                          onChange={(e) => setQ(q.id, { steps: e.currentTarget.value })}
+                        />
+                      ) : (
+                        <Button
+                          size="compact-xs"
+                          variant="subtle"
+                          color="gray"
+                          leftSection={<IconStairs size={14} />}
+                          style={{ alignSelf: "flex-start" }}
+                          onClick={() => setStepsOpen((s) => new Set(s).add(q.id))}
+                        >
+                          {t("Write own solution steps")}
+                        </Button>
+                      )}
                       {questionErrors[i] && (
                         <Text size="xs" c="red">
                           {questionErrors[i]}
@@ -293,6 +406,17 @@ export default function MathTaskEditModal({ opened, attrs: saved, onClose, onSav
                 </Button>
                 <Button
                   size="xs"
+                  variant="light"
+                  leftSection={<IconBinary size={14} />}
+                  disabled={questions.length >= MATHTASK_MAX_QUESTIONS}
+                  onClick={() =>
+                    setQuestions((l) => [...l.filter((q) => q.text.trim() || q.answer.trim()), defaultConvertQuestion(10, 2, "")])
+                  }
+                >
+                  {t("Add conversion")}
+                </Button>
+                <Button
+                  size="xs"
                   variant="default"
                   leftSection={<IconListNumbers size={14} />}
                   disabled={questions.length >= MATHTASK_MAX_QUESTIONS}
@@ -306,8 +430,8 @@ export default function MathTaskEditModal({ opened, attrs: saved, onClose, onSav
                   <Textarea
                     label={t("Fixed tasks, one per line")}
                     inputWrapperOrder={["label", "input", "description", "error"]}
-                  description={t("12 · 7 (solution is calculated) · 12 · 7 = 84 · word problem with solution after a bar: How many legs do 3 dogs have? | 12")}
-                    placeholder={"125 + 378\n24 · 15 = 360\n3,5 kg + 1200 g in kg | 4,7 kg"}
+                  description={t("12 · 7 (solution is calculated) · 12 · 7 = 84 · word problem with solution after a bar: How many legs do 3 dogs have? | 12 · conversion with an arrow: 202 -> 2, CA_16 -> 10, 1011_2 -> 16")}
+                    placeholder={"125 + 378\n24 · 15 = 360\n3,5 kg + 1200 g in kg | 4,7 kg\n202 -> 2\nCA_16 -> 10"}
                     autosize
                     minRows={4}
                     classNames={{ input: classes.mono }}
@@ -537,6 +661,12 @@ export default function MathTaskEditModal({ opened, attrs: saved, onClose, onSav
                     checked={allowNewNumbers}
                     onChange={(e) => setAllowNewNumbers(e.currentTarget.checked)}
                   />
+                  <Switch
+                    label={t("Show solution steps with the solution")}
+                    description={t("Automatic (e.g. written calculation, division-remainder method) or your own steps.")}
+                    checked={showSteps}
+                    onChange={(e) => setShowSteps(e.currentTarget.checked)}
+                  />
                 </SimpleGrid>
               </Fieldset>
             </Stack>
@@ -568,9 +698,14 @@ export default function MathTaskEditModal({ opened, attrs: saved, onClose, onSav
             <Stack gap={2}>
               {preview.map((it, i) => (
                 <Text key={it.key} size="sm">
-                  {i + 1}. <MathText text={it.question.text || "…"} values={it.values} />{" "}
+                  {i + 1}.{" "}
+                  {it.question.kind === "convert" ? (
+                    it.text.replace(/ = \(\?\)[₀-₉]+$/, " =")
+                  ) : (
+                    <MathText text={it.question.text || "…"} values={it.values} />
+                  )}{" "}
                   <span className={classes.solution}>
-                    {/=\s*$/.test(it.text) ? "" : "= "}
+                    {it.question.kind === "convert" || /=\s*$/.test(it.text) ? "" : "= "}
                     {formatMathSolution(it.question, it.values)}
                   </span>
                 </Text>
