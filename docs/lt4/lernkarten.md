@@ -54,3 +54,5 @@ Wer die Seite bearbeiten darf, sieht über das Diagramm-Symbol:
 ## Export
 
 Word-, HTML- und Markdown-Export zeigen die Karten als Liste bzw. Tabelle Vorderseite/Rückseite.
+
+Für Vokabeln mit Eintippen, Lektionen und Vorlesen gibt es den [Vokabeltrainer](vokabeltrainer.md).

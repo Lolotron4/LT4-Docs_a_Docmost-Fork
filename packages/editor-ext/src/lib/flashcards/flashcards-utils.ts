@@ -52,6 +52,8 @@ export interface FlashcardItem {
 }
 
 export const FLASHCARD_MAX_CARDS = 300;
+/** Höchstzahl Lernstand-Einträge (Vokabeltrainer: 500 Wörter × 2 Richtungen). */
+export const FLASHCARD_MAX_PROGRESS = 1000;
 export const FLASHCARD_MAX_TEXT = 2000;
 export const FLASHCARD_BOXES = 5;
 /** Tage bis zur nächsten Wiederholung, Index = Fach */
@@ -81,7 +83,7 @@ const cleanId = (v: unknown) =>
   typeof v === 'string' ? v.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 32) : '';
 
 /** Karten aus dem Knoten-Attribut sicher lesen (fremde/kaputte Daten abfangen). */
-export function normalizeFlashcards(value: unknown): Flashcard[] {
+export function normalizeFlashcards(value: unknown, max = FLASHCARD_MAX_CARDS): Flashcard[] {
   let raw: unknown = value;
   if (typeof raw === 'string') {
     try {
@@ -93,7 +95,7 @@ export function normalizeFlashcards(value: unknown): Flashcard[] {
   if (!Array.isArray(raw)) return [];
   const seen = new Set<string>();
   const out: Flashcard[] = [];
-  for (const c of raw.slice(0, FLASHCARD_MAX_CARDS)) {
+  for (const c of raw.slice(0, max)) {
     if (!c || typeof c !== 'object') continue;
     let id = cleanId((c as any).id);
     if (!id || seen.has(id)) id = createFlashcardShortId();
@@ -136,26 +138,43 @@ export function flashcardAddDays(day: string, days: number) {
   return `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())}`;
 }
 
+/** Eigene Wiederholungsabstände (Vokabeltrainer): Tage für Fach 1–5 und für "Unsicher". */
+export interface FlashcardSchedule {
+  /** Index 0 = Fach 1 ... Index 4 = Fach 5 */
+  boxes: number[];
+  /** Tage bis zur Wiederholung bei "Unsicher" / fast richtig */
+  hard: number;
+}
+
+/** Tage bis zur nächsten Wiederholung für ein Fach (1..5). */
+export function flashcardIntervalDays(box: number, schedule?: FlashcardSchedule | null) {
+  if (schedule && Number.isFinite(schedule.boxes?.[box - 1])) return schedule.boxes[box - 1];
+  return FLASHCARD_INTERVALS[box] ?? 0;
+}
+
 /** Neuer Lernstand nach einer Antwort. */
 export function rateFlashcard(
   entry: FlashcardProgressEntry | null | undefined,
   rating: FlashcardRating,
   today: string = flashcardToday(),
   now: Date = new Date(),
+  schedule?: FlashcardSchedule | null,
 ): FlashcardProgressEntry {
   const box = entry ? Math.max(0, Math.min(FLASHCARD_BOXES, entry.b)) : 0;
   const n = (entry?.n ?? 0) + 1;
   const w = (entry?.w ?? 0) + (rating === 'again' ? 1 : 0);
   const l = now.toISOString();
   if (rating === 'again') return { b: 1, d: today, n, w, l };
-  if (rating === 'hard') return { b: Math.max(1, box), d: flashcardAddDays(today, 1), n, w, l };
+  if (rating === 'hard') {
+    return { b: Math.max(1, box), d: flashcardAddDays(today, schedule ? schedule.hard : 1), n, w, l };
+  }
   // Heute schon einmal nicht gewusst: auch wenn sie jetzt sitzt, erst morgen
   // wieder (kein Sprung in Fach 2 am selben Tag).
   if (entry && entry.b === 1 && entry.d === today && entry.w > 0 && flashcardToday(new Date(entry.l)) === today) {
     return { b: 1, d: flashcardAddDays(today, 1), n, w, l };
   }
   const next = Math.min(FLASHCARD_BOXES, box + 1);
-  return { b: next, d: flashcardAddDays(today, FLASHCARD_INTERVALS[next]), n, w, l };
+  return { b: next, d: flashcardAddDays(today, flashcardIntervalDays(next, schedule)), n, w, l };
 }
 
 export function isFlashcardDue(entry: FlashcardProgressEntry | null | undefined, today: string) {
@@ -178,7 +197,7 @@ export function normalizeFlashcardProgress(value: unknown): FlashcardProgress {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
   let count = 0;
   for (const [key, e] of Object.entries(raw as Record<string, any>)) {
-    if (count >= FLASHCARD_MAX_CARDS * 2) break;
+    if (count >= FLASHCARD_MAX_PROGRESS) break;
     if (!/^[A-Za-z0-9_-]{1,32}(~r)?$/.test(key) || !e || typeof e !== 'object') continue;
     const b = Number(e.b);
     const d = typeof e.d === 'string' && DAY_RE.test(e.d) ? e.d : null;
