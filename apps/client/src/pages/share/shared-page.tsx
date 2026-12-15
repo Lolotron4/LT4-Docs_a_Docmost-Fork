@@ -18,6 +18,7 @@ import { getShareBlock } from "@/lt4/share-guard/share-guard-service.ts";
 import { ShareGate } from "@/lt4/share-guard/share-gate.tsx";
 import { SharePageInfo } from "@/lt4/share-guard/share-page-info.tsx";
 import { ShareReadAloudHost } from "@/lt4/read-aloud/share-read-aloud.tsx";
+import { ShareProtectionHost } from "@/lt4/page-policy/share-protection.tsx";
 
 export default function SharedPage() {
   const { t } = useTranslation();
@@ -106,6 +107,9 @@ export default function SharedPage() {
         }
         trailingSpace={false}
       />
+
+      {/* LT4: Seitenschutz (Kopieren/Drucken) */}
+      <ShareProtectionHost protection={data.lt4Protection} />
 
       {/* LT4: Vorlesen, wenn beim Teilen erlaubt */}
       <ShareReadAloudHost

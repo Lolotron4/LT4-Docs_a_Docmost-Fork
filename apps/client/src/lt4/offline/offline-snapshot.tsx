@@ -26,10 +26,17 @@ function useOfflineAllowed(page?: OfflinePageSource | null) {
   const spaceSlug = page?.space?.slug ?? "";
   const { isSuccess } = useSpaceQuery(spaceSlug);
   const { exportDisabled, exportDisabledLabel } = useExportDisabled(spaceSlug);
+  const { t } = useTranslation();
+  // LT4: Seitenschutz "nicht offline speichern"
+  const protectedPage = !!page?.lt4Protection?.noOffline;
   return {
     ready: !!page && isSuccess,
     allowed: canStoreOffline(page) && !exportDisabled,
-    reason: exportDisabled ? exportDisabledLabel : null,
+    reason: exportDisabled
+      ? exportDisabledLabel
+      : protectedPage
+        ? t("This page is protected and cannot be saved offline.")
+        : null,
   };
 }
 

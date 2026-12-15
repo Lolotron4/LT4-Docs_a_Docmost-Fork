@@ -24,6 +24,7 @@ import {
 } from "@mantine/core";
 import { useTranslation } from "react-i18next";
 import { useHistoryRestore } from "@/features/page-history/hooks";
+import { useHistoryDelete } from "@/lt4/page-history/use-history-delete";
 
 const PREFETCH_DELAY_MS = 150;
 
@@ -58,6 +59,7 @@ function HistoryList({ pageId }: Props) {
   const prefetchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const { canRestore, confirmRestore } = useHistoryRestore();
+  const { canDelete, confirmDelete } = useHistoryDelete(pageId);
 
   const clearPrefetchTimeout = useCallback(() => {
     if (prefetchTimeoutRef.current) {
@@ -140,6 +142,20 @@ function HistoryList({ pageId }: Props) {
     [handleSelect, confirmRestore],
   );
 
+  const handleDeleteItem = useCallback(
+    (id: string, index: number) => {
+      confirmDelete(historyItems[index], () => {
+        // Nach dem Löschen die nächste Version anzeigen
+        if (id === activeHistoryId) {
+          const next = historyItems[index + 1] ?? historyItems[index - 1];
+          setActiveHistoryId(next && next.id !== id ? next.id : "");
+          setActiveHistoryPrevId("");
+        }
+      });
+    },
+    [confirmDelete, historyItems, activeHistoryId, setActiveHistoryId, setActiveHistoryPrevId],
+  );
+
   useEffect(() => {
     if (historyItems.length > 0 && !activeHistoryId) {
       setActiveHistoryId(historyItems[0].id);
@@ -203,6 +219,7 @@ function HistoryList({ pageId }: Props) {
             onToggleCompare={handleToggleCompare}
             onStartCompare={handleStartCompare}
             onRestore={canRestore ? handleRestoreItem : undefined}
+            onDelete={canDelete ? handleDeleteItem : undefined}
           />
         ))}
         {hasNextPage && <div ref={loadMoreRef} style={{ height: 1 }} />}

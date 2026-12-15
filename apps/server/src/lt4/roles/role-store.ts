@@ -24,6 +24,8 @@ export const LT4_PERMISSIONS = [
   'announcements', // Ankündigungen (Banner) verwalten
   'templates_create', // Vorlagen erstellen und eigene Vorlagen verwalten
   'templates', // Vorlagen anderer verwalten (alle Vorlagen)
+  'pages_root', // Hauptseiten (oberste Ebene eines Bereichs) erstellen; ohne nur Unterseiten
+  'pages_delete', // Seiten direkt löschen; ohne nur zum Löschen markieren (Admin bestätigt)
   'pages_copy', // Seiten in einen anderen Bereich kopieren, auch mit nur Leserecht
   'shares_unrestricted', // Gastlinks ohne Ablauf/Passwort erstellen, auch wenn Regeln das verlangen
   'assignments', // Abgaben aller Personen verwalten: gesperrte Seiten freischalten, Frist verlängern
@@ -31,6 +33,7 @@ export const LT4_PERMISSIONS = [
   'ai_use', // KI-Assistent immer nutzen dürfen, auch wenn er eingeschränkt ist
   'api', // API-Schlüssel aller Personen verwalten
   'audit', // Audit-Log lesen
+  'history_delete', // Alte Seitenverläufe löschen (einzeln, gesammelt, automatisch)
   'page_stats', // Seitenstatistik aller Seiten mit Namen der Lesenden sehen
   'attendance', // Anwesenheit in allen Sitzplänen sehen und eintragen (sonst nur auf Seiten, die man bearbeiten darf)
   'grades', // Notenübersicht aller Bereiche sehen (sonst nur Seiten, die man bearbeiten darf)
@@ -59,6 +62,12 @@ const ALL: Lt4Permission[] = [...LT4_PERMISSIONS];
  */
 const OWNER_DEFAULT_ONLY: Lt4Permission[] = ['backups', 'scim'];
 const ADMIN_DEFAULT: Lt4Permission[] = ALL.filter((p) => !OWNER_DEFAULT_ONLY.includes(p));
+/**
+ * Grundrechte, die bisher jede Person hatte. Sie stehen standardmäßig in
+ * jeder Rolle und lassen sich abwählen, um eine Rolle einzuschränken.
+ */
+export const BASIC_PERMISSIONS: Lt4Permission[] = ['pages_root', 'pages_delete'];
+const MEMBER_DEFAULT: Lt4Permission[] = [...BASIC_PERMISSIONS];
 
 export function defaultRoles(): Lt4Role[] {
   return [
@@ -83,7 +92,7 @@ export function defaultRoles(): Lt4Role[] {
       name: 'Member',
       description: null,
       position: 1000,
-      permissions: [],
+      permissions: [...MEMBER_DEFAULT],
       isSystem: true,
     },
   ];

@@ -57,6 +57,7 @@ import {
   SubmissionActionDto,
   UpdateAssignmentDto,
 } from './assignment.dto';
+import { assertCanCreateRootPage } from '../page-policy/page-policy-gate';
 
 export type SubmissionState =
   | 'open' // vor der Frist, bearbeitbar
@@ -317,6 +318,8 @@ export class AssignmentService implements OnModuleInit, OnModuleDestroy {
         throw new NotFoundException('Parent page not found');
       }
       await this.pageAccess.validateCanEdit(parent, user);
+    } else {
+      await assertCanCreateRootPage(user, dto.spaceId);
     }
 
     const template = dto.templateId

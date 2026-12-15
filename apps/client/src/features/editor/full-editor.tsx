@@ -28,6 +28,9 @@ import {
   usePageEditMode,
 } from "@/lt4/page-verification";
 import { ReadConfirmationBar } from "@/lt4/read-confirmation/read-confirmation";
+import { PagePolicyBar } from "@/lt4/page-policy/page-policy";
+import { useNavigate } from "react-router-dom";
+import { getSpaceUrl } from "@/lib/config.ts";
 import { AssignmentBar } from "@/lt4/assignment/assignment-bar";
 import { LearningPathBar } from "@/lt4/learning-path/learning-path-bar";
 import { ExamBar } from "@/lt4/exam/exam-bar";
@@ -106,6 +109,8 @@ export function FullEditor({
   const isEditMode = editMode === PageEditMode.Edit;
 
   usePageEditLockSync(pageId);
+  // LT4: bestätigte Löschanfrage -> zur Bereichsübersicht
+  const navigate = useNavigate();
 
   // Apply the user's saved preference only once on initial load, not on every
   // page navigation — so the mode sticks across navigations within a session.
@@ -133,6 +138,11 @@ export function FullEditor({
       <ExamBar pageId={pageId} />
       <ExamModals />
       <ReadConfirmationBar pageId={pageId} />
+      <PagePolicyBar
+        pageId={pageId}
+        editable={editable}
+        onTrashed={() => navigate(getSpaceUrl(spaceSlug))}
+      />
       {editable && verificationUnavailable && (
         <Alert color="yellow" mx="md" mb="sm">
           <Group justify="space-between">

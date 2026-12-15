@@ -40,6 +40,8 @@ import { Feature } from "@/lt4/features";
 import { useUpgradeLabel } from "@/lt4/hooks/use-upgrade-label";
 import { useTaskCounts } from "@/lt4/tasks/task-service";
 import { useGradeSpaces } from "@/lt4/grades/grades-service";
+import { useDeleteRequestCount } from "@/lt4/page-policy/page-policy";
+import { IconTrashX } from "@tabler/icons-react";
 
 export default function GlobalSidebar() {
   const { t } = useTranslation();
@@ -55,6 +57,8 @@ export default function GlobalSidebar() {
   // LT4: Notenübersicht nur, wenn man in mindestens einem Bereich Noten sehen darf
   const { data: gradeSpaces } = useGradeSpaces();
   const hasGrades = (gradeSpaces?.items?.length ?? 0) > 0;
+  // LT4: Löschanfragen nur für Admins von Bereichen, mit Zähler
+  const { data: deleteRequests } = useDeleteRequestCount();
   const mainNavItems: {
     label: string;
     icon: typeof IconHome;
@@ -99,6 +103,16 @@ export default function GlobalSidebar() {
     { label: "Outdated pages", icon: IconClockExclamation, path: "/outdated-pages" },
     { label: "Assignments", icon: IconInbox, path: "/assignments" },
     ...(hasGrades ? [{ label: "Grade overview", icon: IconSchool, path: "/grades" }] : []),
+    ...(deleteRequests?.canDecide && deleteRequests.count > 0
+      ? [
+          {
+            label: "Deletion requests",
+            icon: IconTrashX,
+            path: "/delete-requests",
+            badge: { count: deleteRequests.count, color: "red" },
+          },
+        ]
+      : []),
     { label: "Offline pages", icon: IconCloudDown, path: "/offline" },
   ];
   const { data: favoriteSpacesData, isPending: isFavoritesPending } = useFavoritesQuery("space");

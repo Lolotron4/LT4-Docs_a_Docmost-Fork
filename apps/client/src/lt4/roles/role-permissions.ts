@@ -8,6 +8,8 @@ export const LT4_PERMISSIONS = [
   "announcements",
   "templates_create",
   "templates",
+  "pages_root",
+  "pages_delete",
   "pages_copy",
   "shares_unrestricted",
   "assignments",
@@ -16,6 +18,7 @@ export const LT4_PERMISSIONS = [
   "api",
   "audit",
   "page_stats",
+  "history_delete",
   "grades",
   "attendance",
   "webhooks",
@@ -27,9 +30,10 @@ export type Lt4Permission = (typeof LT4_PERMISSIONS)[number];
 
 /** Gruppen für die Anzeige im Rollen-Dialog. */
 export const PERMISSION_GROUPS: { label: string; items: Lt4Permission[] }[] = [
-  { label: "Workspace", items: ["settings", "announcements", "webhooks", "audit", "page_stats", "backups", "scim"] },
+  { label: "Workspace", items: ["settings", "announcements", "webhooks", "audit", "page_stats", "history_delete", "backups", "scim"] },
   { label: "People", items: ["members", "groups", "roles"] },
-  { label: "Content and tools", items: ["spaces", "pages_copy", "shares_unrestricted", "assignments", "grades", "attendance", "templates_create", "templates", "ai_use", "ai_manage", "api"] },
+  { label: "Pages", items: ["pages_root", "pages_delete", "pages_copy"] },
+  { label: "Content and tools", items: ["spaces", "shares_unrestricted", "assignments", "grades", "attendance", "templates_create", "templates", "ai_use", "ai_manage", "api"] },
 ];
 
 export const PERMISSION_LABELS: Record<
@@ -71,6 +75,16 @@ export const PERMISSION_LABELS: Record<
     description:
       "Manage templates of others: change where they can be used, edit and delete them",
   },
+  pages_root: {
+    label: "Create top-level pages",
+    description:
+      "Create pages at the top level of a space (also import, move to the top or copy into another space). Without this right only subpages can be created. Admins of a space are not restricted.",
+  },
+  pages_delete: {
+    label: "Delete pages",
+    description:
+      "Move pages to the trash directly. Without this right pages can only be marked for deletion; an admin of the space or a workspace admin confirms it.",
+  },
   pages_copy: {
     label: "Copy pages to other spaces",
     description:
@@ -111,6 +125,11 @@ export const PERMISSION_LABELS: Record<
     description:
       "See for every page who opened it and when, and who has not opened it yet",
   },
+  history_delete: {
+    label: "Delete page history",
+    description:
+      "Delete old versions from the page history: single versions, all versions older than a given age, or automatically",
+  },
   attendance: {
     label: "View and record all attendance",
     description:
@@ -137,5 +156,8 @@ export const PERMISSION_LABELS: Record<
 export function fallbackPermissions(role?: string | null): string[] {
   if (role === "owner") return [...LT4_PERMISSIONS];
   if (role === "admin") return LT4_PERMISSIONS.filter((p) => p !== "backups" && p !== "scim");
-  return [];
+  return [...BASIC_PERMISSIONS];
 }
+
+/** Grundrechte, die neue Rollen standardmäßig haben (abwählbar). */
+export const BASIC_PERMISSIONS: Lt4Permission[] = ["pages_root", "pages_delete"];

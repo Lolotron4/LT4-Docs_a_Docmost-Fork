@@ -19,18 +19,22 @@ Rollen stehen von oben nach unten. Ganz oben steht immer der **Owner**.
 | Ankündigungen verwalten | Banner erstellen, ändern, entfernen |
 | Webhooks verwalten | Discord- und andere Webhooks einrichten (Einstellungen > Webhooks) |
 | Audit-Log ansehen | Audit-Log |
+| Seitenverläufe löschen | Alte Versionen aus Seitenverläufen löschen: einzeln, gesammelt, automatisch (Einstellungen > Seitenverlauf) |
 | Mitglieder verwalten | Einladen, Beitrittslinks, Rollen zuweisen, deaktivieren, entfernen |
 | Gruppen verwalten | Gruppen anlegen und Mitglieder ändern |
 | Rollen verwalten | Rollen unterhalb der eigenen bearbeiten |
 | Bereiche verwalten | Bereiche anlegen und alle Bereiche verwalten |
 | Vorlagen erstellen | Neue Vorlagen anlegen (Arbeitsbereich oder eigene Bereiche) und eigene Vorlagen verwalten: wo nutzbar, bearbeiten, löschen |
 | Vorlagen verwalten | Vorlagen anderer verwalten: wo nutzbar, bearbeiten, löschen |
+| Hauptseiten erstellen | Seiten auf oberster Ebene eines Bereichs anlegen (auch Import, ganz nach oben ziehen, in anderen Bereich kopieren/verschieben). Ohne: nur Unterseiten. Standardmäßig in jeder Rolle, siehe [seitenregeln.md](seitenregeln.md) |
+| Seiten löschen | Seiten direkt in den Papierkorb legen. Ohne: nur zum Löschen markieren, ein Admin bestätigt. Standardmäßig in jeder Rolle |
 | Seiten in andere Bereiche kopieren | Kopie in einen Bereich mit Schreibrecht, auch aus Bereichen mit nur Leserecht |
 | KI-Assistent nutzen | KI immer nutzen, auch wenn sie auf bestimmte Personen beschränkt ist |
 | KI-Assistent verwalten | Anbieter, Schlüssel und Freigabe einrichten |
 | Alle API-Schlüssel verwalten | API-Schlüssel aller sehen und widerrufen |
 
 Rollen, die vor LT4 v1.2.0 gespeichert wurden und "Einstellungen" hatten, bekommen Ankündigungen, Vorlagen und beide KI-Rechte per Migration dazu.
+Ab LT4 v1.36.0 bekommen gespeicherte Rollen mit "Einstellungen" auch "Seitenverläufe löschen" dazu.
 
 Grundrechte (Seiten lesen, auf die man Zugriff hat, Dateien hochladen, eigene API-Schlüssel) hat jede Rolle.
 

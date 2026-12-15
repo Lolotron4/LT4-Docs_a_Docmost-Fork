@@ -61,6 +61,7 @@ export * from "./lib/seating";
 export * from "./lib/freetext";
 export * from "./lib/voice-answer";
 export * from "./lib/flashcards";
+export * from "./lib/vocab";
 export * from "./lib/matching";
 export * from "./lib/timer";
 export * from "./lib/minecraft-status";

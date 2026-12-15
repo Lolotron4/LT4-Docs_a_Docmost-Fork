@@ -44,6 +44,8 @@ export interface ISharedPage extends IShare {
   features?: string[];
   // LT4: Darstellung für Gäste (Breitmodus, Seiteninfos, Vorlesen)
   lt4Display?: { fullWidth: boolean; showPageInfo: boolean; readAloud?: boolean };
+  // LT4: Seitenschutz (Kopieren/Export für Gäste gesperrt)
+  lt4Protection?: { noCopy: boolean; noExport: boolean; noOffline: boolean; noOtherSpace: boolean };
 }
 
 export interface IShareForPage extends IShare {

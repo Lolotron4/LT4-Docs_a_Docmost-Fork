@@ -7,14 +7,17 @@ import { readOnlyEditorAtom } from "@/features/editor/atoms/editor-atoms.ts";
 import { useDocsCurrentPage } from "@/features/public-space/hooks/use-docs-current-page.ts";
 import { useClipboard } from "@/hooks/use-clipboard";
 import styles from "./docs.module.css";
+import { shareProtectionAtom } from "@/lt4/page-policy/share-protection.tsx";
 
 export default function DocsCopyPage() {
   const { t } = useTranslation();
   const editor = useAtomValue(readOnlyEditorAtom);
   const page = useDocsCurrentPage();
   const clipboard = useClipboard();
+  // LT4: Seitenschutz "nicht kopieren"
+  const { noCopy } = useAtomValue(shareProtectionAtom);
 
-  if (!editor) {
+  if (!editor || noCopy) {
     return null;
   }
 

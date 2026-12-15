@@ -43,7 +43,7 @@ export function OfflineSync() {
               const space = await getSpaceById(slug).catch(() => null);
               spaceBlocked.set(slug, space?.settings?.export?.disabled === true);
             }
-            if (page.deletedAt || spaceBlocked.get(slug)) {
+            if (page.deletedAt || spaceBlocked.get(slug) || page.lt4Protection?.noOffline) {
               await removeOfflinePage(userId, item.pageId);
             } else {
               await saveOfflinePage(userId, page, { viewed: false });

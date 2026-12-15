@@ -62,6 +62,7 @@ import { useUpgradeLabel } from "@/lt4/hooks/use-upgrade-label";
 import { Feature } from "@/lt4/features";
 import { useExportDisabled } from "@/lt4/security/hooks/use-export-disabled.ts";
 import { ErrorBoundary } from "react-error-boundary";
+import { useSpacePagePolicy } from "@/lt4/page-policy/page-policy";
 
 export function SpaceSidebar() {
   const { t } = useTranslation();
@@ -77,6 +78,8 @@ export function SpaceSidebar() {
   const spaceRules = space?.membership?.permissions;
   const spaceAbility = useSpaceAbility(spaceRules);
   const { handleCreate } = useTreeMutation(space?.id ?? "");
+  // LT4: Rollenrecht "Hauptseiten erstellen" (sonst nur Unterseiten)
+  const { canCreateRootPage } = useSpacePagePolicy(spaceSlug);
 
   if (!space) {
     return <></>;
@@ -160,7 +163,7 @@ export function SpaceSidebar() {
               </div>
             </UnstyledButton>
 
-            {spaceAbility.can(
+            {canCreateRootPage && spaceAbility.can(
               SpaceCaslAction.Manage,
               SpaceCaslSubject.Page,
             ) && (
@@ -202,7 +205,7 @@ export function SpaceSidebar() {
                 onSpaceSettings={openSettings}
               />
 
-              {spaceAbility.can(
+              {canCreateRootPage && spaceAbility.can(
                 SpaceCaslAction.Manage,
                 SpaceCaslSubject.Page,
               ) && (
@@ -264,6 +267,7 @@ function SpaceMenu({
   const hasTemplates = useHasFeature(Feature.TEMPLATES);
   const upgradeLabel = useUpgradeLabel();
   const { exportDisabled, exportDisabledLabel } = useExportDisabled(spaceSlug);
+  const { canCreateRootPage } = useSpacePagePolicy(spaceSlug);
 
   const { data: watchStatus } = useSpaceWatchStatusQuery(spaceId);
   const watchMutation = useWatchSpaceMutation();
@@ -358,12 +362,14 @@ function SpaceMenu({
             <>
               <Menu.Divider />
 
-              <Menu.Item
-                onClick={openImportModal}
-                leftSection={<IconArrowDown size={16} />}
-              >
-                {t("Import pages")}
-              </Menu.Item>
+              {canCreateRootPage && (
+                <Menu.Item
+                  onClick={openImportModal}
+                  leftSection={<IconArrowDown size={16} />}
+                >
+                  {t("Import pages")}
+                </Menu.Item>
+              )}
 
               <Tooltip
                 label={exportDisabledLabel}

@@ -42,6 +42,7 @@ import {
   shortId,
   ViewType,
 } from './base.util';
+import { assertCanCreateRootPage } from '../page-policy/page-policy-gate';
 
 const MAX_ROWS = 5000;
 const MAX_PROPERTIES = 100;
@@ -114,6 +115,7 @@ export class BaseService {
       if (ability.cannot(SpaceCaslAction.Create, SpaceCaslSubject.Page)) {
         throw new ForbiddenException();
       }
+      await assertCanCreateRootPage(user, spaceId);
     }
 
     const page = await executeTx(this.db, async (trx) => {

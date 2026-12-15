@@ -32,6 +32,14 @@ export interface IPage {
     canEdit: boolean;
     hasRestriction: boolean;
   };
+  // LT4: Seitenschutz, wirksam für die angemeldete Person
+  lt4Protection?: {
+    noCopy: boolean;
+    noOffline: boolean;
+    noOtherSpace: boolean;
+    noExport: boolean;
+    noDelete?: boolean;
+  };
 }
 
 export interface IContributor {

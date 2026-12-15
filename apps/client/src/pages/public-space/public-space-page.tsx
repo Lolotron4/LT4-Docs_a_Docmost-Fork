@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Skeleton, Stack, Text } from "@mantine/core";
 import React from "react";
 import ReadonlyPageEditor from "@/features/editor/readonly-page-editor.tsx";
+import { ShareProtectionHost } from "@/lt4/page-policy/share-protection.tsx";
 import { extractPageSlugId } from "@/lib";
 import { Error404 } from "@/components/ui/error-404.tsx";
 import { usePublicSpacePageQuery } from "@/features/public-space/queries/public-space-query.ts";
@@ -87,6 +88,9 @@ export default function PublicSpacePage() {
         }
         trailingSpace={false}
       />
+
+      {/* LT4: Seitenschutz (Kopieren/Drucken) */}
+      <ShareProtectionHost protection={(data as any).lt4Protection} />
 
       <DocsPageNav />
     </div>

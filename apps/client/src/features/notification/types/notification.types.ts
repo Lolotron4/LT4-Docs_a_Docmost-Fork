@@ -13,6 +13,8 @@ export type NotificationType =
   | "page.approval_rejected"
   | "lt4.read_requested"
   | "lt4.task_assigned"
+  | "lt4.delete_requested"
+  | "lt4.delete_decided"
   | "lt4.task_due"
   | "lt4.freetext_feedback"
   | "lt4.code_feedback"

@@ -1,10 +1,11 @@
-import { Modal, Text } from "@mantine/core";
+import { Group, Modal, Text } from "@mantine/core";
 import { useAtom } from "jotai";
 import { historyAtoms } from "@/features/page-history/atoms/history-atoms";
 import HistoryModalBody from "@/features/page-history/components/history-modal-body";
 import HistoryModalMobile from "@/features/page-history/components/history-modal-mobile";
 import { useTranslation } from "react-i18next";
 import { useMediaQuery } from "@mantine/hooks";
+import HistoryCleanupButton from "@/lt4/page-history/history-cleanup-button";
 
 interface Props {
   pageId: string;
@@ -32,6 +33,9 @@ export default function HistoryModal({ pageId, pageTitle }: Props) {
                 {t("Page history")}
               </Text>
             </Modal.Title>
+            <Group gap="xs" ml="auto" mr="xs">
+              <HistoryCleanupButton pageId={pageId} />
+            </Group>
             <Modal.CloseButton aria-label={t("Close")} />
           </Modal.Header>
           <Modal.Body
@@ -60,6 +64,9 @@ export default function HistoryModal({ pageId, pageTitle }: Props) {
               {t("Page history")}
             </Text>
           </Modal.Title>
+          <Group gap="xs" ml="auto" mr="xs">
+            <HistoryCleanupButton pageId={pageId} />
+          </Group>
           <Modal.CloseButton aria-label={t("Close")} />
         </Modal.Header>
         <Modal.Body>

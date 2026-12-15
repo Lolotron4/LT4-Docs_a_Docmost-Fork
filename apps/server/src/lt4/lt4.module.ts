@@ -1,5 +1,7 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 import { Module } from '@nestjs/common';
+import { PagePolicyController } from './page-policy/page-policy.controller';
+import { PagePolicyService } from './page-policy/page-policy.service';
 import { StorageCheckService } from './storage-check/storage-check.service';
 import { PagePermissionController } from './page-permission/page-permission.controller';
 import { PagePermissionService } from './page-permission/page-permission.service';
@@ -92,6 +94,8 @@ import { AssignmentController } from './assignment/assignment.controller';
 import { AssignmentService } from './assignment/assignment.service';
 import { PageStatsController } from './page-stats/page-stats.controller';
 import { PageStatsService } from './page-stats/page-stats.service';
+import { PageHistoryCleanupController } from './page-history/page-history-cleanup.controller';
+import { PageHistoryCleanupService } from './page-history/page-history-cleanup.service';
 import { WebhookController } from './webhooks/webhook.controller';
 import { WebhookService } from './webhooks/webhook.service';
 import { WebhookDispatcherService } from './webhooks/webhook-dispatcher.service';
@@ -109,8 +113,8 @@ import { Lt4PushModule } from './push/push.module';
 
 @Module({
   imports: [TokenModule, AuthModule, PageModule, AttachmentModule, SpaceModule, PageAccessModule, NotificationModule, Lt4IntegrationsModule, Lt4McpModule, CollaborationModule, WorkspaceModule, GroupModule, Lt4MinecraftModule, Lt4PushModule],
-  controllers: [PagePermissionController, MfaController, JoinCodeController, SessionNameController, SsoController, BaseController, AiController, TemplateController, PersonalSpaceController, AnnouncementController, ApiKeyController, DocxExportController, PageVerificationController, ReadConfirmationController, AuditLogController, SecuritySettingsController, LoginGuardController, AccountLoginController, AttachmentSearchController, LdapController, RoleController, AssignmentController, PageStatsController, WebhookController, BackupController, TaskController, ScimController, ScimSettingsController, ClozeController, FreetextController, VoiceController, PeerReviewController, GradesController, FlashcardsController, PollController, LearningPathController, SeatingController, ExamController, CodeTaskController, CircuitChipController],
-  providers: [PagePermissionService, MfaService, LoginGuardService, AccountLoginService, JoinCodeService, SsoProviderService, SsoAuthService, BaseService, AiService, TemplateService, TemplateAccessService, PersonalSpaceService, AnnouncementService, ApiKeyService, DocxExportService, PageVerificationService, PageVerificationSchedulerService, ReadConfirmationService, ImportImageStoreService, DocxImportService, PdfImportService, AttachmentIndexService, LdapService, RoleService, AssignmentService, PageStatsService, WebhookService, WebhookDispatcherService, BackupService, TaskService, TaskReminderService, ScimService, ScimTokenService, ScimAuthGuard, StorageCheckService, ClozeService, FreetextService, VoiceService, VoiceGradeSource, PeerReviewService, FreetextGradeSource, GradeSourceRegistry, ClozeGradeSource, GradesService, FlashcardsService, PollService, LearningPathService, SeatingService, ExamService, CodeTaskService, CodeTaskGradeSource, CircuitChipService],
+  controllers: [PagePermissionController, MfaController, JoinCodeController, SessionNameController, SsoController, BaseController, AiController, TemplateController, PersonalSpaceController, AnnouncementController, ApiKeyController, DocxExportController, PageVerificationController, ReadConfirmationController, AuditLogController, SecuritySettingsController, LoginGuardController, AccountLoginController, AttachmentSearchController, LdapController, RoleController, AssignmentController, PageStatsController, PageHistoryCleanupController, WebhookController, BackupController, TaskController, ScimController, ScimSettingsController, ClozeController, FreetextController, VoiceController, PeerReviewController, GradesController, FlashcardsController, PollController, LearningPathController, SeatingController, ExamController, CodeTaskController, CircuitChipController, PagePolicyController],
+  providers: [PagePermissionService, MfaService, LoginGuardService, AccountLoginService, JoinCodeService, SsoProviderService, SsoAuthService, BaseService, AiService, TemplateService, TemplateAccessService, PersonalSpaceService, AnnouncementService, ApiKeyService, DocxExportService, PageVerificationService, PageVerificationSchedulerService, ReadConfirmationService, ImportImageStoreService, DocxImportService, PdfImportService, AttachmentIndexService, LdapService, RoleService, AssignmentService, PageStatsService, PageHistoryCleanupService, WebhookService, WebhookDispatcherService, BackupService, TaskService, TaskReminderService, ScimService, ScimTokenService, ScimAuthGuard, StorageCheckService, ClozeService, FreetextService, VoiceService, VoiceGradeSource, PeerReviewService, FreetextGradeSource, GradeSourceRegistry, ClozeGradeSource, GradesService, FlashcardsService, PollService, LearningPathService, SeatingService, ExamService, CodeTaskService, CodeTaskGradeSource, CircuitChipService, PagePolicyService],
   exports: [MfaService, TemplateAccessService, GradeSourceRegistry],
 })
 export class Lt4Module {}
