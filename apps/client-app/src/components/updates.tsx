@@ -8,7 +8,7 @@ import { errorText, openExternal, updates } from "../lib/native";
 import { flushSecureKv } from "../lib/secure-kv";
 import { useStore } from "../lib/store";
 import type { UpdateInfo } from "../lib/types";
-import { APP_VERSION } from "../version";
+import { useAppVersion } from "../lib/use-app-version";
 
 function useUpdater() {
   const store = useStore();
@@ -126,10 +126,11 @@ export function UpdateSettings() {
   const store = useStore();
   const u = useUpdater();
   const i = u.info;
+  const version = useAppVersion();
   return (
     <Stack>
       <Text size="sm">
-        Installierte Version: <b>{APP_VERSION}</b>
+        Installierte Version: <b>{version}</b>
       </Text>
       <Switch
         label="Beim Start nach neuen Versionen suchen"

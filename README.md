@@ -7,7 +7,7 @@
         <a href="docs/lt4"><strong>Anleitungen</strong></a> |
         <a href="https://github.com/Lolotron4/Docmost-LT4-Fork/releases/tag/client-latest"><strong>Client-App herunterladen</strong></a>
     </p>
-    <p><b>LT4-Docs v1.36.1</b> · basiert auf Docmost v0.98.0 · Client-App v0.22.1</p>
+    <p><b>LT4-Docs v1.36.2</b> · basiert auf Docmost v0.98.0 · Client-App v0.22.2</p>
 </div>
 <br />
 
@@ -22,6 +22,10 @@ Dazu kommen eigene Funktionen, vor allem für den Einsatz in der Schule (Übunge
 für private Notizen und für kleine Teams wie ein Minecraft-Serverteam.
 
 Die Versionsnummer von LT4-Docs steht in den Einstellungen unter der Docmost-Version.
+
+## Neu in v1.36.2
+
+- **Client-App: richtige Versionsnummer**: Einstellungen › Updates und › Daten zeigen jetzt die tatsächlich installierte Version (bei Test-Builds z. B. 0.22.46 statt der fest eingetragenen Nummer) (Client-App 0.22.2)
 
 ## Neu in v1.36.1
 
