@@ -16,6 +16,7 @@ export const LT4_PERMISSIONS = [
   "api",
   "audit",
   "page_stats",
+  "history_delete",
   "grades",
   "attendance",
   "webhooks",
@@ -27,7 +28,7 @@ export type Lt4Permission = (typeof LT4_PERMISSIONS)[number];
 
 /** Gruppen für die Anzeige im Rollen-Dialog. */
 export const PERMISSION_GROUPS: { label: string; items: Lt4Permission[] }[] = [
-  { label: "Workspace", items: ["settings", "announcements", "webhooks", "audit", "page_stats", "backups", "scim"] },
+  { label: "Workspace", items: ["settings", "announcements", "webhooks", "audit", "page_stats", "history_delete", "backups", "scim"] },
   { label: "People", items: ["members", "groups", "roles"] },
   { label: "Content and tools", items: ["spaces", "pages_copy", "shares_unrestricted", "assignments", "grades", "attendance", "templates_create", "templates", "ai_use", "ai_manage", "api"] },
 ];
@@ -110,6 +111,11 @@ export const PERMISSION_LABELS: Record<
     label: "View page statistics with names",
     description:
       "See for every page who opened it and when, and who has not opened it yet",
+  },
+  history_delete: {
+    label: "Delete page history",
+    description:
+      "Delete old versions from the page history: single versions, all versions older than a given age, or automatically",
   },
   attendance: {
     label: "View and record all attendance",

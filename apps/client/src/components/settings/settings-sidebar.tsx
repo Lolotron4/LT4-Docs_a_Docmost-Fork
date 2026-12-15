@@ -19,6 +19,7 @@ import {
   IconShieldCheck,
   IconDatabaseExport,
   IconIdBadge,
+  IconHistoryToggle,
 } from "@tabler/icons-react";
 import { Link, useLocation } from "react-router-dom";
 import classes from "./settings.module.css";
@@ -124,6 +125,12 @@ const groupedData: DataGroup[] = [
         icon: IconWebhook,
         path: "/settings/webhooks",
         permission: "webhooks",
+      },
+      {
+        label: "Page history",
+        icon: IconHistoryToggle,
+        path: "/settings/page-history",
+        permission: "history_delete",
       },
       {
         label: "Backups",

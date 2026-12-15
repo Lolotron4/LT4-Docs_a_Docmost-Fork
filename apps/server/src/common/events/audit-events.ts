@@ -165,6 +165,11 @@ export const AuditEvent = {
   BACKUP_UPLOADED: 'backup.uploaded',
   BACKUP_RESTORED: 'backup.restored',
   BACKUP_SETTINGS_UPDATED: 'backup.settings_updated',
+
+  // LT4: Seitenverläufe löschen
+  PAGE_HISTORY_DELETED: 'page.history_deleted',
+  PAGE_HISTORY_PURGED: 'page.history_purged',
+  PAGE_HISTORY_CLEANUP_UPDATED: 'page.history_cleanup_updated',
 } as const;
 
 export type AuditEventType = (typeof AuditEvent)[keyof typeof AuditEvent];

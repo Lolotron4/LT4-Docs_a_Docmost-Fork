@@ -8,7 +8,7 @@ import {
   Checkbox,
   Menu,
 } from "@mantine/core";
-import { IconDots } from "@tabler/icons-react";
+import { IconDots, IconTrash } from "@tabler/icons-react";
 import { CustomAvatar } from "@/components/ui/custom-avatar.tsx";
 import { formattedDate } from "@/lib/time";
 import classes from "./css/history.module.css";
@@ -33,6 +33,8 @@ interface HistoryItemProps {
   onToggleCompare: (id: string) => void;
   onStartCompare: (id: string) => void;
   onRestore?: (id: string, index: number) => void;
+  // LT4: Version löschen (Rollenrecht history_delete)
+  onDelete?: (id: string, index: number) => void;
 }
 
 const HistoryItem = memo(function HistoryItem({
@@ -49,6 +51,7 @@ const HistoryItem = memo(function HistoryItem({
   onToggleCompare,
   onStartCompare,
   onRestore,
+  onDelete,
 }: HistoryItemProps) {
   const { t } = useTranslation();
   const date = formattedDate(new Date(historyItem.createdAt));
@@ -172,6 +175,15 @@ const HistoryItem = memo(function HistoryItem({
             {onRestore && (
               <Menu.Item onClick={() => onRestore(historyItem.id, index)}>
                 {t("Restore")}
+              </Menu.Item>
+            )}
+            {onDelete && (
+              <Menu.Item
+                color="red"
+                leftSection={<IconTrash size={16} />}
+                onClick={() => onDelete(historyItem.id, index)}
+              >
+                {t("Delete version")}
               </Menu.Item>
             )}
           </Menu.Dropdown>
