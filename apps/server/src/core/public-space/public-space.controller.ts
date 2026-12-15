@@ -39,6 +39,7 @@ import {
 } from '../../integrations/audit/audit.service';
 import { Feature, FeatureKey } from '../../common/features';
 import { ApiKeyScope } from '../../common/decorators/api-key-scope.decorator';
+import { guestProtection } from '../../lt4/page-policy/page-policy-gate';
 
 const PUBLIC_SPACE_FEATURES: FeatureKey[] = [Feature.PUBLIC_SPACE_APPEARANCE];
 
@@ -140,6 +141,10 @@ export class PublicSpaceController {
     );
     return {
       ...pageData,
+      // LT4: Seitenschutz (Kopieren/Export für Gäste ausblenden)
+      lt4Protection: (pageData as any)?.page?.id
+        ? await guestProtection((pageData as any).page.id)
+        : undefined,
       features: this.publicFeatures(workspace),
     };
   }

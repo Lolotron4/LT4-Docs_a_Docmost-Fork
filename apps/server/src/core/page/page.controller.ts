@@ -12,6 +12,13 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { hasPermission } from '../../lt4/roles/role-store';
+import {
+  assertCanCreateRootPage,
+  assertCanDeleteDirectly,
+  assertNotProtected,
+  clearDeleteRequest,
+  protectionFor,
+} from '../../lt4/page-policy/page-policy-gate';
 import { PageService } from './services/page.service';
 import { BacklinkService } from './services/backlink.service';
 import { PageAccessService } from './page-access/page-access.service';
@@ -93,6 +100,8 @@ export class PageController {
       await this.pageAccessService.validateCanViewWithPermissions(page, user);
 
     const permissions = { canEdit, hasRestriction };
+    // LT4: Seitenschutz (nicht kopieren/offline/anderer Bereich/Export), wirksam für diese Person
+    (page as any).lt4Protection = await protectionFor(user, page);
 
     // LT4: Prüfungsmodus – Teilnehmende bekommen den Inhalt ohne Lösungen
     if (lt4ExamPage) {
@@ -242,6 +251,8 @@ export class PageController {
       if (ability.cannot(SpaceCaslAction.Create, SpaceCaslSubject.Page)) {
         throw new ForbiddenException();
       }
+      // LT4: Rollenrecht "Hauptseiten erstellen"
+      await assertCanCreateRootPage(user, createPageDto.spaceId);
     }
 
     const page = await this.pageService.create(
@@ -362,12 +373,15 @@ export class PageController {
     } else {
       // User with edit permission can delete
       await this.pageAccessService.validateCanEdit(page, user);
+      // LT4: ohne Rollenrecht "Seiten löschen" nur Löschanfrage
+      await assertCanDeleteDirectly(user, page);
 
       await this.pageService.removePage(
         deletePageDto.pageId,
         user.id,
         workspace.id,
       );
+      await clearDeleteRequest(page.id);
 
       this.auditService.log({
         event: AuditEvent.PAGE_TRASHED,
@@ -631,6 +645,10 @@ export class PageController {
     // Check page-level edit permission on the source page
     await this.pageAccessService.validateCanEdit(movedPage, user);
 
+    // LT4: Seitenschutz "nicht in anderen Bereich"; im Ziel landet die Seite oben
+    await assertNotProtected(user, movedPage, ['otherSpace'], { withChildren: true });
+    await assertCanCreateRootPage(user, dto.spaceId);
+
     // Moves only accessible pages; inaccessible child pages become root pages in original space
     const { childPageIds, deletedShares } =
       await this.pageService.movePageToSpace(movedPage, dto.spaceId, user.id);
@@ -701,6 +719,11 @@ export class PageController {
       ) {
         throw new ForbiddenException();
       }
+      // LT4: Seitenschutz; die Kopie landet im Ziel als Hauptseite
+      await assertNotProtected(user, copiedPage, ['copy', 'otherSpace'], {
+        withChildren: true,
+      });
+      await assertCanCreateRootPage(user, dto.spaceId);
 
       result = await this.pageService.duplicatePage(
         copiedPage,
@@ -731,6 +754,11 @@ export class PageController {
       );
       if (ability.cannot(SpaceCaslAction.Edit, SpaceCaslSubject.Page)) {
         throw new ForbiddenException();
+      }
+      // LT4: Seitenschutz; Kopie einer Hauptseite ist wieder eine Hauptseite
+      await assertNotProtected(user, copiedPage, ['copy'], { withChildren: true });
+      if (!copiedPage.parentPageId) {
+        await assertCanCreateRootPage(user, copiedPage.spaceId);
       }
 
       result = await this.pageService.duplicatePage(
@@ -785,6 +813,10 @@ export class PageController {
         throw new NotFoundException('Target parent page not found');
       }
       await this.pageAccessService.validateCanEdit(targetParent, user);
+    }
+    // LT4: Unterseite nach oben ziehen = neue Hauptseite
+    if (!dto.parentPageId && movedPage.parentPageId) {
+      await assertCanCreateRootPage(user, movedPage.spaceId);
     }
 
     return this.pageService.movePage(dto, movedPage);

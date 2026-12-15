@@ -32,6 +32,12 @@ import {
   useRemoveFavoriteMutation,
 } from "@/features/favorite/queries/favorite-query";
 import { useExportDisabled } from "@/lt4/security/hooks/use-export-disabled.ts";
+import {
+  lt4ErrorMessage,
+  MarkForDeletionMenuItem,
+  usePagePolicyInfo,
+} from "@/lt4/page-policy/page-policy";
+import { useState, type ReactElement } from "react";
 
 import { treeDataAtom } from "@/features/page/tree/atoms/tree-data-atom.ts";
 import { treeModel } from "@/features/page/tree/model/tree-model";
@@ -54,7 +60,21 @@ export function NodeMenu({ node, canEdit }: NodeMenuProps) {
   const canCopyReadOnly = can("pages_copy");
   const clipboard = useClipboard({ timeout: 500 });
   const { spaceSlug } = useParams();
-  const { exportDisabled, exportDisabledLabel } = useExportDisabled(spaceSlug);
+  const spaceExport = useExportDisabled(spaceSlug);
+  // LT4: Seitenschutz und Löschrecht erst laden, wenn das Menü offen ist
+  const [menuOpened, setMenuOpened] = useState(false);
+  const { data: policy } = usePagePolicyInfo(node.id, menuOpened);
+  const protection = policy?.protection;
+  const exportDisabled = spaceExport.exportDisabled || !!protection?.noExport;
+  const exportDisabledLabel =
+    spaceExport.exportDisabledLabel ??
+    (protection?.noExport ? t("This page is protected and cannot be exported.") : null);
+  const noCopy = !!protection?.noCopy;
+  const noOtherSpace = !!protection?.noOtherSpace;
+  const copyLabel = t("This page is protected and cannot be copied.");
+  const otherSpaceLabel = t(
+    "This page is protected and cannot be moved or copied to another space.",
+  );
   const navigate = useNavigate();
   const { openDeleteModal } = useDeletePageModal();
   const { handleDelete } = useTreeMutation(node.spaceId);
@@ -132,7 +152,7 @@ export function NodeMenu({ node, canEdit }: NodeMenuProps) {
       notifications.show({ message: t("Page duplicated successfully") });
     } catch (err: any) {
       notifications.show({
-        message: err?.response?.data?.message || "An error occurred",
+        message: lt4ErrorMessage(err, t, t("An error occurred")),
         color: "red",
       });
     }
@@ -140,7 +160,7 @@ export function NodeMenu({ node, canEdit }: NodeMenuProps) {
 
   return (
     <>
-      <Menu shadow="md" width={200}>
+      <Menu shadow="md" width={220} onChange={setMenuOpened}>
         <Menu.Target>
           <ActionIcon
             variant="subtle"
@@ -212,67 +232,94 @@ export function NodeMenu({ node, canEdit }: NodeMenuProps) {
 
           {/* LT4-Fork: Rollen-Recht "Seiten kopieren" bei nur Leserecht */}
           {!canEdit && canCopyReadOnly && (
-            <Menu.Item
-              leftSection={<IconCopy size={16} />}
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                openCopyPageModal();
-              }}
-            >
-              {t("Copy to space")}
-            </Menu.Item>
-          )}
-
-          {canEdit && (
-            <>
+            <ProtectedItem label={noCopy ? copyLabel : otherSpaceLabel} blocked={noCopy || noOtherSpace}>
               <Menu.Item
                 leftSection={<IconCopy size={16} />}
+                data-disabled={noCopy || noOtherSpace || undefined}
                 onClick={(e) => {
                   e.preventDefault();
                   e.stopPropagation();
-                  handleDuplicatePage();
-                }}
-              >
-                {t("Duplicate")}
-              </Menu.Item>
-
-              <Menu.Item
-                leftSection={<IconArrowRight size={16} />}
-                onClick={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  openMovePageModal();
-                }}
-              >
-                {t("Move")}
-              </Menu.Item>
-
-              <Menu.Item
-                leftSection={<IconCopy size={16} />}
-                onClick={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
+                  if (noCopy || noOtherSpace) return;
                   openCopyPageModal();
                 }}
               >
                 {t("Copy to space")}
               </Menu.Item>
+            </ProtectedItem>
+          )}
+
+          {canEdit && (
+            <>
+              <ProtectedItem label={copyLabel} blocked={noCopy}>
+                <Menu.Item
+                  leftSection={<IconCopy size={16} />}
+                  data-disabled={noCopy || undefined}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    if (noCopy) return;
+                    handleDuplicatePage();
+                  }}
+                >
+                  {t("Duplicate")}
+                </Menu.Item>
+              </ProtectedItem>
+
+              <ProtectedItem label={otherSpaceLabel} blocked={noOtherSpace}>
+                <Menu.Item
+                  leftSection={<IconArrowRight size={16} />}
+                  data-disabled={noOtherSpace || undefined}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    if (noOtherSpace) return;
+                    openMovePageModal();
+                  }}
+                >
+                  {t("Move")}
+                </Menu.Item>
+              </ProtectedItem>
+
+              <ProtectedItem label={noCopy ? copyLabel : otherSpaceLabel} blocked={noCopy || noOtherSpace}>
+                <Menu.Item
+                  leftSection={<IconCopy size={16} />}
+                  data-disabled={noCopy || noOtherSpace || undefined}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    if (noCopy || noOtherSpace) return;
+                    openCopyPageModal();
+                  }}
+                >
+                  {t("Copy to space")}
+                </Menu.Item>
+              </ProtectedItem>
 
               <Menu.Divider />
-              <Menu.Item
-                c="red"
-                leftSection={<IconTrash size={16} />}
-                onClick={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  openDeleteModal({
-                    onConfirm: () => handleDelete(node.id),
-                  });
-                }}
-              >
-                {t("Move to trash")}
-              </Menu.Item>
+              {policy && !policy.canDeleteDirectly ? (
+                <MarkForDeletionMenuItem
+                  pageId={node.id}
+                  marked={!!policy.deleteRequest}
+                  onClickCapture={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                  }}
+                />
+              ) : (
+                <Menu.Item
+                  c="red"
+                  leftSection={<IconTrash size={16} />}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    openDeleteModal({
+                      onConfirm: () => handleDelete(node.id),
+                    });
+                  }}
+                >
+                  {t("Move to trash")}
+                </Menu.Item>
+              )}
             </>
           )}
         </Menu.Dropdown>
@@ -300,5 +347,22 @@ export function NodeMenu({ node, canEdit }: NodeMenuProps) {
         onClose={closeExportModal}
       />
     </>
+  );
+}
+
+/** LT4: Tooltip mit Grund, wenn ein Menüpunkt durch den Seitenschutz gesperrt ist. */
+function ProtectedItem({
+  label,
+  blocked,
+  children,
+}: {
+  label: string;
+  blocked: boolean;
+  children: ReactElement;
+}) {
+  return (
+    <Tooltip label={label} disabled={!blocked} position="right" withArrow multiline w={240}>
+      {children}
+    </Tooltip>
   );
 }

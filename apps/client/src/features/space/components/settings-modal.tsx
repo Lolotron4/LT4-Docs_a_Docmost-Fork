@@ -25,6 +25,8 @@ import {
 import { useTranslation } from "react-i18next";
 import { useAtom } from "jotai";
 import { workspaceAtom } from "@/features/user/atoms/current-user-atom.ts";
+// LT4-Fork: Seitenschutz für den ganzen Bereich
+import SpacePageProtectionSettings from "@/lt4/page-policy/space-page-protection.tsx";
 
 interface SpaceSettingsModalProps {
   spaceId: string;
@@ -105,6 +107,11 @@ export default function SpaceSettingsModal({
                       {t("Security")}
                     </Tabs.Tab>
                   )}
+                  {canManageSettings && (
+                    <Tabs.Tab fw={500} value="lt4-page-protection">
+                      {t("Page protection")}
+                    </Tabs.Tab>
+                  )}
                 </Tabs.List>
 
                 <Tabs.Panel value="general">
@@ -150,6 +157,16 @@ export default function SpaceSettingsModal({
                           SpaceCaslSubject.Settings,
                         )}
                       />
+                    </div>
+                  </ScrollArea>
+                </Tabs.Panel>
+
+                <Tabs.Panel value="lt4-page-protection">
+                  <ScrollArea h={580} scrollbarSize={5} pr={8}>
+                    <div style={{ paddingBottom: "100px" }}>
+                      {canManageSettings && (
+                        <SpacePageProtectionSettings spaceId={space?.id} />
+                      )}
                     </div>
                   </ScrollArea>
                 </Tabs.Panel>

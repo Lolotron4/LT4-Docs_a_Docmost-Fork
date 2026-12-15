@@ -79,6 +79,12 @@ import {
 } from "@/features/page/queries/watcher-query";
 import { useExportDisabled } from "@/lt4/security/hooks/use-export-disabled.ts";
 import { usePrintBlockReason } from "@/lt4/security/hooks/use-disable-print.ts";
+import {
+  MarkForDeletionMenuItem,
+  PageProtectionMenuItem,
+  PageProtectionModal,
+  usePagePolicyInfo,
+} from "@/lt4/page-policy/page-policy";
 
 interface PageHeaderMenuProps {
   readOnly?: boolean;
@@ -175,9 +181,25 @@ function PageActionMenu({ readOnly }: PageActionMenuProps) {
   const { data: page, isLoading } = usePageQuery({
     pageId: extractPageSlugId(pageSlug),
   });
-  const { exportDisabled, exportDisabledLabel } = useExportDisabled(
-    page?.space?.slug,
-  );
+  const spaceExport = useExportDisabled(page?.space?.slug);
+  // LT4: Seitenschutz (nicht kopieren / anderer Bereich / Export) und Löschanfragen
+  const { data: policy } = usePagePolicyInfo(page?.id);
+  const protection = page?.lt4Protection ?? policy?.protection;
+  const protectedLabel = (key: "copy" | "otherSpace" | "export") =>
+    key === "copy"
+      ? t("This page is protected and cannot be copied.")
+      : key === "otherSpace"
+        ? t("This page is protected and cannot be moved or copied to another space.")
+        : t("This page is protected and cannot be exported.");
+  const exportDisabled = spaceExport.exportDisabled || !!protection?.noExport;
+  const exportDisabledLabel =
+    spaceExport.exportDisabledLabel ??
+    (protection?.noExport ? protectedLabel("export") : null);
+  const copyDisabled = exportDisabled || !!protection?.noCopy;
+  const copyDisabledLabel = protection?.noCopy ? protectedLabel("copy") : exportDisabledLabel;
+  const moveDisabled = !!protection?.noOtherSpace;
+  const [protectionOpened, { open: openProtectionModal, close: closeProtectionModal }] =
+    useDisclosure(false);
   // also set by bases and synced blocks embedded from other spaces
   const printBlockReason = usePrintBlockReason();
   const { openDeleteModal } = useDeletePageModal();
@@ -302,16 +324,16 @@ function PageActionMenu({ readOnly }: PageActionMenuProps) {
 
           {!page?.isBase && (
             <Tooltip
-              label={exportDisabledLabel}
-              disabled={!exportDisabled}
+              label={copyDisabledLabel}
+              disabled={!copyDisabled}
               position="left"
               withArrow
             >
               <Menu.Item
                 leftSection={<IconMarkdown size={16} />}
-                onClick={exportDisabled ? undefined : handleCopyAsMarkdown}
-                data-disabled={exportDisabled || undefined}
-                aria-disabled={exportDisabled || undefined}
+                onClick={copyDisabled ? undefined : handleCopyAsMarkdown}
+                data-disabled={copyDisabled || undefined}
+                aria-disabled={copyDisabled || undefined}
               >
                 {t("Copy as Markdown")}
               </Menu.Item>
@@ -402,15 +424,26 @@ function PageActionMenu({ readOnly }: PageActionMenuProps) {
 
           {canSeeStats && <PageStatsMenuItem onClick={openStatsModal} />}
 
+          <PageProtectionMenuItem pageId={page?.id} onClick={openProtectionModal} />
+
           <Menu.Divider />
 
           {!readOnly && (
-            <Menu.Item
-              leftSection={<IconArrowRight size={16} />}
-              onClick={openMovePageModal}
+            <Tooltip
+              label={protectedLabel("otherSpace")}
+              disabled={!moveDisabled}
+              position="left"
+              withArrow
             >
-              {t("Move")}
-            </Menu.Item>
+              <Menu.Item
+                leftSection={<IconArrowRight size={16} />}
+                onClick={moveDisabled ? undefined : openMovePageModal}
+                data-disabled={moveDisabled || undefined}
+                aria-disabled={moveDisabled || undefined}
+              >
+                {t("Move")}
+              </Menu.Item>
+            </Tooltip>
           )}
 
           <Tooltip
@@ -448,13 +481,20 @@ function PageActionMenu({ readOnly }: PageActionMenuProps) {
           {!readOnly && (
             <>
               <Menu.Divider />
-              <Menu.Item
-                color={"red"}
-                leftSection={<IconTrash size={16} />}
-                onClick={handleDeletePage}
-              >
-                {t("Move to trash")}
-              </Menu.Item>
+              {policy && !policy.canDeleteDirectly ? (
+                <MarkForDeletionMenuItem
+                  pageId={page.id}
+                  marked={!!policy.deleteRequest}
+                />
+              ) : (
+                <Menu.Item
+                  color={"red"}
+                  leftSection={<IconTrash size={16} />}
+                  onClick={handleDeletePage}
+                >
+                  {t("Move to trash")}
+                </Menu.Item>
+              )}
             </>
           )}
 
@@ -524,6 +564,12 @@ function PageActionMenu({ readOnly }: PageActionMenuProps) {
         pageId={page.id}
         opened={statsOpened}
         onClose={closeStatsModal}
+      />
+
+      <PageProtectionModal
+        pageId={page.id}
+        opened={protectionOpened}
+        onClose={closeProtectionModal}
       />
 
       <PageAttachmentsModal

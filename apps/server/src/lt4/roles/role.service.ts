@@ -29,6 +29,7 @@ import {
   permissionsOf,
   roleKeysOf,
   sanitizePermissions,
+  BASIC_PERMISSIONS,
   setGroupRoleData,
   setGroupRoleReloadHook,
   setWorkspaceRoles,
@@ -284,7 +285,12 @@ export class RoleService implements OnModuleInit, OnModuleDestroy {
       name,
       description: dto.description?.trim() || null,
       position: 0,
-      permissions: this.mergePermissions(user, [], dto.permissions),
+      // Grundrechte (Hauptseiten erstellen, Seiten löschen) sind Standard
+      permissions: this.mergePermissions(
+        user,
+        [...BASIC_PERMISSIONS],
+        dto.permissions ?? BASIC_PERMISSIONS,
+      ),
       isSystem: false,
     };
 

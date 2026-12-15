@@ -88,10 +88,12 @@ export function useTreeMutation(spaceId: string): UseTreeMutation {
 
       try {
         await movePageMutation.mutateAsync(payload);
-      } catch {
+      } catch (err: any) {
         setData((prev) => updateSpaceRoots(prev, spaceId, () => before));
+        // LT4: Grund aus dem Rollensystem anzeigen (z. B. keine Hauptseiten)
+        const data = err?.response?.data;
         notifications.show({
-          message: t("Failed to move page"),
+          message: data?.lt4Code ? t(data.message) : t("Failed to move page"),
           color: "red",
         });
         return;

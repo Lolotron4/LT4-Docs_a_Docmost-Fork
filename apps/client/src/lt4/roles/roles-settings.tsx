@@ -40,7 +40,12 @@ import {
   moveRole,
   updateRole,
 } from "./roles-service";
-import { Lt4Permission, PERMISSION_GROUPS, PERMISSION_LABELS } from "./role-permissions";
+import {
+  BASIC_PERMISSIONS,
+  Lt4Permission,
+  PERMISSION_GROUPS,
+  PERMISSION_LABELS,
+} from "./role-permissions";
 import { useRoleLabels, useSetRolesData } from "./use-roles";
 
 type Editing = { mode: "new" } | { mode: "edit"; role: ILt4Role } | null;
@@ -89,7 +94,8 @@ export default function RolesSettings() {
   const openNew = () => {
     setName("");
     setDescription("");
-    setPerms([]);
+    // LT4: Grundrechte (Hauptseiten erstellen, Seiten löschen) sind vorausgewählt
+    setPerms([...BASIC_PERMISSIONS]);
     setEditing({ mode: "new" });
   };
 

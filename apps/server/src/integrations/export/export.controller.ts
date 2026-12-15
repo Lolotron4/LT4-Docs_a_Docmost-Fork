@@ -36,6 +36,7 @@ import {
   IAuditService,
 } from '../../integrations/audit/audit.service';
 import { ApiKeyScope } from '../../common/decorators/api-key-scope.decorator';
+import { assertNotProtected } from '../../lt4/page-policy/page-policy-gate';
 
 @Controller()
 export class ExportController {
@@ -69,6 +70,8 @@ export class ExportController {
       page.spaceId,
       page.workspaceId,
     );
+    // LT4: Seitenschutz "nicht exportieren" (geschützte Unterseiten fallen weg)
+    await assertNotProtected(user, page, ['export']);
 
     const result = await this.exportService.exportPages(
       dto.pageId,
@@ -76,6 +79,8 @@ export class ExportController {
       dto.includeAttachments,
       dto.includeChildren,
       user.id,
+      false,
+      user,
     );
 
     this.auditService.log({

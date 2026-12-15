@@ -40,6 +40,7 @@ import {
   UseTemplateDto,
 } from './template.dto';
 import { isEmptyDocument, normalizeValues, substituteVariables } from './template.util';
+import { assertCanCreateRootPage } from '../page-policy/page-policy-gate';
 
 const EMPTY_DOC = { type: 'doc', content: [{ type: 'paragraph' }] };
 
@@ -301,6 +302,7 @@ export class TemplateService {
       if (ability.cannot(SpaceCaslAction.Create, SpaceCaslSubject.Page)) {
         throw new ForbiddenException();
       }
+      await assertCanCreateRootPage(user, dto.spaceId);
     }
 
     const page = await this.createPageUnchecked(user, workspace, template, {

@@ -19,6 +19,7 @@ import { PageRepo } from '@docmost/db/repos/page/page.repo';
 import { PageAccessService } from '../../core/page/page-access/page-access.service';
 import { sanitizeFileName } from '../../common/helpers';
 import { DocxExportService } from './docx-export.service';
+import { assertNotProtected } from '../page-policy/page-policy-gate';
 
 class DocxExportDto {
   @IsString()
@@ -42,6 +43,8 @@ export class DocxExportController {
     if (!page || page.deletedAt) throw new NotFoundException('Page not found');
     await this.pageAccessService.validateCanView(page, user);
     await this.pageAccessService.validateCanExport(page.spaceId, page.workspaceId);
+    // LT4: Seitenschutz "nicht exportieren"
+    await assertNotProtected(user, page, ['export']);
 
     const buffer = await this.docx.exportPage(page);
     const fileName =
