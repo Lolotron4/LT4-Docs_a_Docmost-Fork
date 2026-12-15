@@ -5837,5 +5837,17 @@
   "{{count}} subpages": "{{count}} Unterseiten",
   "<bold>{{name}}</bold> marked a page for deletion": "<bold>{{name}}</bold> hat eine Seite zum Löschen markiert",
   "<bold>{{name}}</bold> confirmed the deletion of a page you marked": "<bold>{{name}}</bold> hat das Löschen einer von dir markierten Seite bestätigt",
-  "<bold>{{name}}</bold> rejected your deletion request": "<bold>{{name}}</bold> hat deine Löschanfrage abgelehnt"
+  "<bold>{{name}}</bold> rejected your deletion request": "<bold>{{name}}</bold> hat deine Löschanfrage abgelehnt",
+  "Only admins can delete": "Nur Admins dürfen löschen",
+  "Only admins of the space can delete it, whatever the role allows. Everyone else can only mark it for deletion.": "Nur Admins des Bereichs können sie löschen, egal was die Rolle erlaubt. Alle anderen können sie nur zum Löschen markieren.",
+  "The space protects all its pages": "Der Bereich schützt alle seine Seiten",
+  "Page protection for the whole space": "Seitenschutz für den ganzen Bereich",
+  "Applies to all pages of this space, in addition to the protection of single pages. Admins of the space and people who manage spaces are not restricted.": "Gilt für alle Seiten dieses Bereichs, zusätzlich zum Schutz einzelner Seiten. Admins des Bereichs und Personen, die Bereiche verwalten, sind nicht eingeschränkt.",
+  "Deleting pages": "Seiten löschen",
+  "Everyone with edit access can delete pages directly": "Alle mit Schreibrecht dürfen Seiten direkt löschen",
+  "Also people whose role does not allow deleting pages. Without this, the role decides; people without the right can only mark pages for deletion.": "Auch Personen, deren Rolle das Löschen nicht erlaubt. Ohne diesen Schalter entscheidet die Rolle; wer das Recht nicht hat, kann Seiten nur zum Löschen markieren.",
+  "Only admins can delete pages in this space, so direct deleting has no effect.": "In diesem Bereich dürfen nur Admins Seiten löschen, direktes Löschen hat deshalb keine Wirkung.",
+  "Pages protected with \"Only admins can delete\" stay protected: the protection of the page is stronger than this setting.": "Seiten mit dem Schutz „Nur Admins dürfen löschen“ bleiben geschützt: Der Schutz der Seite zählt mehr als diese Einstellung.",
+  "This page is protected: only admins of the space can delete it.": "Diese Seite ist geschützt: Nur Admins des Bereichs können sie löschen.",
+  "This page or one of its subpages is protected: only admins of the space can delete it. Mark it for deletion instead.": "Diese Seite oder eine Unterseite ist geschützt: Nur Admins des Bereichs können sie löschen. Markiere sie stattdessen zum Löschen."
 }

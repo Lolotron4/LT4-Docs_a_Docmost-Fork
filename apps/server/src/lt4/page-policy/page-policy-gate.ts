@@ -15,13 +15,15 @@
 import { ForbiddenException } from '@nestjs/common';
 import { hasPermission } from '../roles/role-store';
 
-export type ProtectedAction = 'copy' | 'offline' | 'otherSpace' | 'export';
+export type ProtectedAction = 'copy' | 'offline' | 'otherSpace' | 'export' | 'delete';
 
 export interface ProtectionFlags {
   noCopy: boolean;
   noOffline: boolean;
   noOtherSpace: boolean;
   noExport: boolean;
+  /** Nur Admins des Bereichs dürfen löschen (alle anderen: Löschanfrage) */
+  noDelete: boolean;
 }
 
 export const NO_PROTECTION: ProtectionFlags = {
@@ -29,13 +31,20 @@ export const NO_PROTECTION: ProtectionFlags = {
   noOffline: false,
   noOtherSpace: false,
   noExport: false,
+  noDelete: false,
 };
+
+export interface SpacePagePolicy extends ProtectionFlags {
+  /** Alle mit Schreibrecht dürfen direkt löschen (auch ohne Rollenrecht) */
+  directDelete: boolean;
+}
 
 export const FLAG_OF: Record<ProtectedAction, keyof ProtectionFlags> = {
   copy: 'noCopy',
   offline: 'noOffline',
   otherSpace: 'noOtherSpace',
   export: 'noExport',
+  delete: 'noDelete',
 };
 
 export const ROOT_PAGE_FORBIDDEN = 'LT4_ROOT_PAGE_FORBIDDEN';
@@ -48,7 +57,9 @@ type PageLike = { id: string; spaceId: string; parentPageId?: string | null };
 export interface PagePolicyGate {
   /** Bereichs-Admin oder Rollenrecht "Bereiche verwalten" */
   isManager(user: UserLike, spaceId: string): Promise<boolean>;
-  /** Wirksamer Schutz einer Seite (eigener + geerbter von Vorfahren) */
+  /** Seitenschutz und Löschregel des Bereichs */
+  spacePolicy(spaceId: string): Promise<SpacePagePolicy>;
+  /** Wirksamer Schutz einer Seite (eigener + geerbter von Vorfahren + Bereich) */
   effectiveProtection(pageId: string): Promise<ProtectionFlags>;
   /** Ist die Seite, ein schützender Vorfahre oder eine Unterseite gesperrt? */
   treeBlocked(pageId: string, action: ProtectedAction): Promise<boolean>;
@@ -95,18 +106,37 @@ export async function assertCanCreateRootPage(user: UserLike, spaceId: string) {
   );
 }
 
-/** Darf die Person die Seite direkt in den Papierkorb legen? */
+/**
+ * Darf die Person die Seite direkt in den Papierkorb legen?
+ * Reihenfolge: Admins immer; Seitenschutz "Nur Admins löschen" (Seite,
+ * Vorfahre oder Bereich) sperrt alle anderen; sonst Rollenrecht
+ * "Seiten löschen" oder Bereichseinstellung "Direkt löschen erlaubt".
+ */
 export async function canDeleteDirectly(user: UserLike, page: PageLike): Promise<boolean> {
-  if (!gate) return true;
-  if (hasPermission(user, 'pages_delete')) return true;
-  return isPageManager(user, page.spaceId);
+  return (await deleteBlockReason(user, page)) === null;
+}
+
+async function deleteBlockReason(
+  user: UserLike,
+  page: PageLike,
+): Promise<'protected' | 'role' | null> {
+  if (!gate) return null;
+  if (await isPageManager(user, page.spaceId)) return null;
+  // Löschen nimmt Unterseiten mit: auch geschützte Unterseiten zählen
+  if (await gate.treeBlocked(page.id, 'delete')) return 'protected';
+  if (hasPermission(user, 'pages_delete')) return null;
+  if ((await gate.spacePolicy(page.spaceId)).directDelete) return null;
+  return 'role';
 }
 
 export async function assertCanDeleteDirectly(user: UserLike, page: PageLike) {
-  if (await canDeleteDirectly(user, page)) return;
+  const reason = await deleteBlockReason(user, page);
+  if (!reason) return;
   throw new PagePolicyException(
     DELETE_REQUEST_REQUIRED,
-    'Your role cannot delete pages directly. Mark the page for deletion instead.',
+    reason === 'protected'
+      ? 'This page or one of its subpages is protected: only admins of the space can delete it. Mark it for deletion instead.'
+      : 'Your role cannot delete pages directly. Mark the page for deletion instead.',
   );
 }
 
@@ -124,6 +154,7 @@ const ACTION_TEXT: Record<ProtectedAction, string> = {
   offline: 'This page is protected and cannot be saved offline.',
   otherSpace: 'This page is protected and cannot be moved or copied to another space.',
   export: 'This page is protected and cannot be exported.',
+  delete: 'This page is protected: only admins of the space can delete it.',
 };
 
 /**
@@ -175,5 +206,7 @@ export async function clearDeleteRequest(pageId: string) {
 /** Schutz für Gäste auf geteilten Seiten (keine Ausnahmen). */
 export async function guestProtection(pageId: string): Promise<ProtectionFlags> {
   if (!gate) return { ...NO_PROTECTION };
-  return gate.effectiveProtection(pageId);
+  const flags = await gate.effectiveProtection(pageId);
+  // Gäste löschen nie; Feld nur der Vollständigkeit halber
+  return { ...flags, noDelete: false };
 }

@@ -1162,7 +1162,22 @@ export interface Lt4PageProtection {
   noOffline: Generated<boolean>;
   noOtherSpace: Generated<boolean>;
   noExport: Generated<boolean>;
+  noDelete: Generated<boolean>;
   includeChildren: Generated<boolean>;
+  updatedById: string | null;
+  updatedAt: Generated<Timestamp>;
+}
+
+// LT4-Fork: Seitenschutz und Löschen pro Bereich
+export interface Lt4SpacePagePolicy {
+  spaceId: string;
+  workspaceId: string;
+  noCopy: Generated<boolean>;
+  noOffline: Generated<boolean>;
+  noOtherSpace: Generated<boolean>;
+  noExport: Generated<boolean>;
+  noDelete: Generated<boolean>;
+  directDelete: Generated<boolean>;
   updatedById: string | null;
   updatedAt: Generated<Timestamp>;
 }
@@ -1273,6 +1288,7 @@ export interface Lt4AssignmentSubmissions {
 export interface DB {
   lt4ShareSettings: Lt4ShareSettings;
   lt4PageProtection: Lt4PageProtection;
+  lt4SpacePagePolicy: Lt4SpacePagePolicy;
   lt4PageDeleteRequests: Lt4PageDeleteRequests;
   lt4PageGuestAccess: Lt4PageGuestAccess;
   lt4Usernames: Lt4Usernames;

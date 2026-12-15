@@ -38,6 +38,7 @@ export interface IPage {
     noOffline: boolean;
     noOtherSpace: boolean;
     noExport: boolean;
+    noDelete?: boolean;
   };
 }
 

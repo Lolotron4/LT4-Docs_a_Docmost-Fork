@@ -31,7 +31,20 @@ class ProtectionDto extends PageIdDto {
 
   @IsOptional()
   @IsBoolean()
+  noDelete?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
   includeChildren?: boolean;
+}
+
+class SpacePolicyDto extends SpaceIdDto {
+  @IsOptional() @IsBoolean() noCopy?: boolean;
+  @IsOptional() @IsBoolean() noOffline?: boolean;
+  @IsOptional() @IsBoolean() noOtherSpace?: boolean;
+  @IsOptional() @IsBoolean() noExport?: boolean;
+  @IsOptional() @IsBoolean() noDelete?: boolean;
+  @IsOptional() @IsBoolean() directDelete?: boolean;
 }
 
 class DeleteRequestDto extends PageIdDto {
@@ -56,6 +69,18 @@ export class PagePolicyController {
   @Post('space-info')
   spaceInfo(@Body() dto: SpaceIdDto, @AuthUser() user: User) {
     return this.service.spaceInfo(dto.spaceId, user);
+  }
+
+  @HttpCode(HttpStatus.OK)
+  @Post('space/get')
+  getSpacePolicy(@Body() dto: SpaceIdDto, @AuthUser() user: User) {
+    return this.service.getSpacePolicy(dto.spaceId, user);
+  }
+
+  @HttpCode(HttpStatus.OK)
+  @Post('space/set')
+  setSpacePolicy(@Body() dto: SpacePolicyDto, @AuthUser() user: User) {
+    return this.service.setSpacePolicy(dto, user);
   }
 
   @HttpCode(HttpStatus.OK)

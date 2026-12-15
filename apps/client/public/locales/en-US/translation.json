@@ -3555,5 +3555,17 @@
   "{{count}} subpages": "{{count}} subpages",
   "<bold>{{name}}</bold> marked a page for deletion": "<bold>{{name}}</bold> marked a page for deletion",
   "<bold>{{name}}</bold> confirmed the deletion of a page you marked": "<bold>{{name}}</bold> confirmed the deletion of a page you marked",
-  "<bold>{{name}}</bold> rejected your deletion request": "<bold>{{name}}</bold> rejected your deletion request"
+  "<bold>{{name}}</bold> rejected your deletion request": "<bold>{{name}}</bold> rejected your deletion request",
+  "Only admins can delete": "Only admins can delete",
+  "Only admins of the space can delete it, whatever the role allows. Everyone else can only mark it for deletion.": "Only admins of the space can delete it, whatever the role allows. Everyone else can only mark it for deletion.",
+  "The space protects all its pages": "The space protects all its pages",
+  "Page protection for the whole space": "Page protection for the whole space",
+  "Applies to all pages of this space, in addition to the protection of single pages. Admins of the space and people who manage spaces are not restricted.": "Applies to all pages of this space, in addition to the protection of single pages. Admins of the space and people who manage spaces are not restricted.",
+  "Deleting pages": "Deleting pages",
+  "Everyone with edit access can delete pages directly": "Everyone with edit access can delete pages directly",
+  "Also people whose role does not allow deleting pages. Without this, the role decides; people without the right can only mark pages for deletion.": "Also people whose role does not allow deleting pages. Without this, the role decides; people without the right can only mark pages for deletion.",
+  "Only admins can delete pages in this space, so direct deleting has no effect.": "Only admins can delete pages in this space, so direct deleting has no effect.",
+  "Pages protected with \"Only admins can delete\" stay protected: the protection of the page is stronger than this setting.": "Pages protected with \"Only admins can delete\" stay protected: the protection of the page is stronger than this setting.",
+  "This page is protected: only admins of the space can delete it.": "This page is protected: only admins of the space can delete it.",
+  "This page or one of its subpages is protected: only admins of the space can delete it. Mark it for deletion instead.": "This page or one of its subpages is protected: only admins of the space can delete it. Mark it for deletion instead."
 }

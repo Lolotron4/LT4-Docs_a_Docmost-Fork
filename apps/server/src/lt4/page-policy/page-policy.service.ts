@@ -38,6 +38,7 @@ import {
   PagePolicyGate,
   ProtectedAction,
   ProtectionFlags,
+  SpacePagePolicy,
   canCreateRootPage,
   canDeleteDirectly,
   isPageManager,
@@ -52,16 +53,31 @@ const COLUMN_OF: Record<keyof ProtectionFlags, string> = {
   noOffline: 'no_offline',
   noOtherSpace: 'no_other_space',
   noExport: 'no_export',
+  noDelete: 'no_delete',
 };
+
+const FLAG_KEYS = Object.keys(COLUMN_OF) as (keyof ProtectionFlags)[];
+
+const NO_SPACE_POLICY: SpacePagePolicy = { ...NO_PROTECTION, directDelete: false };
+
+function pickFlags(row: Partial<ProtectionFlags> | null | undefined): ProtectionFlags {
+  const flags = { ...NO_PROTECTION };
+  for (const k of FLAG_KEYS) flags[k] = !!row?.[k];
+  return flags;
+}
 
 /** Höchstens so viele Ebenen nach oben/unten (Schutz gegen Schleifen). */
 const MAX_DEPTH = 200;
 
 type ProtectionRow = ProtectionFlags & { pageId: string; includeChildren: boolean };
 
-export interface SetProtectionInput extends ProtectionFlags {
+export interface SetProtectionInput extends Partial<ProtectionFlags> {
   pageId: string;
   includeChildren: boolean;
+}
+
+export interface SetSpacePolicyInput extends Partial<SpacePagePolicy> {
+  spaceId: string;
 }
 
 @Injectable()
@@ -109,7 +125,7 @@ export class PagePolicyService implements PagePolicyGate, OnModuleInit, OnModule
         WHERE anc.depth < ${MAX_DEPTH}
       )
       SELECT pp.page_id, pp.no_copy, pp.no_offline, pp.no_other_space, pp.no_export,
-             pp.include_children, anc.depth
+             pp.no_delete, pp.include_children, anc.depth
       FROM anc JOIN lt4_page_protection pp ON pp.page_id = anc.id
       WHERE anc.depth = 0 OR pp.include_children
       ORDER BY anc.depth
@@ -121,15 +137,37 @@ export class PagePolicyService implements PagePolicyGate, OnModuleInit, OnModule
       noOffline: !!(r.noOffline ?? r.no_offline),
       noOtherSpace: !!(r.noOtherSpace ?? r.no_other_space),
       noExport: !!(r.noExport ?? r.no_export),
+      noDelete: !!(r.noDelete ?? r.no_delete),
       includeChildren: !!(r.includeChildren ?? r.include_children),
       depth: Number(r.depth),
     }));
   }
 
+  async spacePolicy(spaceId: string): Promise<SpacePagePolicy> {
+    if (!spaceId) return { ...NO_SPACE_POLICY };
+    const row = await this.db
+      .selectFrom('lt4SpacePagePolicy')
+      .selectAll()
+      .where('spaceId', '=', spaceId)
+      .executeTakeFirst();
+    if (!row) return { ...NO_SPACE_POLICY };
+    return { ...pickFlags(row), directDelete: !!row.directDelete };
+  }
+
+  private async spaceFlagsOfPage(pageId: string): Promise<ProtectionFlags> {
+    const page = await this.db
+      .selectFrom('pages')
+      .select('spaceId')
+      .where('id', '=', pageId)
+      .executeTakeFirst();
+    return pickFlags(page ? await this.spacePolicy(page.spaceId) : null);
+  }
+
+  /** Schutz aus Seite, Vorfahren (die weitergeben) und Bereich. */
   async effectiveProtection(pageId: string): Promise<ProtectionFlags> {
-    const flags = { ...NO_PROTECTION };
+    const flags = await this.spaceFlagsOfPage(pageId);
     for (const r of await this.ancestorRows(pageId)) {
-      for (const k of Object.keys(flags) as (keyof ProtectionFlags)[]) {
+      for (const k of FLAG_KEYS) {
         if (r[k]) flags[k] = true;
       }
     }
@@ -159,6 +197,9 @@ export class PagePolicyService implements PagePolicyGate, OnModuleInit, OnModule
     action: ProtectedAction,
   ): Promise<Set<string>> {
     const flag = FLAG_OF[action];
+    if ((await this.spaceFlagsOfPage(rootId))[flag]) {
+      return new Set(pages.map((p) => p.id));
+    }
     const ids = pages.map((p) => p.id);
     const rows = ids.length
       ? await this.db
@@ -228,7 +269,7 @@ export class PagePolicyService implements PagePolicyGate, OnModuleInit, OnModule
 
   private async nearestSource(pageId: string) {
     const rows = await this.ancestorRows(pageId);
-    const src = rows.find((r) => r.depth > 0 && (r.noCopy || r.noOffline || r.noOtherSpace || r.noExport));
+    const src = rows.find((r) => r.depth > 0 && FLAG_KEYS.some((k) => r[k]));
     if (!src) return null;
     const page = await this.db
       .selectFrom('pages')
@@ -251,6 +292,7 @@ export class PagePolicyService implements PagePolicyGate, OnModuleInit, OnModule
       .where('pageId', '=', page.id)
       .executeTakeFirst();
     const effective = await this.effectiveProtection(page.id);
+    const space = await this.spacePolicy(page.spaceId);
     return {
       canManage: manager,
       canDeleteDirectly: await canDeleteDirectly(user, page),
@@ -259,15 +301,9 @@ export class PagePolicyService implements PagePolicyGate, OnModuleInit, OnModule
       protection: manager ? { ...NO_PROTECTION } : effective,
       // eingestellter Schutz (für die Anzeige)
       effective,
-      own: own
-        ? {
-            noCopy: own.noCopy,
-            noOffline: own.noOffline,
-            noOtherSpace: own.noOtherSpace,
-            noExport: own.noExport,
-            includeChildren: own.includeChildren,
-          }
-        : null,
+      own: own ? { ...pickFlags(own), includeChildren: own.includeChildren } : null,
+      // Seitenschutz und Löschregel des Bereichs
+      space,
       inheritedFrom: await this.nearestSource(page.id),
       deleteRequest: await this.requestFor(page.id),
     };
@@ -286,12 +322,7 @@ export class PagePolicyService implements PagePolicyGate, OnModuleInit, OnModule
   async setProtection(input: SetProtectionInput, user: User) {
     const page = await this.loadPage(input.pageId, user);
     await this.assertManager(user, page);
-    const flags = {
-      noCopy: !!input.noCopy,
-      noOffline: !!input.noOffline,
-      noOtherSpace: !!input.noOtherSpace,
-      noExport: !!input.noExport,
-    };
+    const flags = pickFlags(input);
     const any = Object.values(flags).some(Boolean);
     const before = await this.db
       .selectFrom('lt4PageProtection')
@@ -319,20 +350,67 @@ export class PagePolicyService implements PagePolicyGate, OnModuleInit, OnModule
       resourceId: page.id,
       spaceId: page.spaceId,
       changes: {
-        before: before
-          ? {
-              noCopy: before.noCopy,
-              noOffline: before.noOffline,
-              noOtherSpace: before.noOtherSpace,
-              noExport: before.noExport,
-              includeChildren: before.includeChildren,
-            }
-          : null,
+        before: before ? { ...pickFlags(before), includeChildren: before.includeChildren } : null,
         after: any ? { ...flags, includeChildren: input.includeChildren !== false } : null,
       },
       metadata: { title: getPageTitle(page.title) },
     });
     return this.info(page.id, user);
+  }
+
+  // ------------------------------------------------------------ Bereich
+
+  private async assertSpaceManager(user: User, spaceId: string) {
+    const space = await this.db
+      .selectFrom('spaces')
+      .select(['id', 'workspaceId', 'name'])
+      .where('id', '=', spaceId)
+      .executeTakeFirst();
+    if (!space || space.workspaceId !== user.workspaceId) {
+      throw new NotFoundException('Space not found');
+    }
+    if (!(await isPageManager(user, spaceId))) {
+      throw new ForbiddenException(
+        'Only space admins and people who manage spaces can do this',
+      );
+    }
+    return space;
+  }
+
+  async getSpacePolicy(spaceId: string, user: User) {
+    await this.assertSpaceManager(user, spaceId);
+    return this.spacePolicy(spaceId);
+  }
+
+  async setSpacePolicy(input: SetSpacePolicyInput, user: User) {
+    const space = await this.assertSpaceManager(user, input.spaceId);
+    const before = await this.spacePolicy(space.id);
+    const after: SpacePagePolicy = {
+      ...pickFlags(input),
+      directDelete: !!input.directDelete,
+    };
+    if (!Object.values(after).some(Boolean)) {
+      await this.db
+        .deleteFrom('lt4SpacePagePolicy')
+        .where('spaceId', '=', space.id)
+        .execute();
+    } else {
+      const values = { ...after, updatedById: user.id, updatedAt: new Date() };
+      await this.db
+        .insertInto('lt4SpacePagePolicy')
+        .values({ spaceId: space.id, workspaceId: space.workspaceId, ...values })
+        .onConflict((oc) => oc.column('spaceId').doUpdateSet(values))
+        .execute();
+    }
+    this.auditService.log({
+      event: 'lt4.space_page_policy_updated' as any,
+      resourceType: AuditResource.SPACE,
+      resourceId: space.id,
+      spaceId: space.id,
+      changes: { before, after },
+      metadata: { name: space.name },
+    });
+    return this.spacePolicy(space.id);
   }
 
   // ------------------------------------------------------------ Löschanfragen

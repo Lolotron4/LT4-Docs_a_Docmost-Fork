@@ -7,6 +7,14 @@ export interface IProtectionFlags {
   noOffline: boolean;
   noOtherSpace: boolean;
   noExport: boolean;
+  /** nur Admins des Bereichs dürfen löschen */
+  noDelete: boolean;
+}
+
+/** Seitenschutz und Löschregel eines ganzen Bereichs */
+export interface ISpacePagePolicy extends IProtectionFlags {
+  /** alle mit Schreibrecht dürfen direkt löschen (auch ohne Rollenrecht) */
+  directDelete: boolean;
 }
 
 export interface IDeleteRequest {
@@ -29,6 +37,7 @@ export interface IPagePolicyInfo {
   effective: IProtectionFlags;
   own: (IProtectionFlags & { includeChildren: boolean }) | null;
   inheritedFrom: { id: string; slugId: string; title: string | null } | null;
+  space: ISpacePagePolicy;
   deleteRequest: IDeleteRequest | null;
 }
 
@@ -47,7 +56,22 @@ export const NO_PROTECTION: IProtectionFlags = {
   noOffline: false,
   noOtherSpace: false,
   noExport: false,
+  noDelete: false,
 };
+
+export const NO_SPACE_POLICY: ISpacePagePolicy = { ...NO_PROTECTION, directDelete: false };
+
+export async function getSpacePagePolicy(spaceId: string): Promise<ISpacePagePolicy> {
+  const req = await api.post<ISpacePagePolicy>("/lt4-page-policy/space/get", { spaceId });
+  return req.data;
+}
+
+export async function setSpacePagePolicy(
+  data: ISpacePagePolicy & { spaceId: string },
+): Promise<ISpacePagePolicy> {
+  const req = await api.post<ISpacePagePolicy>("/lt4-page-policy/space/set", data);
+  return req.data;
+}
 
 export async function getPagePolicyInfo(pageId: string): Promise<IPagePolicyInfo> {
   const req = await api.post<IPagePolicyInfo>("/lt4-page-policy/info", { pageId });

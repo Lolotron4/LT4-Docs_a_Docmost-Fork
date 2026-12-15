@@ -340,7 +340,15 @@ const FLAG_LABELS: { key: keyof IProtectionFlags; label: string; description: st
     label: "Do not export",
     description: "No export (Markdown, HTML, Word, .lt4docs) and no printing or PDF",
   },
+  {
+    key: "noDelete",
+    label: "Only admins can delete",
+    description:
+      "Only admins of the space can delete it, whatever the role allows. Everyone else can only mark it for deletion.",
+  },
 ];
+
+export const PROTECTION_FLAG_LABELS = FLAG_LABELS;
 
 export function protectionSummary(flags: IProtectionFlags | null | undefined, t: (s: string) => string) {
   if (!flags) return [];
@@ -385,7 +393,8 @@ export function PageProtectionModal({
   };
 
   const inherited = info?.inheritedFrom;
-  const any = Object.values(flags).some(Boolean);
+  const any = FLAG_LABELS.some((f) => flags[f.key]);
+  const spaceList = protectionSummary(info?.space, t);
 
   return (
     <Modal opened={opened} onClose={onClose} title={t("Page protection")} centered size="md">
@@ -423,6 +432,13 @@ export function PageProtectionModal({
             </Text>
           </Alert>
         )}
+        {spaceList.length > 0 && (
+          <Alert color="gray" icon={<IconLock size={16} />} p="xs">
+            <Text size="sm">
+              {t("The space protects all its pages")}: {spaceList.join(", ")}
+            </Text>
+          </Alert>
+        )}
         <Text size="xs" c="dimmed">
           {t(
             "Note: anything that can be read can also be photographed or typed off. The protection prevents the usual ways to copy or download the page.",
@@ -452,7 +468,7 @@ export function PageProtectionMenuItem({
   const { data: info } = usePagePolicyInfo(pageId);
   if (!info?.canManage) return null;
   const own = info.own;
-  const active = !!own && (own.noCopy || own.noOffline || own.noOtherSpace || own.noExport);
+  const active = !!own && FLAG_LABELS.some((f) => own[f.key]);
   return (
     <Menu.Item leftSection={<IconShieldLock size={16} />} onClick={onClick}>
       {active ? t("Page protection (on)") : t("Page protection")}

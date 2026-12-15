@@ -43,6 +43,7 @@ Seitenmenü (⋯) › **Seitenschutz** – nur für Bereichs-Admins und Verwaltu
 | Nicht offline speichern | Offline-Seiten der Web-App und im Server-Fenster der LT4-Docs-App; vorhandene Kopien werden beim nächsten Öffnen bzw. Abgleich entfernt. |
 | Nicht in anderen Bereich | Verschieben und Kopieren in einen anderen Bereich. |
 | Nicht exportieren | Export (Markdown, HTML, Word, .lt4docs), Drucken/PDF (auch Strg+P druckt eine leere Seite). Beim Export mit Unterseiten fallen geschützte Unterseiten weg. |
+| Nur Admins dürfen löschen | Direktes Löschen für alle außer Bereichs-Admins und Verwaltungs-Admins, **egal was die Rolle erlaubt**. Alle anderen können die Seite nur zum Löschen markieren (Löschanfrage). Gilt auch für übergeordnete Seiten, weil Löschen die Unterseiten mitnimmt. |
 
 - **Gilt auch für alle Unterseiten** (Standard an): Unterseiten erben den Schutz. Hat eine Unterseite selbst
   Schutz, wird eine übergeordnete Seite beim Kopieren/Verschieben in einen anderen Bereich ebenfalls gesperrt,
@@ -53,6 +54,23 @@ Seitenmenü (⋯) › **Seitenschutz** – nur für Bereichs-Admins und Verwaltu
 - Ehrliche Grenze: Was sich lesen lässt, lässt sich abfotografieren oder abtippen. Der Schutz sperrt die
   üblichen Wege in der Oberfläche und auf dem Server (API, MCP).
 
+## 4. Seitenschutz und Löschregel für den ganzen Bereich
+
+Bereichseinstellungen › Reiter **Seitenschutz** (nur Bereichs-Admins und Verwaltungs-Admins).
+
+- Die fünf Schalter von oben gelten dort für **alle Seiten des Bereichs**, zusätzlich zum Schutz einzelner Seiten
+  (was irgendwo an ist, gilt).
+- **Alle mit Schreibrecht dürfen Seiten direkt löschen**: hebt im Bereich das fehlende Rollenrecht
+  „Seiten löschen“ auf.
+
+Wer darf direkt löschen? Geprüft wird in dieser Reihenfolge:
+
+1. Bereichs-Admin oder Verwaltungs-Admin → ja.
+2. „Nur Admins dürfen löschen“ an der Seite, an einer weitergebenden Elternseite, an einer Unterseite oder im
+   Bereich → nein, nur Löschanfrage. **Der Seitenschutz zählt mehr als „Direkt löschen“.**
+3. Bereich „Alle mit Schreibrecht dürfen direkt löschen“ → ja.
+4. Sonst entscheidet das Rollenrecht „Seiten löschen“.
+
 ## Technik
 
 - Rechte: `apps/server/src/lt4/roles/role-store.ts` (`pages_root`, `pages_delete`, `BASIC_PERMISSIONS`).
@@ -62,4 +80,6 @@ Seitenmenü (⋯) › **Seitenschutz** – nur für Bereichs-Admins und Verwaltu
 - Tabellen `lt4_page_protection` (pro Seite) und `lt4_page_delete_requests`,
   Migration `20261215T090000-lt4-page-policy` (gibt allen vorhandenen Rollen die beiden neuen Rechte).
 - Oberfläche: `apps/client/src/lt4/page-policy/`; `/pages/info` liefert `lt4Protection` (für die Person wirksam).
-- Audit-Ereignisse: `lt4.page_protection_updated`, `lt4.page_delete_requested`, Bestätigen = `page.trashed`.
+- Bereichsregeln: Tabelle `lt4_space_page_policy`, Spalte `lt4_page_protection.no_delete`,
+  Migration `20261215T100000-lt4-page-policy-space`, API `/api/lt4-page-policy/space/get|set`.
+- Audit-Ereignisse: `lt4.space_page_policy_updated`, `lt4.page_protection_updated`, `lt4.page_delete_requested`, Bestätigen = `page.trashed`.
