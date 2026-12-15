@@ -19,6 +19,7 @@ Rollen stehen von oben nach unten. Ganz oben steht immer der **Owner**.
 | Ankündigungen verwalten | Banner erstellen, ändern, entfernen |
 | Webhooks verwalten | Discord- und andere Webhooks einrichten (Einstellungen > Webhooks) |
 | Audit-Log ansehen | Audit-Log |
+| Seitenverläufe löschen | Alte Versionen aus Seitenverläufen löschen: einzeln, gesammelt, automatisch (Einstellungen > Seitenverlauf) |
 | Mitglieder verwalten | Einladen, Beitrittslinks, Rollen zuweisen, deaktivieren, entfernen |
 | Gruppen verwalten | Gruppen anlegen und Mitglieder ändern |
 | Rollen verwalten | Rollen unterhalb der eigenen bearbeiten |
@@ -31,6 +32,7 @@ Rollen stehen von oben nach unten. Ganz oben steht immer der **Owner**.
 | Alle API-Schlüssel verwalten | API-Schlüssel aller sehen und widerrufen |
 
 Rollen, die vor LT4 v1.2.0 gespeichert wurden und "Einstellungen" hatten, bekommen Ankündigungen, Vorlagen und beide KI-Rechte per Migration dazu.
+Ab LT4 v1.36.0 bekommen gespeicherte Rollen mit "Einstellungen" auch "Seitenverläufe löschen" dazu.
 
 Grundrechte (Seiten lesen, auf die man Zugriff hat, Dateien hochladen, eigene API-Schlüssel) hat jede Rolle.
 
