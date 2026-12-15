@@ -26,6 +26,11 @@ import {
   fillMathTextPlain,
   formatBaseNumber,
   formatMathNumber,
+  formatMathSolution,
+  prettySymbol,
+  stripMarks,
+  useSciNotation,
+  wordAnswerSentence,
 } from './mathtask-utils';
 
 /** Zeile der schriftlichen Rechnung: eine Zelle pro Ziffer */
@@ -186,6 +191,8 @@ export function printStep(n: N, parent = 0, right = false): string {
   switch (n.t) {
     case 'num': {
       const s = fmt(n.v);
+      // 1,6 · 10⁻¹⁹ ist selbst ein Produkt: hinter "·", ":" und bei Potenzen in Klammern
+      if (useSciNotation(n.v) && /·/.test(s) && (parent > 2 || (parent === 2 && right))) return `(${s})`;
       return n.v < 0 && (parent > 0 || right) ? `(${s})` : s;
     }
     case 'var':
@@ -205,10 +212,15 @@ export function printStep(n: N, parent = 0, right = false): string {
       if (n.op === '^') {
         const base = printStep(n.a, 5);
         if (n.b.t === 'num' && Number.isInteger(n.b.v) && n.b.v >= 0 && n.b.v < 100) return wrap(base + superscriptNumber(n.b.v), p);
+        // 10^-19 -> 10⁻¹⁹
+        const negExp = n.b.t === 'neg' && n.b.a.t === 'num' ? n.b.a.v : n.b.t === 'num' && n.b.v < 0 ? -n.b.v : null;
+        if (negExp !== null && Number.isInteger(negExp) && negExp > 0 && negExp < 100) return wrap(`${base}⁻${superscriptNumber(negExp)}`, p);
         return wrap(`${base}^${printStep(n.b, 5)}`, p);
       }
       const l = printStep(n.a, p);
-      const r = printStep(n.b, p, true);
+      // 1000 · 1,6 · 10⁻¹⁹ braucht keine Klammer (anders als bei ":")
+      const sciRight = n.op === '*' && n.b.t === 'num' && n.b.v > 0 && useSciNotation(n.b.v);
+      const r = sciRight ? fmt((n.b as { v: number }).v) : printStep(n.b, p, true);
       const op = n.op === '*' ? '·' : n.op === '/' ? ':' : n.op === '-' ? '−' : '+';
       return wrap(`${l} ${op} ${r}`, p);
     }
@@ -561,15 +573,81 @@ export function customSteps(q: MathQuestion, values: Record<string, number>): Ma
     .map((l) => l.trimEnd())
     .filter((l) => l.trim())
     .map((l) => {
-      const text = fillMathTextPlain(l, values);
+      const text = fillMathTextPlain(stripMarks(l), values);
       return /^\s*=|^[\d\s()+\-−·*:/=,.^²³√π]+$/.test(text) ? { t: 'eq' as const, text } : { t: 'text' as const, text };
     });
 }
 
-export function mathSteps(item: MathItem): MathStep[] {
+/** Buchstaben, die in einer Formel vorkommen (in der Reihenfolge des Auftretens). */
+export function formulaVars(formula: string): string[] {
+  let node: N;
+  try {
+    node = parsePlotExpression(formula.trim(), []);
+  } catch {
+    return [];
+  }
+  const out: string[] = [];
+  const walk = (n: any) => {
+    if (!n) return;
+    if (n.t === 'var' && !out.includes(n.name)) out.push(n.name);
+    if (n.a) walk(n.a);
+    if (n.b) walk(n.b);
+    if (n.args) n.args.forEach(walk);
+    if (n.arg) walk(n.arg);
+  };
+  walk(node);
+  return out;
+}
+
+/**
+ * Rechenweg einer Textaufgabe wie im Heft: Gegeben, Gesucht, Formel,
+ * Rechnung (mit Einheit am Ergebnis) und Antwortsatz.
+ */
+export function wordSteps(item: MathItem, vars: { name: string; unit: string; label: string }[] = []): MathStep[] {
+  const q = item.question;
+  const steps: MathStep[] = [];
+  const unit = q.unit ? ` ${q.unit}` : '';
+  const used = formulaVars(q.answer).filter((n) => item.values[n] !== undefined);
+  if (used.length) {
+    const given = used.map((n) => {
+      const v = vars.find((x) => x.name === n);
+      const u = v?.unit?.trim() ? ` ${v.unit.trim()}` : '';
+      const label = v?.label?.trim() ? ` (${v.label.trim()})` : '';
+      return `${prettySymbol(n)} = ${formatMathNumber(item.values[n])}${u}${label}`;
+    });
+    steps.push({ t: 'text', text: `Gegeben: ${given.join('; ')}` });
+  }
+  const sym = q.symbol ? prettySymbol(q.symbol) : '';
+  if (sym || q.symbolLabel.trim()) {
+    const what = [q.symbolLabel.trim(), sym].filter(Boolean).join(' ');
+    steps.push({ t: 'text', text: `Gesucht: ${what}${q.unit ? ` in ${q.unit}` : ''}` });
+  }
+  let pretty = '';
+  try {
+    pretty = printStep(parsePlotExpression(q.answer.trim(), []));
+  } catch {
+    pretty = q.answer.trim();
+  }
+  const lhs = sym ? `${sym} = ` : '';
+  if (used.length) steps.push({ t: 'eq', text: `Formel: ${lhs}${pretty}` });
+  const chain = calcChain(q.answer, item.values);
+  const exact = chain[chain.length - 1] ?? '';
+  const rounded = q.decimals !== null && Number.isFinite(item.solution) ? formatMathNumber(item.solution, q.decimals) : null;
+  const roundTail = rounded !== null && rounded !== exact ? ` ≈ ${rounded}` : '';
+  if (chain.length) {
+    const body = chain.length > 1 ? chain.join(' = ') : `${exact}`;
+    steps.push({ t: 'eq', text: `Rechnung: ${lhs}${body}${roundTail}${unit}` });
+  }
+  const sentence = wordAnswerSentence(q, item.values);
+  steps.push({ t: 'text', text: `Antwort: ${sentence || `${lhs}${formatMathSolution(q, item.values)}`}` });
+  return steps;
+}
+
+export function mathSteps(item: MathItem, vars: { name: string; unit: string; label: string }[] = []): MathStep[] {
   const q = item.question;
   if (q.steps.trim()) return customSteps(q, item.values);
   if (q.kind === 'convert') return convertSteps(convertValue(q, item.values), q.fromBase, q.toBase);
+  if (q.kind === 'word') return wordSteps(item, vars);
 
   const chain = calcChain(q.answer, item.values);
   if (!chain.length) return [];
@@ -597,8 +675,8 @@ export function mathSteps(item: MathItem): MathStep[] {
 }
 
 /** Hat die Aufgabe einen sinnvollen Rechenweg? (Nicht bei "7 =" mit Lösung 7.) */
-export function hasMathSteps(item: MathItem): boolean {
-  return mathSteps(item).length > 0;
+export function hasMathSteps(item: MathItem, vars: { name: string; unit: string; label: string }[] = []): boolean {
+  return mathSteps(item, vars).length > 0;
 }
 
 export { formatInBase };

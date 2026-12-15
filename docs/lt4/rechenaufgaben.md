@@ -1,7 +1,8 @@
 # Rechenaufgaben (fest oder mit Zufallszahlen)
 
 Auch für **Zahlensysteme** (Dezimal, Binär, Oktal, Hex) und mit
-**Rechenweg** zu jeder Lösung (ab LT4-Docs v1.36.0).
+**Rechenweg** zu jeder Lösung (ab LT4-Docs v1.36.0), dazu **Textaufgaben**
+mit Einheiten und Gegeben/Gesucht/Formel/Rechnung (ab LT4-Docs v1.37.0).
 
 Der Block **Rechenaufgaben** enthält feste Aufgaben (für alle gleich) und/oder
 Aufgaben mit Zufallszahlen. Jede Person
@@ -24,6 +25,8 @@ Im Editor `/rechen` tippen (auch über *Einfügen > Rechenaufgaben*):
 - **Zahlensysteme umrechnen** (`/zahlen`, `/binär`, `/hex`) – Zufallszahl 16–255
   dezimal → binär, dezimal → hex, binär → dezimal, hex → dezimal, zwei Durchgänge.
 - **Zahlensysteme: feste Aufgaben** – fünf vorgegebene Umrechnungen für alle.
+- **Textaufgaben** (`/textaufgabe`, `/sachaufgabe`) – zwei Beispiele: Ladungsmenge
+  aus Elementarladungen und Strecke aus Geschwindigkeit und Zeit.
 
 ## Aufgaben anlegen
 
@@ -72,6 +75,61 @@ wählen (oder *Umrechnung hinzufügen*):
 - **Mehrere feste Aufgaben einfügen** versteht Umrechnungen mit Pfeil:
   `202 -> 2`, `202 -> hex`, `CA_16 -> 10`, `1011 0110_2 -> 16`,
   `0b1011 -> 8`, `(777)₈ -> 2`. Ohne Angabe ist die Zahl dezimal.
+
+### Textaufgaben
+
+Oben in der Aufgabe **Textaufgabe** wählen (oder *Textaufgabe hinzufügen*).
+Beispiel aus der Physik:
+
+> Eine Ladung besteht aus **1000 Elementarladungen**.
+>
+> Wie groß ist die Ladungsmenge?  `Q = [______] C`
+
+- **Aufgabentext**: Sachverhalt und Frage, gern über mehrere Absätze
+  (Leerzeile). Zahlen als Platzhalter (`{n}`), `**…**` macht Text fett:
+  `Eine Ladung besteht aus **{n} Elementarladungen**.`
+- **Gesuchte Größe** (Ladungsmenge) und **Formelzeichen** (`Q`, `F_G`, `s`):
+  Das Formelzeichen steht vor dem Eingabefeld (`Q =`).
+- **Lösung (Formel)**: z. B. `n · e`, **Einheit**: `C`.
+- **Erlaubte Abweichung in %**: z. B. 1 %, damit `1,6 · 10⁻¹⁶ C` statt
+  `1,602 · 10⁻¹⁶ C` auch zählt. Daneben gibt es wie bisher Runden und eine
+  feste Abweichung.
+- **Antwortsatz** (optional): `Die Ladungsmenge beträgt {Lösung}.` steht am
+  Ende des Rechenwegs, `{Lösung}` wird durch Ergebnis und Einheit ersetzt.
+- **Teilaufgaben**: einfach mehrere Textaufgaben untereinander; eine
+  Textaufgabe ohne Text zeigt nur `Q = ____`.
+
+**Größen und Konstanten** stehen im Reiter *Zufallszahlen*. Sobald es eine
+Textaufgabe gibt, haben Buchstaben zusätzlich **Einheit** und
+**Bezeichnung** (für „Gegeben“). *Konstante einfügen* legt feste Werte an:
+Elementarladung `e`, Fallbeschleunigung `g`, Lichtgeschwindigkeit `c`,
+Planck `h`, Avogadro `N_A`, Boltzmann `k_B`, Gaskonstante `R`,
+Gravitationskonstante `G`, Elektronenmasse `m_e`. Feste Werte dürfen als
+Zehnerpotenz geschrieben werden: `1,602 · 10^(-19)` oder `1,602e-19`.
+Ein selbst angelegtes `e` ersetzt in diesem Block die Eulersche Zahl.
+
+**Eingaben der Lernenden**: Zehnerpotenzen als `1,602 · 10^-16`,
+`1,602·10⁻¹⁶`, `1,602e-16` oder `1,6 x 10^-16`; die Einheit darf
+mitgeschrieben werden, auch mit **Vorsilbe** (`0,1602 fC`, `160 mC`,
+`2 km` bei Einheit m, `3 cm²` bei Einheit m²). Vorsilben gelten nur bei
+Einheiten aus Buchstaben, nicht bei €, % oder °C.
+
+Sehr kleine und sehr große Zahlen (unter 0,0001 bzw. ab 10⁸ mit wenigen
+gültigen Ziffern, z. B. `2,998 · 10⁸`) zeigt der Block überall als
+Zehnerpotenz (`1,602 · 10⁻¹⁹`). Genaue große Zahlen wie 123456789 bleiben.
+
+**Rechenweg einer Textaufgabe** (automatisch):
+
+```
+Gegeben: n = 1000 (Anzahl); e = 1,602 · 10⁻¹⁹ C (Elementarladung)
+Gesucht: Ladungsmenge Q in C
+Formel: Q = n · e
+Rechnung: Q = 1000 · 1,602 · 10⁻¹⁹ = 1,602 · 10⁻¹⁶ C
+Antwort: Die Ladungsmenge beträgt 1,602 · 10⁻¹⁶ C.
+```
+
+Unter „Gegeben“ stehen die Buchstaben aus der Lösungsformel mit Einheit und
+Bezeichnung. Ein eigener Rechenweg ersetzt auch hier den automatischen.
 
 ### Rechenweg
 

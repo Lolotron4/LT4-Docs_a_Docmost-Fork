@@ -26,6 +26,10 @@ import {
   writtenDivision,
   writtenMultiplication,
   writtenSubtraction,
+  formatMathNumber,
+  normalizeMathQuestions,
+  wordSteps,
+  wordAnswerSentence,
 } from '@docmost/editor-ext';
 import { htmlToJson, jsonToHtml } from '../../collaboration/collaboration.util';
 
@@ -39,6 +43,8 @@ const v = (name: string, patch: Partial<MathVar> = {}): MathVar => ({
   exclude: '',
   list: '',
   formula: '',
+  unit: '',
+  label: '',
   ...patch,
 });
 
@@ -311,5 +317,92 @@ describe('LT4 Rechenaufgaben: Zahlensysteme und Rechenwege (v1.36.0)', () => {
     expect(node.attrs.showSteps).toBe(false);
     expect(node.attrs.questions[0]).toMatchObject({ kind: 'convert', answer: 'CA', fromBase: 16, toBase: 2 });
     expect(mathTaskToPlainText(node.attrs)).toContain('(CA)₁₆');
+  });
+});
+
+describe('Textaufgaben', () => {
+  const ladung = () =>
+    mathTaskConfig({
+      mathTaskId: 'w',
+      variables: [
+        v('n', { kind: 'fixed', formula: '1000', label: 'Anzahl' }),
+        v('e', { kind: 'fixed', formula: '1,602 · 10^(-19)', unit: 'C', label: 'Elementarladung' } as any),
+      ],
+      questions: [
+        {
+          id: 'q',
+          kind: 'word',
+          text: 'Eine Ladung besteht aus **{n} Elementarladungen**.\n\nWie groß ist die Ladungsmenge?',
+          answer: 'n · e',
+          unit: 'C',
+          symbol: 'Q',
+          symbolLabel: 'Ladungsmenge',
+          relTolerance: 1,
+          sentence: 'Die Ladungsmenge beträgt {Lösung}.',
+        },
+      ],
+    });
+
+  it('zeigt kleine und große Zahlen als Zehnerpotenz', () => {
+    expect(formatMathNumber(1.602e-19)).toBe('1,602 · 10⁻¹⁹');
+    expect(formatMathNumber(6.022e23)).toBe('6,022 · 10²³');
+    expect(formatMathNumber(1e-6)).toBe('10⁻⁶');
+    expect(formatMathNumber(0.5)).toBe('0,5');
+    expect(formatMathNumber(2.998e8)).toBe('2,998 · 10⁸');
+    expect(formatMathNumber(123456789)).toBe('123456789');
+    expect(formatMathNumber(50000)).toBe('50000');
+  });
+
+  it('rechnet die Ladungsmenge und erkennt Schreibweisen der Antwort', () => {
+    const it0 = mathTaskItems(ladung(), 'all')[0];
+    expect(it0.text).toBe('Eine Ladung besteht aus 1000 Elementarladungen.\n\nWie groß ist die Ladungsmenge?');
+    expect(it0.solution).toBeCloseTo(1.602e-16, 25);
+    for (const a of ['1,602 · 10^-16', '1,602e-16', '1.602E-16 C', '1,602·10⁻¹⁶ C', '1,6 x 10^-16', '0,1602 fC', '160,2 aC'.replace('aC', 'zC')]) {
+      // zC gibt es nicht -> letzte Eingabe ist falsch
+      const ok = checkMathAnswer(it0, a).ok;
+      expect([a, ok]).toEqual([a, !a.includes('zC')]);
+    }
+    expect(checkMathAnswer(it0, '1,5 · 10^-16').ok).toBe(false);
+    expect(checkMathAnswer(it0, '160,2 · 10^-18').ok).toBe(true);
+  });
+
+  it('versteht Vorsilben nur bei Buchstaben-Einheiten', () => {
+    expect(parseMathInput('160 mC', 'C').value).toBeCloseTo(0.16);
+    expect(parseMathInput('2 km', 'm').value).toBe(2000);
+    expect(parseMathInput('3 cm²', 'm²').value).toBeCloseTo(0.0003);
+    expect(parseMathInput('5 m€', '€').error).not.toBeNull();
+  });
+
+  it('baut den Rechenweg mit Gegeben, Gesucht, Formel, Rechnung und Antwort', () => {
+    const cfg = ladung();
+    const it0 = mathTaskItems(cfg, 'all')[0];
+    const steps = wordSteps(it0, cfg.variables);
+    expect(steps.map((s: any) => s.text)).toEqual([
+      'Gegeben: n = 1000 (Anzahl); e = 1,602 · 10⁻¹⁹ C (Elementarladung)',
+      'Gesucht: Ladungsmenge Q in C',
+      'Formel: Q = n · e',
+      'Rechnung: Q = 1000 · 1,602 · 10⁻¹⁹ = 1,602 · 10⁻¹⁶ C',
+      'Antwort: Die Ladungsmenge beträgt 1,602 · 10⁻¹⁶ C.',
+    ]);
+    expect(wordAnswerSentence(it0.question, it0.values)).toBe('Die Ladungsmenge beträgt 1,602 · 10⁻¹⁶ C.');
+  });
+
+  it('bewertet Textaufgaben wie andere Aufgaben', () => {
+    const cfg = ladung();
+    const attrs = { mathTaskId: 'w', variables: cfg.variables, questions: cfg.questions };
+    expect(scoreMathTask(attrs, ['q#0=1,602e-16 C'], 'u:x').correct).toBe(1);
+    expect(mathTaskToPlainText(attrs)).toContain('Q = ____ C');
+  });
+
+  it('übernimmt alte Aufgaben ohne neue Felder', () => {
+    const [q] = normalizeMathQuestions([{ id: 'a', text: '1 + 1 =', answer: '2' }]);
+    expect(q).toMatchObject({ kind: 'calc', relTolerance: 0, symbol: '', sentence: '' });
+  });
+
+  it('Vorlage Textaufgaben ist gültig', () => {
+    const p = mathTaskPreset('word') as any;
+    const items = mathTaskItems(mathTaskConfig({ mathTaskId: 'x', ...p }), 'u:1');
+    expect(items).toHaveLength(2);
+    expect(items.every((i) => Number.isFinite(i.solution) && !i.conditionFailed)).toBe(true);
   });
 });

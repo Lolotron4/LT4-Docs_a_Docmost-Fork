@@ -9,7 +9,7 @@
  * speichern. Formeln laufen über den Parser des Funktionen-Blocks (kein eval).
  */
 import { compilePlotNode, formatPlotNumber, parsePlotExpression } from '../plot/plot-math';
-import { formatInBase, normalizeBase, parseInBase, subscriptNumber, validBaseValue } from './mathtask-bases';
+import { formatInBase, normalizeBase, parseInBase, subscriptNumber, superscriptNumber, validBaseValue } from './mathtask-bases';
 
 export type MathVarKind = 'range' | 'list' | 'formula' | 'fixed';
 
@@ -28,10 +28,18 @@ export type MathVar = {
   list: string;
   /** Formel aus vorherigen Variablen ("a · b") bzw. fester Wert ("12") */
   formula: string;
+  /** Einheit der Größe (C, m/s), erscheint bei "Gegeben" im Rechenweg */
+  unit: string;
+  /** Bezeichnung (Elementarladung), erscheint bei "Gegeben" im Rechenweg */
+  label: string;
 };
 
-/** calc = Rechnen (Lösung ist eine Formel), convert = Zahlensystem umrechnen */
-export type MathQuestionKind = 'calc' | 'convert';
+/**
+ * calc = Rechnen (Lösung ist eine Formel), convert = Zahlensystem umrechnen,
+ * word = Textaufgabe (Sachtext, gesuchte Größe mit Formelzeichen und Einheit,
+ * Rechenweg mit Gegeben/Gesucht/Formel/Rechnung/Antwort)
+ */
+export type MathQuestionKind = 'calc' | 'convert' | 'word';
 
 export type MathQuestion = {
   id: string;
@@ -51,6 +59,14 @@ export type MathQuestion = {
   toBase: number;
   /** Eigener Rechenweg (eine Zeile pro Schritt, Platzhalter erlaubt); leer = automatisch */
   steps: string;
+  /** Erlaubte Abweichung in Prozent der Lösung (0 = aus), gut bei Messwerten/Konstanten */
+  relTolerance: number;
+  /** Textaufgabe: Formelzeichen der gesuchten Größe (Q, s, F_G) */
+  symbol: string;
+  /** Textaufgabe: Bezeichnung der gesuchten Größe (Ladungsmenge) */
+  symbolLabel: string;
+  /** Textaufgabe: Antwortsatz mit {Lösung}, z. B. "Die Ladungsmenge beträgt {Lösung}." */
+  sentence: string;
 };
 
 export type MathTaskSaveMode = 'person' | 'group' | 'all' | 'allEdit' | 'none';
@@ -99,11 +115,30 @@ const num = (v: unknown, def: number) => {
 export const VAR_NAME_RE = /^[A-Za-z](_[0-9A-Za-z])?$/;
 
 export function defaultMathVar(name = 'a'): MathVar {
-  return { id: createMathTaskId(), name, kind: 'range', min: 1, max: 10, step: 1, exclude: '', list: '', formula: '' };
+  return { id: createMathTaskId(), name, kind: 'range', min: 1, max: 10, step: 1, exclude: '', list: '', formula: '', unit: '', label: '' };
 }
 
 export function defaultMathQuestion(): MathQuestion {
-  return { id: createMathTaskId(), kind: 'calc', text: '', answer: '', unit: '', decimals: null, tolerance: 0, fromBase: 10, toBase: 2, steps: '' };
+  return {
+    id: createMathTaskId(),
+    kind: 'calc',
+    text: '',
+    answer: '',
+    unit: '',
+    decimals: null,
+    tolerance: 0,
+    fromBase: 10,
+    toBase: 2,
+    steps: '',
+    relTolerance: 0,
+    symbol: '',
+    symbolLabel: '',
+    sentence: '',
+  };
+}
+
+export function defaultWordQuestion(): MathQuestion {
+  return { ...defaultMathQuestion(), kind: 'word' };
 }
 
 export function defaultConvertQuestion(fromBase = 10, toBase = 2, value = ''): MathQuestion {
@@ -125,6 +160,8 @@ export function normalizeMathVars(raw: unknown): MathVar[] {
       exclude: String(v.exclude ?? ''),
       list: String(v.list ?? ''),
       formula: String(v.formula ?? ''),
+      unit: String(v.unit ?? ''),
+      label: String(v.label ?? ''),
     }));
 }
 
@@ -138,7 +175,7 @@ export function normalizeMathQuestions(raw: unknown): MathQuestion[] {
       const d = q.decimals === null || q.decimals === undefined || q.decimals === '' ? null : Math.round(num(q.decimals, 0));
       return {
         id: String(q.id || createMathTaskId()),
-        kind: (q.kind === 'convert' ? 'convert' : 'calc') as MathQuestionKind,
+        kind: (q.kind === 'convert' || q.kind === 'word' ? q.kind : 'calc') as MathQuestionKind,
         text: String(q.text ?? ''),
         answer: String(q.answer ?? ''),
         unit: String(q.unit ?? ''),
@@ -147,6 +184,10 @@ export function normalizeMathQuestions(raw: unknown): MathQuestion[] {
         fromBase: normalizeBase(q.fromBase, 10),
         toBase: normalizeBase(q.toBase, 2),
         steps: String(q.steps ?? ''),
+        relTolerance: Math.max(0, Math.min(100, num(q.relTolerance, 0))),
+        symbol: String(q.symbol ?? '').trim().slice(0, 12),
+        symbolLabel: String(q.symbolLabel ?? '').slice(0, 80),
+        sentence: String(q.sentence ?? ''),
       };
     });
 }
@@ -293,7 +334,8 @@ export function evalCondition(src: string, vars: Record<string, number>): boolea
 }
 
 function drawVar(v: MathVar, rnd: () => number, vars: Record<string, number>): number {
-  if (v.kind === 'formula' || v.kind === 'fixed') return evalFormula(v.formula, vars);
+  if (v.kind === 'fixed') return evalFormula(normalizeSciNotation(v.formula), vars);
+  if (v.kind === 'formula') return evalFormula(v.formula, vars);
   if (v.kind === 'list') {
     const list = parseNumberList(v.list);
     if (!list.length) return NaN;
@@ -347,7 +389,44 @@ export function drawMathValues(vars: MathVar[], conditions: string[], seed: stri
 /** Zahl in deutscher Schreibweise: Komma, Minuszeichen, höchstens `digits` Nachkommastellen. */
 export function formatMathNumber(v: number, digits = 6): string {
   if (!Number.isFinite(v)) return '?';
+  if (useSciNotation(v)) return formatSciNumber(v);
   return formatPlotNumber(v, digits);
+}
+
+/** Sehr kleine (unter 0,0001) bzw. sehr große Zahlen in Zehnerpotenz-Schreibweise. */
+export function useSciNotation(v: number): boolean {
+  const a = Math.abs(v);
+  if (!Number.isFinite(v) || a === 0) return false;
+  if (a < 1e-4 || a >= 1e15) return true;
+  // Ab 10⁸ nur, wenn höchstens 6 gültige Ziffern verloren gehen würden (2,998 · 10⁸, aber 123456789 bleibt)
+  return a >= 1e8 && Number(a.toPrecision(6)) === a;
+}
+
+/** "1,602 · 10⁻¹⁹" (höchstens `sig` gültige Ziffern). */
+export function formatSciNumber(v: number, sig = 6): string {
+  if (!Number.isFinite(v)) return '?';
+  if (v === 0) return '0';
+  let exp = Math.floor(Math.log10(Math.abs(v)));
+  let mant = Number((v / Math.pow(10, exp)).toPrecision(sig));
+  if (Math.abs(mant) >= 10) {
+    mant = Number((mant / 10).toPrecision(sig));
+    exp += 1;
+  }
+  const m = String(mant).replace('.', ',').replace('-', '−');
+  const e = (exp < 0 ? '⁻' : '') + superscriptNumber(Math.abs(exp));
+  return mant === 1 ? `10${e}` : mant === -1 ? `−10${e}` : `${m} · 10${e}`;
+}
+
+/**
+ * Zehnerpotenz-Schreibweisen vereinheitlichen, damit der Formel-Parser sie
+ * versteht: "1,6e-19", "1.6E−19", "1,6 x 10^-19", "1,6×10^(-19)" -> "1,6 · 10^(-19)".
+ * Nur für Zahlen ohne Buchstaben (Eingaben, feste Werte), sonst wäre 2e-3 = 2·e − 3.
+ */
+export function normalizeSciNotation(src: string): string {
+  return String(src ?? '')
+    .replace(/(\d)\s*[eE]\s*([+\-−]?)\s*(\d+)/g, (_m, d, sign, ex) => `${d} · 10^(${sign === '−' ? '-' : sign === '+' ? '' : sign}${ex})`)
+    .replace(/(\d)\s*[x×]\s*10/g, '$1 · 10')
+    .replace(/10\s*\^\s*([+\-−])\s*(\d+)/g, (_m, sign, ex) => `10^(${sign === '+' ? '' : '-'}${ex})`);
 }
 
 export type TextPart = { text: string; value?: number; error?: boolean };
@@ -433,6 +512,20 @@ export function formatMathSolution(q: MathQuestion, values: Record<string, numbe
   }
   const v = mathSolution(q, values);
   return formatMathNumber(v, q.decimals ?? 6) + (q.unit ? ` ${q.unit}` : '');
+}
+
+/** Formelzeichen mit Index lesbar: F_G -> F_G bleibt, aber "a_1" -> "a₁" bei Ziffern. */
+export function prettySymbol(s: string): string {
+  return s.replace(/_([0-9])/g, (_m, d) => '₀₁₂₃₄₅₆₇₈₉'[Number(d)]);
+}
+
+/** Antwortsatz einer Textaufgabe mit eingesetzter Lösung ("" ohne Vorlage). */
+export function wordAnswerSentence(q: MathQuestion, values: Record<string, number>): string {
+  const tpl = q.sentence.trim();
+  if (!tpl) return '';
+  const solution = formatMathSolution(q, values);
+  const parts = tpl.split(/\{\s*(?:Lösung|Loesung|solution|=)\s*\}/i);
+  return parts.map((p) => fillMathTextPlain(p, values)).join(solution);
 }
 
 // ---------------------------------------------------------------------------
@@ -585,13 +678,18 @@ export function mathTaskItems(cfg: MathTaskConfig, scopeKey: string, variant = 0
         question: q,
         round: r,
         values: draw.values,
-        text: q.kind === 'convert' ? convertTaskText(q, draw.values) : fillMathTextPlain(q.text, draw.values),
+        text: q.kind === 'convert' ? convertTaskText(q, draw.values) : fillMathTextPlain(stripMarks(q.text), draw.values),
         solution: mathSolution(q, draw.values),
         conditionFailed: draw.conditionFailed,
       });
     }
   }
   return out;
+}
+
+/** Hervorhebungen (**fett**) für reinen Text entfernen. */
+export function stripMarks(text: string): string {
+  return text.replace(/\*\*(.+?)\*\*/g, '$1');
 }
 
 export type MathAnswers = { variant: number; values: Record<string, string> };
@@ -627,14 +725,63 @@ export type MathAnswerCheck = { ok: boolean; value: number; error: string | null
 export function parseMathInput(src: string, unit = ''): { value: number; error: string | null; empty: boolean } {
   let s = String(src ?? '').trim();
   if (!s) return { value: NaN, error: null, empty: true };
-  if (unit && s.toLowerCase().endsWith(unit.toLowerCase())) s = s.slice(0, s.length - unit.length).trim();
+  let factor = 1;
+  const u = unit.trim();
+  if (u && s.toLowerCase().endsWith(u.toLowerCase())) {
+    s = s.slice(0, s.length - u.length);
+    // Vorsilbe direkt vor der Einheit: 160 mC, 1,6 kV, 2 cm² (bei Einheit m²)
+    const pre = unitPrefixFactor(s, u);
+    if (pre) {
+      s = s.slice(0, s.length - pre.prefix.length);
+      factor = pre.factor;
+    }
+    s = s.trim();
+  }
   s = s.replace(/%$/, '').trim();
+  s = normalizeSciNotation(s);
   // Tausenderpunkte (1.000.000) entfernen, Komma bleibt Dezimalzeichen
   if (/^[-−]?\d{1,3}(\.\d{3})+(,\d+)?$/.test(s)) s = s.replace(/\./g, '');
   if (/[A-Za-zÄÖÜäöüß]/.test(s.replace(/sqrt|wurzel|pi|π/gi, ''))) return { value: NaN, error: 'Bitte nur eine Zahl eingeben', empty: false };
-  const v = evalFormula(s, {});
-  if (!Number.isFinite(v)) return { value: NaN, error: 'Keine gültige Zahl', empty: false };
+  const raw = evalFormula(s, {});
+  if (!Number.isFinite(raw)) return { value: NaN, error: 'Keine gültige Zahl', empty: false };
+  const v = factor === 1 ? raw : Number((raw * factor).toPrecision(15));
   return { value: v, error: null, empty: false };
+}
+
+const SI_PREFIXES: [string, number][] = [
+  ['da', 1e1],
+  ['f', 1e-15],
+  ['p', 1e-12],
+  ['n', 1e-9],
+  ['µ', 1e-6],
+  ['μ', 1e-6],
+  ['u', 1e-6],
+  ['m', 1e-3],
+  ['c', 1e-2],
+  ['d', 1e-1],
+  ['h', 1e2],
+  ['k', 1e3],
+  ['M', 1e6],
+  ['G', 1e9],
+  ['T', 1e12],
+];
+
+/**
+ * Vorsilbe am Ende von `rest` (der Teil der Eingabe vor der Einheit), nur bei
+ * Einheiten aus Buchstaben (C, V, m, m², km/h). Nicht bei €, %, °C.
+ */
+export function unitPrefixFactor(rest: string, unit: string): { prefix: string; factor: number } | null {
+  if (!/^[A-Za-zΩ]/.test(unit) || rest.length === 0) return null;
+  for (const [p, f] of SI_PREFIXES) {
+    if (!rest.endsWith(p)) continue;
+    const before = rest.slice(0, rest.length - p.length);
+    // Davor muss die Zahl stehen (mit oder ohne Leerzeichen), kein Buchstabe
+    if (!/[0-9)⁰¹²³⁴⁵⁶⁷⁸⁹\s]$/.test(before)) continue;
+    const pow = /^[A-Za-zΩ]+([²³])$/.exec(unit);
+    const exp = pow ? (pow[1] === '²' ? 2 : 3) : 1;
+    return { prefix: p, factor: Math.pow(f, exp) };
+  }
+  return null;
 }
 
 export function checkMathAnswer(item: MathItem, src: string): MathAnswerCheck {
@@ -649,10 +796,12 @@ export function checkMathAnswer(item: MathItem, src: string): MathAnswerCheck {
   if (!Number.isFinite(want)) return { ok: false, value: p.value, error: null, empty: false };
   const q = item.question;
   const roundTol = q.decimals === null ? 0 : 0.5 * Math.pow(10, -q.decimals);
-  const eps = 1e-9 * Math.max(1, Math.abs(want));
+  // Relativ, damit auch sehr kleine Werte (1,6 · 10⁻¹⁹) genau geprüft werden
+  const eps = Math.max(1e-9 * Math.abs(want), 1e-300);
+  const relTol = q.relTolerance > 0 ? (q.relTolerance / 100) * Math.abs(want) : 0;
   const ok =
-    Math.abs(p.value - want) <= Math.max(q.tolerance, roundTol) + eps ||
-    Math.abs(p.value - item.solution) <= q.tolerance + eps;
+    Math.abs(p.value - want) <= Math.max(q.tolerance, roundTol, relTol) + eps ||
+    Math.abs(p.value - item.solution) <= Math.max(q.tolerance, relTol) + eps;
   return { ok, value: p.value, error: null, empty: false };
 }
 
@@ -692,7 +841,9 @@ export function mathTaskToPlainText(attrs: MathTaskAttrsLike): string {
   const list = items.map((it) =>
     it.question.kind === 'convert'
       ? it.text
-      : `${it.text || '…'} = ____${it.question.unit ? ` ${it.question.unit}` : ''}`,
+      : it.question.kind === 'word'
+        ? `${it.text.replace(/\s*\n+\s*/g, ' ').trim() || '…'} ${it.question.symbol ? `${prettySymbol(it.question.symbol)} = ` : ''}____${it.question.unit ? ` ${it.question.unit}` : ''}`
+        : `${it.text || '…'} = ____${it.question.unit ? ` ${it.question.unit}` : ''}`,
   );
   const rounds = cfg.rounds > 1 ? ` (${cfg.rounds} Durchgänge)` : '';
   return `🧮 ${head}${list.join('; ') || '–'}${rounds}`;
@@ -711,6 +862,8 @@ const v = (name: string, patch: Partial<MathVar>): MathVar => ({
   exclude: '',
   list: '',
   formula: '',
+  unit: '',
+  label: '',
   ...patch,
 });
 const q = (text: string, answer: string, patch: Partial<MathQuestion> = {}): MathQuestion => ({
@@ -722,7 +875,32 @@ const q = (text: string, answer: string, patch: Partial<MathQuestion> = {}): Mat
 const conv = (answer: string, fromBase: number, toBase: number): MathQuestion =>
   q('', answer, { kind: 'convert', fromBase, toBase });
 
-export type MathTaskPreset = 'fixed' | 'addsub' | 'times' | 'division' | 'percent' | 'pythagoras' | 'bases' | 'basesFixed';
+export type MathTaskPreset =
+  | 'fixed'
+  | 'addsub'
+  | 'times'
+  | 'division'
+  | 'percent'
+  | 'pythagoras'
+  | 'bases'
+  | 'basesFixed'
+  | 'word';
+
+/** Naturkonstanten zum Einfügen als feste Werte (Textaufgaben in Physik/Chemie). */
+export const MATH_CONSTANTS: { name: string; value: string; unit: string; label: string }[] = [
+  { name: 'e', value: '1,602 · 10^(-19)', unit: 'C', label: 'Elementarladung' },
+  { name: 'g', value: '9,81', unit: 'm/s²', label: 'Fallbeschleunigung' },
+  { name: 'c', value: '2,998 · 10^8', unit: 'm/s', label: 'Lichtgeschwindigkeit' },
+  { name: 'h', value: '6,626 · 10^(-34)', unit: 'J·s', label: 'Planck-Konstante' },
+  { name: 'N_A', value: '6,022 · 10^23', unit: '1/mol', label: 'Avogadro-Konstante' },
+  { name: 'k_B', value: '1,381 · 10^(-23)', unit: 'J/K', label: 'Boltzmann-Konstante' },
+  { name: 'R', value: '8,314', unit: 'J/(mol·K)', label: 'Gaskonstante' },
+  { name: 'G', value: '6,674 · 10^(-11)', unit: 'N·m²/kg²', label: 'Gravitationskonstante' },
+  { name: 'm_e', value: '9,109 · 10^(-31)', unit: 'kg', label: 'Elektronenmasse' },
+];
+
+const w = (text: string, answer: string, patch: Partial<MathQuestion> = {}): MathQuestion =>
+  q(text, answer, { kind: 'word', ...patch });
 
 /** Fertige Aufgaben (neue IDs bei jedem Aufruf). */
 export function mathTaskPreset(kind: MathTaskPreset): Record<string, unknown> {
@@ -789,6 +967,36 @@ export function mathTaskPreset(kind: MathTaskPreset): Record<string, unknown> {
         questions: parseFixedTasks('202 -> 2\n202 -> 16\n1011 0110_2 -> 10\nCA_16 -> 2\n777_8 -> 16').questions,
         rounds: 1,
         allowSolution: true,
+      };
+    case 'word':
+      return {
+        title: 'Textaufgaben',
+        prompt: 'Lies die Aufgabe genau. Schreibe Gegeben, Gesucht, Formel und Rechnung ins Heft und trage das Ergebnis ein.',
+        variables: [
+          v('n', { kind: 'list', list: '1000; 2000; 2500; 5000; 10000; 50000', label: 'Anzahl der Elementarladungen' }),
+          v('e', { kind: 'fixed', formula: '1,602 · 10^(-19)', unit: 'C', label: 'Elementarladung' }),
+          v('v', { min: 30, max: 130, step: 10, unit: 'km/h', label: 'Geschwindigkeit' }),
+          v('t', { kind: 'list', list: '0,5; 1,5; 2; 2,5; 3', unit: 'h', label: 'Zeit' }),
+        ],
+        conditions: '',
+        questions: [
+          w('Eine Ladung besteht aus **{n} Elementarladungen**.\n\nWie groß ist die Ladungsmenge?', 'n · e', {
+            symbol: 'Q',
+            symbolLabel: 'Ladungsmenge',
+            unit: 'C',
+            relTolerance: 1,
+            sentence: 'Die Ladungsmenge beträgt {Lösung}.',
+          }),
+          w('Ein Auto fährt **{t} Stunden** lang mit **{v} km/h**.\n\nWie weit kommt es?', 'v · t', {
+            symbol: 's',
+            symbolLabel: 'Strecke',
+            unit: 'km',
+            sentence: 'Das Auto fährt {Lösung} weit.',
+          }),
+        ],
+        rounds: 1,
+        allowSolution: true,
+        allowNewNumbers: true,
       };
     case 'pythagoras':
       return {

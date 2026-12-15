@@ -34,6 +34,7 @@ import {
   mathTaskConfig,
   mathTaskHasRandom,
   mathTaskItems,
+  prettySymbol,
 } from "@docmost/editor-ext";
 import MathTaskEditModal from "./mathtask-edit-modal";
 import { MathStepsView } from "./mathtask-steps-view";
@@ -119,9 +120,9 @@ export default function MathTaskBlock(props: Props) {
   const stepsByKey = useMemo(() => {
     const out: Record<string, ReturnType<typeof mathSteps>> = {};
     if (!stepsAllowed || !seeSolutions) return out;
-    for (const it of items) out[it.key] = mathSteps(it);
+    for (const it of items) out[it.key] = mathSteps(it, cfg.variables);
     return out;
-  }, [items, stepsAllowed, seeSolutions]);
+  }, [items, stepsAllowed, seeSolutions, cfg.variables]);
   const stepKeys = Object.keys(stepsByKey).filter((k) => stepsByKey[k].length);
   const allStepsOpen = stepKeys.length > 0 && stepKeys.every((k) => isStepOpen(k));
   const setAllSteps = (open: boolean) => setToggledSteps(open === stepsOpenByDefault ? new Set() : new Set(stepKeys));
@@ -143,7 +144,7 @@ export default function MathTaskBlock(props: Props) {
   const failed = items.some((it) => it.conditionFailed);
   const multiRound = cfg.rounds > 1 && cfg.questions.length > 1;
   const hasRandom = mathTaskHasRandom(cfg);
-  const wide = items.some((it) => it.text.length > 40);
+  const wide = items.some((it) => it.text.length > 40 || it.question.kind === "word");
 
   return (
     <NodeViewWrapper
@@ -344,10 +345,118 @@ function MathRow(props: {
   const q = item.question;
   const convert = q.kind === "convert";
   const showSteps = !!props.steps && props.stepsOpen;
+  const word = q.kind === "word";
+  const symbol = word && q.symbol ? prettySymbol(q.symbol) : "";
+
+  const controls = (
+    <>
+      {!props.hideInput && (
+        <>
+          {symbol && <span className={classes.symbol}>{symbol} =</span>}
+          <TextInput
+            className={clsx(classes.input, word && classes.inputWide)}
+            size="xs"
+            value={props.value}
+            disabled={props.disabled}
+            error={props.error ? true : undefined}
+            title={props.error || undefined}
+            inputMode={convert ? (q.toBase > 10 ? "text" : "numeric") : word ? "text" : "decimal"}
+            autoComplete="off"
+            spellCheck={false}
+            placeholder={word ? t("Result") : undefined}
+            aria-label={t("Answer {{n}}", { n: props.index + 1 })}
+            onChange={(e) => props.onChange(e.currentTarget.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                props.onEnter();
+              }
+            }}
+          />
+          {convert ? (
+            <span className={classes.unit}>
+              <span className={classes.baseSub}>{q.toBase}</span>
+            </span>
+          ) : (
+            item.question.unit && <span className={classes.unit}>{item.question.unit}</span>
+          )}
+        </>
+      )}
+      {props.solution !== null && (
+        <span className={classes.solution}>
+          {!props.hideInput
+            ? "→ "
+            : word
+              ? symbol
+                ? `${symbol} = `
+                : ""
+              : convert || /=\s*$/.test(item.text)
+                ? ""
+                : "= "}
+          {props.solution}
+        </span>
+      )}
+      {props.steps && (
+        <Tooltip label={props.stepsOpen ? t("Hide solution steps") : t("Show solution steps")} withArrow>
+          <ActionIcon
+            variant={props.stepsOpen ? "light" : "subtle"}
+            color={props.stepsOpen ? "green" : "gray"}
+            size="sm"
+            onClick={props.onToggleSteps}
+            aria-label={props.stepsOpen ? t("Hide solution steps") : t("Show solution steps")}
+            aria-expanded={props.stepsOpen}
+          >
+            <IconStairs size={16} />
+          </ActionIcon>
+        </Tooltip>
+      )}
+      {!props.hideInput && (
+        <span className={classes.checkSlot}>
+          {props.result === true && <IconCheck size={20} color="var(--mantine-color-green-filled)" aria-label={t("Correct")} />}
+          {props.result === false && <IconX size={20} color="var(--mantine-color-red-filled)" aria-label={t("Wrong")} />}
+        </span>
+      )}
+    </>
+  );
+
   return (
     <>
       {props.roundHeader && <div className={classes.round}>{props.roundHeader}</div>}
       <div className={clsx(showSteps && classes.itemWithSteps)}>
+      {word ? (
+        <div className={clsx(classes.item, classes.wordItem, props.result === true && classes.itemOk, props.result === false && classes.itemWrong)}>
+          <span className={clsx(classes.nr, classes.wordNr)}>{props.index + 1}.</span>
+          <div className={classes.textWrap}>
+            {q.text.trim() && (
+              <Text component="div" className={clsx(classes.text, classes.wordText)}>
+                {q.text
+                  .trim()
+                  .split(/\n\s*\n/)
+                  .map((para, pi) => (
+                    <p key={pi} className={classes.wordPara}>
+                      <MathText text={para} values={item.values} />
+                    </p>
+                  ))}
+              </Text>
+            )}
+            <div className={classes.wordAnswer}>
+              {props.hideInput && props.solution === null && (
+                <span className={classes.wordTarget}>
+                  {symbol ? `${symbol} = ` : ""}
+                  <span className={classes.convertGap}>?</span>
+                  {q.unit ? ` ${q.unit}` : ""}
+                </span>
+              )}
+              {controls}
+            </div>
+            {props.error && !props.hideInput && (
+              <Text size="xs" c="red" mt={2}>
+                {props.error}
+              </Text>
+            )}
+          </div>
+        </div>
+      ) : (
       <div className={clsx(classes.item, props.result === true && classes.itemOk, props.result === false && classes.itemWrong)}>
         <span className={classes.nr}>{props.index + 1}.</span>
         <div className={classes.textWrap}>
@@ -361,63 +470,9 @@ function MathRow(props: {
             )}
           </Text>
         </div>
-        {!props.hideInput && (
-          <>
-            <TextInput
-              className={classes.input}
-              size="xs"
-              value={props.value}
-              disabled={props.disabled}
-              error={props.error ? true : undefined}
-              title={props.error || undefined}
-              inputMode={convert ? (q.toBase > 10 ? "text" : "numeric") : "decimal"}
-              autoComplete="off"
-              spellCheck={false}
-              aria-label={t("Answer {{n}}", { n: props.index + 1 })}
-              onChange={(e) => props.onChange(e.currentTarget.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  props.onEnter();
-                }
-              }}
-            />
-            {convert ? (
-              <span className={classes.unit}>
-                <span className={classes.baseSub}>{q.toBase}</span>
-              </span>
-            ) : (
-              item.question.unit && <span className={classes.unit}>{item.question.unit}</span>
-            )}
-          </>
-        )}
-        {props.solution !== null && (
-          <span className={classes.solution}>
-            {!props.hideInput ? "→ " : convert || /=\s*$/.test(item.text) ? "" : "= "}
-            {props.solution}
-          </span>
-        )}
-        {props.steps && (
-          <Tooltip label={props.stepsOpen ? t("Hide solution steps") : t("Show solution steps")} withArrow>
-            <ActionIcon
-              variant={props.stepsOpen ? "light" : "subtle"}
-              color={props.stepsOpen ? "green" : "gray"}
-              size="sm"
-              onClick={props.onToggleSteps}
-              aria-label={props.stepsOpen ? t("Hide solution steps") : t("Show solution steps")}
-              aria-expanded={props.stepsOpen}
-            >
-              <IconStairs size={16} />
-            </ActionIcon>
-          </Tooltip>
-        )}
-        {!props.hideInput && (
-          <span className={classes.checkSlot}>
-            {props.result === true && <IconCheck size={20} color="var(--mantine-color-green-filled)" aria-label={t("Correct")} />}
-            {props.result === false && <IconX size={20} color="var(--mantine-color-red-filled)" aria-label={t("Wrong")} />}
-          </span>
-        )}
+        {controls}
       </div>
+      )}
       {convert && props.error && !props.hideInput && (
         <Text size="xs" c="red" ml={30} mt={-2}>
           {props.error}
