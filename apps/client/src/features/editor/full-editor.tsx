@@ -18,7 +18,7 @@ import {
   UnstyledButton,
 } from "@mantine/core";
 import { IconInfoCircle } from "@tabler/icons-react";
-import { useAtom, useSetAtom } from "jotai";
+import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { userAtom } from "@/features/user/atoms/current-user-atom.ts";
 import { CustomAvatar } from "@/components/ui/custom-avatar.tsx";
 import { UserProfilePopover } from "@/features/user/components/user-profile-popover";
@@ -49,6 +49,9 @@ import { EmptyPageGetStarted } from "@/features/editor/components/empty-page/emp
 import { AddCoverButton } from "@/features/page-cover/components/add-cover-button.tsx";
 
 const MemoizedTitleEditor = React.memo(TitleEditor);
+import { EditTimeoutBar } from "@/lt4/edit-timeout/edit-timeout-watcher";
+import { editTimeoutEpochAtom } from "@/lt4/edit-timeout/edit-timeout-service";
+
 const MemoizedPageEditor = React.memo(PageEditor);
 const MemoizedDeletedPageBanner = React.memo(DeletedPageBanner);
 
@@ -109,6 +112,8 @@ export function FullEditor({
   const isEditMode = editMode === PageEditMode.Edit;
 
   usePageEditLockSync(pageId);
+  // LT4: nach Ende/Aufhebung einer Bearbeitungssperre Editor neu verbinden
+  const editTimeoutEpoch = useAtomValue(editTimeoutEpochAtom);
   // LT4: bestätigte Löschanfrage -> zur Bereichsübersicht
   const navigate = useNavigate();
 
@@ -136,6 +141,7 @@ export function FullEditor({
       <LearningPathBar pageId={pageId} />
       <LearningPathModals />
       <ExamBar pageId={pageId} />
+      <EditTimeoutBar spaceId={spaceId} />
       <ExamModals />
       <ReadConfirmationBar pageId={pageId} />
       <PagePolicyBar
@@ -187,6 +193,7 @@ export function FullEditor({
       >
         <EditorSpaceContext.Provider value={spaceId}>
           <MemoizedPageEditor
+            key={`${pageId}-${editTimeoutEpoch}`}
             pageId={pageId}
             editable={editable}
             content={content}

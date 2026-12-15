@@ -31,7 +31,7 @@ export function NotificationItem({
   notification,
   onNavigate,
 }: NotificationItemProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const markRead = useMarkReadMutation();
   const [hovered, setHovered] = useState(false);
 
@@ -91,6 +91,10 @@ export function NotificationItem({
         return notification.data?.approved
           ? "<bold>{{name}}</bold> confirmed the deletion of a page you marked"
           : "<bold>{{name}}</bold> rejected your deletion request";
+      case "lt4.edit_timeout":
+        return notification.data?.kind === "lifted"
+          ? "<bold>{{name}}</bold> lifted your editing timeout"
+          : "<bold>{{name}}</bold> paused your editing (timeout)";
       case "lt4.task_assigned":
         return notification.actor
           ? "<bold>{{name}}</bold> assigned a task to you"
@@ -207,7 +211,23 @@ export function NotificationItem({
     }
     return parts.length ? parts.join(" · ") : null;
   };
-  const detail = lastError ?? getTaskDetail() ?? getFreetextDetail() ?? getImportDetail();
+  // LT4: Bearbeitungssperre – bis wann, wo, Grund
+  const getEditTimeoutDetail = (): string | null => {
+    if (notification.type !== "lt4.edit_timeout" || notification.data?.kind === "lifted") return null;
+    const d = notification.data ?? {};
+    const parts: string[] = [];
+    parts.push(
+      typeof d.endsAt === "string"
+        ? t("Until {{date}}", {
+            date: new Date(d.endsAt).toLocaleString(i18n.language, { dateStyle: "short", timeStyle: "short" }),
+          })
+        : t("Until lifted"),
+    );
+    if (typeof d.spaceName === "string" && d.spaceName) parts.push(d.spaceName);
+    if (typeof d.reason === "string" && d.reason) parts.push(d.reason);
+    return parts.join(" · ");
+  };
+  const detail = lastError ?? getEditTimeoutDetail() ?? getTaskDetail() ?? getFreetextDetail() ?? getImportDetail();
 
   const markReadIfNeeded = () => {
     if (isUnread) {

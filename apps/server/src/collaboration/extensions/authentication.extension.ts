@@ -22,6 +22,7 @@ import { PagePermissionRepo } from '@docmost/db/repos/page/page-permission.repo'
 import { findHighestUserSpaceRole } from '@docmost/db/repos/space/utils';
 import { isLearningPathLocked } from '../../lt4/learning-path/learning-path-gate';
 import { isExamLocked } from '../../lt4/exam/exam-gate';
+import { isEditTimedOut } from '../../lt4/edit-timeout/edit-timeout-gate';
 import { Page, User } from '@docmost/db/types/entity.types';
 import { SpaceRole } from '../../common/helpers/types/permission';
 import { isUserDisabled } from '../../common/helpers';
@@ -208,6 +209,8 @@ export class AuthenticationExtension implements Extension {
     if (await isLearningPathLocked(page, user.id)) return 'none';
     // LT4: Prüfungsmodus – das echte Dokument enthält die Lösungen
     if (await isExamLocked(page, user.id)) return 'none';
+    // LT4: Bearbeitungssperre – nur lesen
+    if (canWrite && (await isEditTimedOut(user, page.spaceId))) return 'read';
     return canWrite && !page.deletedAt ? 'write' : 'read';
   }
 }
