@@ -84,6 +84,7 @@ import {
   IconRotate2,
   IconSuperscript,
   IconSparkles,
+  IconBinary,
 } from "@tabler/icons-react";
 import {
   CommandProps,
@@ -615,6 +616,23 @@ const CommandGroups: SlashMenuGroupedItemsType = {
       icon: IconPercentage,
       command: ({ editor, range }: CommandProps) =>
         editor.chain().focus().deleteRange(range).insertMathTask(mathTaskPreset("percent") as any).run(),
+    },
+    {
+      // LT4: Zahlensysteme (v1.36.0)
+      title: "Convert number systems",
+      description: "Decimal, binary, octal and hex with random numbers and solution steps.",
+      searchTerms: ["zahlensysteme", "binär", "dual", "hexadezimal", "hex", "oktal", "dezimal", "umrechnen", "basis", "number system", "binary", "rechenaufgaben"],
+      icon: IconBinary,
+      command: ({ editor, range }: CommandProps) =>
+        editor.chain().focus().deleteRange(range).insertMathTask(mathTaskPreset("bases") as any).run(),
+    },
+    {
+      title: "Number systems: fixed tasks",
+      description: "Given conversions for everyone, e.g. 202 to binary.",
+      searchTerms: ["zahlensysteme", "binär", "hexadezimal", "oktal", "umrechnen", "feste aufgaben", "number system"],
+      icon: IconBinary,
+      command: ({ editor, range }: CommandProps) =>
+        editor.chain().focus().deleteRange(range).insertMathTask(mathTaskPreset("basesFixed") as any).run(),
     },
     {
       title: "Pythagorean theorem",

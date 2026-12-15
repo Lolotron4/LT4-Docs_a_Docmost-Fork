@@ -9,6 +9,7 @@
  * speichern. Formeln laufen über den Parser des Funktionen-Blocks (kein eval).
  */
 import { compilePlotNode, formatPlotNumber, parsePlotExpression } from '../plot/plot-math';
+import { formatInBase, normalizeBase, parseInBase, subscriptNumber, validBaseValue } from './mathtask-bases';
 
 export type MathVarKind = 'range' | 'list' | 'formula' | 'fixed';
 
@@ -29,8 +30,12 @@ export type MathVar = {
   formula: string;
 };
 
+/** calc = Rechnen (Lösung ist eine Formel), convert = Zahlensystem umrechnen */
+export type MathQuestionKind = 'calc' | 'convert';
+
 export type MathQuestion = {
   id: string;
+  kind: MathQuestionKind;
   /** Aufgabentext mit Platzhaltern: {a}, {a · b} */
   text: string;
   /** Lösung als Formel ("a · b") */
@@ -41,6 +46,11 @@ export type MathQuestion = {
   decimals: number | null;
   /** Erlaubte Abweichung (0 = exakt bzw. nur Rundung) */
   tolerance: number;
+  /** Umrechnen: Ausgangs- und Zielsystem (2, 8, 10, 16; erlaubt 2–36) */
+  fromBase: number;
+  toBase: number;
+  /** Eigener Rechenweg (eine Zeile pro Schritt, Platzhalter erlaubt); leer = automatisch */
+  steps: string;
 };
 
 export type MathTaskSaveMode = 'person' | 'group' | 'all' | 'allEdit' | 'none';
@@ -58,6 +68,7 @@ export type MathTaskAttrsLike = {
   allowCheck?: boolean;
   allowSolution?: boolean;
   allowNewNumbers?: boolean;
+  showSteps?: boolean;
 };
 
 export const MATHTASK_MAX_ROUNDS = 30;
@@ -92,7 +103,11 @@ export function defaultMathVar(name = 'a'): MathVar {
 }
 
 export function defaultMathQuestion(): MathQuestion {
-  return { id: createMathTaskId(), text: '', answer: '', unit: '', decimals: null, tolerance: 0 };
+  return { id: createMathTaskId(), kind: 'calc', text: '', answer: '', unit: '', decimals: null, tolerance: 0, fromBase: 10, toBase: 2, steps: '' };
+}
+
+export function defaultConvertQuestion(fromBase = 10, toBase = 2, value = ''): MathQuestion {
+  return { ...defaultMathQuestion(), kind: 'convert', answer: value, fromBase, toBase };
 }
 
 export function normalizeMathVars(raw: unknown): MathVar[] {
@@ -123,11 +138,15 @@ export function normalizeMathQuestions(raw: unknown): MathQuestion[] {
       const d = q.decimals === null || q.decimals === undefined || q.decimals === '' ? null : Math.round(num(q.decimals, 0));
       return {
         id: String(q.id || createMathTaskId()),
+        kind: (q.kind === 'convert' ? 'convert' : 'calc') as MathQuestionKind,
         text: String(q.text ?? ''),
         answer: String(q.answer ?? ''),
         unit: String(q.unit ?? ''),
         decimals: d === null ? null : Math.max(0, Math.min(6, d)),
         tolerance: Math.max(0, num(q.tolerance, 0)),
+        fromBase: normalizeBase(q.fromBase, 10),
+        toBase: normalizeBase(q.toBase, 2),
+        steps: String(q.steps ?? ''),
       };
     });
 }
@@ -355,8 +374,52 @@ export function fillMathTextPlain(text: string, values: Record<string, number>):
     .join('');
 }
 
+// ---------------------------------------------------------------------------
+// Zahlensysteme umrechnen
+
+/**
+ * Zahl einer Umrechnungsaufgabe. Das Feld "answer" enthält entweder die Zahl
+ * im Ausgangssystem ("CA" bei Basis 16, "1011" bei Basis 2) oder eine Formel
+ * mit Buchstaben ("a", "a + 16"), die dezimal gerechnet wird. Ein Buchstabe,
+ * der als Zufallszahl angelegt ist, gilt immer als Buchstabe.
+ */
+export function convertValue(q: Pick<MathQuestion, 'answer' | 'fromBase'>, values: Record<string, number>): number {
+  const src = q.answer.trim();
+  if (!src) return NaN;
+  if (!(src in values) && /^[0-9A-Za-z\s_]+$/.test(src)) {
+    const lit = parseInBase(src, q.fromBase);
+    if (!lit.error && !lit.empty) return lit.value;
+  }
+  const v = evalFormula(src, values);
+  return validBaseValue(v) ? v : NaN;
+}
+
+/** Fehler im Zahl-Feld einer Umrechnungsaufgabe (null = in Ordnung). */
+export function convertValueError(q: Pick<MathQuestion, 'answer' | 'fromBase'>, known: string[]): string | null {
+  const src = q.answer.trim();
+  if (!src) return 'Leer';
+  if (!known.includes(src) && /^[0-9A-Za-z\s_]+$/.test(src)) {
+    const lit = parseInBase(src, q.fromBase);
+    if (!lit.error) return null;
+    // Ungültige Ziffer, aber vielleicht eine Formel mit Buchstaben ("a")
+    if (formulaError(src, known)) return lit.error;
+  }
+  return formulaError(src, known);
+}
+
+/** "(CA)₁₆" */
+export function formatBaseNumber(n: number, base: number): string {
+  return `(${formatInBase(n, base)})${subscriptNumber(base)}`;
+}
+
+export function convertTaskText(q: MathQuestion, values: Record<string, number>): string {
+  const prefix = q.text.trim() ? `${fillMathTextPlain(q.text.trim(), values)} ` : '';
+  return `${prefix}${formatBaseNumber(convertValue(q, values), q.fromBase)} = (?)${subscriptNumber(q.toBase)}`;
+}
+
 /** Lösung einer Aufgabe (gerundet, falls eingestellt). */
 export function mathSolution(q: MathQuestion, values: Record<string, number>): number {
+  if (q.kind === 'convert') return convertValue(q, values);
   const v = evalFormula(q.answer, values);
   if (!Number.isFinite(v) || q.decimals === null) return v;
   const f = Math.pow(10, q.decimals);
@@ -364,6 +427,10 @@ export function mathSolution(q: MathQuestion, values: Record<string, number>): n
 }
 
 export function formatMathSolution(q: MathQuestion, values: Record<string, number>): string {
+  if (q.kind === 'convert') {
+    const n = convertValue(q, values);
+    return validBaseValue(n) ? `${formatInBase(n, q.toBase)}${subscriptNumber(q.toBase)}` : '?';
+  }
   const v = mathSolution(q, values);
   return formatMathNumber(v, q.decimals ?? 6) + (q.unit ? ` ${q.unit}` : '');
 }
@@ -418,6 +485,11 @@ export function parseFixedTasks(src: string): { questions: MathQuestion[]; error
   for (const raw of String(src || '').split(/\n/)) {
     const line = raw.trim();
     if (!line) continue;
+    const conv = parseConvertLine(line);
+    if (conv) {
+      questions.push(conv);
+      continue;
+    }
     let text: string;
     let answer: string;
     let unit = '';
@@ -442,9 +514,57 @@ export function parseFixedTasks(src: string): { questions: MathQuestion[]; error
       errors.push(line);
       continue;
     }
-    questions.push({ id: createMathTaskId(), text, answer, unit, decimals: null, tolerance: 0 });
+    questions.push({ ...defaultMathQuestion(), text, answer, unit });
   }
   return { questions, errors };
+}
+
+const BASE_WORDS: Record<string, number> = {
+  bin: 2, b: 2, binär: 2, dual: 2, oct: 8, okt: 8, oktal: 8, o: 8, dez: 10, dec: 10, dezimal: 10, d: 10, hex: 16, h: 16, hexadezimal: 16,
+};
+const SUB_RE = /[₀-₉]+$/;
+
+function readBaseWord(w: string): number | null {
+  const s = w.trim().toLowerCase().replace(/^\(|\)$/g, '');
+  if (/^\d+$/.test(s)) {
+    const n = Number(s);
+    return n >= 2 && n <= 36 ? n : null;
+  }
+  if (SUB_RE.test(s)) return readBaseWord(String([...s].map((c) => '₀₁₂₃₄₅₆₇₈₉'.indexOf(c)).join('')));
+  return BASE_WORDS[s] ?? null;
+}
+
+/**
+ * Umrechnung als Zeile: "202 -> 2", "202_10 -> 16", "CA_16 -> 10",
+ * "0b1011 -> hex", "(777)₈ -> 2", "1011 bin -> dez". Ohne Angabe ist die Zahl dezimal.
+ */
+export function parseConvertLine(line: string): MathQuestion | null {
+  const m = /^(.+?)\s*(?:->|→|=>|➜)\s*(.+)$/.exec(line.trim());
+  if (!m) return null;
+  const to = readBaseWord(m[2]);
+  if (!to) return null;
+  let src = m[1].trim();
+  let from: number | null = null;
+  const pre = /^0([bxod])/i.exec(src);
+  let sub: RegExpExecArray | null;
+  if (pre) {
+    from = { b: 2, x: 16, o: 8, d: 10 }[pre[1].toLowerCase() as 'b']!;
+    src = src.slice(2);
+  } else if ((sub = /^\(?([0-9A-Za-z\s]+?)\)?\s*(?:_\s*\(?(\d+)\)?|([₀-₉]+)|\s+(bin|binär|dual|okt|oct|oktal|dez|dec|dezimal|hex|hexadezimal))$/i.exec(src))) {
+    from = readBaseWord(sub[2] || sub[3] || sub[4]);
+    src = sub[1];
+  }
+  from = from ?? 10;
+  src = src.replace(/^\(|\)$/g, '').trim();
+  const lit = parseInBase(src, from);
+  if (lit.error || lit.empty) return null;
+  return {
+    ...defaultMathQuestion(),
+    kind: 'convert',
+    answer: formatInBase(lit.value, from).replace(/\s/g, ''),
+    fromBase: from,
+    toBase: to,
+  };
 }
 
 /** Startwert-Schlüssel: gleiche Zahlen für alle, die eine Antwort teilen. */
@@ -465,7 +585,7 @@ export function mathTaskItems(cfg: MathTaskConfig, scopeKey: string, variant = 0
         question: q,
         round: r,
         values: draw.values,
-        text: fillMathTextPlain(q.text, draw.values),
+        text: q.kind === 'convert' ? convertTaskText(q, draw.values) : fillMathTextPlain(q.text, draw.values),
         solution: mathSolution(q, draw.values),
         conditionFailed: draw.conditionFailed,
       });
@@ -518,6 +638,11 @@ export function parseMathInput(src: string, unit = ''): { value: number; error: 
 }
 
 export function checkMathAnswer(item: MathItem, src: string): MathAnswerCheck {
+  if (item.question.kind === 'convert') {
+    const p = parseInBase(src, item.question.toBase);
+    if (p.empty || p.error) return { ok: false, value: p.value, error: p.error, empty: p.empty };
+    return { ok: validBaseValue(item.solution) && p.value === item.solution, value: p.value, error: null, empty: false };
+  }
   const p = parseMathInput(src, item.question.unit);
   if (p.empty || p.error) return { ok: false, value: p.value, error: p.error, empty: p.empty };
   const want = evalFormula(item.question.answer, item.values);
@@ -564,7 +689,11 @@ export function mathTaskToPlainText(attrs: MathTaskAttrsLike): string {
   const cfg = mathTaskConfig(attrs);
   const head = attrs.title ? `${attrs.title}: ` : 'Rechenaufgaben: ';
   const items = mathTaskItems({ ...cfg, rounds: 1 }, 'all');
-  const list = items.map((it) => `${it.text || '…'} = ____${it.question.unit ? ` ${it.question.unit}` : ''}`);
+  const list = items.map((it) =>
+    it.question.kind === 'convert'
+      ? it.text
+      : `${it.text || '…'} = ____${it.question.unit ? ` ${it.question.unit}` : ''}`,
+  );
   const rounds = cfg.rounds > 1 ? ` (${cfg.rounds} Durchgänge)` : '';
   return `🧮 ${head}${list.join('; ') || '–'}${rounds}`;
 }
@@ -585,16 +714,15 @@ const v = (name: string, patch: Partial<MathVar>): MathVar => ({
   ...patch,
 });
 const q = (text: string, answer: string, patch: Partial<MathQuestion> = {}): MathQuestion => ({
-  id: createMathTaskId(),
+  ...defaultMathQuestion(),
   text,
   answer,
-  unit: '',
-  decimals: null,
-  tolerance: 0,
   ...patch,
 });
+const conv = (answer: string, fromBase: number, toBase: number): MathQuestion =>
+  q('', answer, { kind: 'convert', fromBase, toBase });
 
-export type MathTaskPreset = 'fixed' | 'addsub' | 'times' | 'division' | 'percent' | 'pythagoras';
+export type MathTaskPreset = 'fixed' | 'addsub' | 'times' | 'division' | 'percent' | 'pythagoras' | 'bases' | 'basesFixed';
 
 /** Fertige Aufgaben (neue IDs bei jedem Aufruf). */
 export function mathTaskPreset(kind: MathTaskPreset): Record<string, unknown> {
@@ -641,6 +769,26 @@ export function mathTaskPreset(kind: MathTaskPreset): Record<string, unknown> {
         variables: [v('G', { min: 40, max: 400, step: 10 }), v('p', { kind: 'list', list: '5; 10; 15; 20; 25; 30; 40; 50; 75' })],
         questions: [q('Wie viel sind {p} % von {G} €?', 'p / 100 · G', { unit: '€', decimals: 2 })],
         rounds: 3,
+      };
+    case 'bases':
+      return {
+        title: 'Zahlensysteme umrechnen',
+        prompt: 'Rechne die Zahlen in das angegebene Zahlensystem um. Die kleine Zahl unten rechts ist die Basis.',
+        variables: [v('a', { min: 16, max: 255 })],
+        questions: [conv('a', 10, 2), conv('a', 10, 16), conv('a', 2, 10), conv('a', 16, 10)],
+        rounds: 2,
+        allowSolution: true,
+        allowNewNumbers: true,
+      };
+    case 'basesFixed':
+      return {
+        title: 'Zahlensysteme umrechnen',
+        prompt: 'Rechne die Zahlen in das angegebene Zahlensystem um. Die kleine Zahl unten rechts ist die Basis.',
+        variables: [],
+        conditions: '',
+        questions: parseFixedTasks('202 -> 2\n202 -> 16\n1011 0110_2 -> 10\nCA_16 -> 2\n777_8 -> 16').questions,
+        rounds: 1,
+        allowSolution: true,
       };
     case 'pythagoras':
       return {
