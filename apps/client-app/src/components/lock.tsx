@@ -1,6 +1,6 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 // App-Sperre einrichten und entsperren (Muster, PIN, Passwort).
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Alert,
   Anchor,
@@ -15,10 +15,10 @@ import {
   TextInput,
   Title,
 } from "@mantine/core";
-import { IconLock } from "@tabler/icons-react";
+import { IconFingerprint, IconLock } from "@tabler/icons-react";
 import { PatternPad } from "./pattern-pad";
-import { errorText, vault } from "../lib/native";
-import type { LockKind, VaultStatus } from "../lib/types";
+import { bio, bioLabel, errorText, vault } from "../lib/native";
+import type { BioStatus, LockKind, VaultStatus } from "../lib/types";
 import { Lt4Logo } from "./logo";
 
 export const LOCK_LABELS: Record<LockKind, string> = {
@@ -195,6 +195,43 @@ export function LockScreen({
   const [wait, setWait] = useState(status.waitSeconds);
   const [resetOpen, setResetOpen] = useState(false);
   const [confirmWord, setConfirmWord] = useState("");
+  const [bioInfo, setBioInfo] = useState<BioStatus | null>(null);
+  const autoTried = useRef(false);
+
+  const tryBio = async () => {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      onUnlocked(await bio.unlock());
+    } catch (e) {
+      const msg = errorText(e);
+      // Abbrechen ist kein Fehler: einfach Code eingeben.
+      if (!/abgebrochen|cancel/i.test(msg)) setError(msg);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // Mit eingerichtetem Fingerabdruck direkt nachfragen (einmal pro Sperrbildschirm).
+  useEffect(() => {
+    if (!status.bio) return;
+    let alive = true;
+    bio
+      .status()
+      .then((s) => {
+        if (!alive) return;
+        setBioInfo(s);
+        if (s.available && !autoTried.current && document.hasFocus()) {
+          autoTried.current = true;
+          tryBio();
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [status.bio]);
 
   useEffect(() => {
     if (wait <= 0) return;
@@ -274,6 +311,18 @@ export function LockScreen({
               Entsperren
             </Button>
           </>
+        )}
+
+        {status.bio && (
+          <Button
+            variant="light"
+            leftSection={<IconFingerprint size={18} />}
+            loading={busy}
+            disabled={bioInfo ? !bioInfo.available : false}
+            onClick={tryBio}
+          >
+            Mit {bioLabel(bioInfo?.kind)} entsperren
+          </Button>
         )}
 
         {wait > 0 && (

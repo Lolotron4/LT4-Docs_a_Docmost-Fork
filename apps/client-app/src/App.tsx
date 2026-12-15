@@ -42,6 +42,8 @@ import { Lt4Logo } from "./components/logo";
 import { clearAttachmentCache } from "./editor/attachment-cache";
 import { forgetBaseCache } from "./base/local-base";
 import { useQueryClient } from "@tanstack/react-query";
+import { flushSecureKv, forgetSecureKv, loadSecureKv } from "./lib/secure-kv";
+import { UpdateBanner } from "./components/updates";
 
 const EXPORT_REMINDER_DAYS = 14;
 
@@ -216,6 +218,7 @@ function Main({
 
       <AppShell.Main>
         <Container size={page?.isBase ? "100%" : 900} px={0}>
+          <UpdateBanner />
           {exportDue && (
             <Alert color="blue" mb="md" withCloseButton onClose={() => store.setSettings({ lastExportAt: new Date().toISOString() })}>
               <Group justify="space-between" wrap="nowrap">
@@ -318,8 +321,8 @@ function Unlocked({
 }) {
   const [state, setState] = useState<ReturnType<typeof emptyState> | null>(null);
   useEffect(() => {
-    loadState()
-      .then(setState)
+    Promise.all([loadState(), loadSecureKv()])
+      .then(([s]) => setState(s))
       .catch((e) => {
         notifications.show({ color: "red", title: "Daten konnten nicht geladen werden", message: errorText(e) });
         setState(emptyState());
@@ -352,6 +355,8 @@ function LockBridge(props: {
     // Offene Eingaben (Editor speichert verzögert) kurz abwarten.
     await new Promise((r) => setTimeout(r, 700));
     await store.flush().catch(() => undefined);
+    await flushSecureKv().catch(() => undefined);
+    forgetSecureKv();
     clearAttachmentCache();
     forgetBaseCache();
     queryClient.clear();
@@ -401,6 +406,7 @@ export default function App() {
       setStatus={setStatus}
       onLocked={() => setSession((n) => n + 1)}
       onWiped={() => {
+        forgetSecureKv();
         clearAttachmentCache();
         forgetBaseCache();
         queryClient.clear();

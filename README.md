@@ -29,6 +29,7 @@ Die Versionsnummer von LT4-Docs steht in den Einstellungen unter der Docmost-Ver
 - **Rechenwege zu den Lösungen**: bei jeder Lösung lässt sich der Rechenweg aufklappen. Automatisch Schritt für Schritt nach „Klammer vor Punkt vor Strich“, bei einfachen Aufgaben zusätzlich die schriftliche Addition, Subtraktion, Multiplikation oder Division im Karogitter; bei Zahlensystemen Divisionsrestverfahren, Stellenwerttabelle, Bündeln in Dreier-/Vierergruppen oder der Weg über das Binärsystem. Lehrkräfte können pro Aufgabe einen eigenen Rechenweg schreiben (Web + Client-App 0.22.0)
 - **Alte Seitenverläufe löschen**: einzelne Versionen im Verlaufsfenster löschen, alte Versionen einer Seite, eines Bereichs oder des ganzen Workspace gesammelt löschen (älter als X Tage oder auf eine Version pro Tag ausdünnen, die neuesten N Versionen bleiben immer) und automatisch aufräumen lassen. Gesteuert über das neue Rollenrecht „Seitenverläufe löschen“, jede Löschung steht im Audit-Log ([Anleitung](docs/lt4/seitenverlauf-loeschen.md))
 - **Vokabel- und Fachwörtertrainer**: Wortlisten mit Lektionen eintippen (tolerante Prüfung: mehrere Antworten, Klammern optional, Tippfehler und fehlende Akzente als „fast richtig“, Sonderzeichen-Leiste), aus vier Antworten auswählen oder als Karteikarte lernen, beide Richtungen, Vorlesen, Wortliste zum Abdecken, Karteikasten und Lernstand aller wie bei den Lernkarten. Fachwörter-Variante mit Begriff ↔ Erklärung (Web + Client-App 0.22.0, [Anleitung](docs/lt4/vokabeltrainer.md))
+- **Client-App: Fingerabdruck, Windows Hello und Touch ID** zum Entsperren (zusätzlich zu Muster, PIN oder Passwort), **automatische Updates** über GitHub Releases (Windows, macOS, AppImage; Android und .deb mit Download-Link) und **mehr Verschlüsselung**: Antworten in Aufgaben-Blöcken, Anwesenheit im Sitzplan und Push-Kopplungen liegen jetzt ebenfalls verschlüsselt auf dem Gerät (Client-App 0.22.0, [Anleitung](docs/lt4/client-app.md))
 
 ## Neu in v1.35.0
 
@@ -156,7 +157,8 @@ mit Notenschlüssel und CSV-Export ([Anleitung](docs/lt4/notenuebersicht.md)).
 ## Client-App (Windows, Linux, macOS, Android)
 
 Die LT4-Docs Client-App (Tauri 2) funktioniert **komplett ohne Internet und ohne Konto** als lokales
-Notizbuch, mit App-Sperre per Muster, PIN oder Passwort. Seiten lassen sich als `.lt4docs`
+Notizbuch, mit App-Sperre per Muster, PIN oder Passwort und auf Wunsch Fingerabdruck, Windows Hello
+oder Touch ID. Ab Version 0.22.0 aktualisiert sie sich selbst. Seiten lassen sich als `.lt4docs`
 (verlustfrei), Markdown, Word, PDF und Excel exportieren und auf einen LT4-Server hochladen.
 
 - Download ohne Login: [Releases › client-latest](https://github.com/Lolotron4/Docmost-LT4-Fork/releases/tag/client-latest)

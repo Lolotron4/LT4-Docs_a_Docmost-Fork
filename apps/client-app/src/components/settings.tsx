@@ -1,5 +1,5 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ActionIcon,
   Alert,
@@ -10,6 +10,7 @@ import {
   Radio,
   Select,
   Stack,
+  Switch,
   Table,
   Tabs,
   Text,
@@ -18,11 +19,12 @@ import {
 import { notifications } from "@mantine/notifications";
 import { IconExternalLink, IconPencil, IconTrash } from "@tabler/icons-react";
 import { useStore, newId } from "../lib/store";
-import { errorText, openServerWindow, vault } from "../lib/native";
-import type { LockKind, ServerEntry, VaultStatus } from "../lib/types";
+import { bio, bioLabel, errorText, openServerWindow, vault } from "../lib/native";
+import type { BioStatus, LockKind, ServerEntry, VaultStatus } from "../lib/types";
 import { LOCK_LABELS, LockSetup } from "./lock";
 import { APP_VERSION } from "../version";
 import { PushSettings } from "./push-settings";
+import { UpdateSettings } from "./updates";
 
 /** Normalisiert eine eingegebene Server-Adresse (https:// ergänzen, Pfad entfernen). */
 export function normalizeServerUrl(input: string): string | null {
@@ -234,9 +236,59 @@ function LockSettings({ status, onStatus }: { status: VaultStatus; onStatus: (s:
           }}
         />
       )}
+      <BioSettings status={status} onStatus={onStatus} />
+    </Stack>
+  );
+}
+
+/** Fingerabdruck / Windows Hello / Touch ID ein- und ausschalten. */
+function BioSettings({ status, onStatus }: { status: VaultStatus; onStatus: (s: VaultStatus) => void }) {
+  const [info, setInfo] = useState<BioStatus | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    bio.status().then(setInfo).catch(() => setInfo(null));
+  }, []);
+  if (!info) return null;
+  const label = bioLabel(info.kind);
+  if (!info.supported) {
+    return (
       <Text size="xs" c="dimmed">
-        Fingerabdruck (Android, Touch ID, Windows Hello) kommt mit der Android-Version in Phase 4.
+        Fingerabdruck: {info.reason ?? "auf diesem System nicht verfügbar."}
       </Text>
+    );
+  }
+  const toggle = async (on: boolean) => {
+    setBusy(true);
+    try {
+      onStatus(await (on ? bio.enable() : bio.disable()));
+      notifications.show({ color: "green", message: on ? `${label} eingeschaltet` : `${label} ausgeschaltet` });
+    } catch (e) {
+      const msg = errorText(e);
+      if (!/abgebrochen|cancel/i.test(msg)) {
+        notifications.show({ color: "red", title: `${label} nicht eingeschaltet`, message: msg });
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Stack gap={6} mt="xs">
+      <Switch
+        label={`Mit ${label} entsperren`}
+        description={
+          status.kind === "none"
+            ? "Geht nur zusammen mit einer Sperre (Muster, PIN oder Passwort)."
+            : `Zusätzlich zum Code. Der Code bleibt immer gültig, z. B. wenn ${label} nicht klappt.`
+        }
+        checked={status.bio}
+        disabled={busy || status.kind === "none" || (!status.bio && !info.available)}
+        onChange={(e) => toggle(e.currentTarget.checked)}
+      />
+      {!info.available && !status.bio && info.reason && (
+        <Text size="xs" c="dimmed">
+          {info.reason}
+        </Text>
+      )}
     </Stack>
   );
 }
@@ -246,7 +298,8 @@ function DataSettings({ onWiped }: { onWiped: () => void }) {
   return (
     <Stack>
       <Text size="sm">
-        Alle Seiten, Bilder und Einstellungen liegen verschlüsselt nur auf diesem Gerät. Hier kannst
+        Alle Seiten, Bilder, Datenbanken, Antworten in Aufgaben-Blöcken (z. B. Anwesenheit im
+        Sitzplan) und Einstellungen liegen verschlüsselt nur auf diesem Gerät (XChaCha20-Poly1305). Hier kannst
         du alles löschen, z. B. bevor du ein Gerät weitergibst.
       </Text>
       <TextInput label='Zum Bestätigen "LÖSCHEN" eingeben' value={word} onChange={(e) => setWord(e.currentTarget.value)} />
@@ -289,6 +342,7 @@ export function SettingsModal({
           <Tabs.Tab value="lock">App-Sperre</Tabs.Tab>
           <Tabs.Tab value="servers">Server</Tabs.Tab>
           <Tabs.Tab value="push">Benachrichtigungen</Tabs.Tab>
+          <Tabs.Tab value="updates">Updates</Tabs.Tab>
           <Tabs.Tab value="data">Daten</Tabs.Tab>
         </Tabs.List>
         <Tabs.Panel value="lock">
@@ -299,6 +353,9 @@ export function SettingsModal({
         </Tabs.Panel>
         <Tabs.Panel value="push">
           <PushSettings />
+        </Tabs.Panel>
+        <Tabs.Panel value="updates">
+          <UpdateSettings />
         </Tabs.Panel>
         <Tabs.Panel value="data">
           <DataSettings onWiped={onWiped} />

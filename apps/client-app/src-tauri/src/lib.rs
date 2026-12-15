@@ -2,8 +2,10 @@
 //! LT4-Docs Client: Tauri-Befehle für den verschlüsselten lokalen Speicher,
 //! den Datei-Export und das Öffnen eines Servers im eigenen Fenster.
 
+mod bio;
 mod minecraft;
 mod push;
+mod updates;
 mod vault;
 
 use base64::{engine::general_purpose::STANDARD as B64, Engine};
@@ -112,6 +114,7 @@ fn status_of(dir: &PathBuf, state: &State<AppState>) -> VaultStatus {
             failed: 0,
             wait_seconds: 0,
             unprotected: false,
+            bio: false,
         },
         Some(v) => VaultStatus {
             initialized: true,
@@ -120,6 +123,7 @@ fn status_of(dir: &PathBuf, state: &State<AppState>) -> VaultStatus {
             failed: v.failed,
             wait_seconds: v.locked_until.saturating_sub(now()),
             unprotected: v.lock.kind == KIND_NONE && !v.keyring,
+            bio: v.bio.is_some() && v.lock.kind != KIND_NONE,
         },
     }
 }
@@ -208,9 +212,107 @@ fn vault_change_lock(
     let dir = vault_dir(&app)?;
     let master = current_key(&state)?;
     let mut v = read_vault(&dir).ok_or_else(|| "Kein lokaler Speicher vorhanden.".to_string())?;
+    let had_bio = v.bio.is_some();
     build_lock(&master, &kind, secret.as_deref().unwrap_or(""), &mut v)?;
     write_vault(&dir, &v)?;
+    if had_bio && v.bio.is_none() {
+        bio::forget(&app);
+    }
     Ok(status_of(&dir, &state))
+}
+
+// ---------- Fingerabdruck / Windows Hello / Touch ID ----------
+
+#[tauri::command]
+async fn bio_status(app: AppHandle) -> Result<bio::BioStatus, String> {
+    tauri::async_runtime::spawn_blocking(move || bio::status(&app))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+/// Schaltet das Entsperren per Fingerabdruck ein (nur mit Code-Sperre, App muss offen sein).
+#[tauri::command]
+async fn bio_enable(app: AppHandle) -> Result<VaultStatus, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        let dir = vault_dir(&app)?;
+        let mut master = current_key(&state)?;
+        let mut v = read_vault(&dir).ok_or_else(|| "Kein lokaler Speicher vorhanden.".to_string())?;
+        if v.lock.kind == KIND_NONE {
+            master.zeroize();
+            return Err("Bitte zuerst eine Sperre (Muster, PIN oder Passwort) einrichten.".into());
+        }
+        let info = bio::enroll(&app, &master);
+        master.zeroize();
+        v.bio = Some(info?);
+        write_vault(&dir, &v)?;
+        Ok(status_of(&dir, &state))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+fn bio_disable(app: AppHandle, state: State<AppState>) -> Result<VaultStatus, String> {
+    let dir = vault_dir(&app)?;
+    current_key(&state)?;
+    let mut v = read_vault(&dir).ok_or_else(|| "Kein lokaler Speicher vorhanden.".to_string())?;
+    v.bio = None;
+    write_vault(&dir, &v)?;
+    bio::forget(&app);
+    Ok(status_of(&dir, &state))
+}
+
+/// Entsperren per Fingerabdruck. Fehlschläge zählen nicht als Fehlversuche
+/// (die Sperre nach zu vielen Versuchen übernimmt das Betriebssystem).
+#[tauri::command]
+async fn bio_unlock(app: AppHandle) -> Result<VaultStatus, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        let dir = vault_dir(&app)?;
+        let mut v = read_vault(&dir).ok_or_else(|| "Kein lokaler Speicher vorhanden.".to_string())?;
+        let info = v
+            .bio
+            .clone()
+            .ok_or_else(|| "Fingerabdruck ist nicht eingerichtet.".to_string())?;
+        let key = bio::unlock(&app, &info)?;
+        if v.failed > 0 || v.locked_until > 0 {
+            v.failed = 0;
+            v.locked_until = 0;
+            write_vault(&dir, &v)?;
+        }
+        set_key(&state, Some(key));
+        Ok(status_of(&dir, &state))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+// ---------- Updates ----------
+
+#[tauri::command]
+async fn update_check(app: AppHandle) -> Result<updates::UpdateInfo, String> {
+    tauri::async_runtime::spawn_blocking(move || updates::check(&app))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn update_install(app: AppHandle) -> Result<(), String> {
+    updates::install(app).await
+}
+
+/// Öffnet eine https-Adresse im Browser des Systems (z. B. Download einer neuen Version).
+#[tauri::command]
+fn open_external(app: AppHandle, url: String) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    let parsed: tauri::Url = url.parse().map_err(|_| "Ungültige Adresse".to_string())?;
+    if parsed.scheme() != "https" {
+        return Err("Nur https-Adressen sind erlaubt.".into());
+    }
+    app.opener()
+        .open_url(parsed.as_str(), None::<&str>)
+        .map_err(|e| e.to_string())
 }
 
 /// Löscht alle lokalen Daten (z. B. Code vergessen). Nicht rückgängig zu machen.
@@ -219,6 +321,7 @@ fn vault_reset(app: AppHandle, state: State<AppState>) -> Result<VaultStatus, St
     let dir = vault_dir(&app)?;
     set_key(&state, None);
     keyring_delete();
+    bio::forget(&app);
     if dir.exists() {
         fs::remove_dir_all(&dir).map_err(|e| e.to_string())?;
     }
@@ -398,11 +501,14 @@ async fn open_server_window(app: AppHandle, url: String, title: String) -> Resul
 pub fn run() {
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_notification::init());
-    #[cfg(target_os = "android")]
-    let builder = builder
-        .plugin(tauri_plugin_fs::init())
+        .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init());
+    #[cfg(target_os = "android")]
+    let builder = builder.plugin(tauri_plugin_fs::init());
+    #[cfg(any(target_os = "android", target_os = "macos"))]
+    let builder = builder.plugin(tauri_plugin_biometric::init());
+    #[cfg(desktop)]
+    let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
     builder
         .manage(AppState::default())
         .manage(push::PushState::default())
@@ -432,7 +538,14 @@ pub fn run() {
             push_pair,
             push_unpair,
             push_set_enabled,
-            push_poll_now
+            push_poll_now,
+            bio_status,
+            bio_enable,
+            bio_disable,
+            bio_unlock,
+            update_check,
+            update_install,
+            open_external
         ])
         .run(tauri::generate_context!())
         .expect("LT4-Docs konnte nicht gestartet werden");

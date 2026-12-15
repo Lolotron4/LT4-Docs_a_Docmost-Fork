@@ -9,6 +9,28 @@ export interface VaultStatus {
   failed: number;
   waitSeconds: number;
   unprotected: boolean;
+  /** Entsperren per Fingerabdruck / Windows Hello / Touch ID eingerichtet. */
+  bio: boolean;
+}
+
+export interface BioStatus {
+  supported: boolean;
+  available: boolean;
+  kind: "windows-hello" | "fingerprint" | "face" | "touch-id" | "none";
+  reason: string | null;
+}
+
+export interface UpdateInfo {
+  current: string;
+  latest: string | null;
+  available: boolean;
+  notes: string | null;
+  date: string | null;
+  /** Die App kann sich selbst aktualisieren (Windows, macOS, AppImage). */
+  canInstall: boolean;
+  /** Sonst hier herunterladen (APK, .deb, Release-Seite). */
+  downloadUrl: string | null;
+  channel: string;
 }
 
 export interface Space {
@@ -57,6 +79,10 @@ export interface NotebookState {
     autoLockMinutes: number;
     /** Zeitpunkt des letzten Exports (für die Erinnerung). */
     lastExportAt?: string | null;
+    /** Beim Start nach neuen Versionen suchen (Standard: an). */
+    autoUpdateCheck?: boolean;
+    /** Diese Version nicht mehr anbieten ("Später"). */
+    skippedVersion?: string | null;
   };
 }
 
@@ -66,7 +92,7 @@ export const emptyState = (): NotebookState => ({
   pages: [],
   attachments: [],
   servers: [],
-  settings: { autoLockMinutes: 5, lastExportAt: null },
+  settings: { autoLockMinutes: 5, lastExportAt: null, autoUpdateCheck: true, skippedVersion: null },
 });
 
 export type PmDoc = { type: "doc"; content?: any[] };
