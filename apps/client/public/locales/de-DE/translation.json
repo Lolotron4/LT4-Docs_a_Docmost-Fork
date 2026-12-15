@@ -6021,7 +6021,6 @@
   "{{name}} wants to be your friend.": "{{name}} möchte mit dir befreundet sein.",
   "{{online}} of {{total}} online": "{{online}} von {{total}} online",
   "Friends and chat": "Freunde und Chat",
-  "Add friends, see which friends are online and chat with them. Messages are deleted automatically after 30 days.": "Freunde hinzufügen, sehen welche Freunde online sind und mit ihnen chatten. Nachrichten werden nach 30 Tagen automatisch gelöscht.",
   "See everyone's online status": "Online-Status aller sehen",
   "See in the friends menu who of all members is online and when they were last active (online monitor)": "Im Freunde-Menü sehen, wer von allen Mitgliedern online ist und wann sie zuletzt aktiv waren (Online-Monitor)",
   "Friends and chat are not enabled for your role": "Freunde und Chat sind für deine Rolle nicht freigeschaltet",
@@ -6032,5 +6031,13 @@
   "Friend request not found": "Freundschaftsanfrage nicht gefunden",
   "You can only delete your own messages": "Du kannst nur eigene Nachrichten löschen",
   "Message is too long": "Die Nachricht ist zu lang",
-  "Message is empty": "Die Nachricht ist leer"
+  "Message is empty": "Die Nachricht ist leer",
+  "Add friends, see which friends are online and chat with them. Messages are deleted automatically after the retention period (default 30 days).": "Freunde hinzufügen, sehen welche Freunde online sind und mit ihnen chatten. Nachrichten werden nach der eingestellten Speicherdauer (Standard 30 Tage) automatisch gelöscht.",
+  "Message retention": "Speicherdauer der Nachrichten",
+  "Chat messages are deleted automatically after this time. Allowed: 1 day to 3 years. Default: {{days}} days.": "Chat-Nachrichten werden nach dieser Zeit automatisch gelöscht. Erlaubt: 1 Tag bis 3 Jahre. Standard: {{days}} Tage.",
+  "Delete messages after (days)": "Nachrichten löschen nach (Tagen)",
+  "1 day": "1 Tag",
+  "3 years": "3 Jahre",
+  "Messages older than {{days}} days are deleted right away when you save.": "Nachrichten, die älter als {{days}} Tage sind, werden beim Speichern sofort gelöscht.",
+  "Retention must be between 1 and 1095 days": "Die Speicherdauer muss zwischen 1 und 1095 Tagen liegen"
 }

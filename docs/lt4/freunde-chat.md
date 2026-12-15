@@ -45,9 +45,15 @@ Migration für alle Rollen mit dem Recht „Mitglieder verwalten“.
 
 ### Temporäre Nachrichten
 
-Nachrichten werden nach **30 Tagen automatisch gelöscht** (Prüfung stündlich).
-Die Dauer lässt sich mit der Umgebungsvariable `LT4_CHAT_RETENTION_DAYS` ändern
-(im Portainer-Stack als Variable eintragen).
+Nachrichten werden standardmäßig nach **30 Tagen automatisch gelöscht** (Prüfung stündlich).
+
+Admins (Rollenrecht „Arbeitsbereich-Einstellungen verwalten“) stellen die Dauer unter
+**Einstellungen > Freunde und Chat** ein: 1 Tag bis 3 Jahre (1095 Tage), mit Schnellwahl
+1 Tag / 7 / 30 / 90 Tage / 1 Jahr / 3 Jahre. Wird die Dauer verkürzt, löscht das Speichern
+ältere Nachrichten sofort. Gespeichert in `workspaces.settings.lt4Chat.retentionDays`.
+
+Ohne Einstellung gilt der Standard 30 Tage; die Umgebungsvariable
+`LT4_CHAT_RETENTION_DAYS` ändert nur diesen Standard.
 
 ## Rechte
 

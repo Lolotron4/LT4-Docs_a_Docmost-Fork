@@ -3624,7 +3624,6 @@
   "{{name}} wants to be your friend.": "{{name}} wants to be your friend.",
   "{{online}} of {{total}} online": "{{online}} of {{total}} online",
   "Friends and chat": "Friends and chat",
-  "Add friends, see which friends are online and chat with them. Messages are deleted automatically after 30 days.": "Add friends, see which friends are online and chat with them. Messages are deleted automatically after 30 days.",
   "See everyone's online status": "See everyone's online status",
   "See in the friends menu who of all members is online and when they were last active (online monitor)": "See in the friends menu who of all members is online and when they were last active (online monitor)",
   "Friends and chat are not enabled for your role": "Friends and chat are not enabled for your role",
@@ -3635,5 +3634,14 @@
   "Friend request not found": "Friend request not found",
   "You can only delete your own messages": "You can only delete your own messages",
   "Message is too long": "Message is too long",
-  "Message is empty": "Message is empty"
+  "Message is empty": "Message is empty",
+  "Add friends, see which friends are online and chat with them. Messages are deleted automatically after the retention period (default 30 days).": "Add friends, see which friends are online and chat with them. Messages are deleted automatically after the retention period (default 30 days).",
+  "Message retention": "Message retention",
+  "Chat messages are deleted automatically after this time. Allowed: 1 day to 3 years. Default: {{days}} days.": "Chat messages are deleted automatically after this time. Allowed: 1 day to 3 years. Default: {{days}} days.",
+  "Delete messages after (days)": "Delete messages after (days)",
+  "1 day": "1 day",
+  "3 years": "3 years",
+  "{{count}} days": "{{count}} days",
+  "Messages older than {{days}} days are deleted right away when you save.": "Messages older than {{days}} days are deleted right away when you save.",
+  "Retention must be between 1 and 1095 days": "Retention must be between 1 and 1095 days"
 }

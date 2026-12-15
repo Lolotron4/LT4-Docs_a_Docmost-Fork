@@ -1,6 +1,6 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 import { Body, Controller, HttpCode, HttpStatus, Post, UseGuards } from '@nestjs/common';
-import { IsBoolean, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
+import { IsBoolean, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { AuthUser } from '../../common/decorators/auth-user.decorator';
 import { User } from '@docmost/db/types/entity.types';
@@ -33,6 +33,13 @@ class SendDto extends UserIdDto {
   @IsString()
   @MaxLength(MAX_MESSAGE_LENGTH + 200)
   body: string;
+}
+
+class ChatSettingsDto {
+  @IsInt()
+  @Min(1)
+  @Max(1095)
+  retentionDays: number;
 }
 
 class MessageIdDto {
@@ -88,6 +95,21 @@ export class FriendsController {
   @Post('hidden')
   hidden(@Body() dto: HiddenDto, @AuthUser() user: User) {
     return this.friends.setHidden(user, dto.hidden);
+  }
+
+  @HttpCode(HttpStatus.OK)
+  @Post('settings')
+  settings(@AuthUser() user: User) {
+    return this.friends.getChatSettings(user);
+  }
+
+  @HttpCode(HttpStatus.OK)
+  @Post('settings/update')
+  async updateSettings(@Body() dto: ChatSettingsDto, @AuthUser() user: User) {
+    const result = await this.friends.updateChatSettings(user, dto.retentionDays);
+    // Kürzere Dauer sofort anwenden
+    await this.chat.cleanup(user.workspaceId);
+    return result;
   }
 
   @HttpCode(HttpStatus.OK)

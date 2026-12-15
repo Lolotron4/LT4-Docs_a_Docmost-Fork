@@ -54,10 +54,25 @@ export function isPresenceHidden(settings: unknown): boolean {
   return (settings as any)?.lt4Friends?.hidden === true;
 }
 
-export function retentionDays(env: NodeJS.ProcessEnv = process.env): number {
+export const MIN_RETENTION_DAYS = 1;
+/** Höchstens 3 Jahre. */
+export const MAX_RETENTION_DAYS = 1095;
+
+export function clampRetention(n: number): number {
+  return Math.min(MAX_RETENTION_DAYS, Math.max(MIN_RETENTION_DAYS, Math.round(n)));
+}
+
+/** Standard-Speicherdauer: LT4_CHAT_RETENTION_DAYS oder 30 Tage. */
+export function defaultRetentionDays(env: NodeJS.ProcessEnv = process.env): number {
   const n = Number.parseInt(String(env.LT4_CHAT_RETENTION_DAYS ?? ''), 10);
   if (!Number.isFinite(n) || n < 1) return 30;
-  return Math.min(n, 3650);
+  return clampRetention(n);
+}
+
+/** Speicherdauer eines Arbeitsbereichs (Einstellung, sonst Standard). */
+export function retentionFromSettings(settings: unknown): number {
+  const v = Number((settings as any)?.lt4Chat?.retentionDays);
+  return Number.isFinite(v) && v >= 1 ? clampRetention(v) : defaultRetentionDays();
 }
 
 @Injectable()
@@ -310,7 +325,7 @@ export class FriendsService {
       outgoing,
       hidden: isPresenceHidden(user.settings),
       canSeeAll: this.canSeeAll(user),
-      retentionDays: retentionDays(),
+      retentionDays: await this.retentionDays(user.workspaceId),
     };
   }
 
@@ -489,6 +504,42 @@ export class FriendsService {
       hidden,
     });
     return { hidden };
+  }
+
+  // ------------------------------------------------- Speicherdauer (Admins)
+
+  async retentionDays(workspaceId: string): Promise<number> {
+    const row = await this.db
+      .selectFrom('workspaces')
+      .select(['settings'])
+      .where('id', '=', workspaceId)
+      .executeTakeFirst();
+    return retentionFromSettings(row?.settings);
+  }
+
+  async getChatSettings(user: User) {
+    if (!hasPermission(user, 'settings')) throw new ForbiddenException();
+    return {
+      retentionDays: await this.retentionDays(user.workspaceId),
+      defaultDays: defaultRetentionDays(),
+      min: MIN_RETENTION_DAYS,
+      max: MAX_RETENTION_DAYS,
+    };
+  }
+
+  async updateChatSettings(user: User, days: number) {
+    if (!hasPermission(user, 'settings')) throw new ForbiddenException();
+    if (!Number.isInteger(days) || days < MIN_RETENTION_DAYS || days > MAX_RETENTION_DAYS) {
+      throw new BadRequestException('Retention must be between 1 and 1095 days');
+    }
+    await this.db
+      .updateTable('workspaces')
+      .set({
+        settings: sql`jsonb_set(coalesce(settings, '{}'::jsonb), '{lt4Chat}', ${JSON.stringify({ retentionDays: days })}::text::jsonb)`,
+      })
+      .where('id', '=', user.workspaceId)
+      .execute();
+    return this.getChatSettings(user);
   }
 
   // ------------------------------------------------------ Online-Monitor

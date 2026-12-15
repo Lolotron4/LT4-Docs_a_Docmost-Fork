@@ -130,7 +130,7 @@ export const PERMISSION_LABELS: Record<
   friends: {
     label: "Friends and chat",
     description:
-      "Add friends, see which friends are online and chat with them. Messages are deleted automatically after 30 days.",
+      "Add friends, see which friends are online and chat with them. Messages are deleted automatically after the retention period (default 30 days).",
   },
   presence_all: {
     label: "See everyone's online status",

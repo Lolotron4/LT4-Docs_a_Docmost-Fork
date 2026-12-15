@@ -20,7 +20,7 @@ import { sql } from 'kysely';
 import { KyselyDB } from '@docmost/db/types/kysely.types';
 import { User } from '@docmost/db/types/entity.types';
 import { WsGateway } from '../../ws/ws.gateway';
-import { FriendsService, retentionDays } from './friends.service';
+import { defaultRetentionDays, FriendsService } from './friends.service';
 
 export const CHAT_WS_EVENT = 'lt4:chat';
 export const MAX_MESSAGE_LENGTH = 2000;
@@ -58,16 +58,23 @@ export class ChatService implements OnModuleInit, OnModuleDestroy {
     if (this.timer) clearInterval(this.timer);
   }
 
-  /** Löscht Nachrichten, die älter als die Speicherdauer sind. */
-  async cleanup(): Promise<number> {
+  /**
+   * Löscht Nachrichten, die älter als die Speicherdauer ihres Arbeitsbereichs
+   * sind (Einstellung lt4Chat.retentionDays, sonst Standard).
+   */
+  async cleanup(workspaceId?: string): Promise<number> {
     try {
-      const days = retentionDays();
-      const res = await this.db
-        .deleteFrom('lt4ChatMessages')
-        .where('createdAt', '<', sql<Date>`now() - make_interval(days => ${days})`)
-        .executeTakeFirst();
-      const n = Number(res.numDeletedRows ?? 0);
-      if (n) this.logger.log(`Deleted ${n} chat messages older than ${days} days`);
+      const fallback = defaultRetentionDays();
+      const res = await sql`
+        DELETE FROM lt4_chat_messages m
+        USING workspaces w
+        WHERE m.workspace_id = w.id
+          ${workspaceId ? sql`AND w.id = ${workspaceId}` : sql``}
+          AND m.created_at < now() - make_interval(days => LEAST(1095, GREATEST(1,
+            COALESCE(NULLIF(w.settings->'lt4Chat'->>'retentionDays', '')::int, ${fallback}))))
+      `.execute(this.db);
+      const n = Number(res.numAffectedRows ?? 0);
+      if (n) this.logger.log(`Deleted ${n} expired chat messages`);
       return n;
     } catch (err) {
       this.logger.warn(`Chat cleanup failed: ${(err as Error).message}`);
@@ -89,12 +96,13 @@ export class ChatService implements OnModuleInit, OnModuleDestroy {
 
   async history(user: User, otherId: string, before?: string) {
     await this.assertFriend(user, otherId);
+    const days = await this.friends.retentionDays(user.workspaceId);
     let q = this.db
       .selectFrom('lt4ChatMessages')
       .select(['id', 'senderId', 'recipientId', 'body', 'createdAt', 'readAt'])
       .where('workspaceId', '=', user.workspaceId)
       .where(this.pairFilter(user.id, otherId))
-      .where('createdAt', '>=', sql<Date>`now() - make_interval(days => ${retentionDays()})`);
+      .where('createdAt', '>=', sql<Date>`now() - make_interval(days => ${days})`);
     if (before) {
       const ref = await this.db
         .selectFrom('lt4ChatMessages')
