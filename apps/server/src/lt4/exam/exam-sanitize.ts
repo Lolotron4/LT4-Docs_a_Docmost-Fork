@@ -123,6 +123,15 @@ function sanitizeAttrs(type: string, attrs: Json, random: () => number): Json {
       a.allowCheck = false;
       a.allowSolution = false;
       a.allowNewNumbers = false;
+      // Eigene Rechenwege der Lehrkraft verraten die Lösung
+      a.showSteps = false;
+      const questions = parseMaybeJson(a.questions);
+      if (Array.isArray(questions)) {
+        a.questions = keepShape(
+          a.questions,
+          questions.map((q: any) => (q && typeof q === 'object' ? { ...q, steps: '' } : q)),
+        );
+      }
       return a;
     }
     case 'plot': {
