@@ -1,3 +1,4 @@
+import { readerContent } from '../../lt4/solution-guard/solution-guard';
 import {
   BadRequestException,
   Injectable,
@@ -519,7 +520,10 @@ export class ShareService {
     attachmentOwnerPageId: string,
     workspaceId: string,
   ): Promise<Node> {
-    const pmJson = getProsemirrorContent(content);
+    // LT4: Lösungsschutz – Gäste bekommen bewertete Aufgaben ohne Lösungen
+    const pmJson = getProsemirrorContent(
+      readerContent(content, attachmentOwnerPageId).content,
+    );
     const attachmentIds = getAttachmentIds(pmJson);
 
     const tokenMap = new Map<string, string>();

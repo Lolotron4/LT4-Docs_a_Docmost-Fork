@@ -1,6 +1,7 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 // Freitext-Antworten: Lernende schreiben und geben ab (pro Person oder pro
 // Gruppe), wer die Seite bearbeiten darf, gibt Feedback und vergibt Punkte.
+import { examAccessFor } from '../exam/exam-gate';
 import {
   BadRequestException,
   ConflictException,
@@ -174,7 +175,7 @@ export class FreetextService {
 
   /** Eigene Antworten und Antworten der eigenen Gruppen auf einer Seite. */
   async mine(pageId: string, user: User) {
-    const page = await this.loadPage(pageId, user);
+    const page = await this.loadPage(pageId, user, true);
     const groups = await this.userGroups(user);
     const keys = [`u:${user.id}`, ...groups.map((g) => `g:${g.id}`)];
     const rows = await this.baseQuery()
@@ -195,11 +196,20 @@ export class FreetextService {
         .execute();
       for (const r of open) toGrade[r.freetextId] = Number(r.count);
     }
+    // LT4 (Lösungsschutz): Lesende bekommen die Musterlösung nicht mehr im
+    // Seiteninhalt. Bei "nach der Bewertung" kommt sie darum von hier.
+    const inExam = !!(await examAccessFor(page, user.id));
+    const withSolution = (item: ReturnType<FreetextService['mapRow']>) => {
+      if (inExam || item.status !== 'graded') return item;
+      const block = this.findBlock(page.content, item.freetextId);
+      if (block?.solutionMode !== 'afterGrading' || !block?.sampleSolution) return item;
+      return { ...item, sampleSolution: String(block.sampleSolution) };
+    };
     return {
       canEdit,
       groups,
       toGrade,
-      items: rows.map((r) => this.mapRow(r)),
+      items: rows.map((r) => withSolution(this.mapRow(r))),
     };
   }
 

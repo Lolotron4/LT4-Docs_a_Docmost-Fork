@@ -10,6 +10,7 @@ import { AUDIT_SERVICE, IAuditService } from '../../integrations/audit/audit.ser
 import { AuditEvent, AuditResource } from '../../common/events/audit-events';
 import { hasPermission } from '../roles/role-store';
 import { LoginGuardService, MAX_PAUSE_MINUTES } from './login-guard.service';
+import { RequireSessionAuth } from '../../common/decorators/require-session-auth.decorator';
 
 class PauseDto {
   @IsInt()
@@ -31,6 +32,8 @@ class AccountDto {
 }
 
 @UseGuards(JwtAuthGuard)
+// LT4 (Sicherheitsbericht v1.30.0, Punkt 5): Verwaltung nur mit echter Anmeldung, nicht per API-Schlüssel
+@RequireSessionAuth()
 @Controller('login-guard')
 export class LoginGuardController {
   constructor(

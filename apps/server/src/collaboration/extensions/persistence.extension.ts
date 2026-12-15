@@ -35,6 +35,7 @@ import {
 } from '../../integrations/queue/constants/queue.interface';
 import { Page } from '@docmost/db/types/entity.types';
 import { CollabHistoryService } from '../services/collab-history.service';
+import { hasProtectedSolutions } from '../../lt4/solution-guard/solution-guard';
 import { HISTORY_FAST_INTERVAL, HISTORY_FAST_THRESHOLD } from '../constants';
 import { TransclusionService } from '../../core/page/transclusion/transclusion.service';
 import { PageVerificationInvalidationService } from '../../core/page/verification/page-verification-invalidation.service';
@@ -350,9 +351,45 @@ export class PersistenceExtension implements Extension {
       at: new Date(),
       context: data.context,
     });
+    this.lt4ScheduleSolutionCheck(data);
     const userId = data.context?.user?.id;
     if (!userId) return;
     this.trackContributor(data.documentName, userId);
+  }
+
+  /**
+   * LT4: Lösungsschutz. Bekommt eine offene Seite eine bewertete Aufgabe ohne
+   * "Prüfen"/"Lösung", dürfen Lesende das echte Dokument nicht weiter live
+   * bekommen: Verbindung schließen, die Seite lädt dann bereinigt neu.
+   */
+  private readonly lt4SolutionChecks = new Map<string, NodeJS.Timeout>();
+
+  private lt4ScheduleSolutionCheck(data: onChangePayload) {
+    const { documentName, document } = data;
+    if (typeof document?.getConnections !== 'function') return;
+    if (this.lt4SolutionChecks.has(documentName)) return;
+    if (!document.getConnections().some((c: any) => c.readOnly)) return;
+    const timer = setTimeout(() => {
+      this.lt4SolutionChecks.delete(documentName);
+      try {
+        const readers = document
+          .getConnections()
+          .filter((c: any) => c.readOnly);
+        if (!readers.length) return;
+        const json = TiptapTransformer.fromYdoc(document, 'default');
+        if (!hasProtectedSolutions(json, getPageId(documentName))) return;
+        for (const connection of readers) {
+          connection.sendStateless(
+            JSON.stringify({ type: 'lt4.solutions-hidden' }),
+          );
+          connection.close();
+        }
+      } catch (err) {
+        this.logger.warn(`Lösungsschutz-Prüfung fehlgeschlagen: ${err}`);
+      }
+    }, 300);
+    timer.unref?.();
+    this.lt4SolutionChecks.set(documentName, timer);
   }
 
   private trackContributor(documentName: string, userId: string) {
