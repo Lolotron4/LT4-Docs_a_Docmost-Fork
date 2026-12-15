@@ -5894,5 +5894,9 @@
   "Repetition": "Wiederholung",
   "After how many days a word comes back, depending on its box. Known words move one box up, unknown words go back to box 1.": "Nach wie vielen Tagen ein Wort wiederkommt, je nach Fach. Gewusste Wörter rücken ein Fach weiter, nicht gewusste gehen zurück in Fach 1.",
   "days (short)": "T.",
-  "d = days. 0 = again on the same day. \"Unsure\" also applies to almost right answers. Changes apply to the next answer, not to dates already planned.": "T. = Tage. 0 = am selben Tag nochmal. „Unsicher“ gilt auch für fast richtige Antworten. Änderungen gelten ab der nächsten Antwort, schon geplante Termine bleiben."
+  "d = days. 0 = again on the same day. \"Unsure\" also applies to almost right answers. Changes apply to the next answer, not to dates already planned.": "T. = Tage. 0 = am selben Tag nochmal. „Unsicher“ gilt auch für fast richtige Antworten. Änderungen gelten ab der nächsten Antwort, schon geplante Termine bleiben.",
+  "Practice only": "Nur üben",
+  "Show card box with compartments": "Karteikasten mit Fächern anzeigen",
+  "Off: the compartments are hidden. Repetition by learning progress continues in the background.": "Aus: die Fächer werden ausgeblendet. Die Wiederholung nach Lernstand läuft im Hintergrund weiter.",
+  "Practice only: all words are practised, nothing is saved.": "Nur üben: alle Wörter werden geübt, nichts wird gespeichert."
 }

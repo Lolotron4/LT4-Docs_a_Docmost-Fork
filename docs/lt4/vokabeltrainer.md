@@ -53,7 +53,9 @@ Höchstens 500 Wörter pro Block.
   - Groß-/Kleinschreibung ignorieren (Standard an; aus = falsche Schreibung zählt „fast richtig“).
   - Kleine Tippfehler erlauben (1 Fehler ab 5 Buchstaben, 2 ab 9). Zählt „fast richtig“.
   - Fehlende Akzente (é, ü, ñ, ß → ss, ä → ae …): als fast richtig, richtig oder falsch werten.
-- Lernstand speichern: pro Person, gar nicht (nur üben) oder **„Nicht speichern – nur Wortliste“**:
+- Lernstand speichern: **pro Person** (mit Schalter „Karteikasten mit Fächern anzeigen“: aus = Fächer
+  ausgeblendet, die Wiederholung nach Lernstand läuft im Hintergrund weiter), **nicht speichern (nur üben)**:
+  ohne Fächer, „Lernen starten“ übt alle Wörter, oder **„Nicht speichern – nur Wortliste“**:
   Lesende sehen dann nur die Wortliste (mit Lektionen, Beispielsätzen und Vorlese-Knöpfen), ohne Lernarten und Lernstand.
 - **Wiederholung**: nach wie vielen Tagen ein Wort aus Fach 1–5 wiederkommt und wann „Unsicher“/fast richtig
   wiederkommt. Vorlagen: Standard (1, 3, 7, 14, 30), Vor einem Test (1, 1, 2, 3, 5), Jeden Tag, Langfristig

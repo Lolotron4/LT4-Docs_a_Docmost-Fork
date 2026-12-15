@@ -57,6 +57,8 @@ export interface VocabAttributes {
   saveMode: VocabSaveMode;
   /** höchstens so viele neue Wörter pro Lernrunde (0 = alle) */
   newPerSession: number;
+  /** Karteikasten mit Fächern (Wiederholung nach Lernstand); false = nur üben, Fächer ausgeblendet */
+  useBoxes: boolean;
   /** Tage bis zur Wiederholung für Fach 1–5 */
   intervals: number[];
   /** Tage bis zur Wiederholung bei "Unsicher" / fast richtig */
@@ -169,6 +171,7 @@ export const Vocab = Node.create<VocabOptions, VocabStorage>({
       typos: bool('data-typos', 'typos', true),
       shuffle: bool('data-shuffle', 'shuffle', true),
       saveMode: oneOf('data-save-mode', 'saveMode', VOCAB_SAVE_MODES, 'person'),
+      useBoxes: bool('data-use-boxes', 'useBoxes', true),
       intervals: {
         default: [...VOCAB_DEFAULT_INTERVALS],
         parseHTML: (el: HTMLElement) => normalizeVocabIntervals(el.getAttribute('data-intervals') || ''),

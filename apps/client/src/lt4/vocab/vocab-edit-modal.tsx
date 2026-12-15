@@ -93,6 +93,8 @@ export default function VocabEditModal({ opened, attrs, onClose, onSave, saveMod
   const [saveMode, setSaveMode] = useState<VocabSaveMode>(attrs.saveMode || "person");
   const [newPerSession, setNewPerSession] = useState<number>(attrs.newPerSession || 0);
   const [intervals, setIntervals] = useState<number[]>(normalizeVocabIntervals(attrs.intervals));
+  const [useBoxes, setUseBoxes] = useState<boolean>(attrs.useBoxes !== false);
+  const noBoxes = saveMode === "none";
   const [hardDays, setHardDays] = useState<number>(normalizeVocabHardDays(attrs.hardDays));
   const [bulkOpen, setBulkOpen] = useState(false);
   const [bulk, setBulk] = useState("");
@@ -185,6 +187,7 @@ export default function VocabEditModal({ opened, attrs, onClose, onSave, saveMod
       shuffle,
       saveMode,
       newPerSession: Math.max(0, Math.round(newPerSession || 0)),
+      useBoxes,
       intervals: normalizeVocabIntervals(intervals),
       hardDays: normalizeVocabHardDays(hardDays),
     });
@@ -502,11 +505,13 @@ export default function VocabEditModal({ opened, attrs, onClose, onSave, saveMod
                 {t("Almost right counts like \"unsure\" (see repetition below).")}
               </Text>
 
-              {saveMode !== "list" && (
+              {saveMode !== "list" && !noBoxes && (
                 <div>
                   <Text size="sm" fw={500} mt="xs">
                     {t("Repetition")}
                   </Text>
+                  {!noBoxes && (
+                  <>
                   <Text size="xs" c="dimmed">
                     {t("After how many days a word comes back, depending on its box. Known words move one box up, unknown words go back to box 1.")}
                   </Text>
@@ -554,6 +559,8 @@ export default function VocabEditModal({ opened, attrs, onClose, onSave, saveMod
                   <Text size="xs" c="dimmed" mt={4}>
                     {t("d = days. 0 = again on the same day. \"Unsure\" also applies to almost right answers. Changes apply to the next answer, not to dates already planned.")}
                   </Text>
+                  </>
+                  )}
                 </div>
               )}
 
@@ -578,7 +585,15 @@ export default function VocabEditModal({ opened, attrs, onClose, onSave, saveMod
                     : t("Everyone has their own card box. You see everyone's progress via the chart icon."))
                 }
               />
-              {saveMode !== "list" && (
+              {saveMode === "person" && (
+                <Switch
+                  label={t("Show card box with compartments")}
+                  description={t("Off: the compartments are hidden. Repetition by learning progress continues in the background.")}
+                  checked={useBoxes}
+                  onChange={(e) => setUseBoxes(e.currentTarget.checked)}
+                />
+              )}
+              {saveMode !== "list" && !noBoxes && (
                 <>
               <NumberInput
                 label={t("New words per round")}

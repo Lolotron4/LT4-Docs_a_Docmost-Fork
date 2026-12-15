@@ -41,6 +41,7 @@ export default function VocabView({ node, editor, updateAttributes, selected }: 
   const attrs = node.attrs as VocabAttributes;
   const id = attrs.deckId || "";
   const persist = attrs.saveMode === "person" || !attrs.saveMode;
+  const noBoxes = attrs.saveMode === "none";
   const count = vocabUsableEntries(normalizeVocabEntries(attrs.entries)).length;
   const terms = attrs.kind === "terms";
 
@@ -102,7 +103,7 @@ export default function VocabView({ node, editor, updateAttributes, selected }: 
             },
           })
         }
-        status={attrs.saveMode === "list" ? null : persist ? "Lernstand auf diesem Gerät gespeichert" : "Lernstand wird nicht gespeichert"}
+        status={attrs.saveMode === "list" || noBoxes ? null : persist ? "Lernstand auf diesem Gerät gespeichert" : "Lernstand wird nicht gespeichert"}
       />
 
       {editOpen && (

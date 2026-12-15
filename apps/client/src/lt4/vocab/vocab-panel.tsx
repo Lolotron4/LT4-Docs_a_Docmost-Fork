@@ -137,6 +137,10 @@ export default function VocabPanel({
   const terms = attrs.kind === "terms";
   const tts = ttsSupported();
   const intervals = normalizeVocabIntervals(attrs.intervals);
+  /** "Nicht speichern (nur üben)": einfach alle Wörter üben, keine Fächer */
+  const practiceOnly = attrs.saveMode === "none";
+  /** Fächer anzeigen (bei "Pro Person" abschaltbar, die Wiederholung läuft dann unsichtbar weiter) */
+  const showBoxes = !practiceOnly && attrs.useBoxes !== false;
   const schedule = useMemo(
     () => ({ boxes: intervals, hard: normalizeVocabHardDays(attrs.hardDays) }),
     [intervals.join(","), attrs.hardDays],
@@ -488,15 +492,17 @@ export default function VocabPanel({
       <div ref={studyRef} className={fcClasses.study} tabIndex={0} onKeyDown={onKeyDown} data-vocab-interactive>
         <Group justify="space-between" mt="sm" gap="xs">
           <Group gap="xs" wrap="nowrap">
-            <Badge variant="light" color={BOX_COLORS[currentEntry?.b ?? 0]} tt="none" radius="sm">
-              {boxLabel(currentEntry?.b ?? 0)}
-            </Badge>
+            {showBoxes && (
+              <Badge variant="light" color={BOX_COLORS[currentEntry?.b ?? 0]} tt="none" radius="sm">
+                {boxLabel(currentEntry?.b ?? 0)}
+              </Badge>
+            )}
             {currentVocab?.unit && (
               <Badge variant="outline" color="gray" tt="none" radius="sm">
                 {currentVocab.unit}
               </Badge>
             )}
-            {practice && (
+            {practice && !practiceOnly && (
               <Badge variant="outline" color="gray" tt="none" radius="sm">
                 {t("Free practice")}
               </Badge>
@@ -760,6 +766,11 @@ export default function VocabPanel({
               </Button>
             </Tooltip>
           )}
+          {practiceOnly && (
+            <Button size="xs" leftSection={<IconPlayerPlay size={14} />} onClick={() => start(true)}>
+              {t("Practice again")}
+            </Button>
+          )}
           {!practice && sessionSize > 0 && (
             <Button size="xs" leftSection={<IconPlayerPlay size={14} />} onClick={() => start(false)}>
               {t("Continue learning")}
@@ -799,7 +810,7 @@ export default function VocabPanel({
     </>
   );
 
-  const wordList = (listOnly: boolean) => {
+  const wordList = (listOnly: boolean, noBox = listOnly) => {
     let lastUnit = "";
     return (
         <>
@@ -824,11 +835,11 @@ export default function VocabPanel({
           </Group>
           )}
           <div className={`${classes.list} ${listOnly ? classes.listFull : ""}`}>
-            <div className={`${classes.listHead} ${listOnly ? classes.noBox : ""}`}>
+            <div className={`${classes.listHead} ${noBox ? classes.noBox : ""}`}>
               <span />
               <span>{labelA}</span>
               <span>{labelB}</span>
-              {!listOnly && <span>{t("Box")}</span>}
+              {!noBox && <span>{t("Box")}</span>}
             </div>
             {listItems.map((e, i) => {
               const b = Math.max(effective[e.id]?.b ?? 0, effective[`${e.id}~r`]?.b ?? 0);
@@ -844,7 +855,7 @@ export default function VocabPanel({
               const reveal = () => setRevealed((s) => new Set(s).add(e.id));
               return [
                 head,
-                <div className={`${classes.listRow} ${listOnly ? classes.noBox : ""}`} key={e.id}>
+                <div className={`${classes.listRow} ${noBox ? classes.noBox : ""}`} key={e.id}>
                   <Text size="xs" c="dimmed" ta="right">
                     {i + 1}.
                   </Text>
@@ -859,7 +870,7 @@ export default function VocabPanel({
                     </span>
                     {speakButton(e.answer, attrs.langB, 14)}
                   </span>
-                  {!listOnly && (
+                  {!noBox && (
                     <Badge size="sm" variant="light" color={BOX_COLORS[b]} tt="none" radius="sm">
                       {boxLabel(b)}
                     </Badge>
@@ -943,6 +954,9 @@ export default function VocabPanel({
 
       {unitChips}
 
+      {!practiceOnly && (
+        <>
+      {showBoxes && (
       <div className={fcClasses.boxes}>
         {stats.boxes.map((count, b) => (
           <Tooltip
@@ -966,6 +980,7 @@ export default function VocabPanel({
           </Tooltip>
         ))}
       </div>
+      )}
 
       <Group justify="space-between" mt="sm" gap="xs">
         <Text size="sm">
@@ -999,17 +1014,27 @@ export default function VocabPanel({
           b === 0 || !count ? null : <Progress.Section key={b} value={(count / stats.total) * 100} color={BOX_COLORS[b]} />,
         )}
       </Progress.Root>
+        </>
+      )}
 
       <Group justify="space-between" mt="md" pt="sm" style={{ borderTop: "1px solid var(--mantine-color-default-border)" }}>
         <Group gap="xs">
-          <Button size="xs" leftSection={<IconPlayerPlay size={14} />} disabled={sessionSize === 0} onClick={() => start(false)}>
-            {t("Start learning")}
-          </Button>
+          {!practiceOnly ? (
+            <Button size="xs" leftSection={<IconPlayerPlay size={14} />} disabled={sessionSize === 0} onClick={() => start(false)}>
+              {t("Start learning")}
+            </Button>
+          ) : (
+            <Button size="xs" leftSection={<IconPlayerPlay size={14} />} disabled={!items.length} onClick={() => start(true)}>
+              {t("Start learning")}
+            </Button>
+          )}
+          {!practiceOnly && (
           <Tooltip label={t("All words in random order. Does not change your progress.")} withArrow>
             <Button size="xs" variant="default" leftSection={modeIcon(mode)} onClick={() => start(true)} disabled={!items.length}>
               {t("Practise all words")}
             </Button>
           </Tooltip>
+          )}
           <Button
             size="xs"
             variant={phase === "list" ? "light" : "subtle"}
@@ -1019,7 +1044,7 @@ export default function VocabPanel({
           >
             {phase === "list" ? t("Hide word list") : t("Word list")}
           </Button>
-          {onReset && stats.total - stats.fresh > 0 && (
+          {!practiceOnly && onReset && stats.total - stats.fresh > 0 && (
             <Button
               size="xs"
               variant="subtle"
@@ -1036,7 +1061,7 @@ export default function VocabPanel({
         </Text>
       </Group>
 
-      {phase === "list" && wordList(false)}
+      {phase === "list" && wordList(false, !showBoxes)}
     </Box>
   );
 }
