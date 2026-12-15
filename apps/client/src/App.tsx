@@ -39,6 +39,7 @@ const AuditLogPage = lazyWithPrefetch(() => import("@/lt4/audit/audit-log-page")
 const RolesSettings = lazyWithPrefetch(() => import("@/lt4/roles/roles-settings"));
 const WebhooksSettings = lazyWithPrefetch(() => import("@/lt4/webhooks/webhooks-settings"));
 const BackupSettings = lazyWithPrefetch(() => import("@/lt4/backup/backup-settings"));
+const PageHistorySettings = lazyWithPrefetch(() => import("@/lt4/page-history/page-history-settings"));
 const ScimSettings = lazyWithPrefetch(() => import("@/lt4/scim/scim-settings"));
 const ReviewsPage = lazyWithPrefetch(() => import("@/lt4/page-verification/pages/reviews-page"));
 const TasksPage = lazyWithPrefetch(() => import("@/lt4/tasks/tasks-page"));
@@ -221,6 +222,7 @@ export default function App() {
             <Route path={"roles"} element={<RolesSettings />} />
             <Route path={"webhooks"} element={<WebhooksSettings />} />
             <Route path={"backups"} element={<BackupSettings />} />
+            <Route path={"page-history"} element={<PageHistorySettings />} />
             <Route path={"scim"} element={<ScimSettings />} />
           </Route>
         </Route>

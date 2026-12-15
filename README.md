@@ -27,6 +27,7 @@ Die Versionsnummer von LT4-Docs steht in den Einstellungen unter der Docmost-Ver
 
 - **Zahlensysteme umrechnen**: im Rechenaufgaben-Block gibt es die Aufgabenart „Zahlensystem umrechnen“ für Dezimal, Binär, Oktal und Hexadezimal (auch andere Basen bis 36), mit festen Zahlen oder Zufallszahlen pro Person. Eingaben wie `1100 1010`, `0xCA` oder `ca` werden verstanden, falsche Ziffern gemeldet. Neue Vorlagen „Zahlensysteme umrechnen“ und „Zahlensysteme: feste Aufgaben“ im „/“-Menü, feste Umrechnungen als Liste (`202 -> 2`, `CA_16 -> 10`) ([Anleitung](docs/lt4/rechenaufgaben.md))
 - **Rechenwege zu den Lösungen**: bei jeder Lösung lässt sich der Rechenweg aufklappen. Automatisch Schritt für Schritt nach „Klammer vor Punkt vor Strich“, bei einfachen Aufgaben zusätzlich die schriftliche Addition, Subtraktion, Multiplikation oder Division im Karogitter; bei Zahlensystemen Divisionsrestverfahren, Stellenwerttabelle, Bündeln in Dreier-/Vierergruppen oder der Weg über das Binärsystem. Lehrkräfte können pro Aufgabe einen eigenen Rechenweg schreiben (Web + Client-App 0.22.0)
+- **Alte Seitenverläufe löschen**: einzelne Versionen im Verlaufsfenster löschen, alte Versionen einer Seite, eines Bereichs oder des ganzen Workspace gesammelt löschen (älter als X Tage oder auf eine Version pro Tag ausdünnen, die neuesten N Versionen bleiben immer) und automatisch aufräumen lassen. Gesteuert über das neue Rollenrecht „Seitenverläufe löschen“, jede Löschung steht im Audit-Log ([Anleitung](docs/lt4/seitenverlauf-loeschen.md))
 
 ## Neu in v1.35.0
 
@@ -101,6 +102,7 @@ Diagramme (Draw.io, Excalidraw, Mermaid), Einbettungen und Übersetzungen.
 - **Gastlinks**: öffentliche Links mit Ablaufdatum und Passwort ([Anleitung](docs/lt4/gastlinks.md))
 - **Aufgaben** mit Zuweisung und Fälligkeit ([Anleitung](docs/lt4/aufgaben.md)) und **Abgaben** für Gruppenarbeit mit Frist und Sperre ([Anleitung](docs/lt4/abgaben.md))
 - **Seitenstatistik** und Liste veralteter Seiten ([Anleitung](docs/lt4/seitenstatistik.md))
+- **Alte Seitenverläufe löschen**: einzeln, gesammelt oder automatisch ([Anleitung](docs/lt4/seitenverlauf-loeschen.md))
 - **Themes** und freier Farbwähler im Editor
 - **Offline-Lesen und App-Installation (PWA)** ([Anleitung](docs/lt4/offline-pwa.md))
 - **Push-Benachrichtigungen** im Browser, als installierte App und in der Client-App (Windows, macOS, Linux, Android): Aufgaben, Feedback, Erwähnungen usw. kommen auch bei geschlossenem Tab an, mit Auswahl pro Person, Ruhezeiten und Sperrbildschirm-Schutz ([Anleitung](docs/lt4/push.md))
