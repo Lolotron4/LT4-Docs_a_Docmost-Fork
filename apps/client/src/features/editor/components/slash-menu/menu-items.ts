@@ -87,6 +87,7 @@ import {
   IconSuperscript,
   IconSparkles,
   IconBinary,
+  IconFileText,
 } from "@tabler/icons-react";
 import {
   CommandProps,
@@ -653,6 +654,15 @@ const CommandGroups: SlashMenuGroupedItemsType = {
       icon: IconBinary,
       command: ({ editor, range }: CommandProps) =>
         editor.chain().focus().deleteRange(range).insertMathTask(mathTaskPreset("basesFixed") as any).run(),
+    },
+    {
+      // LT4: Textaufgaben (v1.37.0)
+      title: "Word problems",
+      description: "Word problems with random numbers, units and solution steps.",
+      searchTerms: ["textaufgabe", "textaufgaben", "sachaufgabe", "sachrechnen", "physik", "ladung", "einheit", "gegeben gesucht", "word problem", "rechenaufgaben"],
+      icon: IconFileText,
+      command: ({ editor, range }: CommandProps) =>
+        editor.chain().focus().deleteRange(range).insertMathTask(mathTaskPreset("word") as any).run(),
     },
     {
       title: "Pythagorean theorem",

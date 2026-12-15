@@ -11,6 +11,7 @@ import {
   Button,
   Fieldset,
   Group,
+  Menu,
   Modal,
   MultiSelect,
   NumberInput,
@@ -28,8 +29,10 @@ import {
 import {
   IconArrowDown,
   IconArrowUp,
+  IconAtom,
   IconBinary,
   IconDice5,
+  IconFileText,
   IconListNumbers,
   IconPlus,
   IconStairs,
@@ -51,13 +54,21 @@ import {
   defaultConvertQuestion,
   defaultMathQuestion,
   defaultMathVar,
+  defaultWordQuestion,
+  evalFormula,
+  formatMathNumber,
   formatMathSolution,
+  MATH_CONSTANTS,
+  normalizeSciNotation,
   formulaError,
+  formulaVars,
   mathConditions,
   mathTaskConfig,
   mathTaskHasRandom,
   mathTaskItems,
   parseFixedTasks,
+  prettySymbol,
+  wordSymbol,
   normalizeMathQuestions,
   normalizeMathSaveMode,
   normalizeMathVars,
@@ -77,6 +88,12 @@ type Props = {
 };
 
 const BASE_OPTIONS = [2, 8, 10, 16, 3, 4, 5, 6, 7, 9, 12, 20, 36];
+
+/** Nutzt die Lösung (oder ein Platzhalter) das e der Eulerschen Zahl? */
+function usesEuler(q: MathQuestion): boolean {
+  const parts = [q.answer, ...[...q.text.matchAll(/\{([^{}]+)\}/g)].map((m) => m[1])];
+  return parts.some((p) => formulaVars(p).includes("e"));
+}
 
 const NEXT_NAMES = ["a", "b", "c", "d", "n", "m", "p", "q", "r", "s", "u", "v", "w", "x", "y", "z"];
 
@@ -149,11 +166,10 @@ export default function MathTaskEditModal({ opened, attrs: saved, onClose, onSav
   const varErrors = variables.map((v, i) => {
     const name = v.name.trim();
     if (!VAR_NAME_RE.test(name)) return t("One letter, e.g. a or a_1");
-    if (name === "e") return t("e is Euler's number");
     if (names.indexOf(name) !== i) return t("Name used twice");
     if (v.kind === "formula") return formulaError(v.formula, names.slice(0, i)) ? t("Formula: {{msg}}", { msg: formulaError(v.formula, names.slice(0, i)) }) : null;
     if (v.kind === "list" && !v.list.trim()) return t("Enter values");
-    if (v.kind === "fixed" && !Number.isFinite(Number(String(v.formula).replace(",", ".")))) return t("Enter a number");
+    if (v.kind === "fixed" && !Number.isFinite(evalFormula(normalizeSciNotation(v.formula), {}))) return t("Enter a number");
     if (v.kind === "range" && v.max < v.min) return t("From must be smaller than to");
     return null;
   });
@@ -168,7 +184,11 @@ export default function MathTaskEditModal({ opened, attrs: saved, onClose, onSav
     if (!q.answer.trim()) return t("Enter a solution formula");
     const err = formulaError(q.answer, names);
     if (err) return t("Solution: {{msg}}", { msg: err });
-    const bad = [...q.text.matchAll(/\{([^{}]+)\}/g)].map((m) => formulaError(m[1], names)).find(Boolean);
+    const bad = [...q.text.matchAll(/\{([^{}]+)\}/g), ...(q.kind === "word" ? q.sentence.matchAll(/\{([^{}]+)\}/g) : [])]
+      .map((m) => m[1])
+      .filter((x) => !/^\s*(Lösung|Loesung|solution|=)\s*$/i.test(x))
+      .map((x) => formulaError(x, names))
+      .find(Boolean);
     if (bad) return t("Placeholder: {{msg}}", { msg: bad });
     return null;
   });
@@ -202,6 +222,7 @@ export default function MathTaskEditModal({ opened, attrs: saved, onClose, onSav
   };
 
   const hasRandom = mathTaskHasRandom({ variables });
+  const hasWord = questions.some((q) => q.kind === "word");
   const hasErrors = varErrors.some(Boolean) || questionErrors.some(Boolean) || condErrors.length > 0;
 
   return (
@@ -234,11 +255,12 @@ export default function MathTaskEditModal({ opened, attrs: saved, onClose, onSav
                             q.id,
                             k === "convert"
                               ? { kind: "convert", answer: q.kind === "convert" ? q.answer : "" }
-                              : { kind: "calc", answer: q.kind === "calc" ? q.answer : "" },
+                              : { kind: k as "calc" | "word", answer: q.kind === "convert" ? "" : q.answer },
                           )
                         }
                         data={[
                           { value: "calc", label: t("Calculate") },
+                          { value: "word", label: t("Word problem") },
                           { value: "convert", label: t("Convert number system") },
                         ]}
                         style={{ alignSelf: "flex-start" }}
@@ -281,6 +303,97 @@ export default function MathTaskEditModal({ opened, attrs: saved, onClose, onSav
                             placeholder={t("e.g. IP address part:")}
                             value={q.text}
                             onChange={(e) => setQ(q.id, { text: e.currentTarget.value })}
+                          />
+                        </>
+                      ) : q.kind === "word" ? (
+                        <>
+                          <Textarea
+                            size="sm"
+                            autosize
+                            minRows={3}
+                            label={t("Task text")}
+                            inputWrapperOrder={["label", "input", "description", "error"]}
+                            description={t("Situation and question. Numbers as placeholders like {n}, **bold** for highlighting, empty lines for paragraphs.")}
+                            placeholder={t("e.g. A charge consists of **{n} elementary charges**. How large is the charge?")}
+                            value={q.text}
+                            onChange={(e) => setQ(q.id, { text: e.currentTarget.value })}
+                          />
+                          <SimpleGrid cols={{ base: 2, sm: 4 }} spacing="xs">
+                            <TextInput
+                              size="xs"
+                              label={t("Wanted quantity")}
+                              placeholder={t("e.g. charge")}
+                              value={q.symbolLabel}
+                              onChange={(e) => setQ(q.id, { symbolLabel: e.currentTarget.value })}
+                            />
+                            <TextInput
+                              size="xs"
+                              label={t("Symbol")}
+                              placeholder="Q"
+                              classNames={{ input: classes.mono }}
+                              maxLength={12}
+                              value={q.symbol}
+                              onChange={(e) => setQ(q.id, { symbol: e.currentTarget.value })}
+                            />
+                            <TextInput
+                              size="xs"
+                              label={t("Solution (formula)")}
+                              placeholder="n · e"
+                              classNames={{ input: classes.mono }}
+                              value={q.answer}
+                              onChange={(e) => setQ(q.id, { answer: e.currentTarget.value })}
+                            />
+                            <TextInput
+                              size="xs"
+                              label={t("Unit")}
+                              placeholder={t("e.g. C, m/s")}
+                              value={q.unit}
+                              onChange={(e) => setQ(q.id, { unit: e.currentTarget.value })}
+                            />
+                            <Select
+                              size="xs"
+                              label={t("Round to")}
+                              value={q.decimals === null ? "" : String(q.decimals)}
+                              onChange={(v) => setQ(q.id, { decimals: v === "" || v === null ? null : Number(v) })}
+                              allowDeselect={false}
+                              comboboxProps={{ withinPortal: true }}
+                              data={[
+                                { value: "", label: t("Do not round") },
+                                { value: "0", label: t("Whole numbers") },
+                                { value: "1", label: t("1 decimal place") },
+                                { value: "2", label: t("2 decimal places") },
+                                { value: "3", label: t("3 decimal places") },
+                              ]}
+                            />
+                            <NumberInput
+                              size="xs"
+                              label={t("Allowed deviation")}
+                              decimalSeparator=","
+                              min={0}
+                              step={0.1}
+                              value={q.tolerance}
+                              onChange={(v) => setQ(q.id, { tolerance: Math.max(0, Number(v) || 0) })}
+                            />
+                            <NumberInput
+                              size="xs"
+                              label={t("Allowed deviation in %")}
+                              decimalSeparator=","
+                              min={0}
+                              max={100}
+                              step={0.5}
+                              suffix=" %"
+                              value={q.relTolerance}
+                              onChange={(v) => setQ(q.id, { relTolerance: Math.max(0, Math.min(100, Number(v) || 0)) })}
+                            />
+                          </SimpleGrid>
+                          <TextInput
+                            size="xs"
+                            label={t("Answer sentence (optional)")}
+                            inputWrapperOrder={["label", "input", "description", "error"]}
+                            description={t("Shown at the end of the solution steps. {Lösung} is replaced by the result with unit.")}
+                            placeholder={t("e.g. The charge is {Lösung}.")}
+                            value={q.sentence}
+                            onChange={(e) => setQ(q.id, { sentence: e.currentTarget.value })}
                           />
                         </>
                       ) : (
@@ -362,6 +475,27 @@ export default function MathTaskEditModal({ opened, attrs: saved, onClose, onSav
                           {t("Write own solution steps")}
                         </Button>
                       )}
+                      {q.kind !== "convert" && !names.includes("e") && usesEuler(q) && (
+                        <Group gap={6} wrap="wrap">
+                          <Text size="xs" c="orange">
+                            {t("e is Euler's number (2.718…) here. For the elementary charge, add the letter e.")}
+                          </Text>
+                          <Button
+                            size="compact-xs"
+                            variant="light"
+                            color="orange"
+                            onClick={() => {
+                              const c = MATH_CONSTANTS.find((x) => x.name === "e")!;
+                              setVariables((l) => [
+                                ...l,
+                                { ...defaultMathVar("e"), kind: "fixed", formula: c.value, unit: c.unit, label: c.label },
+                              ]);
+                            }}
+                          >
+                            {t("Add e as elementary charge")}
+                          </Button>
+                        </Group>
+                      )}
                       {questionErrors[i] && (
                         <Text size="xs" c="red">
                           {questionErrors[i]}
@@ -414,6 +548,15 @@ export default function MathTaskEditModal({ opened, attrs: saved, onClose, onSav
                   }
                 >
                   {t("Add conversion")}
+                </Button>
+                <Button
+                  size="xs"
+                  variant="light"
+                  leftSection={<IconFileText size={14} />}
+                  disabled={questions.length >= MATHTASK_MAX_QUESTIONS}
+                  onClick={() => setQuestions((l) => [...l.filter((q) => q.text.trim() || q.answer.trim()), defaultWordQuestion()])}
+                >
+                  {t("Add word problem")}
                 </Button>
                 <Button
                   size="xs"
@@ -551,6 +694,24 @@ export default function MathTaskEditModal({ opened, attrs: saved, onClose, onSav
                       <IconTrash size={16} />
                     </ActionIcon>
                   </div>
+                  {(hasWord || v.unit || v.label) && (
+                    <div className={classes.varMeta}>
+                      <TextInput
+                        size="xs"
+                        placeholder={t("Unit, e.g. C")}
+                        aria-label={t("Unit")}
+                        value={v.unit}
+                        onChange={(e) => setVar(v.id, { unit: e.currentTarget.value })}
+                      />
+                      <TextInput
+                        size="xs"
+                        placeholder={t("Name, e.g. elementary charge")}
+                        aria-label={t("Name")}
+                        value={v.label}
+                        onChange={(e) => setVar(v.id, { label: e.currentTarget.value })}
+                      />
+                    </div>
+                  )}
                   {varErrors[i] && (
                     <Text size="xs" c="red" mt={2}>
                       {v.name || "?"}: {varErrors[i]}
@@ -562,6 +723,34 @@ export default function MathTaskEditModal({ opened, attrs: saved, onClose, onSav
                 <Button size="xs" variant="light" leftSection={<IconPlus size={14} />} onClick={addVar}>
                   {t("Add letter")}
                 </Button>
+                <Menu withinPortal position="bottom-start" shadow="md">
+                  <Menu.Target>
+                    <Button size="xs" variant="default" leftSection={<IconAtom size={14} />}>
+                      {t("Add constant")}
+                    </Button>
+                  </Menu.Target>
+                  <Menu.Dropdown>
+                    {MATH_CONSTANTS.map((c) => (
+                      <Menu.Item
+                        key={c.name}
+                        disabled={names.includes(c.name)}
+                        onClick={() =>
+                          setVariables((l) => [
+                            ...l,
+                            { ...defaultMathVar(c.name), kind: "fixed", formula: c.value, unit: c.unit, label: c.label },
+                          ])
+                        }
+                      >
+                        <Text size="sm">
+                          <b>{c.name}</b> = {formatMathNumber(evalFormula(normalizeSciNotation(c.value), {}))} {c.unit}
+                        </Text>
+                        <Text size="xs" c="dimmed">
+                          {c.label}
+                        </Text>
+                      </Menu.Item>
+                    ))}
+                  </Menu.Dropdown>
+                </Menu>
               </Group>
               <Textarea
                 label={t("Conditions")}
@@ -697,7 +886,7 @@ export default function MathTaskEditModal({ opened, attrs: saved, onClose, onSav
           ) : (
             <Stack gap={2}>
               {preview.map((it, i) => (
-                <Text key={it.key} size="sm">
+                <Text key={it.key} size="sm" style={it.question.kind === "word" ? { whiteSpace: "pre-wrap" } : undefined}>
                   {i + 1}.{" "}
                   {it.question.kind === "convert" ? (
                     it.text.replace(/ = \(\?\)[₀-₉]+$/, " =")
@@ -705,7 +894,13 @@ export default function MathTaskEditModal({ opened, attrs: saved, onClose, onSav
                     <MathText text={it.question.text || "…"} values={it.values} />
                   )}{" "}
                   <span className={classes.solution}>
-                    {it.question.kind === "convert" || /=\s*$/.test(it.text) ? "" : "= "}
+                    {it.question.kind === "word"
+                      ? wordSymbol(it.question)
+                        ? `→ ${prettySymbol(wordSymbol(it.question))} = `
+                        : "→ "
+                      : it.question.kind === "convert" || /=\s*$/.test(it.text)
+                        ? ""
+                        : "= "}
                     {formatMathSolution(it.question, it.values)}
                   </span>
                 </Text>

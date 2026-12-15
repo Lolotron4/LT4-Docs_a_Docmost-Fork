@@ -273,3 +273,62 @@
   color: var(--mantine-color-dimmed);
   text-align: center;
 }
+
+/* Textaufgaben (v1.37.0) */
+.wordItem {
+  align-items: flex-start;
+  padding: 8px 8px 8px 6px;
+  border: 1px solid var(--mantine-color-default-border);
+}
+
+.wordNr {
+  padding-top: 3px;
+  font-size: var(--mantine-font-size-sm);
+  font-weight: 600;
+}
+
+.wordText {
+  line-height: 1.5;
+}
+
+.wordText strong {
+  font-weight: 700;
+}
+
+.wordAnswer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.symbol {
+  font-weight: 600;
+  font-style: italic;
+  white-space: nowrap;
+}
+
+.inputWide {
+  width: 170px;
+}
+
+.varMeta {
+  display: grid;
+  grid-template-columns: 150px 1fr 34px;
+  gap: 8px;
+  margin: 4px 0 0 78px;
+}
+
+.wordPara {
+  margin: 0 0 6px;
+}
+
+.wordPara:last-child {
+  margin-bottom: 0;
+}
+
+.wordTarget {
+  font-weight: 600;
+  white-space: nowrap;
+}

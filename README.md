@@ -7,7 +7,7 @@
         <a href="docs/lt4"><strong>Anleitungen</strong></a> |
         <a href="https://github.com/Lolotron4/Docmost-LT4-Fork/releases/tag/client-latest"><strong>Client-App herunterladen</strong></a>
     </p>
-    <p><b>LT4-Docs v1.36.0</b> · basiert auf Docmost v0.98.0 · Client-App v0.22.0</p>
+    <p><b>LT4-Docs v1.36.1</b> · basiert auf Docmost v0.98.0 · Client-App v0.22.1</p>
 </div>
 <br />
 
@@ -22,6 +22,10 @@ Dazu kommen eigene Funktionen, vor allem für den Einsatz in der Schule (Übunge
 für private Notizen und für kleine Teams wie ein Minecraft-Serverteam.
 
 Die Versionsnummer von LT4-Docs steht in den Einstellungen unter der Docmost-Version.
+
+## Neu in v1.36.1
+
+- **Textaufgaben in den Rechenaufgaben**: neue Aufgabenart „Textaufgabe“ mit Sachtext über mehrere Absätze (Zahlen als feste Werte oder Zufallszahlen, **fett** möglich), gesuchter Größe mit Formelzeichen und Einheit (`Q = ____ C`). Lernende dürfen Zehnerpotenzen (`1,6 · 10^-16`, `1,6e-16`, `1,6·10⁻¹⁶`) und Vorsilben (`0,16 fC`, `2 km`) schreiben, eine erlaubte Abweichung in % fängt gerundete Konstanten ab. Der Rechenweg steht wie im Heft da: Gegeben, Gesucht, Formel, Rechnung, Antwortsatz. Naturkonstanten (Elementarladung, g, c, …) per Klick, neue Vorlage „Textaufgaben“ im „/“-Menü (Web + Client-App 0.22.1, [Anleitung](docs/lt4/rechenaufgaben.md#textaufgaben))
 
 ## Neu in v1.36.0
 
