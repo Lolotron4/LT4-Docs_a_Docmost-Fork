@@ -110,7 +110,12 @@ export default function MathTaskBlock(props: Props) {
 
   // Rechenwege: pro Aufgabe aufklappbar (nur zusammen mit der Lösung)
   const stepsAllowed = attrs.showSteps !== false;
-  const [openSteps, setOpenSteps] = useState<Set<string>>(() => new Set());
+  // Bei "Nicht speichern – nur Lösungen" sind die Rechenwege von Anfang an offen;
+  // `toggledSteps` merkt sich, was davon abweichend auf- oder zugeklappt wurde.
+  const stepsOpenByDefault = task.solutionOnly;
+  const [toggledSteps, setToggledSteps] = useState<Set<string>>(() => new Set());
+  useEffect(() => setToggledSteps(new Set()), [stepsOpenByDefault]);
+  const isStepOpen = (key: string) => stepsOpenByDefault !== toggledSteps.has(key);
   const stepsByKey = useMemo(() => {
     const out: Record<string, ReturnType<typeof mathSteps>> = {};
     if (!stepsAllowed || !seeSolutions) return out;
@@ -118,9 +123,10 @@ export default function MathTaskBlock(props: Props) {
     return out;
   }, [items, stepsAllowed, seeSolutions]);
   const stepKeys = Object.keys(stepsByKey).filter((k) => stepsByKey[k].length);
-  const allStepsOpen = stepKeys.length > 0 && stepKeys.every((k) => openSteps.has(k));
+  const allStepsOpen = stepKeys.length > 0 && stepKeys.every((k) => isStepOpen(k));
+  const setAllSteps = (open: boolean) => setToggledSteps(open === stepsOpenByDefault ? new Set() : new Set(stepKeys));
   const toggleSteps = (key: string) =>
-    setOpenSteps((s) => {
+    setToggledSteps((s) => {
       const n = new Set(s);
       if (n.has(key)) n.delete(key);
       else n.add(key);
@@ -233,7 +239,7 @@ export default function MathTaskBlock(props: Props) {
                 result={showResult ? check.ok : null}
                 solution={seeSolutions ? formatMathSolution(it.question, it.values) : null}
                 steps={stepsByKey[it.key]?.length ? stepsByKey[it.key] : null}
-                stepsOpen={openSteps.has(it.key)}
+                stepsOpen={isStepOpen(it.key)}
                 onToggleSteps={() => toggleSteps(it.key)}
                 onChange={(v) => task.setAnswer(it.key, v)}
                 onEnter={task.check}
@@ -267,7 +273,7 @@ export default function MathTaskBlock(props: Props) {
                 variant={allStepsOpen ? "light" : "default"}
                 color={allStepsOpen ? "green" : undefined}
                 leftSection={<IconStairs size={14} />}
-                onClick={() => setOpenSteps(allStepsOpen ? new Set() : new Set(stepKeys))}
+                onClick={() => setAllSteps(!allStepsOpen)}
               >
                 {allStepsOpen ? t("Hide all solution steps") : t("Show all solution steps")}
               </Button>

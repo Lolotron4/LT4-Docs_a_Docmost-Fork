@@ -78,7 +78,8 @@ wählen (oder *Umrechnung hinzufügen*):
 Zu jeder Lösung gibt es einen **Rechenweg** (Treppen-Symbol neben der Lösung,
 oder unten *Alle Rechenwege zeigen*). Er erscheint nur zusammen mit der
 Lösung, also für Lesende nur, wenn *Lösung zeigen* erlaubt ist, bei
-*Nicht speichern – nur Lösungen* sofort und für die Lehrkraft über das Auge.
+*Nicht speichern – nur Lösungen* sofort (dort sind die Rechenwege auch gleich
+aufgeklappt) und für die Lehrkraft über das Auge.
 
 - **Automatisch beim Rechnen**: die Lösungsformel mit eingesetzten Zahlen
   Schritt für Schritt (Klammern zuerst, dann Hoch, dann Punkt vor Strich,
