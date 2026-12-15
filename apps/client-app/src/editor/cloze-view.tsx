@@ -2,6 +2,7 @@
 // Lückentext (Knoten "cloze") wie in der Web-Version. In der App bleiben die
 // Antworten auf diesem Gerät; Aufgabe und Einstellungen wandern mit der Seite
 // (.lt4docs / Server-Import) und gelten dort wieder.
+import { secureKv } from "../lib/secure-kv";
 import { Fragment, useMemo, useState } from "react";
 import { NodeViewWrapper, type NodeViewProps } from "@tiptap/react";
 import {
@@ -37,7 +38,7 @@ import classes from "../../../client/src/lt4/cloze/cloze.module.css";
 const key = (id: string) => `lt4-app-cloze:${id}`;
 function readAnswers(id: string): string[] {
   try {
-    const v = JSON.parse(localStorage.getItem(key(id)) || "[]");
+    const v = JSON.parse(secureKv.getItem(key(id)) || "[]");
     return Array.isArray(v) ? v : [];
   } catch {
     return [];
@@ -45,8 +46,8 @@ function readAnswers(id: string): string[] {
 }
 function writeAnswers(id: string, v: string[] | null) {
   try {
-    if (v) localStorage.setItem(key(id), JSON.stringify(v));
-    else localStorage.removeItem(key(id));
+    if (v) secureKv.setItem(key(id), JSON.stringify(v));
+    else secureKv.removeItem(key(id));
   } catch {
     /* egal */
   }

@@ -2,6 +2,7 @@
 // Funktionen-Block (Knoten "plot") wie in der Web-Version. In der App bleiben
 // die Antworten des Aufgabenmodus auf diesem Gerät; Funktionen, Regler und
 // Einstellungen wandern mit der Seite (.lt4docs / Server-Import).
+import { secureKv } from "../lib/secure-kv";
 import { useState } from "react";
 import type { NodeViewProps } from "@tiptap/react";
 import { decodePlotAnswers, encodePlotAnswers, normalizePlotTask, type PlotAttributes } from "@docmost/editor-ext";
@@ -11,15 +12,15 @@ const key = (id: string) => `lt4-app-plot:${id}`;
 
 function read(id: string): Record<string, string> {
   try {
-    return decodePlotAnswers(JSON.parse(localStorage.getItem(key(id)) || "[]"));
+    return decodePlotAnswers(JSON.parse(secureKv.getItem(key(id)) || "[]"));
   } catch {
     return {};
   }
 }
 function write(id: string, v: Record<string, string> | null) {
   try {
-    if (v) localStorage.setItem(key(id), JSON.stringify(encodePlotAnswers(v)));
-    else localStorage.removeItem(key(id));
+    if (v) secureKv.setItem(key(id), JSON.stringify(encodePlotAnswers(v)));
+    else secureKv.removeItem(key(id));
   } catch {
     /* egal */
   }

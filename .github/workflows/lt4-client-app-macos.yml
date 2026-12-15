@@ -9,6 +9,11 @@ on:
       runner:
         required: true
         type: string
+    secrets:
+      TAURI_SIGNING_PRIVATE_KEY:
+        required: false
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD:
+        required: false
 
 permissions:
   contents: write
@@ -48,16 +53,29 @@ jobs:
         working-directory: apps/client-app/src-tauri
         run: cargo test --lib
 
+      - name: Kanal, Version und Update-Signatur
+        working-directory: apps/client-app
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          LT4_PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: node scripts/build-config.mjs "$RUNNER_TEMP/lt4-build.json"
+
       - name: Universal-App bauen
         working-directory: apps/client-app
-        run: pnpm tauri build --target universal-apple-darwin
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: pnpm tauri build --target universal-apple-darwin --config "$RUNNER_TEMP/lt4-build.json"
 
       - name: Dateien hochladen
         uses: actions/upload-artifact@v4
         with:
           name: lt4-docs-macos
           if-no-files-found: error
-          path: apps/client-app/src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+          path: |
+            apps/client-app/src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+            apps/client-app/src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app.tar.gz
+            apps/client-app/src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app.tar.gz.sig
 
       - name: Release-Entwurf
         if: startsWith(github.ref, 'refs/tags/client-v')

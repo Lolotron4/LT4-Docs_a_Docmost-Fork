@@ -5,6 +5,9 @@
 //! - Mit App-Sperre (PIN, Passwort, Muster) wird der Hauptschlüssel mit einem aus dem
 //!   Code abgeleiteten Schlüssel (Argon2id) verpackt. Ohne Sperre liegt er im
 //!   Schlüsselbund des Systems (Fallback: in vault.json, dann ungeschützt).
+//! - Optional zusätzlich Fingerabdruck / Windows Hello / Touch ID: dann liegt eine zweite,
+//!   vom System geschützte Verpackung des Hauptschlüssels in `bio` (siehe bio.rs).
+//!   Der Code bleibt immer als Rückfall gültig.
 //! - Fehlversuche führen zu steigenden Wartezeiten.
 
 use argon2::{Algorithm, Argon2, Params, Version};
@@ -33,6 +36,19 @@ pub struct LockInfo {
     pub wrapped: String,
 }
 
+/// Entsperren per Fingerabdruck / Windows Hello / Touch ID.
+#[derive(Serialize, Deserialize, Clone, Default)]
+pub struct BioInfo {
+    /// "windows-hello", "android" oder "macos"
+    pub method: String,
+    /// Windows: zufällige Nachricht, deren Signatur den Schlüssel ergibt (Base64).
+    #[serde(default)]
+    pub challenge: String,
+    /// Verpackter Hauptschlüssel (Windows: Base64, Android: Daten des Keystores).
+    #[serde(default)]
+    pub wrapped: String,
+}
+
 #[derive(Serialize, Deserialize, Clone, Default)]
 pub struct VaultFile {
     pub version: u32,
@@ -47,6 +63,8 @@ pub struct VaultFile {
     pub failed: u32,
     #[serde(default)]
     pub locked_until: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bio: Option<BioInfo>,
 }
 
 #[derive(Serialize)]
@@ -59,6 +77,8 @@ pub struct VaultStatus {
     pub wait_seconds: u64,
     /// true, wenn ohne Sperre und ohne Schlüsselbund gespeichert wird.
     pub unprotected: bool,
+    /// Entsperren per Fingerabdruck / Windows Hello / Touch ID ist eingerichtet.
+    pub bio: bool,
 }
 
 pub fn now() -> u64 {
@@ -183,22 +203,31 @@ pub fn unwrap_key(lock: &LockInfo, secret: &str) -> Result<[u8; 32], String> {
 
 // ---------- Schlüsselbund ----------
 
+/// Eintrag für den Tresor-Schlüssel ohne Sperre.
+pub const KEYRING_VAULT: &str = "vault-key";
+/// Schlüssel für Touch ID (macOS).
+#[allow(dead_code)]
+pub const KEYRING_BIO: &str = "vault-bio-key";
+/// Geräteschlüssel für push.json (Tokens der gekoppelten Server).
+#[allow(dead_code)]
+pub const KEYRING_PUSH: &str = "push-key";
+
 #[cfg(not(target_os = "android"))]
-fn keyring_entry() -> Result<keyring::Entry, String> {
-    keyring::Entry::new("de.lolotron4.lt4docs", "vault-key").map_err(|e| e.to_string())
+fn keyring_entry(name: &str) -> Result<keyring::Entry, String> {
+    keyring::Entry::new("de.lolotron4.lt4docs", name).map_err(|e| e.to_string())
 }
 
 #[cfg(not(target_os = "android"))]
-pub fn keyring_store(key: &[u8; 32]) -> bool {
-    match keyring_entry() {
-        Ok(e) => e.set_password(&B64.encode(key)).is_ok() && keyring_load().is_some(),
+pub fn keyring_store_named(name: &str, key: &[u8; 32]) -> bool {
+    match keyring_entry(name) {
+        Ok(e) => e.set_password(&B64.encode(key)).is_ok() && keyring_load_named(name).is_some(),
         Err(_) => false,
     }
 }
 
 #[cfg(not(target_os = "android"))]
-pub fn keyring_load() -> Option<[u8; 32]> {
-    let e = keyring_entry().ok()?;
+pub fn keyring_load_named(name: &str) -> Option<[u8; 32]> {
+    let e = keyring_entry(name).ok()?;
     let s = e.get_password().ok()?;
     let v = B64.decode(s).ok()?;
     if v.len() != 32 {
@@ -210,22 +239,32 @@ pub fn keyring_load() -> Option<[u8; 32]> {
 }
 
 #[cfg(not(target_os = "android"))]
-pub fn keyring_delete() {
-    if let Ok(e) = keyring_entry() {
+pub fn keyring_delete_named(name: &str) {
+    if let Ok(e) = keyring_entry(name) {
         let _ = e.delete_credential();
     }
 }
 
 #[cfg(target_os = "android")]
-pub fn keyring_store(_key: &[u8; 32]) -> bool {
+pub fn keyring_store_named(_name: &str, _key: &[u8; 32]) -> bool {
     false
 }
 #[cfg(target_os = "android")]
-pub fn keyring_load() -> Option<[u8; 32]> {
+pub fn keyring_load_named(_name: &str) -> Option<[u8; 32]> {
     None
 }
 #[cfg(target_os = "android")]
-pub fn keyring_delete() {}
+pub fn keyring_delete_named(_name: &str) {}
+
+pub fn keyring_store(key: &[u8; 32]) -> bool {
+    keyring_store_named(KEYRING_VAULT, key)
+}
+pub fn keyring_load() -> Option<[u8; 32]> {
+    keyring_load_named(KEYRING_VAULT)
+}
+pub fn keyring_delete() {
+    keyring_delete_named(KEYRING_VAULT)
+}
 
 // ---------- Dateien ----------
 
@@ -277,6 +316,8 @@ pub fn build_lock(master: &[u8; 32], kind: &str, secret: &str, v: &mut VaultFile
     v.plain_key = None;
     v.keyring = false;
     if kind == KIND_NONE {
+        // Ohne Code gibt es nichts, wofür der Fingerabdruck stehen könnte.
+        v.bio = None;
         v.lock = LockInfo {
             kind: KIND_NONE.into(),
             ..Default::default()
@@ -288,6 +329,7 @@ pub fn build_lock(master: &[u8; 32], kind: &str, secret: &str, v: &mut VaultFile
         }
     } else {
         let (salt, wrapped) = wrap_key(master, secret)?;
+        // Die Fingerabdruck-Verpackung bleibt gültig (gleicher Hauptschlüssel).
         v.lock = LockInfo {
             kind: kind.into(),
             salt,
@@ -354,6 +396,24 @@ mod tests {
         assert!(validate_secret("pattern", "0-1-1-2").is_err());
         assert!(validate_secret("pattern", "0-1-2-5").is_ok());
         assert!(validate_secret("pattern", "0-1-2-9").is_err());
+    }
+
+    #[test]
+    fn bio_bleibt_bei_codewechsel() {
+        // Alte vault.json ohne "bio" lässt sich weiter lesen.
+        let old: VaultFile = serde_json::from_str(r#"{"version":1,"lock":{"kind":"pin","salt":"","wrapped":""}}"#).unwrap();
+        assert!(old.bio.is_none());
+
+        let k = random_key();
+        let mut v = VaultFile { version: 1, ..Default::default() };
+        build_lock(&k, "pin", "123456", &mut v).unwrap();
+        v.bio = Some(BioInfo { method: "windows-hello".into(), ..Default::default() });
+        build_lock(&k, "password", "langesPasswort", &mut v).unwrap();
+        assert!(v.bio.is_some(), "Fingerabdruck bleibt beim Wechsel PIN -> Passwort");
+        assert_eq!(unwrap_key(&v.lock, "langesPasswort").unwrap(), k);
+        build_lock(&k, "none", "", &mut v).unwrap();
+        assert!(v.bio.is_none(), "ohne Sperre kein Fingerabdruck");
+        keyring_delete();
     }
 
     #[test]

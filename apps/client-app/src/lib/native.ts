@@ -1,7 +1,7 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 // Dünne Hülle um die Rust-Befehle (src-tauri/src/lib.rs).
 import { invoke } from "@tauri-apps/api/core";
-import type { LockKind, VaultStatus } from "./types";
+import type { BioStatus, LockKind, UpdateInfo, VaultStatus } from "./types";
 
 export const vault = {
   status: () => invoke<VaultStatus>("vault_status"),
@@ -14,6 +14,38 @@ export const vault = {
     invoke<VaultStatus>("vault_change_lock", { kind, secret: secret ?? null }),
   reset: () => invoke<VaultStatus>("vault_reset"),
 };
+
+/** Fingerabdruck / Windows Hello / Touch ID (src-tauri/src/bio.rs). */
+export const bio = {
+  status: () => invoke<BioStatus>("bio_status"),
+  enable: () => invoke<VaultStatus>("bio_enable"),
+  disable: () => invoke<VaultStatus>("bio_disable"),
+  unlock: () => invoke<VaultStatus>("bio_unlock"),
+};
+
+/** Name der Methode für Knöpfe und Texte. */
+export function bioLabel(kind: BioStatus["kind"] | undefined): string {
+  switch (kind) {
+    case "windows-hello":
+      return "Windows Hello";
+    case "touch-id":
+      return "Touch ID";
+    case "face":
+      return "Gesichtserkennung";
+    default:
+      return "Fingerabdruck";
+  }
+}
+
+/** Updates über GitHub Releases (src-tauri/src/updates.rs). */
+export const updates = {
+  check: () => invoke<UpdateInfo>("update_check"),
+  /** Lädt, prüft die Signatur, installiert und startet neu. */
+  install: () => invoke<void>("update_install"),
+};
+
+/** https-Adresse im Browser des Systems öffnen. */
+export const openExternal = (url: string) => invoke<void>("open_external", { url });
 
 export const data = {
   read: (name: string) => invoke<string | null>("data_read", { name }),

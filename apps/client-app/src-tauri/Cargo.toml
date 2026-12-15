@@ -25,11 +25,31 @@ chacha20poly1305 = "0.10"
 rand = "0.8"
 base64 = "0.22"
 zeroize = "1"
+sha2 = "0.10"
+tauri-plugin-opener = "2"
 
 # Android: Dateien über Inhalts-Adressen (content://) lesen/schreiben, Server im Browser öffnen.
 [target.'cfg(target_os = "android")'.dependencies]
 tauri-plugin-fs = "2"
-tauri-plugin-opener = "2"
+
+# Fingerabdruck (Android: Schlüssel im Android-Keystore, macOS: Touch ID).
+[target.'cfg(any(target_os = "android", target_os = "macos"))'.dependencies]
+tauri-plugin-biometric = "2"
+
+# Automatische Updates über GitHub Releases (nur Desktop).
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+tauri-plugin-updater = "2"
+
+# Windows Hello: Schlüssel aus einer Signatur des Windows-Hello-Schlüssels (TPM).
+[target.'cfg(target_os = "windows")'.dependencies]
+windows = { version = "0.62", features = [
+  "Foundation",
+  "Security_Credentials",
+  "Security_Cryptography",
+  "Storage_Streams",
+  "Win32_Foundation",
+  "Win32_UI_WindowsAndMessaging",
+] }
 
 [target.'cfg(any(target_os = "windows", target_os = "macos"))'.dependencies]
 keyring = { version = "3", features = ["apple-native", "windows-native"] }

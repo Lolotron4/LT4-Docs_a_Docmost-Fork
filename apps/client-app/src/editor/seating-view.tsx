@@ -1,8 +1,9 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 // Sitzplan & Anwesenheit (Knoten "seating") wie in der Web-Version. In der
 // App gibt es keinen Server: die Anwesenheit liegt nur auf diesem Gerät
-// (localStorage) – praktisch als privates Klassenbuch. Sitzplan, Personen und
+// (verschlüsselt im Tresor, secure-kv) – praktisch als privates Klassenbuch. Sitzplan, Personen und
 // Gruppen wandern mit der Seite (.lt4docs / Server-Import), die Anwesenheit nicht.
+import { secureKv } from "../lib/secure-kv";
 import { useMemo, useState } from "react";
 import { NodeViewWrapper, type NodeViewProps } from "@tiptap/react";
 import { type AttendanceRecord, normalizeSeatingAttrs } from "@docmost/editor-ext";
@@ -15,7 +16,7 @@ const key = (id: string) => `lt4-app-attendance:${id}`;
 
 function read(id: string): Store {
   try {
-    const v = JSON.parse(localStorage.getItem(key(id)) || "{}");
+    const v = JSON.parse(secureKv.getItem(key(id)) || "{}");
     return v && typeof v === "object" ? v : {};
   } catch {
     return {};
@@ -24,7 +25,7 @@ function read(id: string): Store {
 
 function write(id: string, store: Store) {
   try {
-    localStorage.setItem(key(id), JSON.stringify(store));
+    secureKv.setItem(key(id), JSON.stringify(store));
   } catch {
     /* Speicher voll – egal */
   }
@@ -56,7 +57,7 @@ export function localSeatingBackend(seatingId: string): SeatingBackend {
         .flatMap((d) => dayRecords(store, d));
     },
     reset: async () => {
-      localStorage.removeItem(key(seatingId));
+      secureKv.removeItem(key(seatingId));
     },
   };
 }

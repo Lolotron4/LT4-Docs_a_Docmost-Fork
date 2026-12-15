@@ -2,6 +2,7 @@
 // Rechenaufgaben (Knoten "mathtask") wie in der Web-Version. In der App
 // bleiben die Antworten auf diesem Gerät; die Zufallszahlen hängen an einer
 // Gerätekennung (auf dem Server an der Person).
+import { secureKv } from "../lib/secure-kv";
 import { useState } from "react";
 import type { NodeViewProps } from "@tiptap/react";
 import {
@@ -19,10 +20,10 @@ const EMPTY: MathAnswers = { variant: 0, values: {} };
 
 function deviceId(): string {
   try {
-    let id = localStorage.getItem("lt4-app-device-id");
+    let id = secureKv.getItem("lt4-app-device-id");
     if (!id) {
       id = createMathTaskId() + createMathTaskId();
-      localStorage.setItem("lt4-app-device-id", id);
+      secureKv.setItem("lt4-app-device-id", id);
     }
     return id;
   } catch {
@@ -32,15 +33,15 @@ function deviceId(): string {
 
 function read(id: string): MathAnswers {
   try {
-    return decodeMathAnswers(JSON.parse(localStorage.getItem(key(id)) || "[]"));
+    return decodeMathAnswers(JSON.parse(secureKv.getItem(key(id)) || "[]"));
   } catch {
     return EMPTY;
   }
 }
 function write(id: string, v: MathAnswers | null) {
   try {
-    if (v) localStorage.setItem(key(id), JSON.stringify(encodeMathAnswers(v)));
-    else localStorage.removeItem(key(id));
+    if (v) secureKv.setItem(key(id), JSON.stringify(encodeMathAnswers(v)));
+    else secureKv.removeItem(key(id));
   } catch {
     /* egal */
   }

@@ -1,6 +1,7 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 // Chemie- und Physik-Blöcke wie in der Web-Version. In der App bleiben die
 // Antworten der Aufgaben auf diesem Gerät.
+import { secureKv } from "../lib/secure-kv";
 import { useState } from "react";
 import type { NodeViewProps } from "@tiptap/react";
 import { decodeSciAnswers, encodeSciAnswers, normalizeSciSaveMode } from "@docmost/editor-ext";
@@ -14,15 +15,15 @@ const key = (id: string) => `lt4-app-science:${id}`;
 
 function read(id: string): Record<string, string> {
   try {
-    return decodeSciAnswers(JSON.parse(localStorage.getItem(key(id)) || "[]"));
+    return decodeSciAnswers(JSON.parse(secureKv.getItem(key(id)) || "[]"));
   } catch {
     return {};
   }
 }
 function write(id: string, v: Record<string, string> | null) {
   try {
-    if (v) localStorage.setItem(key(id), JSON.stringify(encodeSciAnswers(v)));
-    else localStorage.removeItem(key(id));
+    if (v) secureKv.setItem(key(id), JSON.stringify(encodeSciAnswers(v)));
+    else secureKv.removeItem(key(id));
   } catch {
     /* egal */
   }
