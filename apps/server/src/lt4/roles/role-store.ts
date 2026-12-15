@@ -34,6 +34,8 @@ export const LT4_PERMISSIONS = [
   'api', // API-Schlüssel aller Personen verwalten
   'audit', // Audit-Log lesen
   'history_delete', // Alte Seitenverläufe löschen (einzeln, gesammelt, automatisch)
+  'friends', // Freunde hinzufügen, Online-Status von Freunden sehen, Chat (Grundrecht)
+  'presence_all', // Online-Status aller Personen sehen (Online-Monitor)
   'page_stats', // Seitenstatistik aller Seiten mit Namen der Lesenden sehen
   'attendance', // Anwesenheit in allen Sitzplänen sehen und eintragen (sonst nur auf Seiten, die man bearbeiten darf)
   'grades', // Notenübersicht aller Bereiche sehen (sonst nur Seiten, die man bearbeiten darf)
@@ -66,7 +68,7 @@ const ADMIN_DEFAULT: Lt4Permission[] = ALL.filter((p) => !OWNER_DEFAULT_ONLY.inc
  * Grundrechte, die bisher jede Person hatte. Sie stehen standardmäßig in
  * jeder Rolle und lassen sich abwählen, um eine Rolle einzuschränken.
  */
-export const BASIC_PERMISSIONS: Lt4Permission[] = ['pages_root', 'pages_delete'];
+export const BASIC_PERMISSIONS: Lt4Permission[] = ['pages_root', 'pages_delete', 'friends'];
 const MEMBER_DEFAULT: Lt4Permission[] = [...BASIC_PERMISSIONS];
 
 export function defaultRoles(): Lt4Role[] {

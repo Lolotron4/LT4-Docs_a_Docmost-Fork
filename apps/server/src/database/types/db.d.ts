@@ -938,6 +938,27 @@ export interface Lt4LearningPathProgress {
   createdAt: Generated<Timestamp>;
 }
 
+// LT4-Fork: Freunde, Online-Status und Chat
+export interface Lt4Friendships {
+  id: Generated<string>;
+  workspaceId: string;
+  requesterId: string;
+  addresseeId: string;
+  status: Generated<string>;
+  createdAt: Generated<Timestamp>;
+  acceptedAt: Timestamp | null;
+}
+
+export interface Lt4ChatMessages {
+  id: Generated<string>;
+  workspaceId: string;
+  senderId: string;
+  recipientId: string;
+  body: string;
+  createdAt: Generated<Timestamp>;
+  readAt: Timestamp | null;
+}
+
 // LT4-Fork: Push-Benachrichtigungen
 export interface Lt4PushVapid {
   id: number;
@@ -1310,6 +1331,8 @@ export interface DB {
   lt4Attendance: Lt4Attendance;
   lt4PushVapid: Lt4PushVapid;
   lt4PushDevices: Lt4PushDevices;
+  lt4Friendships: Lt4Friendships;
+  lt4ChatMessages: Lt4ChatMessages;
   lt4LearningPaths: Lt4LearningPaths;
   lt4Exams: Lt4Exams;
   lt4ExamAttempts: Lt4ExamAttempts;

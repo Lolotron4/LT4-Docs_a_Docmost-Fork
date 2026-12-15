@@ -19,6 +19,8 @@ export const LT4_PERMISSIONS = [
   "audit",
   "page_stats",
   "history_delete",
+  "friends",
+  "presence_all",
   "grades",
   "attendance",
   "webhooks",
@@ -31,7 +33,7 @@ export type Lt4Permission = (typeof LT4_PERMISSIONS)[number];
 /** Gruppen für die Anzeige im Rollen-Dialog. */
 export const PERMISSION_GROUPS: { label: string; items: Lt4Permission[] }[] = [
   { label: "Workspace", items: ["settings", "announcements", "webhooks", "audit", "page_stats", "history_delete", "backups", "scim"] },
-  { label: "People", items: ["members", "groups", "roles"] },
+  { label: "People", items: ["members", "groups", "roles", "presence_all", "friends"] },
   { label: "Pages", items: ["pages_root", "pages_delete", "pages_copy"] },
   { label: "Content and tools", items: ["spaces", "shares_unrestricted", "assignments", "grades", "attendance", "templates_create", "templates", "ai_use", "ai_manage", "api"] },
 ];
@@ -125,6 +127,16 @@ export const PERMISSION_LABELS: Record<
     description:
       "See for every page who opened it and when, and who has not opened it yet",
   },
+  friends: {
+    label: "Friends and chat",
+    description:
+      "Add friends, see which friends are online and chat with them. Messages are deleted automatically after 30 days.",
+  },
+  presence_all: {
+    label: "See everyone's online status",
+    description:
+      "See in the friends menu who of all members is online and when they were last active (online monitor)",
+  },
   history_delete: {
     label: "Delete page history",
     description:
@@ -160,4 +172,4 @@ export function fallbackPermissions(role?: string | null): string[] {
 }
 
 /** Grundrechte, die neue Rollen standardmäßig haben (abwählbar). */
-export const BASIC_PERMISSIONS: Lt4Permission[] = ["pages_root", "pages_delete"];
+export const BASIC_PERMISSIONS: Lt4Permission[] = ["pages_root", "pages_delete", "friends"];
