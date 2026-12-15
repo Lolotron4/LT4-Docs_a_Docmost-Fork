@@ -39,6 +39,8 @@ export interface MathTaskAttributes {
   allowSolution: boolean;
   /** Lesende dürfen sich neue Zahlen geben lassen (Antworten werden geleert) */
   allowNewNumbers: boolean;
+  /** Rechenweg bei der Lösung zeigen (automatisch oder eigener Text) */
+  showSteps: boolean;
 }
 
 export interface MathTaskOptions {
@@ -147,6 +149,7 @@ export const MathTask = Node.create<MathTaskOptions, MathTaskStorage>({
       allowCheck: bool('data-allow-check', 'allowCheck', true),
       allowSolution: bool('data-allow-solution', 'allowSolution', false),
       allowNewNumbers: bool('data-allow-new-numbers', 'allowNewNumbers', false),
+      showSteps: bool('data-show-steps', 'showSteps', true),
     };
   },
 
@@ -200,6 +203,7 @@ export const MathTask = Node.create<MathTaskOptions, MathTaskStorage>({
               allowCheck: true,
               allowSolution: false,
               allowNewNumbers: false,
+              showSteps: true,
               ...newMathTaskContent(),
               ...opts,
               mathTaskId,

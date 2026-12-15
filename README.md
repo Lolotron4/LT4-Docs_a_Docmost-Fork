@@ -7,7 +7,7 @@
         <a href="docs/lt4"><strong>Anleitungen</strong></a> |
         <a href="https://github.com/Lolotron4/Docmost-LT4-Fork/releases/tag/client-latest"><strong>Client-App herunterladen</strong></a>
     </p>
-    <p><b>LT4-Docs v1.35.0</b> · basiert auf Docmost v0.98.0 · Client-App v0.21.0</p>
+    <p><b>LT4-Docs v1.36.0</b> · basiert auf Docmost v0.98.0 · Client-App v0.22.0</p>
 </div>
 <br />
 
@@ -22,6 +22,11 @@ Dazu kommen eigene Funktionen, vor allem für den Einsatz in der Schule (Übunge
 für private Notizen und für kleine Teams wie ein Minecraft-Serverteam.
 
 Die Versionsnummer von LT4-Docs steht in den Einstellungen unter der Docmost-Version.
+
+## Neu in v1.36.0
+
+- **Zahlensysteme umrechnen**: im Rechenaufgaben-Block gibt es die Aufgabenart „Zahlensystem umrechnen“ für Dezimal, Binär, Oktal und Hexadezimal (auch andere Basen bis 36), mit festen Zahlen oder Zufallszahlen pro Person. Eingaben wie `1100 1010`, `0xCA` oder `ca` werden verstanden, falsche Ziffern gemeldet. Neue Vorlagen „Zahlensysteme umrechnen“ und „Zahlensysteme: feste Aufgaben“ im „/“-Menü, feste Umrechnungen als Liste (`202 -> 2`, `CA_16 -> 10`) ([Anleitung](docs/lt4/rechenaufgaben.md))
+- **Rechenwege zu den Lösungen**: bei jeder Lösung lässt sich der Rechenweg aufklappen. Automatisch Schritt für Schritt nach „Klammer vor Punkt vor Strich“, bei einfachen Aufgaben zusätzlich die schriftliche Addition, Subtraktion, Multiplikation oder Division im Karogitter; bei Zahlensystemen Divisionsrestverfahren, Stellenwerttabelle, Bündeln in Dreier-/Vierergruppen oder der Weg über das Binärsystem. Lehrkräfte können pro Aufgabe einen eigenen Rechenweg schreiben (Web + Client-App 0.22.0)
 
 ## Neu in v1.35.0
 
