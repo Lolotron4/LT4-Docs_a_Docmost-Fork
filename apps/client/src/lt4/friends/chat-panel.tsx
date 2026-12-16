@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import {
   ActionIcon,
   Box,
+  Menu,
   Button,
   Group,
   Loader,
@@ -12,7 +13,7 @@ import {
   Text,
   Tooltip,
 } from "@mantine/core";
-import { IconArrowLeft, IconUsersGroup } from "@tabler/icons-react";
+import { IconArrowLeft, IconBan, IconDotsVertical, IconUsersGroup } from "@tabler/icons-react";
 import { useAtomValue } from "jotai";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -34,6 +35,7 @@ import { PresenceAvatar, presenceText } from "./presence-avatar";
 import { ChatMessage } from "./chat-message";
 import { ChatComposer } from "./chat-composer";
 import { GroupMenu } from "./chat-group";
+import { useConfirmBlock } from "./friends-panel";
 import classes from "./friends.module.css";
 
 export function ChatPanel({
@@ -60,6 +62,7 @@ export function ChatPanel({
   const viewport = useRef<HTMLDivElement>(null);
   const stickToBottom = useRef(true);
   const prevHeight = useRef(0);
+  const confirmBlock = useConfirmBlock();
 
   const messages = useMemo(() => flattenChat(history.data), [history.data]);
   const first = history.data?.pages[0];
@@ -154,6 +157,26 @@ export function ChatPanel({
             )
           )}
         </Box>
+        {!isGroup && chat.otherUserId && friend?.canBlock !== false && (
+          <Menu position="bottom-end" withinPortal zIndex={400}>
+            <Menu.Target>
+              <ActionIcon variant="subtle" color="gray" aria-label={t("Chat options")}>
+                <IconDotsVertical size={18} />
+              </ActionIcon>
+            </Menu.Target>
+            <Menu.Dropdown>
+              <Menu.Item
+                color="red"
+                leftSection={<IconBan size={16} />}
+                onClick={() =>
+                  confirmBlock({ userId: chat.otherUserId!, name: chat.name }, onBack)
+                }
+              >
+                {t("Block")}
+              </Menu.Item>
+            </Menu.Dropdown>
+          </Menu>
+        )}
         {isGroup && conv && (
           <GroupMenu
             conversationId={chat.conversationId}

@@ -21,6 +21,7 @@ export interface IFriend {
   unread: number;
   lastMessageAt: string | null;
   since: string | null;
+  canBlock: boolean;
 }
 
 export interface IFriendRequest {
@@ -51,13 +52,16 @@ export interface IFriendsOverview {
   chat: IChatFeatures;
 }
 
-export type Relation = "none" | "friend" | "incoming" | "outgoing";
+export type Relation = "none" | "friend" | "incoming" | "outgoing" | "blocked";
+export type MessagePolicy = "everyone" | "fof" | "friends";
 
 export interface IPersonResult {
   userId: string;
   name: string | null;
   avatarUrl: string | null;
   relation: Relation;
+  canMessage: boolean;
+  canBlock: boolean;
 }
 
 export interface IMonitorPerson {
@@ -70,6 +74,7 @@ export interface IMonitorPerson {
   lastActiveAt: string | null;
   hidden: boolean;
   isFriend: boolean;
+  canMessage: boolean;
   isSelf: boolean;
 }
 
@@ -214,6 +219,47 @@ export function useFriendAction(
   return useMutation({
     mutationFn: (userId: string) => post<{ relation: Relation }>(action, { userId }),
     onSuccess: invalidate,
+    onError,
+  });
+}
+
+export const PRIVACY_KEY = "lt4-friends-privacy";
+
+export interface IPrivacy {
+  messagePolicy: MessagePolicy;
+  blocked: { userId: string; name: string | null; avatarUrl: string | null; createdAt: string }[];
+}
+
+export function usePrivacy(enabled = true) {
+  return useQuery({
+    queryKey: [PRIVACY_KEY],
+    queryFn: () => post<IPrivacy>("privacy"),
+    enabled,
+  });
+}
+
+export function useSetMessagePolicy() {
+  const queryClient = useQueryClient();
+  const onError = useErrorToast();
+  return useMutation({
+    mutationFn: (messagePolicy: MessagePolicy) =>
+      post<{ messagePolicy: MessagePolicy }>("privacy/policy", { messagePolicy }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: [PRIVACY_KEY] }),
+    onError,
+  });
+}
+
+/** Person blockieren oder Blockierung aufheben. */
+export function useBlockAction(action: "block" | "unblock") {
+  const invalidate = useInvalidateFriends();
+  const queryClient = useQueryClient();
+  const onError = useErrorToast();
+  return useMutation({
+    mutationFn: (userId: string) => post<{ blocked: boolean }>(action, { userId }),
+    onSuccess: () => {
+      invalidate();
+      queryClient.invalidateQueries({ queryKey: [PRIVACY_KEY] });
+    },
     onError,
   });
 }

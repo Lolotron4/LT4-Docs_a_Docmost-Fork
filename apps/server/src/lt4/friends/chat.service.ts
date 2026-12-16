@@ -206,8 +206,8 @@ export class ChatService implements OnModuleInit, OnModuleDestroy {
     if (!row) throw new NotFoundException('Chat not found');
     if (row.kind === 'direct') {
       const other = (row.pairKey ?? '').split(':').find((id) => id !== user.id);
-      if (!other || !(await this.friends.areFriends(user.id, other, user.workspaceId))) {
-        throw new ForbiddenException('You can only chat with friends');
+      if (!other || !(await this.friends.contactable(user, [other], 'reply')).has(other)) {
+        throw new ForbiddenException('You cannot chat with this person');
       }
     } else {
       const settings = await this.friends.chatSettings(user.workspaceId);
@@ -301,7 +301,7 @@ export class ChatService implements OnModuleInit, OnModuleDestroy {
 
   // ------------------------------------------------------- Unterhaltungen
 
-  /** Alle Unterhaltungen: Gruppen und Einzelchats mit Freunden. */
+  /** Alle Unterhaltungen: Gruppen und Einzelchats, die man führen darf (siehe contactable). */
   async conversations(user: User) {
     this.friends.assertCanUse(user);
     const settings = await this.friends.chatSettings(user.workspaceId);
@@ -312,11 +312,14 @@ export class ChatService implements OnModuleInit, OnModuleDestroy {
       .where('c.workspaceId', '=', user.workspaceId)
       .where('mem.userId', '=', user.id)
       .execute();
-    const friendSet = new Set(await this.friends.friendIds(user.id, user.workspaceId));
-    const unread = await this.friends.unreadByConversation(user.id);
-
     const otherOf = (key: string | null) =>
       (key ?? '').split(':').find((id) => id !== user.id) ?? null;
+    const friendSet = await this.friends.contactable(
+      user,
+      rows.filter((r) => r.kind === 'direct').map((r) => otherOf(r.pairKey) ?? ''),
+      'reply',
+    );
+    const unread = await this.friends.unreadByConversation(user.id);
     const visible = rows.filter((r) => {
       if (r.kind === 'group') return settings.groupsEnabled;
       const other = otherOf(r.pairKey);
@@ -392,12 +395,9 @@ export class ChatService implements OnModuleInit, OnModuleDestroy {
     return { items };
   }
 
-  /** Einzelchat mit einer befreundeten Person öffnen (wird bei Bedarf angelegt). */
+  /** Einzelchat öffnen (wird bei Bedarf angelegt). */
   async openDirect(user: User, otherId: string) {
     this.friends.assertCanUse(user);
-    if (!(await this.friends.areFriends(user.id, otherId, user.workspaceId))) {
-      throw new ForbiddenException('You can only chat with friends');
-    }
     const key = pairKey(user.id, otherId);
     let conv = await this.db
       .selectFrom('lt4ChatConversations')
@@ -405,6 +405,12 @@ export class ChatService implements OnModuleInit, OnModuleDestroy {
       .where('workspaceId', '=', user.workspaceId)
       .where('pairKey', '=', key)
       .executeTakeFirst();
+    // Neuer Chat: Freund, Recht chat_all oder Einstellung der anderen Person.
+    // Bestehender Chat: auch antworten, wenn die andere Person mich anschreiben darf.
+    const allowed = await this.friends.contactable(user, [otherId], conv ? 'reply' : 'start');
+    if (!allowed.has(otherId)) {
+      throw new ForbiddenException('You cannot chat with this person');
+    }
     if (!conv) {
       await this.db
         .insertInto('lt4ChatConversations')
@@ -454,9 +460,11 @@ export class ChatService implements OnModuleInit, OnModuleDestroy {
   }
 
   private async assertFriendsOf(user: User, ids: string[]) {
-    const friendSet = new Set(await this.friends.friendIds(user.id, user.workspaceId));
+    const allowed = await this.friends.contactable(user, ids, 'start');
     for (const id of ids) {
-      if (!friendSet.has(id)) throw new BadRequestException('You can only add friends to a group');
+      if (!allowed.has(id)) {
+        throw new BadRequestException('You can only add people you are allowed to message');
+      }
     }
   }
 

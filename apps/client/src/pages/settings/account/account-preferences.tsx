@@ -6,6 +6,7 @@ import PageEditPref from "@/features/user/components/page-state-pref";
 import FixedToolbarPref from "@/features/user/components/fixed-toolbar-pref";
 import NotificationPref from "@/features/user/components/notification-pref";
 import Lt4PushSettings from "@/lt4/push/push-settings";
+import Lt4ChatPrivacySettings from "@/lt4/friends/privacy-settings";
 import { Divider } from "@mantine/core";
 import { useTranslation } from "react-i18next";
 import { DocumentTitle } from "@/components/ui/document-title.tsx";
@@ -43,6 +44,9 @@ export default function AccountPreferences() {
       <Divider my={"md"} />
 
       <Lt4PushSettings />
+
+      <Lt4ChatPrivacySettings />
     </>
   );
 }
+

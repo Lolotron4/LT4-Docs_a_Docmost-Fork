@@ -28,7 +28,11 @@ export interface ChatSettings {
   gifProvider: GifProvider;
   gifApiKey: string;
   gifRating: GifRating;
+  /** Rollen, die nicht blockiert werden können (Lehrkräfte, Admins …) */
+  blockExemptRoles: string[];
 }
+
+export const DEFAULT_BLOCK_EXEMPT_ROLES = ['owner', 'admin'];
 
 export function clampDays(n: number): number {
   return Math.min(MAX_RETENTION_DAYS, Math.max(MIN_RETENTION_DAYS, Math.round(n)));
@@ -73,6 +77,15 @@ export function normalizeChatSettings(raw: unknown): ChatSettings {
     gifProvider: provider,
     gifApiKey: typeof s.gifApiKey === 'string' ? s.gifApiKey.slice(0, 200) : '',
     gifRating: rating,
+    blockExemptRoles: Array.isArray(s.blockExemptRoles)
+      ? [
+          ...new Set(
+            (s.blockExemptRoles as unknown[])
+              .filter((r): r is string => typeof r === 'string' && /^[\w-]{1,64}$/.test(r))
+              .slice(0, 50),
+          ),
+        ]
+      : DEFAULT_BLOCK_EXEMPT_ROLES,
   };
 }
 

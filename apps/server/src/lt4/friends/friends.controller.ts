@@ -35,7 +35,7 @@ import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { AuthUser } from '../../common/decorators/auth-user.decorator';
 import { FileInterceptor } from '../../common/interceptors/file.interceptor';
 import { User } from '@docmost/db/types/entity.types';
-import { FriendsService } from './friends.service';
+import { FriendsService, MESSAGE_POLICIES, MessagePolicy } from './friends.service';
 import { ChatService, MAX_GROUP_NAME, MAX_MESSAGE_LENGTH } from './chat.service';
 import { ChatFilesService } from './chat-files.service';
 import { GifService } from './gif.service';
@@ -193,6 +193,18 @@ class ChatSettingsDto {
   @IsOptional()
   @IsIn(GIF_RATINGS)
   gifRating?: GifRating;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(50)
+  @IsString({ each: true })
+  @MaxLength(64, { each: true })
+  blockExemptRoles?: string[];
+}
+
+class MessagePolicyDto {
+  @IsIn(MESSAGE_POLICIES)
+  messagePolicy: MessagePolicy;
 }
 
 @UseGuards(JwtAuthGuard)
@@ -249,6 +261,30 @@ export class FriendsController {
   @Post('hidden')
   hidden(@Body() dto: HiddenDto, @AuthUser() user: User) {
     return this.friends.setHidden(user, dto.hidden);
+  }
+
+  @HttpCode(HttpStatus.OK)
+  @Post('privacy')
+  privacy(@AuthUser() user: User) {
+    return this.friends.privacy(user);
+  }
+
+  @HttpCode(HttpStatus.OK)
+  @Post('privacy/policy')
+  setPolicy(@Body() dto: MessagePolicyDto, @AuthUser() user: User) {
+    return this.friends.setMessagePolicy(user, dto.messagePolicy);
+  }
+
+  @HttpCode(HttpStatus.OK)
+  @Post('block')
+  block(@Body() dto: UserIdDto, @AuthUser() user: User) {
+    return this.friends.block(user, dto.userId);
+  }
+
+  @HttpCode(HttpStatus.OK)
+  @Post('unblock')
+  unblock(@Body() dto: UserIdDto, @AuthUser() user: User) {
+    return this.friends.unblock(user, dto.userId);
   }
 
   @HttpCode(HttpStatus.OK)

@@ -19,6 +19,7 @@ import {
   Tooltip,
 } from "@mantine/core";
 import {
+  IconBan,
   IconCheck,
   IconDots,
   IconEyeOff,
@@ -31,6 +32,7 @@ import {
   IconX,
 } from "@tabler/icons-react";
 import { useDebouncedValue } from "@mantine/hooks";
+import { modals } from "@mantine/modals";
 import { useTranslation } from "react-i18next";
 import { useRoleLabels } from "@/lt4/roles/use-roles";
 import {
@@ -38,6 +40,7 @@ import {
   IFriend,
   IFriendsOverview,
   IPersonResult,
+  useBlockAction,
   useConversations,
   useFriendAction,
   useGroupAction,
@@ -47,11 +50,40 @@ import {
 } from "./friends-service";
 import { FriendPickerModal } from "./chat-group";
 
-export type ChatPerson = { userId: string; name: string | null; avatarUrl: string | null };
+export type ChatPerson = {
+  userId: string;
+  name: string | null;
+  avatarUrl: string | null;
+};
 import { PresenceAvatar, presenceText } from "./presence-avatar";
 import classes from "./friends.module.css";
 
 type View = "friends" | "all";
+
+/** Rückfrage vor dem Blockieren. */
+export function useConfirmBlock() {
+  const { t } = useTranslation();
+  const block = useBlockAction("block");
+  return (
+    person: { userId: string; name: string | null },
+    onDone?: () => void,
+  ) =>
+    modals.openConfirmModal({
+      title: t("Block {{name}}?", { name: person.name ?? "?" }),
+      children: (
+        <Text size="sm">
+          {t(
+            "Blocked people can no longer message you or send you friend requests, and your friendship ends. You can unblock them under Settings > Preferences.",
+          )}
+        </Text>
+      ),
+      labels: { confirm: t("Block"), cancel: t("Cancel") },
+      confirmProps: { color: "red" },
+      zIndex: 400,
+      onConfirm: () =>
+        block.mutate(person.userId, { onSuccess: () => onDone?.() }),
+    });
+}
 
 export function FriendsPanel({
   overview,
@@ -92,7 +124,11 @@ export function FriendsPanel({
           ) : loading || !overview ? (
             <Loader size="sm" mx="auto" display="block" my="lg" />
           ) : (
-            <FriendsList overview={overview} onOpenChat={onOpenChat} onOpenConversation={onOpenConversation} />
+            <FriendsList
+              overview={overview}
+              onOpenChat={onOpenChat}
+              onOpenConversation={onOpenConversation}
+            />
           )}
         </Box>
       </ScrollArea>
@@ -139,13 +175,21 @@ function FriendsList({
         onChange={(e) => setQuery(e.currentTarget.value)}
         rightSection={
           query ? (
-            <ActionIcon variant="subtle" color="gray" size="sm" onClick={() => setQuery("")} aria-label={t("Clear")}>
+            <ActionIcon
+              variant="subtle"
+              color="gray"
+              size="sm"
+              onClick={() => setQuery("")}
+              aria-label={t("Clear")}
+            >
               <IconX size={14} />
             </ActionIcon>
           ) : null
         }
       />
-      {debounced.trim().length >= 2 && <SearchResults query={debounced} onOpenChat={onOpenChat} />}
+      {debounced.trim().length >= 2 && (
+        <SearchResults query={debounced} onOpenChat={onOpenChat} />
+      )}
 
       {overview.incoming.length > 0 && (
         <Section title={t("Friend requests")} count={overview.incoming.length}>
@@ -170,7 +214,9 @@ function FriendsList({
       >
         {overview.friends.length === 0 ? (
           <Text size="sm" c="dimmed">
-            {t("No friends yet. Search for people above to send a friend request.")}
+            {t(
+              "No friends yet. Search for people above to send a friend request.",
+            )}
           </Text>
         ) : (
           overview.friends.map((f) => (
@@ -179,8 +225,16 @@ function FriendsList({
         )}
       </Section>
 
+      <OtherChatsSection
+        friends={overview.friends}
+        onOpenConversation={onOpenConversation}
+      />
+
       {overview.chat.groupsEnabled && (
-        <GroupsSection overview={overview} onOpenConversation={onOpenConversation} />
+        <GroupsSection
+          overview={overview}
+          onOpenConversation={onOpenConversation}
+        />
       )}
 
       {overview.outgoing.length > 0 && (
@@ -234,8 +288,13 @@ function FriendRow({
 }) {
   const { t } = useTranslation();
   const remove = useFriendAction("remove");
+  const confirmBlock = useConfirmBlock();
   const open = () =>
-    onOpenChat({ userId: friend.userId, name: friend.name, avatarUrl: friend.avatarUrl });
+    onOpenChat({
+      userId: friend.userId,
+      name: friend.name,
+      avatarUrl: friend.avatarUrl,
+    });
   return (
     <Group
       gap="sm"
@@ -248,7 +307,11 @@ function FriendRow({
         if (e.key === "Enter") open();
       }}
     >
-      <PresenceAvatar name={friend.name} avatarUrl={friend.avatarUrl} online={friend.online} />
+      <PresenceAvatar
+        name={friend.name}
+        avatarUrl={friend.avatarUrl}
+        online={friend.online}
+      />
       <Box style={{ flex: 1, minWidth: 0 }}>
         <Text size="sm" fw={friend.unread ? 700 : 500} truncate>
           {friend.name}
@@ -262,31 +325,47 @@ function FriendRow({
           {friend.unread > 99 ? "99+" : friend.unread}
         </Badge>
       )}
-      <Menu position="bottom-end" withinPortal>
-        <Menu.Target>
-          <ActionIcon
-            variant="subtle"
-            color="gray"
-            size="sm"
-            aria-label={t("More")}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <IconDots size={16} />
-          </ActionIcon>
-        </Menu.Target>
-        <Menu.Dropdown onClick={(e) => e.stopPropagation()}>
-          <Menu.Item leftSection={<IconMessageCircle size={16} />} onClick={open}>
-            {t("Open chat")}
-          </Menu.Item>
-          <Menu.Item
-            color="red"
-            leftSection={<IconUserMinus size={16} />}
-            onClick={() => remove.mutate(friend.userId)}
-          >
-            {t("Remove friend")}
-          </Menu.Item>
-        </Menu.Dropdown>
-      </Menu>
+      <Box
+        onClick={(e) => e.stopPropagation()}
+        onKeyDown={(e) => e.stopPropagation()}
+      >
+        <Menu position="bottom-end" withinPortal>
+          <Menu.Target>
+            <ActionIcon
+              variant="subtle"
+              color="gray"
+              size="sm"
+              aria-label={t("More")}
+            >
+              <IconDots size={16} />
+            </ActionIcon>
+          </Menu.Target>
+          <Menu.Dropdown>
+            <Menu.Item
+              leftSection={<IconMessageCircle size={16} />}
+              onClick={open}
+            >
+              {t("Open chat")}
+            </Menu.Item>
+            <Menu.Item
+              color="red"
+              leftSection={<IconUserMinus size={16} />}
+              onClick={() => remove.mutate(friend.userId)}
+            >
+              {t("Remove friend")}
+            </Menu.Item>
+            {friend.canBlock && (
+              <Menu.Item
+                color="red"
+                leftSection={<IconBan size={16} />}
+                onClick={() => confirmBlock(friend)}
+              >
+                {t("Block")}
+              </Menu.Item>
+            )}
+          </Menu.Dropdown>
+        </Menu>
+      </Box>
     </Group>
   );
 }
@@ -303,7 +382,11 @@ function RequestRow({
   const remove = useFriendAction("remove");
   return (
     <Group gap="sm" wrap="nowrap" className={classes.person}>
-      <PresenceAvatar name={person.name} avatarUrl={person.avatarUrl} online={null} />
+      <PresenceAvatar
+        name={person.name}
+        avatarUrl={person.avatarUrl}
+        online={null}
+      />
       <Text size="sm" fw={500} truncate style={{ flex: 1, minWidth: 0 }}>
         {person.name}
       </Text>
@@ -354,7 +437,20 @@ function RelationButton({
   const { t } = useTranslation();
   const request = useFriendAction("request");
   const accept = useFriendAction("accept");
+  const unblock = useBlockAction("unblock");
   switch (person.relation) {
+    case "blocked":
+      return (
+        <Button
+          size="compact-xs"
+          variant="default"
+          leftSection={<IconBan size={14} />}
+          loading={unblock.isPending}
+          onClick={() => unblock.mutate(person.userId)}
+        >
+          {t("Unblock")}
+        </Button>
+      );
     case "friend":
       return (
         <Tooltip label={t("Open chat")} withArrow>
@@ -363,7 +459,11 @@ function RelationButton({
             size="sm"
             aria-label={t("Open chat")}
             onClick={() =>
-              onOpenChat({ userId: person.userId, name: person.name, avatarUrl: person.avatarUrl })
+              onOpenChat({
+                userId: person.userId,
+                name: person.name,
+                avatarUrl: person.avatarUrl,
+              })
             }
           >
             <IconMessageCircle size={16} />
@@ -421,12 +521,40 @@ function SearchResults({
         </Text>
       ) : (
         items.map((p) => (
-          <Group key={p.userId} gap="sm" wrap="nowrap" className={classes.person}>
-            <PresenceAvatar name={p.name} avatarUrl={p.avatarUrl} online={null} />
+          <Group
+            key={p.userId}
+            gap="sm"
+            wrap="nowrap"
+            className={classes.person}
+          >
+            <PresenceAvatar
+              name={p.name}
+              avatarUrl={p.avatarUrl}
+              online={null}
+            />
             <Text size="sm" fw={500} truncate style={{ flex: 1, minWidth: 0 }}>
               {p.name}
             </Text>
+            {p.canMessage && p.relation !== "friend" && (
+              <Tooltip label={t("Send message")} withArrow>
+                <ActionIcon
+                  variant="light"
+                  size="sm"
+                  aria-label={t("Send message")}
+                  onClick={() =>
+                    onOpenChat({
+                      userId: p.userId,
+                      name: p.name,
+                      avatarUrl: p.avatarUrl,
+                    })
+                  }
+                >
+                  <IconMessageCircle size={16} />
+                </ActionIcon>
+              </Tooltip>
+            )}
             <RelationButton person={p} onOpenChat={onOpenChat} />
+            {p.canBlock && p.relation !== "blocked" && <BlockMenu person={p} />}
           </Group>
         ))
       )}
@@ -434,7 +562,11 @@ function SearchResults({
   );
 }
 
-function OnlineMonitor({ onOpenChat }: { onOpenChat: (person: ChatPerson) => void }) {
+function OnlineMonitor({
+  onOpenChat,
+}: {
+  onOpenChat: (person: ChatPerson) => void;
+}) {
   const { t } = useTranslation();
   const { labelOf } = useRoleLabels();
   const { data, isLoading } = useOnlineMonitor(true);
@@ -445,17 +577,22 @@ function OnlineMonitor({ onOpenChat }: { onOpenChat: (person: ChatPerson) => voi
     const f = filter.trim().toLowerCase();
     return (data?.items ?? []).filter(
       (p) =>
-        (!onlyOnline || p.online) && (!f || (p.name ?? "").toLowerCase().includes(f)),
+        (!onlyOnline || p.online) &&
+        (!f || (p.name ?? "").toLowerCase().includes(f)),
     );
   }, [data, filter, onlyOnline]);
 
-  if (isLoading || !data) return <Loader size="sm" mx="auto" display="block" my="lg" />;
+  if (isLoading || !data)
+    return <Loader size="sm" mx="auto" display="block" my="lg" />;
 
   return (
     <Stack gap="sm">
       <Group justify="space-between">
         <Text size="sm" fw={600}>
-          {t("{{online}} of {{total}} online", { online: data.online, total: data.total })}
+          {t("{{online}} of {{total}} online", {
+            online: data.online,
+            total: data.total,
+          })}
         </Text>
         <Switch
           size="xs"
@@ -473,8 +610,17 @@ function OnlineMonitor({ onOpenChat }: { onOpenChat: (person: ChatPerson) => voi
       />
       <Stack gap={2}>
         {items.map((p) => (
-          <Group key={p.userId} gap="sm" wrap="nowrap" className={classes.person}>
-            <PresenceAvatar name={p.name} avatarUrl={p.avatarUrl} online={p.online} />
+          <Group
+            key={p.userId}
+            gap="sm"
+            wrap="nowrap"
+            className={classes.person}
+          >
+            <PresenceAvatar
+              name={p.name}
+              avatarUrl={p.avatarUrl}
+              online={p.online}
+            />
             <Box style={{ flex: 1, minWidth: 0 }}>
               <Group gap={6} wrap="nowrap">
                 <Text size="sm" fw={500} truncate>
@@ -486,14 +632,23 @@ function OnlineMonitor({ onOpenChat }: { onOpenChat: (person: ChatPerson) => voi
                   </Text>
                 )}
                 {p.hidden && (
-                  <Tooltip label={t("Hides the online status from friends")} withArrow>
-                    <IconEyeOff size={14} color="var(--mantine-color-dimmed)" aria-label={t("Hidden")} />
+                  <Tooltip
+                    label={t("Hides the online status from friends")}
+                    withArrow
+                  >
+                    <IconEyeOff
+                      size={14}
+                      color="var(--mantine-color-dimmed)"
+                      aria-label={t("Hidden")}
+                    />
                   </Tooltip>
                 )}
               </Group>
               <Text size="xs" c={p.online ? "green" : "dimmed"} truncate>
                 {presenceText(p.online, p.lastActiveAt)}
-                {p.connections > 1 ? ` · ${t("{{count}} tabs/devices", { count: p.connections })}` : ""}
+                {p.connections > 1
+                  ? ` · ${t("{{count}} tabs/devices", { count: p.connections })}`
+                  : ""}
                 {p.role ? ` · ${labelOf(p.role)}` : ""}
               </Text>
             </Box>
@@ -503,6 +658,7 @@ function OnlineMonitor({ onOpenChat }: { onOpenChat: (person: ChatPerson) => voi
                 name={p.name}
                 avatarUrl={p.avatarUrl}
                 isFriend={p.isFriend}
+                canMessage={p.canMessage}
                 onOpenChat={onOpenChat}
               />
             )}
@@ -523,9 +679,10 @@ function RelationButtonForMonitor(props: {
   name: string | null;
   avatarUrl: string | null;
   isFriend: boolean;
+  canMessage: boolean;
   onOpenChat: (person: ChatPerson) => void;
 }) {
-  if (!props.isFriend) return null;
+  if (!props.isFriend && !props.canMessage) return null;
   return (
     <RelationButton
       person={{ ...props, relation: "friend" }}
@@ -533,7 +690,6 @@ function RelationButtonForMonitor(props: {
     />
   );
 }
-
 
 function GroupsSection({
   overview,
@@ -545,7 +701,9 @@ function GroupsSection({
   const { t } = useTranslation();
   const { data } = useConversations(true);
   const [createOpen, setCreateOpen] = useState(false);
-  const create = useGroupAction<{ name: string; memberIds: string[] }>("create");
+  const create = useGroupAction<{ name: string; memberIds: string[] }>(
+    "create",
+  );
   const groups = (data?.items ?? []).filter((c) => c.kind === "group");
   return (
     <Section
@@ -636,7 +794,11 @@ function GroupsSection({
   );
 }
 
-export function previewText(t: (k: string) => string, kind: string, body: string) {
+export function previewText(
+  t: (k: string) => string,
+  kind: string,
+  body: string,
+) {
   switch (kind) {
     case "gif":
       return "GIF";
@@ -651,4 +813,92 @@ export function previewText(t: (k: string) => string, kind: string, body: string
     default:
       return body;
   }
+}
+
+function BlockMenu({
+  person,
+}: {
+  person: { userId: string; name: string | null };
+}) {
+  const { t } = useTranslation();
+  const confirmBlock = useConfirmBlock();
+  return (
+    <Menu position="bottom-end" withinPortal>
+      <Menu.Target>
+        <ActionIcon
+          variant="subtle"
+          color="gray"
+          size="sm"
+          aria-label={t("More")}
+        >
+          <IconDots size={16} />
+        </ActionIcon>
+      </Menu.Target>
+      <Menu.Dropdown>
+        <Menu.Item
+          color="red"
+          leftSection={<IconBan size={16} />}
+          onClick={() => confirmBlock(person)}
+        >
+          {t("Block")}
+        </Menu.Item>
+      </Menu.Dropdown>
+    </Menu>
+  );
+}
+
+/** Einzelchats mit Personen, die keine Freunde sind (z. B. eine Lehrkraft hat geschrieben). */
+function OtherChatsSection({
+  friends,
+  onOpenConversation,
+}: {
+  friends: IFriend[];
+  onOpenConversation: (conversation: IConversation) => void;
+}) {
+  const { t } = useTranslation();
+  const { data } = useConversations(true);
+  const friendIds = new Set(friends.map((f) => f.userId));
+  const chats = (data?.items ?? []).filter(
+    (c) =>
+      c.kind === "direct" &&
+      c.lastMessage &&
+      c.otherUserId &&
+      !friendIds.has(c.otherUserId),
+  );
+  if (!chats.length) return null;
+  return (
+    <Section title={t("Other chats")}>
+      {chats.map((c) => (
+        <Group
+          key={c.id}
+          gap="sm"
+          wrap="nowrap"
+          className={`${classes.person} ${classes.clickable}`}
+          onClick={() => onOpenConversation(c)}
+          role="button"
+          tabIndex={0}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") onOpenConversation(c);
+          }}
+        >
+          <PresenceAvatar name={c.name} avatarUrl={c.avatarUrl} online={null} />
+          <Box style={{ flex: 1, minWidth: 0 }}>
+            <Text size="sm" fw={c.unread ? 700 : 500} truncate>
+              {c.name}
+            </Text>
+            <Text size="xs" c="dimmed" truncate>
+              {c.lastMessage
+                ? previewText(t, c.lastMessage.kind, c.lastMessage.body)
+                : ""}
+            </Text>
+          </Box>
+          {c.unread > 0 && (
+            <Badge color="red" size="sm" circle={c.unread < 10}>
+              {c.unread > 99 ? "99+" : c.unread}
+            </Badge>
+          )}
+        </Group>
+      ))}
+    </Section>
+  );
 }

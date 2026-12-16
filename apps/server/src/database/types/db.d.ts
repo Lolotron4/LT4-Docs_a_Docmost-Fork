@@ -1001,6 +1001,13 @@ export interface Lt4ChatPollVotes {
   createdAt: Generated<Timestamp>;
 }
 
+export interface Lt4UserBlocks {
+  workspaceId: string;
+  blockerId: string;
+  blockedId: string;
+  createdAt: Generated<Timestamp>;
+}
+
 // LT4-Fork: Push-Benachrichtigungen
 export interface Lt4PushVapid {
   id: number;
@@ -1379,6 +1386,7 @@ export interface DB {
   lt4ChatMembers: Lt4ChatMembers;
   lt4ChatFiles: Lt4ChatFiles;
   lt4ChatPollVotes: Lt4ChatPollVotes;
+  lt4UserBlocks: Lt4UserBlocks;
   lt4LearningPaths: Lt4LearningPaths;
   lt4Exams: Lt4Exams;
   lt4ExamAttempts: Lt4ExamAttempts;

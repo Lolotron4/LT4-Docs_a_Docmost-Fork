@@ -37,6 +37,7 @@ export const LT4_PERMISSIONS = [
   'history_delete', // Alte Seitenverläufe löschen (einzeln, gesammelt, automatisch)
   'friends', // Freunde hinzufügen, Online-Status von Freunden sehen, Chat (Grundrecht)
   'presence_all', // Online-Status aller Personen sehen (Online-Monitor)
+  'chat_all', // Alle Personen anschreiben, auch ohne Freundschaft und unabhängig von deren Chat-Einstellung
   'page_stats', // Seitenstatistik aller Seiten mit Namen der Lesenden sehen
   'attendance', // Anwesenheit in allen Sitzplänen sehen und eintragen (sonst nur auf Seiten, die man bearbeiten darf)
   'grades', // Notenübersicht aller Bereiche sehen (sonst nur Seiten, die man bearbeiten darf)

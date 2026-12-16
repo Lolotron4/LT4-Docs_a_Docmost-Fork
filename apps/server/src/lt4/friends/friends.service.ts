@@ -11,6 +11,11 @@
 //   offline. Personen mit dem Rollenrecht presence_all sehen im
 //   Online-Monitor trotzdem den echten Status (mit Hinweis "verborgen").
 // - Freunde-Menü und Chat brauchen das Grundrecht "friends".
+// - Chatten: mit Freunden; mit allen, wenn man das Recht "chat_all" hat;
+//   sonst je nach Einstellung der anderen Person ("Wer darf mir schreiben":
+//   alle / Freunde von Freunden / nur Freunde). Blockierte Personen können
+//   nicht schreiben und keine Anfragen senden, außer sie haben eine
+//   Ausnahme-Rolle (Einstellungen > Freunde und Chat).
 import {
   BadRequestException,
   ForbiddenException,
@@ -28,7 +33,7 @@ import {
   LT4_WS_DISCONNECTED,
   WsGateway,
 } from '../../ws/ws.gateway';
-import { hasPermission } from '../roles/role-store';
+import { hasPermission, roleKeysOf } from '../roles/role-store';
 import {
   ChatSettings,
   chatSettingsFromWorkspace,
@@ -49,7 +54,18 @@ const OFFLINE_GRACE_MS = 4000;
 const ONLINE_CACHE_MS = 3000;
 const MAX_REQUESTS_PER_HOUR = 30;
 
-export type Relation = 'none' | 'friend' | 'incoming' | 'outgoing';
+export type Relation = 'none' | 'friend' | 'incoming' | 'outgoing' | 'blocked';
+
+/** Wer darf mir Nachrichten schicken? (users.settings.lt4Friends.messagePolicy) */
+export const MESSAGE_POLICIES = ['everyone', 'fof', 'friends'] as const;
+export type MessagePolicy = (typeof MESSAGE_POLICIES)[number];
+
+export function messagePolicyOf(settings: unknown): MessagePolicy {
+  const p = (settings as any)?.lt4Friends?.messagePolicy;
+  return MESSAGE_POLICIES.includes(p) ? p : 'friends';
+}
+
+type RoleHolderLike = { id: string; role: string | null; workspaceId: string };
 
 interface PersonRow {
   id: string;
@@ -200,6 +216,188 @@ export class FriendsService {
     return row?.status === 'accepted';
   }
 
+  // ------------------------------------------- Blockieren und Kontakt
+
+  /** Rollen aus "Ausnahmen" (Einstellungen > Freunde und Chat) können nicht blockiert werden. */
+  isBlockExempt(person: RoleHolderLike, settings: ChatSettings): boolean {
+    const keys = roleKeysOf(person as any);
+    return keys.some((k) => settings.blockExemptRoles.includes(k));
+  }
+
+  /** Wen habe ich blockiert, wer hat mich blockiert (beschränkt auf otherIds)? */
+  async blockSets(userId: string, otherIds?: string[]) {
+    let q = this.db
+      .selectFrom('lt4UserBlocks')
+      .select(['blockerId', 'blockedId'])
+      .where((eb) => eb.or([eb('blockerId', '=', userId), eb('blockedId', '=', userId)]));
+    if (otherIds) {
+      if (!otherIds.length) return { iBlocked: new Set<string>(), blockedMe: new Set<string>() };
+      q = q.where((eb) =>
+        eb.or([eb('blockerId', 'in', otherIds), eb('blockedId', 'in', otherIds)]),
+      );
+    }
+    const rows = await q.execute();
+    const iBlocked = new Set<string>();
+    const blockedMe = new Set<string>();
+    for (const r of rows) {
+      if (r.blockerId === userId) iBlocked.add(r.blockedId);
+      else blockedMe.add(r.blockerId);
+    }
+    return { iBlocked, blockedMe };
+  }
+
+  /** Welche Kandidaten haben mindestens einen gemeinsamen Freund mit mir? */
+  private async withMutualFriend(workspaceId: string, candidates: string[], myFriends: Set<string>) {
+    const result = new Set<string>();
+    if (!candidates.length || !myFriends.size) return result;
+    const friends = [...myFriends];
+    const rows = await this.db
+      .selectFrom('lt4Friendships')
+      .select(['requesterId', 'addresseeId'])
+      .where('workspaceId', '=', workspaceId)
+      .where('status', '=', 'accepted')
+      .where((eb) =>
+        eb.or([
+          eb.and([eb('requesterId', 'in', candidates), eb('addresseeId', 'in', friends)]),
+          eb.and([eb('addresseeId', 'in', candidates), eb('requesterId', 'in', friends)]),
+        ]),
+      )
+      .execute();
+    const cand = new Set(candidates);
+    for (const r of rows) {
+      if (cand.has(r.requesterId)) result.add(r.requesterId);
+      if (cand.has(r.addresseeId)) result.add(r.addresseeId);
+    }
+    return result;
+  }
+
+  /**
+   * Mit wem darf `user` einen Einzelchat führen?
+   * - 'start': neuen Chat beginnen: Freund, Recht chat_all oder die
+   *   Einstellung "Wer darf mir schreiben" der anderen Person erlaubt es.
+   * - 'reply': bestehender Chat: zusätzlich, wenn die andere Person mich
+   *   anschreiben darf (z. B. Lehrkraft mit chat_all hat mir geschrieben).
+   * Blockieren schließt aus, außer die blockierte Person hat eine Ausnahme-Rolle.
+   */
+  async contactable(user: User, otherIds: string[], mode: 'start' | 'reply'): Promise<Set<string>> {
+    const ids = [...new Set(otherIds)].filter((id) => id && id !== user.id);
+    const result = new Set<string>();
+    if (!ids.length) return result;
+    const settings = await this.chatSettings(user.workspaceId);
+    const people = (await this.activePeople(user.workspaceId)
+      .where('id', 'in', ids)
+      .execute()) as PersonRow[];
+    const friends = new Set(await this.friendIds(user.id, user.workspaceId));
+    const { iBlocked, blockedMe } = await this.blockSets(user.id, ids);
+    const meExempt = this.isBlockExempt(user as any, settings);
+    const meAll = hasPermission(user, 'chat_all');
+    const myPolicy = messagePolicyOf(user.settings);
+    const needFof = people
+      .filter(
+        (p) =>
+          !friends.has(p.id) &&
+          (messagePolicyOf(p.settings) === 'fof' || (mode === 'reply' && myPolicy === 'fof')),
+      )
+      .map((p) => p.id);
+    const mutual = await this.withMutualFriend(user.workspaceId, needFof, friends);
+    for (const p of people) {
+      if (!hasPermission(p, 'friends')) continue;
+      if (iBlocked.has(p.id) && !this.isBlockExempt(p, settings)) continue;
+      if (blockedMe.has(p.id) && !meExempt) continue;
+      if (friends.has(p.id)) {
+        result.add(p.id);
+        continue;
+      }
+      const policy = messagePolicyOf(p.settings);
+      if (meAll || policy === 'everyone' || (policy === 'fof' && mutual.has(p.id))) {
+        result.add(p.id);
+        continue;
+      }
+      if (
+        mode === 'reply' &&
+        (hasPermission(p, 'chat_all') ||
+          myPolicy === 'everyone' ||
+          (myPolicy === 'fof' && mutual.has(p.id)))
+      ) {
+        result.add(p.id);
+      }
+    }
+    return result;
+  }
+
+  async block(user: User, targetId: string) {
+    this.assertCanUse(user);
+    if (targetId === user.id) throw new BadRequestException('You cannot block yourself');
+    const target = (await this.activePeople(user.workspaceId)
+      .where('id', '=', targetId)
+      .executeTakeFirst()) as PersonRow | undefined;
+    if (!target) throw new NotFoundException('Person not found');
+    const settings = await this.chatSettings(user.workspaceId);
+    if (this.isBlockExempt(target, settings)) {
+      throw new ForbiddenException('This person cannot be blocked');
+    }
+    await this.db
+      .insertInto('lt4UserBlocks')
+      .values({ workspaceId: user.workspaceId, blockerId: user.id, blockedId: target.id })
+      .onConflict((oc) => oc.doNothing())
+      .execute();
+    // Freundschaft und offene Anfragen enden
+    await this.db
+      .deleteFrom('lt4Friendships')
+      .where('workspaceId', '=', user.workspaceId)
+      .where((eb) =>
+        eb.or([
+          eb.and([eb('requesterId', '=', user.id), eb('addresseeId', '=', target.id)]),
+          eb.and([eb('requesterId', '=', target.id), eb('addresseeId', '=', user.id)]),
+        ]),
+      )
+      .execute();
+    this.emitTo([user.id, target.id], { type: 'changed' });
+    return { blocked: true };
+  }
+
+  async unblock(user: User, targetId: string) {
+    this.assertCanUse(user);
+    await this.db
+      .deleteFrom('lt4UserBlocks')
+      .where('blockerId', '=', user.id)
+      .where('blockedId', '=', targetId)
+      .execute();
+    this.emitTo([user.id, targetId], { type: 'changed' });
+    return { blocked: false };
+  }
+
+  /** Meine Einstellungen: wer darf mir schreiben, wen habe ich blockiert. */
+  async privacy(user: User) {
+    this.assertCanUse(user);
+    const blocked = await this.db
+      .selectFrom('lt4UserBlocks as b')
+      .innerJoin('users as u', 'u.id', 'b.blockedId')
+      .select(['u.id as userId', 'u.name', 'u.avatarUrl', 'b.createdAt'])
+      .where('b.blockerId', '=', user.id)
+      .orderBy('u.name')
+      .execute();
+    return { messagePolicy: messagePolicyOf(user.settings), blocked };
+  }
+
+  async setMessagePolicy(user: User, policy: MessagePolicy) {
+    this.assertCanUse(user);
+    if (!MESSAGE_POLICIES.includes(policy)) throw new BadRequestException('Invalid setting');
+    await this.setFriendSetting(user.id, { messagePolicy: policy });
+    return { messagePolicy: policy };
+  }
+
+  /** Ein Feld in users.settings.lt4Friends setzen, andere Felder bleiben. */
+  private async setFriendSetting(userId: string, patch: Record<string, unknown>) {
+    await this.db
+      .updateTable('users')
+      .set({
+        settings: sql`jsonb_set(COALESCE(settings, '{}'::jsonb), '{lt4Friends}', COALESCE(settings->'lt4Friends', '{}'::jsonb) || ${JSON.stringify(patch)}::text::jsonb)`,
+      })
+      .where('id', '=', userId)
+      .execute();
+  }
+
   private findPair(a: string, b: string, workspaceId: string) {
     return this.db
       .selectFrom('lt4Friendships')
@@ -255,6 +453,7 @@ export class FriendsService {
         'u.avatarUrl',
         'u.settings',
         'u.lastActiveAt',
+        'u.role',
       ])
       .where('f.workspaceId', '=', user.workspaceId)
       .where((eb) => eb.or([eb('f.requesterId', '=', user.id), eb('f.addresseeId', '=', user.id)]))
@@ -280,6 +479,10 @@ export class FriendsService {
           unread: direct.get(r.userId)?.unread ?? 0,
           lastMessageAt: direct.get(r.userId)?.lastMessageAt ?? null,
           since: r.acceptedAt,
+          canBlock: !this.isBlockExempt(
+            { id: r.userId, role: r.role, workspaceId: user.workspaceId },
+            settings,
+          ),
         });
       } else if (r.requesterId === user.id) {
         outgoing.push({ ...person, createdAt: r.createdAt });
@@ -347,7 +550,7 @@ export class FriendsService {
   /** Zähler für das Symbol in der Kopfzeile. */
   async summary(user: User) {
     if (!hasPermission(user, 'friends')) return { enabled: false, unread: 0, incoming: 0 };
-    const [unreadMap, incoming, friends] = await Promise.all([
+    const [unreadMap, incoming] = await Promise.all([
       this.unreadByConversation(user.id),
       this.db
         .selectFrom('lt4Friendships')
@@ -355,11 +558,10 @@ export class FriendsService {
         .where('addresseeId', '=', user.id)
         .where('status', '=', 'pending')
         .executeTakeFirst(),
-      this.friendIds(user.id, user.workspaceId),
     ]);
-    // Einzelchats mit früheren Freunden zählen nicht
+    // Einzelchats, die man nicht (mehr) führen darf, zählen nicht
     const direct = await this.directInfo(user.id, user.workspaceId);
-    const friendSet = new Set(friends);
+    const friendSet = await this.contactable(user, [...direct.keys()], 'reply');
     let unread = 0;
     const hiddenConv = new Set<string>();
     for (const [other, info] of direct) if (!friendSet.has(other)) hiddenConv.add(info.conversationId);
@@ -379,8 +581,16 @@ export class FriendsService {
       .orderBy('name')
       .limit(40)
       .execute()) as PersonRow[];
-    const allowed = people.filter((p) => hasPermission(p, 'friends')).slice(0, 20);
+    const settings = await this.chatSettings(user.workspaceId);
+    const blocks = await this.blockSets(user.id, people.map((p) => p.id));
+    const meExempt = this.isBlockExempt(user as any, settings);
+    // Wer mich blockiert hat, taucht nicht auf (außer ich habe eine Ausnahme-Rolle)
+    const allowed = people
+      .filter((p) => hasPermission(p, 'friends'))
+      .filter((p) => meExempt || !blocks.blockedMe.has(p.id))
+      .slice(0, 20);
     if (!allowed.length) return { items: [] };
+    const canMessage = await this.contactable(user, allowed.map((p) => p.id), 'start');
 
     const pairs = await this.db
       .selectFrom('lt4Friendships')
@@ -406,7 +616,9 @@ export class FriendsService {
         userId: p.id,
         name: p.name,
         avatarUrl: p.avatarUrl,
-        relation: relation.get(p.id) ?? 'none',
+        relation: blocks.iBlocked.has(p.id) ? ('blocked' as Relation) : (relation.get(p.id) ?? 'none'),
+        canMessage: canMessage.has(p.id),
+        canBlock: !this.isBlockExempt(p, settings),
       })),
     };
   }
@@ -427,6 +639,14 @@ export class FriendsService {
     const target = await this.loadTarget(user, targetId);
     if (!hasPermission(target, 'friends')) {
       throw new BadRequestException('This person cannot use friends and chat');
+    }
+    const settings = await this.chatSettings(user.workspaceId);
+    const blocks = await this.blockSets(user.id, [target.id]);
+    if (blocks.iBlocked.has(target.id)) {
+      throw new BadRequestException('Unblock this person first');
+    }
+    if (blocks.blockedMe.has(target.id) && !this.isBlockExempt(user as any, settings)) {
+      throw new BadRequestException('You cannot send a friend request to this person');
     }
     const existing = await this.findPair(user.id, target.id, user.workspaceId);
     if (existing) {
@@ -490,13 +710,7 @@ export class FriendsService {
 
   async setHidden(user: User, hidden: boolean) {
     this.assertCanUse(user);
-    await this.db
-      .updateTable('users')
-      .set({
-        settings: sql`COALESCE(settings, '{}'::jsonb) || jsonb_build_object('lt4Friends', ${JSON.stringify({ hidden })}::text::jsonb)`,
-      })
-      .where('id', '=', user.id)
-      .execute();
+    await this.setFriendSetting(user.id, { hidden });
     const friends = await this.friendIds(user.id, user.workspaceId);
     const online = (await this.userConnections(user.id)) > 0;
     this.emitTo(friends, {
@@ -575,6 +789,9 @@ export class FriendsService {
     const friendSet = new Set(
       hasPermission(user, 'friends') ? await this.friendIds(user.id, user.workspaceId) : [],
     );
+    const canMessage = hasPermission(user, 'friends')
+      ? await this.contactable(user, people.map((p) => p.id), 'start')
+      : new Set<string>();
     const items = people.map((p) => ({
       userId: p.id,
       name: p.name,
@@ -585,6 +802,7 @@ export class FriendsService {
       lastActiveAt: p.lastActiveAt,
       hidden: isPresenceHidden(p.settings),
       isFriend: friendSet.has(p.id),
+      canMessage: canMessage.has(p.id),
       isSelf: p.id === user.id,
     }));
     items.sort(

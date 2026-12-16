@@ -7,6 +7,7 @@ import {
   Button,
   Divider,
   Group,
+  MultiSelect,
   NumberInput,
   PasswordInput,
   Select,
@@ -23,6 +24,7 @@ import { DocumentTitle } from "@/components/ui/document-title.tsx";
 import useUserRole from "@/hooks/use-user-role.tsx";
 import api from "@/lib/api-client";
 import { errorText, FRIENDS_OVERVIEW_KEY } from "./friends-service";
+import { useRoleLabels, useRolesQuery } from "@/lt4/roles/use-roles";
 
 type GifProvider = "none" | "giphy" | "klipy";
 type GifRating = "g" | "pg" | "pg-13";
@@ -37,6 +39,7 @@ interface ChatSettings {
   groupsEnabled: boolean;
   gifProvider: GifProvider;
   gifRating: GifRating;
+  blockExemptRoles: string[];
   hasGifApiKey: boolean;
   gifApiKeyHint: string;
   defaultRetentionDays: number;
@@ -57,6 +60,7 @@ const FORM_KEYS: (keyof Form)[] = [
   "groupsEnabled",
   "gifProvider",
   "gifRating",
+  "blockExemptRoles",
 ];
 
 const toNum = (v: string | number) => (typeof v === "number" ? v : Number(v));
@@ -75,6 +79,8 @@ export default function ChatSettingsPage() {
   // undefined = Schlüssel unverändert, "" = löschen, sonst neuer Schlüssel
   const [apiKey, setApiKey] = useState<string | undefined>(undefined);
   const [saving, setSaving] = useState(false);
+  const roles = useRolesQuery();
+  const { nameOf } = useRoleLabels();
 
   useEffect(() => {
     if (data) {
@@ -99,7 +105,8 @@ export default function ChatSettingsPage() {
     form.maxFileSizeMb >= limits.minFileMb &&
     form.maxFileSizeMb <= limits.maxFileMb;
   const valid = daysValid && fileDaysValid && mbValid;
-  const changed = FORM_KEYS.some((k) => form[k] !== data[k]) || apiKey !== undefined;
+  const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+  const changed = FORM_KEYS.some((k) => !same(form[k], data[k])) || apiKey !== undefined;
   const shorter = daysValid && days < data.retentionDays;
   const effectiveFileDays = Math.min(form.fileRetentionDays, days);
   const fileShorter = fileDaysValid && effectiveFileDays < Math.min(data.fileRetentionDays, data.retentionDays);
@@ -244,6 +251,32 @@ export default function ChatSettingsPage() {
             description={t("Members can only add their friends to a group.")}
             checked={form.groupsEnabled}
             onChange={(e) => set("groupsEnabled", e.currentTarget.checked)}
+          />
+        </Stack>
+
+        <Divider />
+
+        <Stack gap="xs">
+          <div>
+            <Text fw={600}>{t("Blocking")}</Text>
+            <Text size="sm" c="dimmed">
+              {t(
+                "Everyone can block people so they can no longer message them or send friend requests. People with these roles cannot be blocked, e.g. teachers and admins.",
+              )}
+            </Text>
+          </div>
+          <MultiSelect
+            label={t("Roles that cannot be blocked")}
+            maw={460}
+            clearable
+            searchable
+            value={form.blockExemptRoles}
+            onChange={(v) => set("blockExemptRoles", v)}
+            data={(roles.data?.roles ?? [])
+              .slice()
+              .sort((a, b) => a.rank - b.rank)
+              .map((r) => ({ value: r.key, label: nameOf(r) }))}
+            placeholder={form.blockExemptRoles.length ? undefined : t("No exceptions")}
           />
         </Stack>
 

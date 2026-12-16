@@ -41,7 +41,34 @@ Migration für alle Rollen mit dem Recht „Mitglieder verwalten“.
 - Unter der letzten eigenen Nachricht steht **Gelesen**, sobald die andere Person sie
   gesehen hat (in Gruppen **Gelesen von N** bzw. **Von allen gelesen**).
 - Eigene Nachrichten lassen sich löschen (Papierkorb beim Darüberfahren).
-- Chatten geht nur zwischen Freunden. Admins können Chats **nicht** mitlesen.
+- Chatten geht mit Freunden, mit allen, wenn man das Rollenrecht **Alle anschreiben**
+  (`chat_all`, Owner/Admin standardmäßig) hat, und mit Personen, deren Einstellung
+  „Wer darf mir Nachrichten schicken“ es erlaubt. Wer angeschrieben wurde, darf antworten.
+  Solche Chats stehen im Freunde-Menü unter **Weitere Chats**. Chats beginnen über das
+  Sprechblasen-Symbol in der Personensuche oder im Online-Monitor.
+- Admins können Chats **nicht** mitlesen.
+
+### Wer darf mir schreiben? (Meine Einstellungen)
+
+Unter **Einstellungen > Konto > Einstellungen** (ganz unten) wählt jede Person:
+
+- **Alle**: jedes Mitglied darf einen Chat beginnen.
+- **Freunde von Freunden**: wer mindestens einen gemeinsamen Freund hat.
+- **Nur Freunde** (Standard).
+
+Freunde und Personen mit `chat_all` dürfen immer schreiben. Wird die Einstellung enger,
+verschwinden bestehende Chats mit Personen, die nicht mehr schreiben dürfen.
+
+### Blockieren
+
+- Über das „…“-Menü eines Freundes, in der Personensuche oder im Chat (⋮) > **Blockieren**.
+- Blockierte Personen können einem nicht mehr schreiben, keine Freundschaftsanfragen
+  senden und finden einen nicht mehr in der Suche. Eine Freundschaft endet.
+- Die Liste der Blockierten mit **Nicht mehr blockieren** steht unter Meine Einstellungen.
+- **Ausnahme-Rollen** (Einstellungen > Freunde und Chat > Blockieren, Standard Owner und
+  Admin): Personen mit diesen Rollen (auch über Gruppen-Rollen) lassen sich nicht
+  blockieren, z. B. Lehrkräfte.
+- In gemeinsamen Gruppen sehen sich blockierte Personen weiterhin.
 
 ### Eingabezeile
 
@@ -122,6 +149,7 @@ der Schüler noch, wer chattet. Erlaubt sind nur Bilder von giphy.com/klipy.com,
 | --- | --- | --- |
 | Freunde und Chat (`friends`) | Freunde-Menü, Online-Status von Freunden, Chat | alle Rollen (Grundrecht, abwählbar) |
 | Online-Status aller sehen (`presence_all`) | Umschalter „Alle“ im Freunde-Menü | Owner, Admin |
+| Alle anschreiben (`chat_all`) | Chats mit allen beginnen, ohne Freundschaft und unabhängig von deren Einstellung | Owner, Admin |
 
 Wer `friends` nicht hat, sieht das Symbol nicht und taucht in der Suche nicht auf.
 
@@ -135,6 +163,10 @@ Wer `friends` nicht hat, sieht das Symbol nicht und taucht in der Suche nicht au
   (`lt4_chat_files`, Ablage im Speicher unter `<Workspace>/lt4-chat/<Unterhaltung>/`) und
   Umfrage-Stimmen (`lt4_chat_poll_votes`). Bestehende Nachrichten werden in
   Einzel-Unterhaltungen übernommen, Ungelesenes bleibt ungelesen.
+- Migration `20261216T120000-lt4-chat-blocks`: Tabelle `lt4_user_blocks`, Recht `chat_all`
+  für gespeicherte Rollen mit „Mitglieder verwalten“. Einstellung „Wer darf mir schreiben“
+  in `users.settings.lt4Friends.messagePolicy`, Ausnahme-Rollen in
+  `workspaces.settings.lt4Chat.blockExemptRoles`.
 - Dateien liefert `GET /api/lt4-friends/chat/file` nur an Mitglieder aus (mit Range für
   Audio/Video, `Content-Security-Policy: sandbox`, `nosniff`).
 - Online-Status zählt die WebSocket-Verbindungen (`fetchSockets`, funktioniert auch mit

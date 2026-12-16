@@ -64,6 +64,7 @@ export function useFriendsSocket(enabled: boolean) {
     const refreshLists = () => {
       queryClient.invalidateQueries({ queryKey: [FRIENDS_OVERVIEW_KEY] });
       queryClient.invalidateQueries({ queryKey: [FRIENDS_SUMMARY_KEY] });
+      queryClient.invalidateQueries({ queryKey: [CONVERSATIONS_KEY] });
     };
 
     const onFriends = (e: FriendsEvent) => {
