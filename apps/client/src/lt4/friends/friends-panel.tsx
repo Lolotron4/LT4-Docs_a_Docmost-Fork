@@ -26,21 +26,28 @@ import {
   IconSearch,
   IconUserMinus,
   IconUserPlus,
+  IconUsersGroup,
+  IconUsersPlus,
   IconX,
 } from "@tabler/icons-react";
 import { useDebouncedValue } from "@mantine/hooks";
 import { useTranslation } from "react-i18next";
 import { useRoleLabels } from "@/lt4/roles/use-roles";
 import {
+  IConversation,
   IFriend,
   IFriendsOverview,
   IPersonResult,
+  useConversations,
   useFriendAction,
+  useGroupAction,
   useOnlineMonitor,
   usePeopleSearch,
   useSetHidden,
 } from "./friends-service";
-import { ActiveChat } from "./friends-atoms";
+import { FriendPickerModal } from "./chat-group";
+
+export type ChatPerson = { userId: string; name: string | null; avatarUrl: string | null };
 import { PresenceAvatar, presenceText } from "./presence-avatar";
 import classes from "./friends.module.css";
 
@@ -50,10 +57,12 @@ export function FriendsPanel({
   overview,
   loading,
   onOpenChat,
+  onOpenConversation,
 }: {
   overview?: IFriendsOverview;
   loading: boolean;
-  onOpenChat: (chat: ActiveChat) => void;
+  onOpenChat: (person: ChatPerson) => void;
+  onOpenConversation: (conversation: IConversation) => void;
 }) {
   const { t } = useTranslation();
   const [view, setView] = useState<View>("friends");
@@ -83,7 +92,7 @@ export function FriendsPanel({
           ) : loading || !overview ? (
             <Loader size="sm" mx="auto" display="block" my="lg" />
           ) : (
-            <FriendsList overview={overview} onOpenChat={onOpenChat} />
+            <FriendsList overview={overview} onOpenChat={onOpenChat} onOpenConversation={onOpenConversation} />
           )}
         </Box>
       </ScrollArea>
@@ -110,9 +119,11 @@ export function FriendsPanel({
 function FriendsList({
   overview,
   onOpenChat,
+  onOpenConversation,
 }: {
   overview: IFriendsOverview;
-  onOpenChat: (chat: ActiveChat) => void;
+  onOpenChat: (person: ChatPerson) => void;
+  onOpenConversation: (conversation: IConversation) => void;
 }) {
   const { t } = useTranslation();
   const [query, setQuery] = useState("");
@@ -168,6 +179,10 @@ function FriendsList({
         )}
       </Section>
 
+      {overview.chat.groupsEnabled && (
+        <GroupsSection overview={overview} onOpenConversation={onOpenConversation} />
+      )}
+
       {overview.outgoing.length > 0 && (
         <Section title={t("Sent requests")}>
           {overview.outgoing.map((r) => (
@@ -215,7 +230,7 @@ function FriendRow({
   onOpenChat,
 }: {
   friend: IFriend;
-  onOpenChat: (chat: ActiveChat) => void;
+  onOpenChat: (person: ChatPerson) => void;
 }) {
   const { t } = useTranslation();
   const remove = useFriendAction("remove");
@@ -334,7 +349,7 @@ function RelationButton({
   onOpenChat,
 }: {
   person: Pick<IPersonResult, "userId" | "name" | "avatarUrl" | "relation">;
-  onOpenChat: (chat: ActiveChat) => void;
+  onOpenChat: (person: ChatPerson) => void;
 }) {
   const { t } = useTranslation();
   const request = useFriendAction("request");
@@ -392,7 +407,7 @@ function SearchResults({
   onOpenChat,
 }: {
   query: string;
-  onOpenChat: (chat: ActiveChat) => void;
+  onOpenChat: (person: ChatPerson) => void;
 }) {
   const { t } = useTranslation();
   const { data, isLoading } = usePeopleSearch(query);
@@ -419,7 +434,7 @@ function SearchResults({
   );
 }
 
-function OnlineMonitor({ onOpenChat }: { onOpenChat: (chat: ActiveChat) => void }) {
+function OnlineMonitor({ onOpenChat }: { onOpenChat: (person: ChatPerson) => void }) {
   const { t } = useTranslation();
   const { labelOf } = useRoleLabels();
   const { data, isLoading } = useOnlineMonitor(true);
@@ -508,7 +523,7 @@ function RelationButtonForMonitor(props: {
   name: string | null;
   avatarUrl: string | null;
   isFriend: boolean;
-  onOpenChat: (chat: ActiveChat) => void;
+  onOpenChat: (person: ChatPerson) => void;
 }) {
   if (!props.isFriend) return null;
   return (
@@ -519,3 +534,121 @@ function RelationButtonForMonitor(props: {
   );
 }
 
+
+function GroupsSection({
+  overview,
+  onOpenConversation,
+}: {
+  overview: IFriendsOverview;
+  onOpenConversation: (conversation: IConversation) => void;
+}) {
+  const { t } = useTranslation();
+  const { data } = useConversations(true);
+  const [createOpen, setCreateOpen] = useState(false);
+  const create = useGroupAction<{ name: string; memberIds: string[] }>("create");
+  const groups = (data?.items ?? []).filter((c) => c.kind === "group");
+  return (
+    <Section
+      title={t("Groups")}
+      extra={
+        overview.friends.length > 0 ? (
+          <Button
+            size="compact-xs"
+            variant="subtle"
+            leftSection={<IconUsersPlus size={14} />}
+            onClick={() => setCreateOpen(true)}
+          >
+            {t("New group")}
+          </Button>
+        ) : null
+      }
+    >
+      {groups.length === 0 ? (
+        <Text size="sm" c="dimmed">
+          {overview.friends.length
+            ? t("No group chats yet.")
+            : t("Add friends to start a group chat.")}
+        </Text>
+      ) : (
+        groups.map((g) => (
+          <Group
+            key={g.id}
+            gap="sm"
+            wrap="nowrap"
+            className={`${classes.person} ${classes.clickable}`}
+            onClick={() => onOpenConversation(g)}
+            role="button"
+            tabIndex={0}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") onOpenConversation(g);
+            }}
+          >
+            <Box className={classes.groupIcon}>
+              <IconUsersGroup size={18} />
+            </Box>
+            <Box style={{ flex: 1, minWidth: 0 }}>
+              <Text size="sm" fw={g.unread ? 700 : 500} truncate>
+                {g.name}
+              </Text>
+              <Text size="xs" c="dimmed" truncate>
+                {g.lastMessage && g.lastMessage.kind !== "system"
+                  ? `${g.lastMessage.senderName ? g.lastMessage.senderName + ": " : ""}${previewText(t, g.lastMessage.kind, g.lastMessage.body)}`
+                  : t("{{count}} members", { count: g.memberCount })}
+              </Text>
+            </Box>
+            {g.unread > 0 && (
+              <Badge color="red" size="sm" circle={g.unread < 10}>
+                {g.unread > 99 ? "99+" : g.unread}
+              </Badge>
+            )}
+          </Group>
+        ))
+      )}
+      <FriendPickerModal
+        opened={createOpen}
+        onClose={() => setCreateOpen(false)}
+        friends={overview.friends}
+        withName
+        title={t("New group")}
+        submitLabel={t("Create group")}
+        loading={create.isPending}
+        onSubmit={(input) =>
+          create.mutate(input, {
+            onSuccess: (res: { conversationId: string }) => {
+              setCreateOpen(false);
+              onOpenConversation({
+                id: res.conversationId,
+                kind: "group",
+                name: input.name,
+                avatarUrl: null,
+                otherUserId: null,
+                isOwner: true,
+                memberCount: input.memberIds.length + 1,
+                unread: 0,
+                lastMessageAt: new Date().toISOString(),
+                lastMessage: null,
+              });
+            },
+          })
+        }
+      />
+    </Section>
+  );
+}
+
+export function previewText(t: (k: string) => string, kind: string, body: string) {
+  switch (kind) {
+    case "gif":
+      return "GIF";
+    case "voice":
+      return "🎤 " + t("Voice message");
+    case "file":
+      return "📎 " + body;
+    case "poll":
+      return "📊 " + body;
+    case "system":
+      return "…";
+    default:
+      return body;
+  }
+}

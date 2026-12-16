@@ -86,3 +86,96 @@
   border-top: 1px solid light-dark(var(--mantine-color-gray-3), var(--mantine-color-dark-4));
   padding: var(--mantine-spacing-sm) var(--mantine-spacing-md);
 }
+
+.bubbleGif {
+  max-width: 80%;
+  padding: 2px;
+}
+
+.bubbleGif .bubbleTime {
+  padding: 0 4px;
+}
+
+.gif {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 10px;
+}
+
+.media {
+  display: block;
+  max-width: 100%;
+  max-height: 240px;
+  border-radius: 8px;
+}
+
+.audio {
+  height: 34px;
+  max-width: 210px;
+}
+
+.fileCard {
+  padding: 6px 8px;
+  border-radius: var(--mantine-radius-sm);
+  background: light-dark(rgba(0, 0, 0, 0.05), rgba(255, 255, 255, 0.08));
+}
+
+.poll {
+  min-width: 210px;
+}
+
+.pollOption {
+  display: block;
+  width: 100%;
+  padding: 4px 6px;
+  border-radius: var(--mantine-radius-sm);
+  color: inherit;
+}
+
+.pollOption:not(:disabled):hover {
+  background: light-dark(rgba(0, 0, 0, 0.06), rgba(255, 255, 255, 0.1));
+}
+
+.gifTile {
+  display: block;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.gifTile img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.recDot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--mantine-color-red-6);
+  animation: lt4RecBlink 1s infinite;
+}
+
+@keyframes lt4RecBlink {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+.groupIcon {
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: light-dark(var(--mantine-color-blue-1), var(--mantine-color-dark-5));
+  color: var(--mantine-color-blue-6);
+}
+
+.bubblePoll {
+  border: 1px solid light-dark(var(--mantine-color-gray-3), var(--mantine-color-dark-4));
+  border-radius: 14px;
+}

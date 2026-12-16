@@ -6,12 +6,31 @@ import { IconUsers } from "@tabler/icons-react";
 import { useAtom } from "jotai";
 import { useTranslation } from "react-i18next";
 import useUserRole from "@/hooks/use-user-role.tsx";
-import { useFriendsOverview, useFriendsSummary } from "./friends-service";
+import { notifications } from "@mantine/notifications";
+import {
+  errorText,
+  IChatFeatures,
+  openDirectChat,
+  useConversations,
+  useFriendsOverview,
+  useFriendsSummary,
+} from "./friends-service";
 import { activeChatAtom, friendsDrawerAtom } from "./friends-atoms";
 import { useFriendsSocket } from "./use-friends-socket";
-import { FriendsPanel } from "./friends-panel";
+import { ChatPerson, FriendsPanel } from "./friends-panel";
 import { ChatPanel } from "./chat-panel";
 import classes from "./friends.module.css";
+
+const DEFAULT_FEATURES: IChatFeatures = {
+  retentionDays: 30,
+  fileRetentionDays: 30,
+  filesEnabled: false,
+  maxFileSizeMb: 10,
+  voiceEnabled: false,
+  pollsEnabled: false,
+  groupsEnabled: false,
+  gifEnabled: false,
+};
 
 export function FriendsButton() {
   const { t } = useTranslation();
@@ -21,14 +40,34 @@ export function FriendsButton() {
   const [chat, setChat] = useAtom(activeChatAtom);
   const { data: summary } = useFriendsSummary();
   const overview = useFriendsOverview(enabled && opened);
+  const conversations = useConversations(enabled && opened);
   useFriendsSocket(enabled);
 
   if (!enabled) return null;
 
   const count = (summary?.unread ?? 0) + (summary?.incoming ?? 0);
-  const friend = chat
-    ? overview.data?.friends.find((f) => f.userId === chat.userId)
+  const friend = chat?.otherUserId
+    ? overview.data?.friends.find((f) => f.userId === chat.otherUserId)
     : undefined;
+  const features: IChatFeatures = overview.data?.chat ?? DEFAULT_FEATURES;
+  const unread = chat
+    ? (conversations.data?.items.find((c) => c.id === chat.conversationId)?.unread ?? 0)
+    : 0;
+
+  const openPerson = async (p: ChatPerson) => {
+    try {
+      const { conversationId } = await openDirectChat(p.userId);
+      setChat({
+        conversationId,
+        kind: "direct",
+        name: p.name,
+        avatarUrl: p.avatarUrl,
+        otherUserId: p.userId,
+      });
+    } catch (err) {
+      notifications.show({ color: "red", message: t(errorText(err)) });
+    }
+  };
 
   return (
     <>
@@ -71,17 +110,28 @@ export function FriendsButton() {
       >
         {chat ? (
           <ChatPanel
-            key={chat.userId}
+            key={chat.conversationId}
             chat={chat}
             friend={friend}
-            retentionDays={overview.data?.retentionDays ?? 30}
+            friends={overview.data?.friends ?? []}
+            features={features}
+            unread={unread}
             onBack={() => setChat(null)}
           />
         ) : (
           <FriendsPanel
             overview={overview.data}
             loading={overview.isLoading}
-            onOpenChat={setChat}
+            onOpenChat={openPerson}
+            onOpenConversation={(c) =>
+              setChat({
+                conversationId: c.id,
+                kind: c.kind,
+                name: c.name,
+                avatarUrl: c.avatarUrl,
+                otherUserId: c.otherUserId,
+              })
+            }
           />
         )}
       </Drawer>

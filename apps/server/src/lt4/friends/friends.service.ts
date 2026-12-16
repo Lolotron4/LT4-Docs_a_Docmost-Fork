@@ -29,6 +29,17 @@ import {
   WsGateway,
 } from '../../ws/ws.gateway';
 import { hasPermission } from '../roles/role-store';
+import {
+  ChatSettings,
+  chatSettingsFromWorkspace,
+  defaultRetentionDays,
+  MAX_FILE_MB,
+  MAX_RETENTION_DAYS,
+  MIN_FILE_MB,
+  MIN_RETENTION_DAYS,
+  normalizeChatSettings,
+  publicChatSettings,
+} from './chat-settings';
 
 export const FRIENDS_WS_EVENT = 'lt4:friends';
 
@@ -52,27 +63,6 @@ interface PersonRow {
 
 export function isPresenceHidden(settings: unknown): boolean {
   return (settings as any)?.lt4Friends?.hidden === true;
-}
-
-export const MIN_RETENTION_DAYS = 1;
-/** Höchstens 3 Jahre. */
-export const MAX_RETENTION_DAYS = 1095;
-
-export function clampRetention(n: number): number {
-  return Math.min(MAX_RETENTION_DAYS, Math.max(MIN_RETENTION_DAYS, Math.round(n)));
-}
-
-/** Standard-Speicherdauer: LT4_CHAT_RETENTION_DAYS oder 30 Tage. */
-export function defaultRetentionDays(env: NodeJS.ProcessEnv = process.env): number {
-  const n = Number.parseInt(String(env.LT4_CHAT_RETENTION_DAYS ?? ''), 10);
-  if (!Number.isFinite(n) || n < 1) return 30;
-  return clampRetention(n);
-}
-
-/** Speicherdauer eines Arbeitsbereichs (Einstellung, sonst Standard). */
-export function retentionFromSettings(settings: unknown): number {
-  const v = Number((settings as any)?.lt4Chat?.retentionDays);
-  return Number.isFinite(v) && v >= 1 ? clampRetention(v) : defaultRetentionDays();
 }
 
 @Injectable()
@@ -273,24 +263,8 @@ export class FriendsService {
       .execute();
 
     const counts = await this.onlineCounts(user.workspaceId);
-    const unreadRows = await this.db
-      .selectFrom('lt4ChatMessages')
-      .select(['senderId', sql<string>`count(*)`.as('n')])
-      .where('recipientId', '=', user.id)
-      .where('readAt', 'is', null)
-      .groupBy('senderId')
-      .execute();
-    const unread = new Map(unreadRows.map((r) => [r.senderId, Number(r.n)]));
-    const lastRows = await this.db
-      .selectFrom('lt4ChatMessages')
-      .select([
-        sql<string>`CASE WHEN sender_id = ${user.id} THEN recipient_id ELSE sender_id END`.as('other'),
-        sql<Date>`max(created_at)`.as('last'),
-      ])
-      .where((eb) => eb.or([eb('senderId', '=', user.id), eb('recipientId', '=', user.id)]))
-      .groupBy(sql`1`)
-      .execute();
-    const lastAt = new Map(lastRows.map((r) => [r.other, r.last]));
+    const direct = await this.directInfo(user.id, user.workspaceId);
+    const settings = await this.chatSettings(user.workspaceId);
 
     const friends = [];
     const incoming = [];
@@ -303,8 +277,8 @@ export class FriendsService {
           ...person,
           online: !hidden && (counts.get(r.userId) ?? 0) > 0,
           lastActiveAt: hidden ? null : r.lastActiveAt,
-          unread: unread.get(r.userId) ?? 0,
-          lastMessageAt: lastAt.get(r.userId) ?? null,
+          unread: direct.get(r.userId)?.unread ?? 0,
+          lastMessageAt: direct.get(r.userId)?.lastMessageAt ?? null,
           since: r.acceptedAt,
         });
       } else if (r.requesterId === user.id) {
@@ -325,44 +299,72 @@ export class FriendsService {
       outgoing,
       hidden: isPresenceHidden(user.settings),
       canSeeAll: this.canSeeAll(user),
-      retentionDays: await this.retentionDays(user.workspaceId),
+      retentionDays: settings.retentionDays,
+      chat: publicChatSettings(settings),
     };
+  }
+
+  /** Ungelesene Nachrichten pro Unterhaltung (nur Unterhaltungen, in denen man Mitglied ist). */
+  async unreadByConversation(userId: string): Promise<Map<string, number>> {
+    const rows = await this.db
+      .selectFrom('lt4ChatMembers as mem')
+      .innerJoin('lt4ChatMessages as m', 'm.conversationId', 'mem.conversationId')
+      .select(['mem.conversationId', sql<string>`count(*)`.as('n')])
+      .where('mem.userId', '=', userId)
+      .where((eb) => eb.or([eb('m.senderId', '!=', userId), eb('m.senderId', 'is', null)]))
+      .where('m.kind', '!=', 'system')
+      .where(sql<boolean>`m.created_at > coalesce(mem.last_read_at, mem.joined_at)`)
+      .groupBy('mem.conversationId')
+      .execute();
+    return new Map(rows.map((r) => [r.conversationId, Number(r.n)]));
+  }
+
+  /** Einzel-Unterhaltung pro Freund: Ungelesene und letzte Nachricht. */
+  async directInfo(userId: string, workspaceId: string) {
+    const convs = await this.db
+      .selectFrom('lt4ChatConversations as c')
+      .innerJoin('lt4ChatMembers as mem', 'mem.conversationId', 'c.id')
+      .select(['c.id', 'c.pairKey', 'c.lastMessageAt'])
+      .where('c.workspaceId', '=', workspaceId)
+      .where('c.kind', '=', 'direct')
+      .where('mem.userId', '=', userId)
+      .execute();
+    const unread = await this.unreadByConversation(userId);
+    const map = new Map<string, { conversationId: string; unread: number; lastMessageAt: unknown }>();
+    for (const c of convs) {
+      const other = (c.pairKey ?? '').split(':').find((id) => id !== userId);
+      if (other) {
+        map.set(other, {
+          conversationId: c.id,
+          unread: unread.get(c.id) ?? 0,
+          lastMessageAt: c.lastMessageAt,
+        });
+      }
+    }
+    return map;
   }
 
   /** Zähler für das Symbol in der Kopfzeile. */
   async summary(user: User) {
     if (!hasPermission(user, 'friends')) return { enabled: false, unread: 0, incoming: 0 };
-    const [unread, incoming] = await Promise.all([
-      this.db
-        .selectFrom('lt4ChatMessages as m')
-        .innerJoin('lt4Friendships as f', (join) =>
-          join.on(
-            sql`LEAST(f.requester_id, f.addressee_id)`,
-            '=',
-            sql`LEAST(m.sender_id, m.recipient_id)`,
-          ).on(
-            sql`GREATEST(f.requester_id, f.addressee_id)`,
-            '=',
-            sql`GREATEST(m.sender_id, m.recipient_id)`,
-          ),
-        )
-        .select(sql<string>`count(*)`.as('n'))
-        .where('m.recipientId', '=', user.id)
-        .where('m.readAt', 'is', null)
-        .where('f.status', '=', 'accepted')
-        .executeTakeFirst(),
+    const [unreadMap, incoming, friends] = await Promise.all([
+      this.unreadByConversation(user.id),
       this.db
         .selectFrom('lt4Friendships')
         .select(sql<string>`count(*)`.as('n'))
         .where('addresseeId', '=', user.id)
         .where('status', '=', 'pending')
         .executeTakeFirst(),
+      this.friendIds(user.id, user.workspaceId),
     ]);
-    return {
-      enabled: true,
-      unread: Number(unread?.n ?? 0),
-      incoming: Number(incoming?.n ?? 0),
-    };
+    // Einzelchats mit früheren Freunden zählen nicht
+    const direct = await this.directInfo(user.id, user.workspaceId);
+    const friendSet = new Set(friends);
+    let unread = 0;
+    const hiddenConv = new Set<string>();
+    for (const [other, info] of direct) if (!friendSet.has(other)) hiddenConv.add(info.conversationId);
+    for (const [conv, n] of unreadMap) if (!hiddenConv.has(conv)) unread += n;
+    return { enabled: true, unread, incoming: Number(incoming?.n ?? 0) };
   }
 
   /** Personen suchen, um sie als Freund hinzuzufügen (nur Name, keine E-Mail). */
@@ -506,40 +508,59 @@ export class FriendsService {
     return { hidden };
   }
 
-  // ------------------------------------------------- Speicherdauer (Admins)
+  // ------------------------------------------------------ Einstellungen
 
-  async retentionDays(workspaceId: string): Promise<number> {
+  async chatSettings(workspaceId: string): Promise<ChatSettings> {
     const row = await this.db
       .selectFrom('workspaces')
       .select(['settings'])
       .where('id', '=', workspaceId)
       .executeTakeFirst();
-    return retentionFromSettings(row?.settings);
+    return chatSettingsFromWorkspace(row?.settings);
+  }
+
+  async retentionDays(workspaceId: string): Promise<number> {
+    return (await this.chatSettings(workspaceId)).retentionDays;
+  }
+
+  private adminView(s: ChatSettings) {
+    const { gifApiKey, ...rest } = s;
+    return {
+      ...rest,
+      hasGifApiKey: !!gifApiKey,
+      gifApiKeyHint: gifApiKey ? `…${gifApiKey.slice(-4)}` : '',
+      defaultRetentionDays: defaultRetentionDays(),
+      limits: {
+        minDays: MIN_RETENTION_DAYS,
+        maxDays: MAX_RETENTION_DAYS,
+        minFileMb: MIN_FILE_MB,
+        maxFileMb: MAX_FILE_MB,
+      },
+    };
   }
 
   async getChatSettings(user: User) {
     if (!hasPermission(user, 'settings')) throw new ForbiddenException();
-    return {
-      retentionDays: await this.retentionDays(user.workspaceId),
-      defaultDays: defaultRetentionDays(),
-      min: MIN_RETENTION_DAYS,
-      max: MAX_RETENTION_DAYS,
-    };
+    return this.adminView(await this.chatSettings(user.workspaceId));
   }
 
-  async updateChatSettings(user: User, days: number) {
+  /** Teil-Update; gifApiKey: undefined = behalten, '' = entfernen. */
+  async updateChatSettings(user: User, input: Partial<ChatSettings>) {
     if (!hasPermission(user, 'settings')) throw new ForbiddenException();
-    if (!Number.isInteger(days) || days < MIN_RETENTION_DAYS || days > MAX_RETENTION_DAYS) {
-      throw new BadRequestException('Retention must be between 1 and 1095 days');
+    const current = await this.chatSettings(user.workspaceId);
+    const merged: Record<string, unknown> = { ...current };
+    for (const [k, v] of Object.entries(input)) {
+      if (v !== undefined) merged[k] = typeof v === 'string' ? v.trim() : v;
     }
+    const next = normalizeChatSettings(merged);
     await this.db
       .updateTable('workspaces')
       .set({
-        settings: sql`jsonb_set(coalesce(settings, '{}'::jsonb), '{lt4Chat}', ${JSON.stringify({ retentionDays: days })}::text::jsonb)`,
+        settings: sql`jsonb_set(coalesce(settings, '{}'::jsonb), '{lt4Chat}', ${JSON.stringify(next)}::text::jsonb)`,
       })
       .where('id', '=', user.workspaceId)
       .execute();
-    return this.getChatSettings(user);
+    return this.adminView(next);
   }
 
   // ------------------------------------------------------ Online-Monitor

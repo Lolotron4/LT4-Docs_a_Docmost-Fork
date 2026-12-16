@@ -2,23 +2,29 @@
 // Live-Ereignisse für Freunde und Chat (über die bestehende WebSocket-Verbindung).
 import { useEffect, useRef } from "react";
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
-import { InfiniteData, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { notifications } from "@mantine/notifications";
 import { Text } from "@mantine/core";
 import { useTranslation } from "react-i18next";
 import { socketAtom } from "@/features/websocket/atoms/socket-atom";
 import { userAtom } from "@/features/user/atoms/current-user-atom.ts";
+import api from "@/lib/api-client";
 import {
   addMessageToCache,
   CHAT_KEY,
+  CONVERSATIONS_KEY,
   FRIENDS_MONITOR_KEY,
   FRIENDS_OVERVIEW_KEY,
   FRIENDS_SUMMARY_KEY,
   IChatMessage,
   IFriendsOverview,
+  IPollData,
   markChatRead,
   removeMessageFromCache,
+  setMemberReadInCache,
+  updatePollInCache,
 } from "./friends-service";
+import { previewText } from "./friends-panel";
 import { activeChatAtom, friendsDrawerAtom } from "./friends-atoms";
 
 type FriendsEvent =
@@ -26,15 +32,20 @@ type FriendsEvent =
   | { type: "request" | "accepted"; userId: string; name: string | null }
   | { type: "changed" };
 
-type ChatEvent =
+type ChatEvent = { conversationId: string } & (
   | {
       type: "message";
       message: IChatMessage;
       senderName: string | null;
       senderAvatarUrl: string | null;
+      conversationKind: "direct" | "group";
+      conversationName: string | null;
     }
-  | { type: "read"; readerId: string; otherId: string }
-  | { type: "deleted"; id: string; senderId: string; recipientId: string };
+  | { type: "read"; userId: string; at: string }
+  | { type: "deleted"; id: string }
+  | { type: "poll"; id: string; poll: { votes: Record<string, string[]> }; data?: IPollData }
+  | { type: "conversation" }
+);
 
 export function useFriendsSocket(enabled: boolean) {
   const { t } = useTranslation();
@@ -99,70 +110,80 @@ export function useFriendsSocket(enabled: boolean) {
       }
     };
 
+    const refreshConversations = () => {
+      queryClient.invalidateQueries({ queryKey: [CONVERSATIONS_KEY] });
+      queryClient.invalidateQueries({ queryKey: [FRIENDS_SUMMARY_KEY] });
+      queryClient.invalidateQueries({ queryKey: [FRIENDS_OVERVIEW_KEY] });
+    };
+
     const onChat = (e: ChatEvent) => {
+      const convId = e.conversationId;
       if (e.type === "message") {
         const m = e.message;
-        const mine = m.senderId === me.id;
-        const otherId = mine ? m.recipientId : m.senderId;
-        addMessageToCache(queryClient, otherId, m);
-        if (mine) {
-          refreshLists();
-          return;
-        }
+        addMessageToCache(queryClient, m);
+        refreshConversations();
+        if (m.senderId === me.id || m.kind === "system") return;
         const { drawerOpen, activeChat } = state.current;
         const visible =
-          drawerOpen && activeChat?.userId === otherId && document.visibilityState === "visible";
+          drawerOpen &&
+          activeChat?.conversationId === convId &&
+          document.visibilityState === "visible";
         if (visible) {
-          markChatRead(otherId).catch(() => undefined);
+          markChatRead(convId).catch(() => undefined);
           return;
         }
-        refreshLists();
+        const isGroup = e.conversationKind === "group";
+        const preview = previewText(t, m.kind, m.body);
         notifications.show({
-          id: `lt4-chat-${otherId}`,
-          title: e.senderName ?? t("New message"),
+          id: `lt4-chat-${convId}`,
+          title: isGroup
+            ? `${e.senderName ?? "?"} · ${e.conversationName ?? t("Group")}`
+            : (e.senderName ?? t("New message")),
           message: (
             <Text size="sm" lineClamp={3} style={{ whiteSpace: "pre-wrap" }}>
-              {m.body}
+              {preview}
             </Text>
           ),
           autoClose: 6000,
           style: { cursor: "pointer" },
           onClick: () => {
             setActiveChat({
-              userId: otherId,
-              name: e.senderName,
-              avatarUrl: e.senderAvatarUrl,
+              conversationId: convId,
+              kind: isGroup ? "group" : "direct",
+              name: isGroup ? e.conversationName : e.senderName,
+              avatarUrl: isGroup ? null : e.senderAvatarUrl,
+              otherUserId: isGroup ? null : m.senderId,
             });
             setOpen(true);
-            notifications.hide(`lt4-chat-${otherId}`);
+            notifications.hide(`lt4-chat-${convId}`);
           },
         });
       } else if (e.type === "read") {
-        if (e.readerId === me.id) {
-          refreshLists();
-          return;
-        }
-        // Meine Nachrichten an diese Person als gelesen markieren
-        const now = new Date().toISOString();
-        queryClient.setQueryData<InfiniteData<{ items: IChatMessage[]; hasMore: boolean }>>(
-          [CHAT_KEY, e.readerId],
-          (old) =>
-            old
-              ? {
-                  ...old,
-                  pages: old.pages.map((p) => ({
-                    ...p,
-                    items: p.items.map((x) =>
-                      x.senderId === me.id && !x.readAt ? { ...x, readAt: now } : x,
-                    ),
-                  })),
-                }
-              : old,
-        );
+        setMemberReadInCache(queryClient, convId, e.userId, e.at);
+        if (e.userId === me.id) refreshConversations();
       } else if (e.type === "deleted") {
-        const otherId = e.senderId === me.id ? e.recipientId : e.senderId;
-        removeMessageFromCache(queryClient, otherId, e.id);
-        refreshLists();
+        removeMessageFromCache(queryClient, convId, e.id);
+        refreshConversations();
+      } else if (e.type === "poll") {
+        updatePollInCache(queryClient, convId, e.id, e.poll, e.data);
+      } else if (e.type === "conversation") {
+        refreshConversations();
+        queryClient
+          .fetchQuery({
+            queryKey: [CONVERSATIONS_KEY],
+            queryFn: () => api.post("/lt4-friends/chat/conversations").then((r) => r.data),
+          })
+          .then((res: { items: { id: string }[] }) => {
+            const { activeChat } = state.current;
+            if (activeChat?.conversationId === convId && !res.items.some((c) => c.id === convId)) {
+              // Aus der Gruppe entfernt oder Gruppe aufgelöst
+              setActiveChat(null);
+              queryClient.removeQueries({ queryKey: [CHAT_KEY, convId] });
+            } else {
+              queryClient.invalidateQueries({ queryKey: [CHAT_KEY, convId] });
+            }
+          })
+          .catch(() => undefined);
       }
     };
 
@@ -181,6 +202,7 @@ export function useFriendsSocket(enabled: boolean) {
       queryClient.invalidateQueries({ queryKey: [FRIENDS_SUMMARY_KEY] });
       queryClient.invalidateQueries({ queryKey: [FRIENDS_OVERVIEW_KEY] });
       queryClient.invalidateQueries({ queryKey: [CHAT_KEY] });
+      queryClient.invalidateQueries({ queryKey: [CONVERSATIONS_KEY] });
     };
     socket.on("connect", onConnect);
     return () => {

@@ -1,11 +1,45 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
-import { Body, Controller, HttpCode, HttpStatus, Post, UseGuards } from '@nestjs/common';
-import { IsBoolean, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Logger,
+  PayloadTooLargeException,
+  Post,
+  Query,
+  Req,
+  Res,
+  UseGuards,
+  UseInterceptors,
+} from '@nestjs/common';
+import { Type } from 'class-transformer';
+import {
+  ArrayMaxSize,
+  IsArray,
+  IsBoolean,
+  IsIn,
+  IsInt,
+  IsObject,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Max,
+  MaxLength,
+  Min,
+} from 'class-validator';
+import { FastifyReply, FastifyRequest } from 'fastify';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { AuthUser } from '../../common/decorators/auth-user.decorator';
+import { FileInterceptor } from '../../common/interceptors/file.interceptor';
 import { User } from '@docmost/db/types/entity.types';
 import { FriendsService } from './friends.service';
-import { ChatService, MAX_MESSAGE_LENGTH } from './chat.service';
+import { ChatService, MAX_GROUP_NAME, MAX_MESSAGE_LENGTH } from './chat.service';
+import { ChatFilesService } from './chat-files.service';
+import { GifService } from './gif.service';
+import { GIF_PROVIDERS, GIF_RATINGS, GifProvider, GifRating } from './chat-settings';
 
 class SearchDto {
   @IsString()
@@ -23,23 +57,34 @@ class HiddenDto {
   hidden: boolean;
 }
 
-class HistoryDto extends UserIdDto {
+class ConversationDto {
+  @IsUUID()
+  conversationId: string;
+}
+
+class HistoryDto extends ConversationDto {
   @IsOptional()
   @IsUUID()
   before?: string;
 }
 
-class SendDto extends UserIdDto {
+class SendDto extends ConversationDto {
+  @IsOptional()
   @IsString()
   @MaxLength(MAX_MESSAGE_LENGTH + 200)
-  body: string;
-}
+  body?: string;
 
-class ChatSettingsDto {
-  @IsInt()
-  @Min(1)
-  @Max(1095)
-  retentionDays: number;
+  @IsOptional()
+  @IsIn(['text', 'gif', 'poll'])
+  kind?: 'text' | 'gif' | 'poll';
+
+  @IsOptional()
+  @IsObject()
+  gif?: Record<string, unknown>;
+
+  @IsOptional()
+  @IsObject()
+  poll?: Record<string, unknown>;
 }
 
 class MessageIdDto {
@@ -47,13 +92,122 @@ class MessageIdDto {
   id: string;
 }
 
+class VoteDto {
+  @IsUUID()
+  id: string;
+
+  @IsArray()
+  @ArrayMaxSize(10)
+  @IsString({ each: true })
+  @MaxLength(10, { each: true })
+  optionIds: string[];
+}
+
+class CreateGroupDto {
+  @IsString()
+  @MaxLength(MAX_GROUP_NAME + 20)
+  name: string;
+
+  @IsArray()
+  @ArrayMaxSize(60)
+  @IsUUID('all', { each: true })
+  memberIds: string[];
+}
+
+class RenameGroupDto extends ConversationDto {
+  @IsString()
+  @MaxLength(MAX_GROUP_NAME + 20)
+  name: string;
+}
+
+class MembersDto extends ConversationDto {
+  @IsArray()
+  @ArrayMaxSize(60)
+  @IsUUID('all', { each: true })
+  memberIds: string[];
+}
+
+class MemberDto extends ConversationDto {
+  @IsUUID()
+  userId: string;
+}
+
+class GifSearchDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  query?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(500)
+  offset?: number;
+}
+
+class ChatSettingsDto {
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(1095)
+  retentionDays?: number;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(1095)
+  fileRetentionDays?: number;
+
+  @IsOptional()
+  @IsBoolean()
+  filesEnabled?: boolean;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(500)
+  maxFileSizeMb?: number;
+
+  @IsOptional()
+  @IsBoolean()
+  voiceEnabled?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  pollsEnabled?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  groupsEnabled?: boolean;
+
+  @IsOptional()
+  @IsIn(GIF_PROVIDERS)
+  gifProvider?: GifProvider;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  gifApiKey?: string;
+
+  @IsOptional()
+  @IsIn(GIF_RATINGS)
+  gifRating?: GifRating;
+}
+
 @UseGuards(JwtAuthGuard)
 @Controller('lt4-friends')
 export class FriendsController {
+  private readonly logger = new Logger(FriendsController.name);
+
   constructor(
     private readonly friends: FriendsService,
     private readonly chat: ChatService,
+    private readonly files: ChatFilesService,
+    private readonly gifs: GifService,
   ) {}
+
+  // ------------------------------------------------------------- Freunde
 
   @HttpCode(HttpStatus.OK)
   @Post('summary')
@@ -98,6 +252,14 @@ export class FriendsController {
   }
 
   @HttpCode(HttpStatus.OK)
+  @Post('monitor')
+  monitor(@AuthUser() user: User) {
+    return this.friends.monitor(user);
+  }
+
+  // --------------------------------------------------------- Einstellungen
+
+  @HttpCode(HttpStatus.OK)
   @Post('settings')
   settings(@AuthUser() user: User) {
     return this.friends.getChatSettings(user);
@@ -106,39 +268,181 @@ export class FriendsController {
   @HttpCode(HttpStatus.OK)
   @Post('settings/update')
   async updateSettings(@Body() dto: ChatSettingsDto, @AuthUser() user: User) {
-    const result = await this.friends.updateChatSettings(user, dto.retentionDays);
-    // Kürzere Dauer sofort anwenden
+    const result = await this.friends.updateChatSettings(user, dto);
+    // Kürzere Speicherdauer sofort anwenden
     await this.chat.cleanup(user.workspaceId);
     return result;
   }
 
+  // ------------------------------------------------------------------ Chat
+
   @HttpCode(HttpStatus.OK)
-  @Post('monitor')
-  monitor(@AuthUser() user: User) {
-    return this.friends.monitor(user);
+  @Post('chat/conversations')
+  conversations(@AuthUser() user: User) {
+    return this.chat.conversations(user);
+  }
+
+  @HttpCode(HttpStatus.OK)
+  @Post('chat/direct')
+  direct(@Body() dto: UserIdDto, @AuthUser() user: User) {
+    return this.chat.openDirect(user, dto.userId);
   }
 
   @HttpCode(HttpStatus.OK)
   @Post('chat/history')
   history(@Body() dto: HistoryDto, @AuthUser() user: User) {
-    return this.chat.history(user, dto.userId, dto.before);
+    return this.chat.history(user, dto.conversationId, dto.before);
   }
 
   @HttpCode(HttpStatus.OK)
   @Post('chat/send')
   send(@Body() dto: SendDto, @AuthUser() user: User) {
-    return this.chat.send(user, dto.userId, dto.body);
+    return this.chat.send(user, dto.conversationId, dto);
   }
 
   @HttpCode(HttpStatus.OK)
   @Post('chat/read')
-  read(@Body() dto: UserIdDto, @AuthUser() user: User) {
-    return this.chat.markRead(user, dto.userId);
+  read(@Body() dto: ConversationDto, @AuthUser() user: User) {
+    return this.chat.markRead(user, dto.conversationId);
   }
 
   @HttpCode(HttpStatus.OK)
   @Post('chat/delete')
   deleteMessage(@Body() dto: MessageIdDto, @AuthUser() user: User) {
     return this.chat.deleteMessage(user, dto.id);
+  }
+
+  @HttpCode(HttpStatus.OK)
+  @Post('chat/poll/vote')
+  vote(@Body() dto: VoteDto, @AuthUser() user: User) {
+    return this.chat.vote(user, dto.id, dto.optionIds);
+  }
+
+  @HttpCode(HttpStatus.OK)
+  @Post('chat/poll/close')
+  closePoll(@Body() dto: MessageIdDto, @AuthUser() user: User) {
+    return this.chat.closePoll(user, dto.id);
+  }
+
+  // --------------------------------------------------------------- Gruppen
+
+  @HttpCode(HttpStatus.OK)
+  @Post('chat/group/create')
+  createGroup(@Body() dto: CreateGroupDto, @AuthUser() user: User) {
+    return this.chat.createGroup(user, dto.name, dto.memberIds);
+  }
+
+  @HttpCode(HttpStatus.OK)
+  @Post('chat/group/rename')
+  renameGroup(@Body() dto: RenameGroupDto, @AuthUser() user: User) {
+    return this.chat.renameGroup(user, dto.conversationId, dto.name);
+  }
+
+  @HttpCode(HttpStatus.OK)
+  @Post('chat/group/add')
+  addMembers(@Body() dto: MembersDto, @AuthUser() user: User) {
+    return this.chat.addMembers(user, dto.conversationId, dto.memberIds);
+  }
+
+  @HttpCode(HttpStatus.OK)
+  @Post('chat/group/remove')
+  removeMember(@Body() dto: MemberDto, @AuthUser() user: User) {
+    return this.chat.removeMember(user, dto.conversationId, dto.userId);
+  }
+
+  @HttpCode(HttpStatus.OK)
+  @Post('chat/group/leave')
+  leave(@Body() dto: ConversationDto, @AuthUser() user: User) {
+    return this.chat.leave(user, dto.conversationId);
+  }
+
+  @HttpCode(HttpStatus.OK)
+  @Post('chat/members')
+  members(@Body() dto: ConversationDto, @AuthUser() user: User) {
+    return this.chat.members(user, dto.conversationId);
+  }
+
+  // ------------------------------------------------ Dateien und Sprache
+
+  /** multipart/form-data: conversationId, kind (file|voice), caption?, durationMs?, file */
+  @HttpCode(HttpStatus.OK)
+  @Post('chat/upload')
+  @UseInterceptors(FileInterceptor)
+  async upload(@Req() req: any, @AuthUser() user: User) {
+    const { maxBytes } = await this.files.limits(user);
+    let file: any = null;
+    try {
+      file = await req.file({ limits: { fileSize: maxBytes, fields: 6, files: 1 } });
+    } catch (err: any) {
+      if (err?.statusCode === 413) throw new PayloadTooLargeException('File too large');
+      this.logger.warn(err?.message);
+    }
+    if (!file) throw new BadRequestException('No file');
+    return this.files.upload(user, file, maxBytes);
+  }
+
+  /** Datei/Sprachnachricht abrufen (mit Range, damit Spulen funktioniert). */
+  @Get('chat/file')
+  async file(
+    @Query('id') id: string,
+    @Query('download') download: string,
+    @AuthUser() user: User,
+    @Req() req: FastifyRequest,
+    @Res() res: FastifyReply,
+  ) {
+    if (!/^[0-9a-f-]{36}$/i.test(String(id ?? ''))) throw new BadRequestException();
+    const f = await this.files.get(user, id);
+    const size = f.fileSize;
+    res.header('Accept-Ranges', 'bytes');
+    res.header('Cache-Control', 'private, max-age=3600');
+    res.header('Content-Security-Policy', "default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'; sandbox");
+    res.header('X-Content-Type-Options', 'nosniff');
+    const disposition = f.inline && download !== '1' ? 'inline' : 'attachment';
+    res.header(
+      'Content-Disposition',
+      `${disposition}; filename*=UTF-8''${encodeURIComponent(f.fileName)}`,
+    );
+    const type = f.inline ? f.mimeType : 'application/octet-stream';
+    const range = req.headers.range?.match(/bytes=(\d+)-(\d*)/);
+    if (range && size) {
+      const start = parseInt(range[1], 10);
+      const end = range[2] ? Math.min(parseInt(range[2], 10), size - 1) : size - 1;
+      if (start >= size || start > end) {
+        res.status(416);
+        res.header('Content-Range', `bytes */${size}`);
+        return res.send();
+      }
+      const stream = await this.files.readRangeStream(f.storagePath, { start, end });
+      res.status(206);
+      res.headers({
+        'Content-Type': type,
+        'Content-Range': `bytes ${start}-${end}/${size}`,
+        'Content-Length': end - start + 1,
+      });
+      return res.send(stream);
+    }
+    const stream = await this.files.readStream(f.storagePath);
+    res.headers({ 'Content-Type': type, 'Content-Length': size });
+    return res.send(stream);
+  }
+
+  // ------------------------------------------------------------------ GIFs
+
+  @HttpCode(HttpStatus.OK)
+  @Post('gif/search')
+  gifSearch(@Body() dto: GifSearchDto, @AuthUser() user: User) {
+    return this.gifs.search(user, dto.query ?? '', dto.offset ?? 0);
+  }
+
+  @Get('gif/media')
+  async gifMedia(@Query('u') url: string, @AuthUser() user: User, @Res() res: FastifyReply) {
+    const { body, type } = await this.gifs.media(user, String(url ?? ''));
+    res.headers({
+      'Content-Type': type,
+      'Cache-Control': 'private, max-age=86400',
+      'X-Content-Type-Options': 'nosniff',
+      'Content-Security-Policy': "default-src 'none'",
+    });
+    return res.send(body);
   }
 }

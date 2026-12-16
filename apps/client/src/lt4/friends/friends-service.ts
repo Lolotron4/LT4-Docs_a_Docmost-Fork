@@ -30,6 +30,17 @@ export interface IFriendRequest {
   createdAt: string;
 }
 
+export interface IChatFeatures {
+  retentionDays: number;
+  fileRetentionDays: number;
+  filesEnabled: boolean;
+  maxFileSizeMb: number;
+  voiceEnabled: boolean;
+  pollsEnabled: boolean;
+  groupsEnabled: boolean;
+  gifEnabled: boolean;
+}
+
 export interface IFriendsOverview {
   friends: IFriend[];
   incoming: IFriendRequest[];
@@ -37,6 +48,7 @@ export interface IFriendsOverview {
   hidden: boolean;
   canSeeAll: boolean;
   retentionDays: number;
+  chat: IChatFeatures;
 }
 
 export type Relation = "none" | "friend" | "incoming" | "outgoing";
@@ -61,13 +73,63 @@ export interface IMonitorPerson {
   isSelf: boolean;
 }
 
+export type MessageKind = "text" | "gif" | "poll" | "file" | "voice" | "system";
+
+export interface IPollData {
+  question: string;
+  options: { id: string; text: string }[];
+  multiple: boolean;
+  closed?: boolean;
+}
+
 export interface IChatMessage {
   id: string;
-  senderId: string;
-  recipientId: string;
+  conversationId: string;
+  senderId: string | null;
+  kind: MessageKind;
   body: string;
+  data: any;
   createdAt: string;
-  readAt: string | null;
+  /** nur bei Umfragen: Stimmen pro Option (Personen-IDs) */
+  poll?: { votes: Record<string, string[]> };
+}
+
+export interface IChatMember {
+  userId: string;
+  role: "owner" | "member";
+  name: string | null;
+  avatarUrl: string | null;
+  lastReadAt: string | null;
+  joinedAt: string;
+}
+
+export interface IConversation {
+  id: string;
+  kind: "direct" | "group";
+  name: string | null;
+  avatarUrl: string | null;
+  otherUserId: string | null;
+  isOwner: boolean;
+  memberCount: number;
+  unread: number;
+  lastMessageAt: string;
+  lastMessage: {
+    senderId: string | null;
+    senderName: string | null;
+    kind: MessageKind;
+    body: string;
+  } | null;
+}
+
+export interface IGif {
+  id: string;
+  title: string;
+  url: string;
+  width: number;
+  height: number;
+  previewUrl: string;
+  previewWidth: number;
+  previewHeight: number;
 }
 
 export const FRIENDS_SUMMARY_KEY = "lt4-friends-summary";
@@ -75,6 +137,7 @@ export const FRIENDS_OVERVIEW_KEY = "lt4-friends-overview";
 export const FRIENDS_MONITOR_KEY = "lt4-friends-monitor";
 export const FRIENDS_SEARCH_KEY = "lt4-friends-search";
 export const CHAT_KEY = "lt4-chat";
+export const CONVERSATIONS_KEY = "lt4-chat-conversations";
 export const MAX_MESSAGE_LENGTH = 2000;
 
 const post = async <T>(url: string, body: object = {}) =>
@@ -130,6 +193,7 @@ function useInvalidateFriends() {
     queryClient.invalidateQueries({ queryKey: [FRIENDS_SUMMARY_KEY] });
     queryClient.invalidateQueries({ queryKey: [FRIENDS_SEARCH_KEY] });
     queryClient.invalidateQueries({ queryKey: [FRIENDS_MONITOR_KEY] });
+    queryClient.invalidateQueries({ queryKey: [CONVERSATIONS_KEY] });
   };
 }
 
@@ -166,25 +230,48 @@ export function useSetHidden() {
 
 // ---------------------------------------------------------------- Chat
 
-type ChatPage = { items: IChatMessage[]; hasMore: boolean };
+type ChatPage = {
+  items: IChatMessage[];
+  hasMore: boolean;
+  members?: IChatMember[];
+  conversation?: { id: string; kind: "direct" | "group"; name: string | null; isOwner: boolean };
+};
 
-export function useChatHistory(userId: string | null) {
+export function errorText(err: any): string {
+  const m = err?.response?.data?.message ?? err?.message;
+  return Array.isArray(m) ? m.join(", ") : String(m ?? "Something went wrong");
+}
+
+export function useConversations(enabled: boolean) {
+  return useQuery({
+    queryKey: [CONVERSATIONS_KEY],
+    queryFn: () => post<{ items: IConversation[] }>("chat/conversations"),
+    enabled,
+    refetchInterval: enabled ? 60_000 : false,
+  });
+}
+
+export async function openDirectChat(userId: string) {
+  return post<{ conversationId: string }>("chat/direct", { userId });
+}
+
+export function useChatHistory(conversationId: string | null) {
   return useInfiniteQuery({
-    queryKey: [CHAT_KEY, userId],
+    queryKey: [CHAT_KEY, conversationId],
     queryFn: ({ pageParam }) =>
       post<ChatPage>("chat/history", {
-        userId,
+        conversationId,
         before: pageParam || undefined,
       }),
     initialPageParam: "",
     // Seiten laufen rückwärts: die nächste Seite enthält ältere Nachrichten
     getNextPageParam: (last) =>
       last.hasMore && last.items.length ? last.items[0].id : undefined,
-    enabled: !!userId,
+    enabled: !!conversationId,
   });
 }
 
-/** Alle geladenen Nachrichten eines Chats, älteste zuerst. */
+/** Alle geladenen Nachrichten einer Unterhaltung, älteste zuerst. */
 export function flattenChat(data?: InfiniteData<ChatPage>): IChatMessage[] {
   if (!data) return [];
   const all: IChatMessage[] = [];
@@ -193,62 +280,156 @@ export function flattenChat(data?: InfiniteData<ChatPage>): IChatMessage[] {
   return all.filter((m) => (seen.has(m.id) ? false : (seen.add(m.id), true)));
 }
 
-/** Fügt eine Nachricht in den Cache eines Chats ein (Socket oder eigenes Senden). */
-export function addMessageToCache(
-  queryClient: ReturnType<typeof useQueryClient>,
-  otherId: string,
-  message: IChatMessage,
-) {
-  queryClient.setQueryData<InfiniteData<ChatPage>>([CHAT_KEY, otherId], (old) => {
-    if (!old) return old;
-    if (old.pages.some((p) => p.items.some((m) => m.id === message.id))) return old;
-    const [first, ...rest] = old.pages;
-    return {
-      ...old,
-      pages: [{ ...first, items: [...first.items, message] }, ...rest],
-    };
-  });
-}
+type QC = ReturnType<typeof useQueryClient>;
 
-export function removeMessageFromCache(
-  queryClient: ReturnType<typeof useQueryClient>,
-  otherId: string,
-  id: string,
-) {
-  queryClient.setQueryData<InfiniteData<ChatPage>>([CHAT_KEY, otherId], (old) =>
-    old
-      ? {
-          ...old,
-          pages: old.pages.map((p) => ({
-            ...p,
-            items: p.items.filter((m) => m.id !== id),
-          })),
-        }
-      : old,
+function updateChat(queryClient: QC, conversationId: string, fn: (p: ChatPage, i: number) => ChatPage) {
+  queryClient.setQueryData<InfiniteData<ChatPage>>([CHAT_KEY, conversationId], (old) =>
+    old ? { ...old, pages: old.pages.map(fn) } : old,
   );
 }
 
-export function useSendMessage(userId: string) {
+/** Fügt eine Nachricht in den Cache ein (Socket oder eigenes Senden). */
+export function addMessageToCache(queryClient: QC, message: IChatMessage) {
+  updateChat(queryClient, message.conversationId, (p, i) => {
+    if (i !== 0 || p.items.some((m) => m.id === message.id)) return p;
+    return { ...p, items: [...p.items, message] };
+  });
+}
+
+export function removeMessageFromCache(queryClient: QC, conversationId: string, id: string) {
+  updateChat(queryClient, conversationId, (p) => ({ ...p, items: p.items.filter((m) => m.id !== id) }));
+}
+
+export function updatePollInCache(
+  queryClient: QC,
+  conversationId: string,
+  id: string,
+  poll: { votes: Record<string, string[]> },
+  data?: IPollData,
+) {
+  updateChat(queryClient, conversationId, (p) => ({
+    ...p,
+    items: p.items.map((m) => (m.id === id ? { ...m, poll, data: data ?? m.data } : m)),
+  }));
+}
+
+export function setMemberReadInCache(queryClient: QC, conversationId: string, userId: string, at: string) {
+  updateChat(queryClient, conversationId, (p) =>
+    p.members
+      ? { ...p, members: p.members.map((m) => (m.userId === userId ? { ...m, lastReadAt: at } : m)) }
+      : p,
+  );
+}
+
+export function useSendMessage(conversationId: string) {
   const queryClient = useQueryClient();
   const onError = useErrorToast();
   return useMutation({
-    mutationFn: (body: string) =>
-      post<IChatMessage>("chat/send", { userId, body }),
-    onSuccess: (message) => addMessageToCache(queryClient, userId, message),
+    mutationFn: (input: { body?: string; kind?: "text" | "gif" | "poll"; gif?: any; poll?: any }) =>
+      post<IChatMessage>("chat/send", { conversationId, ...input }),
+    onSuccess: (message) => {
+      addMessageToCache(queryClient, message);
+      queryClient.invalidateQueries({ queryKey: [CONVERSATIONS_KEY] });
+    },
     onError,
   });
 }
 
-export function useDeleteMessage(userId: string) {
+export function useUploadChatFile(conversationId: string) {
+  const queryClient = useQueryClient();
+  const onError = useErrorToast();
+  return useMutation({
+    mutationFn: async (input: {
+      file: Blob;
+      fileName: string;
+      kind: "file" | "voice";
+      caption?: string;
+      durationMs?: number;
+    }) => {
+      const fd = new FormData();
+      fd.append("conversationId", conversationId);
+      fd.append("kind", input.kind);
+      if (input.caption) fd.append("caption", input.caption);
+      if (input.durationMs) fd.append("durationMs", String(Math.round(input.durationMs)));
+      fd.append("file", input.file, input.fileName);
+      const res = await api.post<IChatMessage>("/lt4-friends/chat/upload", fd, {
+        headers: { "Content-Type": "multipart/form-data" },
+      });
+      return res.data;
+    },
+    onSuccess: (message) => {
+      addMessageToCache(queryClient, message);
+      queryClient.invalidateQueries({ queryKey: [CONVERSATIONS_KEY] });
+    },
+    onError,
+  });
+}
+
+export function useDeleteMessage(conversationId: string) {
   const queryClient = useQueryClient();
   const onError = useErrorToast();
   return useMutation({
     mutationFn: (id: string) => post("chat/delete", { id }),
-    onSuccess: (_d, id) => removeMessageFromCache(queryClient, userId, id),
+    onSuccess: (_d, id) => removeMessageFromCache(queryClient, conversationId, id),
     onError,
   });
 }
 
-export async function markChatRead(userId: string) {
-  return post("chat/read", { userId });
+export function useVote(conversationId: string) {
+  const queryClient = useQueryClient();
+  const onError = useErrorToast();
+  return useMutation({
+    mutationFn: (input: { id: string; optionIds: string[] }) =>
+      post<{ poll: { votes: Record<string, string[]> } }>("chat/poll/vote", input),
+    onSuccess: (res, input) => updatePollInCache(queryClient, conversationId, input.id, res.poll),
+    onError,
+  });
+}
+
+export function useClosePoll() {
+  const onError = useErrorToast();
+  return useMutation({
+    mutationFn: (id: string) => post("chat/poll/close", { id }),
+    onError,
+  });
+}
+
+export async function markChatRead(conversationId: string) {
+  return post("chat/read", { conversationId });
+}
+
+export function chatFileUrl(fileId: string, download = false) {
+  return `/api/lt4-friends/chat/file?id=${encodeURIComponent(fileId)}${download ? "&download=1" : ""}`;
+}
+
+export function gifMediaUrl(url: string) {
+  return `/api/lt4-friends/gif/media?u=${encodeURIComponent(url)}`;
+}
+
+// -------------------------------------------------------------- Gruppen
+
+export function useGroupAction<T extends object>(path: string) {
+  const queryClient = useQueryClient();
+  const onError = useErrorToast();
+  return useMutation({
+    mutationFn: (input: T) => post<any>(`chat/group/${path}`, input),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [CONVERSATIONS_KEY] });
+      queryClient.invalidateQueries({ queryKey: [CHAT_KEY] });
+    },
+    onError,
+  });
+}
+
+// ------------------------------------------------------------------ GIFs
+
+export function useGifSearch(query: string, enabled: boolean) {
+  const q = query.trim();
+  return useQuery({
+    queryKey: ["lt4-gif-search", q],
+    queryFn: () => post<{ items: IGif[] }>("gif/search", { query: q }),
+    enabled,
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
 }

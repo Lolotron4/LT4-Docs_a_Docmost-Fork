@@ -1,4 +1,4 @@
-# Freunde, Online-Status und Chat (LT4 v1.37.0)
+# Freunde, Online-Status und Chat (LT4 v1.37.2)
 
 Über das Personen-Symbol oben rechts (neben der Glocke) öffnet sich das **Freunde-Menü**.
 Ein roter Punkt am Symbol zeigt ungelesene Nachrichten oder offene Freundschaftsanfragen.
@@ -35,13 +35,40 @@ Migration für alle Rollen mit dem Recht „Mitglieder verwalten“.
 ## Chat
 
 - Ein Klick auf eine befreundete Person öffnet den Chat. Enter sendet, Umschalt+Enter
-  macht eine neue Zeile. Höchstens 2000 Zeichen, nur Text.
+  macht eine neue Zeile. Höchstens 2000 Zeichen.
 - Neue Nachrichten kommen live an. Ist der Chat nicht offen, erscheint ein Hinweis
   unten rechts; ein Klick darauf öffnet den Chat.
 - Unter der letzten eigenen Nachricht steht **Gelesen**, sobald die andere Person sie
-  gesehen hat.
+  gesehen hat (in Gruppen **Gelesen von N** bzw. **Von allen gelesen**).
 - Eigene Nachrichten lassen sich löschen (Papierkorb beim Darüberfahren).
 - Chatten geht nur zwischen Freunden. Admins können Chats **nicht** mitlesen.
+
+### Eingabezeile
+
+Links neben dem Textfeld:
+
+- **Emoji** (Smiley): fügt das Emoji an der Cursor-Position ein.
+- **GIF**: Suche bei GIPHY oder KLIPY, Klick sendet das GIF. Nur sichtbar, wenn ein Admin
+  einen Anbieter samt API-Schlüssel eingetragen hat (siehe unten).
+- **Datei anhängen** (Büroklammer): beliebige Datei bis zur eingestellten Größe. Bilder und
+  Videos erscheinen als Vorschau, andere Dateien als Karte mit Download. Optional mit
+  Beschreibung im Textfeld. Bilder lassen sich auch mit Strg+V einfügen.
+- **+ > Umfrage**: Frage, 2–10 Antworten, wahlweise Mehrfachauswahl. Alle Mitglieder
+  stimmen ab, Ergebnis live; Fahren über eine Antwort zeigt, wer sie gewählt hat. Wer die
+  Umfrage erstellt hat, kann sie beenden.
+- **Mikrofon** (rechts, solange das Textfeld leer ist): Sprachnachricht aufnehmen, bis zu
+  10 Minuten. „Stoppen und senden“ schickt sie ab, der Papierkorb verwirft sie.
+
+### Gruppenchats
+
+- Im Freunde-Menü unter **Gruppen > Neue Gruppe**: Name eingeben und Freunde ankreuzen.
+- Nur Freunde lassen sich hinzufügen. Die Gruppe bleibt bestehen, auch wenn sich
+  Mitglieder später entfreunden.
+- Menü ⋮ im Gruppenkopf: **Mitglieder**, **Mitglieder hinzufügen**, **Gruppe umbenennen**
+  (diese beiden nur für den Besitzer), Mitglieder entfernen (Besitzer), **Gruppe verlassen**.
+- Verlässt der Besitzer die Gruppe, wird das am längsten dabei gewesene Mitglied Besitzer.
+  Verlässt das letzte Mitglied die Gruppe, wird sie samt Nachrichten und Dateien gelöscht.
+- Ereignisse (erstellt, hinzugefügt, entfernt, verlassen, umbenannt) stehen grau im Chat.
 
 ### Temporäre Nachrichten
 
@@ -54,6 +81,40 @@ Admins (Rollenrecht „Arbeitsbereich-Einstellungen verwalten“) stellen die Da
 
 Ohne Einstellung gilt der Standard 30 Tage; die Umgebungsvariable
 `LT4_CHAT_RETENTION_DAYS` ändert nur diesen Standard.
+
+### Weitere Einstellungen (Einstellungen > Freunde und Chat)
+
+| Einstellung | Standard |
+| --- | --- |
+| Datei-Anhänge erlauben | an |
+| Sprachnachrichten erlauben | an |
+| Maximale Dateigröße (gilt auch für Sprachnachrichten), 1–500 MB | 10 MB |
+| Dateien löschen nach (Tagen), höchstens so lange wie Nachrichten | wie Nachrichten |
+| Umfragen im Chat erlauben | an |
+| Gruppenchats erlauben | an |
+| GIF-Anbieter (Aus / KLIPY / GIPHY), Altersfreigabe, API-Schlüssel | Aus |
+
+Abgelaufene Dateien werden gelöscht; die Nachricht bleibt bis zu ihrem eigenen Ablauf mit
+dem Hinweis „Diese Datei ist abgelaufen“ stehen. Verkürzen löscht beim Speichern sofort.
+
+Hinweis zur Dateigröße: Liegt ein Reverse-Proxy (z. B. Nginx Proxy Manager) davor, muss er
+genauso große Uploads erlauben (`client_max_body_size`).
+
+### GIFs einrichten
+
+Tenor (Google) wurde im Juni 2026 abgeschaltet. LT4-Docs unterstützt deshalb **KLIPY** und
+**GIPHY**, beide mit kostenlosem API-Schlüssel:
+
+- KLIPY: im Partner-Bereich registrieren und eine App anlegen (siehe
+  [klipy.com/docs](https://klipy.com/docs)).
+- GIPHY: unter [developers.giphy.com](https://developers.giphy.com/dashboard/) eine App
+  („API“) anlegen.
+
+Schlüssel unter **Einstellungen > Freunde und Chat > GIFs** eintragen. Er wird nur
+gespeichert, nie wieder vollständig angezeigt (nur die letzten 4 Zeichen). Suche und Bilder
+laufen über den Server (`/api/lt4-friends/gif/*`), der Anbieter sieht also weder die IP
+der Schüler noch, wer chattet. Erlaubt sind nur Bilder von giphy.com/klipy.com, höchstens
+15 MB. Der Server braucht dafür Internetzugang (ggf. `HTTPS_PROXY`).
 
 ## Rechte
 
@@ -69,6 +130,13 @@ Wer `friends` nicht hat, sieht das Symbol nicht und taucht in der Suche nicht au
 - Server: `apps/server/src/lt4/friends` (Controller `/api/lt4-friends/*`).
 - Tabellen `lt4_friendships` (ein Eintrag pro Paar, `pending`/`accepted`) und
   `lt4_chat_messages`; Migration `20261216T100000-lt4-friends-chat`.
+- Migration `20261216T110000-lt4-chat-groups`: Unterhaltungen (`lt4_chat_conversations`,
+  Einzelchat oder Gruppe), Mitglieder mit Lesestand (`lt4_chat_members`), Dateien
+  (`lt4_chat_files`, Ablage im Speicher unter `<Workspace>/lt4-chat/<Unterhaltung>/`) und
+  Umfrage-Stimmen (`lt4_chat_poll_votes`). Bestehende Nachrichten werden in
+  Einzel-Unterhaltungen übernommen, Ungelesenes bleibt ungelesen.
+- Dateien liefert `GET /api/lt4-friends/chat/file` nur an Mitglieder aus (mit Range für
+  Audio/Video, `Content-Security-Policy: sandbox`, `nosniff`).
 - Online-Status zählt die WebSocket-Verbindungen (`fetchSockets`, funktioniert auch mit
   dem Redis-Adapter). Live-Ereignisse `lt4:friends` und `lt4:chat`.
 - Schutz: höchstens 15 Nachrichten pro 10 Sekunden und 30 Anfragen pro Stunde pro Person.
