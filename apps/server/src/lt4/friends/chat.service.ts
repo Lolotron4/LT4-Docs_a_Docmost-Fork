@@ -26,7 +26,7 @@ import { User } from '@docmost/db/types/entity.types';
 import { WsGateway } from '../../ws/ws.gateway';
 import { StorageService } from '../../integrations/storage/storage.service';
 import { FriendsService } from './friends.service';
-import { defaultRetentionDays } from './chat-settings';
+import { chatSettingsFromWorkspace, defaultRetentionDays } from './chat-settings';
 import { isAllowedGifUrl } from './gif.service';
 
 export const CHAT_WS_EVENT = 'lt4:chat';
@@ -117,7 +117,7 @@ export class ChatService implements OnModuleInit, OnModuleDestroy {
   // -------------------------------------------------------------- Löschen
 
   /**
-   * Löscht abgelaufene Dateien (Speicherdauer für Dateien) und Nachrichten
+   * Löscht abgelaufene Dateien (Speicherdauer für Dateien + Regeln je Größe) und Nachrichten
    * (Speicherdauer für Nachrichten) – pro Arbeitsbereich laut Einstellung.
    */
   async cleanup(workspaceId?: string): Promise<{ messages: number; files: number }> {
@@ -128,29 +128,53 @@ export class ChatService implements OnModuleInit, OnModuleDestroy {
     let files = 0;
     let messages = 0;
     try {
-      // Dateien: kürzere der beiden Speicherdauern
-      const expired = await sql<{ id: string; storagePath: string; messageId: string | null }>`
-        SELECT f.id, f.storage_path AS "storagePath", f.message_id AS "messageId"
-        FROM lt4_chat_files f JOIN workspaces w ON w.id = f.workspace_id
-        WHERE f.created_at < now() - make_interval(days => LEAST(${days('fileRetentionDays')}, ${days('retentionDays')}))
-          ${wsFilter}
-        LIMIT 5000
-      `.execute(this.db);
-      for (const f of expired.rows) {
-        await this.storage.delete(f.storagePath).catch(() => undefined);
-      }
-      if (expired.rows.length) {
-        const ids = expired.rows.map((f) => f.id);
-        await this.db.deleteFrom('lt4ChatFiles').where('id', 'in', ids).execute();
-        const msgIds = expired.rows.map((f) => f.messageId).filter(Boolean) as string[];
-        if (msgIds.length) {
-          await this.db
-            .updateTable('lt4ChatMessages')
-            .set({ data: sql`coalesce(data, '{}'::jsonb) || '{"expired":true}'::jsonb` })
-            .where('id', 'in', msgIds)
-            .execute();
+      // Dateien: allgemeine Speicherdauer (höchstens wie Nachrichten) und eigene Regeln je Größe
+      let wsQuery = this.db
+        .selectFrom('workspaces as w')
+        .select(['w.id', 'w.settings'])
+        .where((eb) =>
+          eb.exists(
+            eb.selectFrom('lt4ChatFiles as f').select('f.id').whereRef('f.workspaceId', '=', 'w.id'),
+          ),
+        );
+      if (workspaceId) wsQuery = wsQuery.where('w.id', '=', workspaceId);
+      for (const ws of await wsQuery.execute()) {
+        const st = chatSettingsFromWorkspace(ws.settings);
+        const general = Math.min(st.fileRetentionDays, st.retentionDays);
+        const before = (d: number) => sql<Date>`now() - make_interval(days => ${d})`;
+        const expired = await this.db
+          .selectFrom('lt4ChatFiles')
+          .select(['id', 'storagePath', 'messageId'])
+          .where('workspaceId', '=', ws.id)
+          .where((eb) =>
+            eb.or([
+              eb('createdAt', '<', before(general)),
+              ...st.fileRetentionRules.map((r) =>
+                eb.and([
+                  eb('fileSize', '>', Math.floor(r.minSizeMb * 1024 * 1024) as any),
+                  eb('createdAt', '<', before(Math.min(r.days, general))),
+                ]),
+              ),
+            ]),
+          )
+          .limit(5000)
+          .execute();
+        for (const f of expired) {
+          await this.storage.delete(f.storagePath).catch(() => undefined);
         }
-        files = ids.length;
+        if (expired.length) {
+          const ids = expired.map((f) => f.id);
+          await this.db.deleteFrom('lt4ChatFiles').where('id', 'in', ids).execute();
+          const msgIds = expired.map((f) => f.messageId).filter(Boolean) as string[];
+          if (msgIds.length) {
+            await this.db
+              .updateTable('lt4ChatMessages')
+              .set({ data: sql`coalesce(data, '{}'::jsonb) || '{"expired":true}'::jsonb` })
+              .where('id', 'in', msgIds)
+              .execute();
+          }
+          files += ids.length;
+        }
       }
 
       const res = await sql`

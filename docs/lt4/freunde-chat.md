@@ -115,8 +115,9 @@ Ohne Einstellung gilt der Standard 30 Tage; die Umgebungsvariable
 | --- | --- |
 | Datei-Anhänge erlauben | an |
 | Sprachnachrichten erlauben | an |
-| Maximale Dateigröße (gilt auch für Sprachnachrichten), 1–500 MB | 10 MB |
-| Dateien löschen nach (Tagen), höchstens so lange wie Nachrichten | wie Nachrichten |
+| Maximale Dateigröße (gilt auch für Sprachnachrichten), größer als 0 bis 100 GB, Anzeige in MB oder GB umschaltbar | 20 MB |
+| Dateien löschen nach (Tagen): allgemeines Limit, höchstens so lange wie Nachrichten | wie Nachrichten |
+| Regeln nach Dateigröße (bis zu 8), z. B. „Dateien über 2 GB nur 15 Tage speichern“; greifen mehrere, gilt die kürzeste Zeit | keine |
 | Umfragen im Chat erlauben | an |
 | Gruppenchats erlauben | an |
 | GIF-Anbieter (Aus / KLIPY / GIPHY), Altersfreigabe, API-Schlüssel | Aus |

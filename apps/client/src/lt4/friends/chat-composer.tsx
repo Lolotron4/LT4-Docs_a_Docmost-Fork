@@ -285,7 +285,7 @@ export function ChatComposer({
     if (blob.size > maxBytes) {
       notifications.show({
         color: "red",
-        message: t("The file is larger than {{mb}} MB.", { mb: features.maxFileSizeMb }),
+        message: t("The file is larger than {{size}}.", { size: formatSize(maxBytes) }),
       });
       return;
     }
@@ -338,7 +338,7 @@ export function ChatComposer({
     if (f.size > maxBytes) {
       notifications.show({
         color: "red",
-        message: t("The file is larger than {{mb}} MB.", { mb: features.maxFileSizeMb }),
+        message: t("The file is larger than {{size}}.", { size: formatSize(maxBytes) }),
       });
       return;
     }
@@ -418,7 +418,7 @@ export function ChatComposer({
           )}
           {features.filesEnabled && (
             <>
-              <Tooltip label={t("Attach file (max. {{mb}} MB)", { mb: features.maxFileSizeMb })} withArrow>
+              <Tooltip label={t("Attach file (max. {{size}})", { size: formatSize(maxBytes) })} withArrow>
                 <ActionIcon variant="subtle" color="gray" onClick={() => fileInput.current?.click()} aria-label={t("Attach file")}>
                   <IconPaperclip size={18} />
                 </ActionIcon>

@@ -4,9 +4,24 @@
 export const MIN_RETENTION_DAYS = 1;
 /** Höchstens 3 Jahre. */
 export const MAX_RETENTION_DAYS = 1095;
-export const MIN_FILE_MB = 1;
-export const MAX_FILE_MB = 500;
-export const DEFAULT_FILE_MB = 10;
+/** Kein Minimum (nur > 0); kleinster speicherbarer Wert 0,01 MB. */
+export const MIN_FILE_MB = 0.01;
+/** Höchstens 100 GB. */
+export const MAX_FILE_MB = 100 * 1024;
+export const DEFAULT_FILE_MB = 20;
+export const MAX_FILE_RULES = 8;
+export type FileSizeUnit = 'MB' | 'GB';
+
+/** Eigene Regel: Dateien größer als minSizeMb nur `days` Tage speichern. */
+export interface FileRetentionRule {
+  minSizeMb: number;
+  days: number;
+}
+
+/** MB-Wert auf 2 Nachkommastellen, innerhalb der Grenzen. */
+export function clampMb(n: number): number {
+  return Math.min(MAX_FILE_MB, Math.max(MIN_FILE_MB, Math.round(n * 100) / 100));
+}
 
 export type GifProvider = 'none' | 'giphy' | 'klipy';
 export const GIF_PROVIDERS: GifProvider[] = ['none', 'giphy', 'klipy'];
@@ -18,6 +33,10 @@ export interface ChatSettings {
   retentionDays: number;
   /** Dateien und Sprachnachrichten löschen nach … Tagen (höchstens retentionDays) */
   fileRetentionDays: number;
+  /** Eigene Regeln je nach Dateigröße (höchstens 8) */
+  fileRetentionRules: FileRetentionRule[];
+  /** Anzeige-Einheit der Dateigrößen in den Einstellungen */
+  fileSizeUnit: FileSizeUnit;
   /** Datei-Anhänge erlaubt? */
   filesEnabled: boolean;
   /** Maximale Dateigröße in MB (gilt auch für Sprachnachrichten) */
@@ -69,8 +88,9 @@ export function normalizeChatSettings(raw: unknown): ChatSettings {
     retentionDays,
     fileRetentionDays,
     filesEnabled: s.filesEnabled !== false,
-    maxFileSizeMb:
-      mb !== null ? Math.min(MAX_FILE_MB, Math.max(MIN_FILE_MB, Math.round(mb))) : DEFAULT_FILE_MB,
+    maxFileSizeMb: mb !== null && mb > 0 ? clampMb(mb) : DEFAULT_FILE_MB,
+    fileRetentionRules: normalizeRules(s.fileRetentionRules),
+    fileSizeUnit: s.fileSizeUnit === 'GB' ? 'GB' : 'MB',
     voiceEnabled: s.voiceEnabled !== false,
     pollsEnabled: s.pollsEnabled !== false,
     groupsEnabled: s.groupsEnabled !== false,
@@ -105,4 +125,25 @@ export function publicChatSettings(s: ChatSettings) {
     groupsEnabled: s.groupsEnabled,
     gifEnabled: s.gifProvider !== 'none' && !!s.gifApiKey,
   };
+}
+
+export function normalizeRules(raw: unknown): FileRetentionRule[] {
+  if (!Array.isArray(raw)) return [];
+  const rules: FileRetentionRule[] = [];
+  for (const r of raw.slice(0, MAX_FILE_RULES)) {
+    const size = num((r as any)?.minSizeMb);
+    const days = num((r as any)?.days);
+    if (size === null || size <= 0 || days === null || days < 1) continue;
+    rules.push({ minSizeMb: clampMb(size), days: clampDays(days) });
+  }
+  return rules.sort((a, b) => a.minSizeMb - b.minSizeMb);
+}
+
+/** Speicherdauer einer Datei in Tagen (allgemein, Regeln, höchstens wie Nachrichten). */
+export function fileRetentionFor(s: ChatSettings, sizeBytes: number): number {
+  let days = Math.min(s.fileRetentionDays, s.retentionDays);
+  for (const r of s.fileRetentionRules) {
+    if (sizeBytes > r.minSizeMb * 1024 * 1024) days = Math.min(days, r.days);
+  }
+  return days;
 }

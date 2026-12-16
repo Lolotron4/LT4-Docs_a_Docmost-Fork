@@ -22,6 +22,7 @@ import {
   IsBoolean,
   IsIn,
   IsInt,
+  IsNumber,
   IsObject,
   IsOptional,
   IsString,
@@ -29,6 +30,7 @@ import {
   Max,
   MaxLength,
   Min,
+  ValidateNested,
 } from 'class-validator';
 import { FastifyReply, FastifyRequest } from 'fastify';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
@@ -39,7 +41,16 @@ import { FriendsService, MESSAGE_POLICIES, MessagePolicy } from './friends.servi
 import { ChatService, MAX_GROUP_NAME, MAX_MESSAGE_LENGTH } from './chat.service';
 import { ChatFilesService } from './chat-files.service';
 import { GifService } from './gif.service';
-import { GIF_PROVIDERS, GIF_RATINGS, GifProvider, GifRating } from './chat-settings';
+import {
+  FileSizeUnit,
+  GIF_PROVIDERS,
+  GIF_RATINGS,
+  GifProvider,
+  GifRating,
+  MAX_FILE_MB,
+  MAX_FILE_RULES,
+  MIN_FILE_MB,
+} from './chat-settings';
 
 class SearchDto {
   @IsString()
@@ -164,10 +175,21 @@ class ChatSettingsDto {
   filesEnabled?: boolean;
 
   @IsOptional()
-  @IsInt()
-  @Min(1)
-  @Max(500)
+  @IsNumber()
+  @Min(MIN_FILE_MB)
+  @Max(MAX_FILE_MB)
   maxFileSizeMb?: number;
+
+  @IsOptional()
+  @IsIn(['MB', 'GB'])
+  fileSizeUnit?: FileSizeUnit;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAX_FILE_RULES)
+  @ValidateNested({ each: true })
+  @Type(() => FileRuleDto)
+  fileRetentionRules?: FileRuleDto[];
 
   @IsOptional()
   @IsBoolean()
@@ -200,6 +222,18 @@ class ChatSettingsDto {
   @IsString({ each: true })
   @MaxLength(64, { each: true })
   blockExemptRoles?: string[];
+}
+
+class FileRuleDto {
+  @IsNumber()
+  @Min(MIN_FILE_MB)
+  @Max(MAX_FILE_MB)
+  minSizeMb: number;
+
+  @IsInt()
+  @Min(1)
+  @Max(1095)
+  days: number;
 }
 
 class MessagePolicyDto {

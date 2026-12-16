@@ -39,6 +39,7 @@ import {
   chatSettingsFromWorkspace,
   defaultRetentionDays,
   MAX_FILE_MB,
+  MAX_FILE_RULES,
   MAX_RETENTION_DAYS,
   MIN_FILE_MB,
   MIN_RETENTION_DAYS,
@@ -749,6 +750,7 @@ export class FriendsService {
         maxDays: MAX_RETENTION_DAYS,
         minFileMb: MIN_FILE_MB,
         maxFileMb: MAX_FILE_MB,
+        maxRules: MAX_FILE_RULES,
       },
     };
   }

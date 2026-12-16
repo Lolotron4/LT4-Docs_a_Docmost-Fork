@@ -3892,5 +3892,20 @@
   "You cannot block yourself": "You cannot block yourself",
   "You cannot chat with this person": "You cannot chat with this person",
   "You cannot send a friend request to this person": "You cannot send a friend request to this person",
-  "You have not blocked anyone.": "You have not blocked anyone."
+  "You have not blocked anyone.": "You have not blocked anyone.",
+  "Unit for file sizes": "Unit for file sizes",
+  "Maximum file size ({{unit}})": "Maximum file size ({{unit}})",
+  "Also applies to voice messages. Up to 100 GB.": "Also applies to voice messages. Up to 100 GB.",
+  "Must be greater than 0": "Must be greater than 0",
+  "General limit, at most as long as messages are kept.": "General limit, at most as long as messages are kept.",
+  "Rules by file size": "Rules by file size",
+  "Large files can be deleted earlier. If several rules apply, the shortest time wins. Up to {{max}} rules.": "Large files can be deleted earlier. If several rules apply, the shortest time wins. Up to {{max}} rules.",
+  "Files larger than": "Files larger than",
+  "only keep for": "only keep for",
+  "Remove rule": "Remove rule",
+  "Add rule": "Add rule",
+  "Size": "Size",
+  "The file is larger than {{size}}.": "The file is larger than {{size}}.",
+  "Attach file (max. {{size}})": "Attach file (max. {{size}})",
+  "days to keep": "days"
 }

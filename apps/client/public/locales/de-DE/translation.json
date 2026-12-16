@@ -6283,5 +6283,19 @@
   "You cannot block yourself": "Du kannst dich nicht selbst blockieren",
   "You cannot chat with this person": "Mit dieser Person kannst du nicht chatten",
   "You cannot send a friend request to this person": "Du kannst dieser Person keine Freundschaftsanfrage schicken",
-  "You have not blocked anyone.": "Du hast niemanden blockiert."
+  "You have not blocked anyone.": "Du hast niemanden blockiert.",
+  "Unit for file sizes": "Einheit für Dateigrößen",
+  "Maximum file size ({{unit}})": "Maximale Dateigröße ({{unit}})",
+  "Also applies to voice messages. Up to 100 GB.": "Gilt auch für Sprachnachrichten. Bis 100 GB.",
+  "Must be greater than 0": "Muss größer als 0 sein",
+  "General limit, at most as long as messages are kept.": "Allgemeines Limit, höchstens so lange wie die Nachrichten.",
+  "Rules by file size": "Regeln nach Dateigröße",
+  "Large files can be deleted earlier. If several rules apply, the shortest time wins. Up to {{max}} rules.": "Große Dateien lassen sich früher löschen. Greifen mehrere Regeln, gilt die kürzeste Zeit. Bis zu {{max}} Regeln.",
+  "Files larger than": "Dateien über",
+  "only keep for": "nur",
+  "Remove rule": "Regel entfernen",
+  "Add rule": "Regel hinzufügen",
+  "The file is larger than {{size}}.": "Die Datei ist größer als {{size}}.",
+  "Attach file (max. {{size}})": "Datei anhängen (max. {{size}})",
+  "days to keep": "Tage speichern"
 }

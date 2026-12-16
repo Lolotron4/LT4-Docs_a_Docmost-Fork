@@ -3,6 +3,7 @@
 // Umfragen, Gruppen und GIF-Anbieter.
 import { useEffect, useState } from "react";
 import {
+  ActionIcon,
   Anchor,
   Button,
   Divider,
@@ -10,12 +11,14 @@ import {
   MultiSelect,
   NumberInput,
   PasswordInput,
+  SegmentedControl,
   Select,
   Stack,
   Switch,
   Text,
 } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
+import { IconPlus, IconX } from "@tabler/icons-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Navigate } from "react-router-dom";
@@ -34,6 +37,8 @@ interface ChatSettings {
   fileRetentionDays: number;
   filesEnabled: boolean;
   maxFileSizeMb: number;
+  fileSizeUnit: "MB" | "GB";
+  fileRetentionRules: { minSizeMb: number; days: number }[];
   voiceEnabled: boolean;
   pollsEnabled: boolean;
   groupsEnabled: boolean;
@@ -43,7 +48,7 @@ interface ChatSettings {
   hasGifApiKey: boolean;
   gifApiKeyHint: string;
   defaultRetentionDays: number;
-  limits: { minDays: number; maxDays: number; minFileMb: number; maxFileMb: number };
+  limits: { minDays: number; maxDays: number; minFileMb: number; maxFileMb: number; maxRules: number };
 }
 
 type Form = Omit<ChatSettings, "hasGifApiKey" | "gifApiKeyHint" | "defaultRetentionDays" | "limits">;
@@ -55,6 +60,8 @@ const FORM_KEYS: (keyof Form)[] = [
   "fileRetentionDays",
   "filesEnabled",
   "maxFileSizeMb",
+  "fileSizeUnit",
+  "fileRetentionRules",
   "voiceEnabled",
   "pollsEnabled",
   "groupsEnabled",
@@ -66,9 +73,10 @@ const FORM_KEYS: (keyof Form)[] = [
 const toNum = (v: string | number) => (typeof v === "number" ? v : Number(v));
 
 export default function ChatSettingsPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { can } = useUserRole();
   const allowed = can("settings");
+  const decimalSeparator = i18n.language?.startsWith("de") ? "," : ".";
   const queryClient = useQueryClient();
   const { data } = useQuery({
     queryKey: KEY,
@@ -100,11 +108,24 @@ export default function ChatSettingsPage() {
     Number.isInteger(form.fileRetentionDays) &&
     form.fileRetentionDays >= limits.minDays &&
     form.fileRetentionDays <= limits.maxDays;
-  const mbValid =
-    Number.isInteger(form.maxFileSizeMb) &&
-    form.maxFileSizeMb >= limits.minFileMb &&
-    form.maxFileSizeMb <= limits.maxFileMb;
-  const valid = daysValid && fileDaysValid && mbValid;
+  const mbValid = form.maxFileSizeMb > 0 && form.maxFileSizeMb <= limits.maxFileMb;
+  const rulesValid = form.fileRetentionRules.every(
+    (r) =>
+      r.minSizeMb > 0 &&
+      r.minSizeMb <= limits.maxFileMb &&
+      Number.isInteger(r.days) &&
+      r.days >= limits.minDays &&
+      r.days <= limits.maxDays,
+  );
+  const valid = daysValid && fileDaysValid && mbValid && rulesValid;
+  const unitFactor = form.fileSizeUnit === "GB" ? 1024 : 1;
+  const toUnit = (mb: number) => Math.round((mb / unitFactor) * 100) / 100;
+  const fromUnit = (v: string | number) => Math.round(toNum(v as any) * unitFactor * 100) / 100;
+  const setRule = (i: number, patch: Partial<{ minSizeMb: number; days: number }>) =>
+    set(
+      "fileRetentionRules",
+      form.fileRetentionRules.map((r, j) => (j === i ? { ...r, ...patch } : r)),
+    );
   const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
   const changed = FORM_KEYS.some((k) => !same(form[k], data[k])) || apiKey !== undefined;
   const shorter = daysValid && days < data.retentionDays;
@@ -199,21 +220,32 @@ export default function ChatSettingsPage() {
             checked={form.voiceEnabled}
             onChange={(e) => set("voiceEnabled", e.currentTarget.checked)}
           />
+          <Group gap="sm" mt={4}>
+            <Text size="sm">{t("Unit for file sizes")}</Text>
+            <SegmentedControl
+              size="xs"
+              value={form.fileSizeUnit}
+              onChange={(v) => set("fileSizeUnit", v as "MB" | "GB")}
+              data={["MB", "GB"]}
+            />
+          </Group>
           <Group align="flex-start" gap="md">
             <NumberInput
-              label={t("Maximum file size (MB)")}
-              description={t("Also applies to voice messages. 1 to {{max}} MB.", { max: limits.maxFileMb })}
-              min={limits.minFileMb}
-              max={limits.maxFileMb}
-              allowDecimal={false}
+              label={t("Maximum file size ({{unit}})", { unit: form.fileSizeUnit })}
+              description={t("Also applies to voice messages. Up to 100 GB.")}
+              min={0}
+              max={toUnit(limits.maxFileMb)}
+              decimalScale={2}
+              decimalSeparator={decimalSeparator}
               clampBehavior="strict"
-              value={form.maxFileSizeMb}
-              onChange={(v) => set("maxFileSizeMb", toNum(v as any))}
+              value={toUnit(form.maxFileSizeMb)}
+              onChange={(v) => set("maxFileSizeMb", fromUnit(v))}
+              error={!mbValid ? t("Must be greater than 0") : undefined}
               w={260}
             />
             <NumberInput
               label={t("Delete files after (days)")}
-              description={t("At most as long as messages are kept.")}
+              description={t("General limit, at most as long as messages are kept.")}
               min={limits.minDays}
               max={limits.maxDays}
               allowDecimal={false}
@@ -223,6 +255,74 @@ export default function ChatSettingsPage() {
               w={260}
             />
           </Group>
+          <Stack gap={6} mt="xs">
+            <Text size="sm" fw={500}>
+              {t("Rules by file size")}
+            </Text>
+            <Text size="xs" c="dimmed">
+              {t("Large files can be deleted earlier. If several rules apply, the shortest time wins. Up to {{max}} rules.", {
+                max: limits.maxRules,
+              })}
+            </Text>
+            {form.fileRetentionRules.map((r, i) => (
+              <Group key={i} gap={6} wrap="nowrap" align="center">
+                <Text size="sm">{t("Files larger than")}</Text>
+                <NumberInput
+                  size="xs"
+                  w={110}
+                  min={0}
+                  max={toUnit(limits.maxFileMb)}
+                  decimalScale={2}
+              decimalSeparator={decimalSeparator}
+                  value={toUnit(r.minSizeMb)}
+                  onChange={(v) => setRule(i, { minSizeMb: fromUnit(v) })}
+                  aria-label={t("Size")}
+                />
+                <Text size="sm">{form.fileSizeUnit}</Text>
+                <Text size="sm">{t("only keep for")}</Text>
+                <NumberInput
+                  size="xs"
+                  w={90}
+                  min={limits.minDays}
+                  max={limits.maxDays}
+                  allowDecimal={false}
+                  value={r.days}
+                  onChange={(v) => setRule(i, { days: toNum(v as any) })}
+                  aria-label={t("Days")}
+                />
+                <Text size="sm">{t("days to keep")}</Text>
+                <ActionIcon
+                  variant="subtle"
+                  color="gray"
+                  onClick={() =>
+                    set(
+                      "fileRetentionRules",
+                      form.fileRetentionRules.filter((_, j) => j !== i),
+                    )
+                  }
+                  aria-label={t("Remove rule")}
+                >
+                  <IconX size={14} />
+                </ActionIcon>
+              </Group>
+            ))}
+            {form.fileRetentionRules.length < limits.maxRules && (
+              <Button
+                size="compact-xs"
+                variant="subtle"
+                leftSection={<IconPlus size={14} />}
+                style={{ alignSelf: "flex-start" }}
+                onClick={() =>
+                  set("fileRetentionRules", [
+                    ...form.fileRetentionRules,
+                    { minSizeMb: form.fileSizeUnit === "GB" ? 2048 : 100, days: Math.min(15, days) },
+                  ])
+                }
+              >
+                {t("Add rule")}
+              </Button>
+            )}
+          </Stack>
           {form.fileRetentionDays > days && daysValid && (
             <Text size="sm" c="dimmed">
               {t("Files are deleted together with their messages after {{days}} days.", { days })}
