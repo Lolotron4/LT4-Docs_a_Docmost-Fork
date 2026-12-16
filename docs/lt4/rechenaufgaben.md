@@ -3,7 +3,7 @@
 Auch für **Zahlensysteme** (Dezimal, Binär, Oktal, Hex) und mit
 **Rechenweg** zu jeder Lösung (ab LT4-Docs v1.36.0), dazu **Textaufgaben**
 mit Einheiten und Gegeben/Gesucht/Formel/Rechnung (ab LT4-Docs v1.36.1) und
-**IPv4-Rechnen** mit Netzdokumentation, Subnetting und VLSM (ab LT4-Docs v1.37.0).
+**IPv4-Rechnen** mit Netzdokumentation, Subnetting und VLSM (ab LT4-Docs v1.37.1).
 
 Der Block **Rechenaufgaben** enthält feste Aufgaben (für alle gleich) und/oder
 Aufgaben mit Zufallszahlen. Jede Person
@@ -300,7 +300,7 @@ Seiteninhalt. Für echte Prüfungen deshalb nicht auf Geheimhaltung verlassen.
   `writtenAddition` …, `convertSteps`), Anzeige in
   `apps/client/src/lt4/mathtask/mathtask-steps-view.tsx`. Eigener Text in
   `question.steps`, Schalter `showSteps` am Block (Standard an).
-- IPv4 (ab v1.37.0): Frage-Art `kind: 'ipv4'` mit `answer` (Adresse mit
+- IPv4 (ab v1.37.1): Frage-Art `kind: 'ipv4'` mit `answer` (Adresse mit
   Platzhaltern), `ipGiven`, `ipAsk`, `ipSplit` (`none`/`subnets`/`hosts`),
   `ipSplitValue`, `ipIndex`. Rechnen in `mathtask-ipv4.ts` (`ipv4Compute`,
   `checkIpv4Field`), pro abgefragter Spalte eine Antwort
