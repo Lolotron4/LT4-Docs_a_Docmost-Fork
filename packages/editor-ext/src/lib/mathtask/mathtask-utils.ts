@@ -10,6 +10,20 @@
  */
 import { compilePlotNode, formatPlotNumber, parsePlotExpression } from '../plot/plot-math';
 import { formatInBase, normalizeBase, parseInBase, subscriptNumber, superscriptNumber, validBaseValue } from './mathtask-bases';
+import {
+  IPV4_DEFAULT_ASK,
+  IPV4_DEFAULT_GIVEN,
+  type Ipv4Field,
+  type Ipv4Info,
+  type Ipv4Split,
+  checkIpv4Field,
+  ipv4Compute,
+  ipv4FieldText,
+  IPV4_FIELD_LABELS,
+  looksLikeIpv4Source,
+  normalizeIpv4Fields,
+  normalizeIpv4Split,
+} from './mathtask-ipv4';
 
 export type MathVarKind = 'range' | 'list' | 'formula' | 'fixed';
 
@@ -37,9 +51,10 @@ export type MathVar = {
 /**
  * calc = Rechnen (Lösung ist eine Formel), convert = Zahlensystem umrechnen,
  * word = Textaufgabe (Sachtext, gesuchte Größe mit Formelzeichen und Einheit,
- * Rechenweg mit Gegeben/Gesucht/Formel/Rechnung/Antwort)
+ * Rechenweg mit Gegeben/Gesucht/Formel/Rechnung/Antwort), ipv4 = IPv4-Rechnen
+ * (eine Zeile einer Netzdokumentation, mehrere gefragte Spalten)
  */
-export type MathQuestionKind = 'calc' | 'convert' | 'word';
+export type MathQuestionKind = 'calc' | 'convert' | 'word' | 'ipv4';
 
 export type MathQuestion = {
   id: string;
@@ -67,6 +82,15 @@ export type MathQuestion = {
   symbolLabel: string;
   /** Textaufgabe: Antwortsatz mit {Lösung}, z. B. "Die Ladungsmenge beträgt {Lösung}." */
   sentence: string;
+  /** IPv4: vorgegebene und gefragte Spalten (Adresse steht in answer) */
+  ipGiven: Ipv4Field[];
+  ipAsk: Ipv4Field[];
+  /** IPv4: Ausgangsnetz aufteilen (gleich große Subnetze bzw. nach Hostbedarf/VLSM) */
+  ipSplit: Ipv4Split;
+  /** Anzahl Subnetze bzw. Hostbedarf; mehrere Bedarfe mit ; (VLSM), Buchstaben erlaubt */
+  ipSplitValue: string;
+  /** Welches Subnetz bzw. welcher Bedarf (1 = erstes), Buchstaben erlaubt */
+  ipIndex: string;
 };
 
 export type MathTaskSaveMode = 'person' | 'group' | 'all' | 'allEdit' | 'none';
@@ -134,7 +158,16 @@ export function defaultMathQuestion(): MathQuestion {
     symbol: '',
     symbolLabel: '',
     sentence: '',
+    ipGiven: [...IPV4_DEFAULT_GIVEN],
+    ipAsk: [...IPV4_DEFAULT_ASK],
+    ipSplit: 'none',
+    ipSplitValue: '',
+    ipIndex: '1',
   };
+}
+
+export function defaultIpv4Question(source = '', patch: Partial<MathQuestion> = {}): MathQuestion {
+  return { ...defaultMathQuestion(), kind: 'ipv4', answer: source, ...patch };
 }
 
 export function defaultWordQuestion(): MathQuestion {
@@ -175,7 +208,7 @@ export function normalizeMathQuestions(raw: unknown): MathQuestion[] {
       const d = q.decimals === null || q.decimals === undefined || q.decimals === '' ? null : Math.round(num(q.decimals, 0));
       return {
         id: String(q.id || createMathTaskId()),
-        kind: (q.kind === 'convert' || q.kind === 'word' ? q.kind : 'calc') as MathQuestionKind,
+        kind: (q.kind === 'convert' || q.kind === 'word' || q.kind === 'ipv4' ? q.kind : 'calc') as MathQuestionKind,
         text: String(q.text ?? ''),
         answer: String(q.answer ?? ''),
         unit: String(q.unit ?? ''),
@@ -188,8 +221,21 @@ export function normalizeMathQuestions(raw: unknown): MathQuestion[] {
         symbol: String(q.symbol ?? '').trim().slice(0, 12),
         symbolLabel: String(q.symbolLabel ?? '').slice(0, 80),
         sentence: String(q.sentence ?? ''),
+        ...normalizeIpv4Parts(q),
       };
     });
+}
+
+function normalizeIpv4Parts(q: any): Pick<MathQuestion, 'ipGiven' | 'ipAsk' | 'ipSplit' | 'ipSplitValue' | 'ipIndex'> {
+  const ipAsk = normalizeIpv4Fields(q.ipAsk, false, IPV4_DEFAULT_ASK);
+  return {
+    // Gefragt gewinnt: dieselbe Spalte nicht zugleich vorgeben
+    ipGiven: normalizeIpv4Fields(q.ipGiven, true, IPV4_DEFAULT_GIVEN).filter((f) => !ipAsk.includes(f)),
+    ipAsk,
+    ipSplit: normalizeIpv4Split(q.ipSplit),
+    ipSplitValue: String(q.ipSplitValue ?? '').slice(0, 200),
+    ipIndex: String(q.ipIndex ?? '1').slice(0, 40) || '1',
+  };
 }
 
 export function normalizeRounds(raw: unknown): number {
@@ -518,6 +564,10 @@ export function mathSolution(q: MathQuestion, values: Record<string, number>): n
 }
 
 export function formatMathSolution(q: MathQuestion, values: Record<string, number>): string {
+  if (q.kind === 'ipv4') {
+    const info = ipv4Info(q, values);
+    return q.ipAsk.map((f) => `${IPV4_FIELD_LABELS[f].de}: ${ipv4FieldText(info, f)}`).join(', ');
+  }
   if (q.kind === 'convert') {
     const n = convertValue(q, values);
     return validBaseValue(n) ? `${formatInBase(n, q.toBase)}${subscriptNumber(q.toBase)}` : '?';
@@ -560,7 +610,53 @@ export type MathItem = {
   text: string;
   solution: number;
   conditionFailed: boolean;
+  /** IPv4: gefragte Spalte dieser Antwort und die ausgerechnete Zeile */
+  ipv4?: { field: Ipv4Field; info: Ipv4Info };
 };
+
+/** Lösung einer einzelnen Antwort als Text (IPv4: nur die gefragte Spalte). */
+export function formatItemSolution(item: MathItem): string {
+  if (item.ipv4) return ipv4FieldText(item.ipv4.info, item.ipv4.field);
+  return formatMathSolution(item.question, item.values);
+}
+
+// ---------------------------------------------------------------------------
+// IPv4
+
+/** Adresse einer IPv4-Aufgabe mit eingesetzten Zahlen ("192.168.{a}.0/{p}" -> "192.168.17.0/26") */
+export function ipv4SourceText(q: Pick<MathQuestion, 'answer'>, values: Record<string, number>): string {
+  return fillMathTextPlain(q.answer.trim(), values);
+}
+
+function ipv4Number(src: string, values: Record<string, number>): number {
+  const s = src.trim().replace(/^\{(.*)\}$/, '$1');
+  return s ? evalFormula(s, values) : NaN;
+}
+
+/** Alle Werte einer IPv4-Zeile (Autovervollständigung der Netzdokumentation). */
+export function ipv4Info(q: MathQuestion, values: Record<string, number>): Ipv4Info {
+  return ipv4Compute({
+    source: ipv4SourceText(q, values),
+    split: q.ipSplit,
+    splitValues: q.ipSplitValue
+      .split(/[;\n]/)
+      .map((x) => x.trim())
+      .filter(Boolean)
+      .map((x) => ipv4Number(x, values)),
+    index: q.ipIndex.trim() ? ipv4Number(q.ipIndex, values) : 1,
+  });
+}
+
+/** Fehler in einer IPv4-Aufgabe (mit Beispielzahlen), null = in Ordnung */
+export function ipv4QuestionError(q: MathQuestion, values: Record<string, number>): string | null {
+  if (!q.answer.trim()) return 'Leer';
+  if (!q.ipAsk.length) return 'Mindestens eine gefragte Spalte wählen';
+  const info = ipv4Info(q, values);
+  if (info.error) return info.error;
+  if (info.noPrefix && [...q.ipAsk, ...q.ipGiven].some((f) => !['ip', 'class', 'ipBin', 'base'].includes(f)))
+    return 'Präfix fehlt (z. B. /24 oder 255.255.255.0)';
+  return null;
+}
 
 export type MathTaskConfig = {
   id: string;
@@ -603,6 +699,11 @@ export function parseFixedTasks(src: string): { questions: MathQuestion[]; error
       questions.push(conv);
       continue;
     }
+    const ip = parseIpv4Line(line);
+    if (ip) {
+      questions.push(ip);
+      continue;
+    }
     let text: string;
     let answer: string;
     let unit = '';
@@ -630,6 +731,19 @@ export function parseFixedTasks(src: string): { questions: MathQuestion[]; error
     questions.push({ ...defaultMathQuestion(), text, answer, unit });
   }
   return { questions, errors };
+}
+
+/**
+ * IPv4-Zeile einer Netzdokumentation: "192.168.1.10/24" oder
+ * "Verwaltung | 192.168.10.0/26" bzw. "PC 1: 10.0.0.5 255.0.0.0".
+ * Vorgegeben sind Adresse und Präfix, gefragt die Standardspalten.
+ */
+export function parseIpv4Line(line: string, patch: Partial<MathQuestion> = {}): MathQuestion | null {
+  const s = line.trim();
+  if (looksLikeIpv4Source(s)) return defaultIpv4Question(s, patch);
+  const m = /^(.+?)\s*[|:]\s*(\d{1,3}(?:\s*\.\s*\d{1,3}){3}.*)$/.exec(s);
+  if (m && looksLikeIpv4Source(m[2])) return defaultIpv4Question(m[2].trim(), { text: m[1].trim(), ...patch });
+  return null;
 }
 
 const BASE_WORDS: Record<string, number> = {
@@ -693,6 +807,24 @@ export function mathTaskItems(cfg: MathTaskConfig, scopeKey: string, variant = 0
   for (let r = 0; r < cfg.rounds; r++) {
     const draw = drawMathValues(cfg.variables, cfg.conditions, `${cfg.id}|${scopeKey}|${variant}|${r}`);
     for (const q of cfg.questions) {
+      if (q.kind === 'ipv4') {
+        const info = ipv4Info(q, draw.values);
+        const label = stripMarks(fillMathTextPlain(q.text.trim(), draw.values));
+        const head = `${label ? `${label}: ` : ''}${ipv4SourceText(q, draw.values)}`;
+        for (const f of q.ipAsk) {
+          out.push({
+            key: `${q.id}.${f}#${r}`,
+            question: q,
+            round: r,
+            values: draw.values,
+            text: `${head} → ${IPV4_FIELD_LABELS[f].de}`,
+            solution: f === 'hosts' ? info.hosts : f === 'addresses' ? info.addresses : f === 'subnets' ? info.subnets : NaN,
+            conditionFailed: draw.conditionFailed,
+            ipv4: { field: f, info },
+          });
+        }
+        continue;
+      }
       out.push({
         key: `${q.id}#${r}`,
         question: q,
@@ -805,6 +937,10 @@ export function unitPrefixFactor(rest: string, unit: string): { prefix: string; 
 }
 
 export function checkMathAnswer(item: MathItem, src: string): MathAnswerCheck {
+  if (item.ipv4) {
+    const c = checkIpv4Field(item.ipv4.info, item.ipv4.field, src);
+    return { ok: c.ok, value: NaN, error: c.error, empty: c.empty };
+  }
   if (item.question.kind === 'convert') {
     const p = parseInBase(src, item.question.toBase);
     if (p.empty || p.error) return { ok: false, value: p.value, error: p.error, empty: p.empty };
@@ -855,7 +991,8 @@ export function scoreMathTask(
 /** Erreichbare Punkte. */
 export function mathTaskTotal(attrs: MathTaskAttrsLike): number {
   const cfg = mathTaskConfig(attrs);
-  return cfg.questions.length * cfg.rounds;
+  const perRound = cfg.questions.reduce((n, q) => n + (q.kind === 'ipv4' ? q.ipAsk.length : 1), 0);
+  return perRound * cfg.rounds;
 }
 
 /** Text für Suche, Export und Word: Aufgaben mit Beispielzahlen. */
@@ -864,7 +1001,9 @@ export function mathTaskToPlainText(attrs: MathTaskAttrsLike): string {
   const head = attrs.title ? `${attrs.title}: ` : 'Rechenaufgaben: ';
   const items = mathTaskItems({ ...cfg, rounds: 1 }, 'all');
   const list = items.map((it) =>
-    it.question.kind === 'convert'
+    it.ipv4
+      ? `${it.text}: ____`
+      : it.question.kind === 'convert'
       ? it.text
       : it.question.kind === 'word'
         ? `${it.text.replace(/\s*\n+\s*/g, ' ').trim() || '…'} ${wordSymbol(it.question) ? `${prettySymbol(wordSymbol(it.question))} = ` : ''}____${it.question.unit ? ` ${it.question.unit}` : ''}`
@@ -909,7 +1048,10 @@ export type MathTaskPreset =
   | 'pythagoras'
   | 'bases'
   | 'basesFixed'
-  | 'word';
+  | 'word'
+  | 'ipv4'
+  | 'ipv4Subnets'
+  | 'ipv4Doc';
 
 /** Naturkonstanten zum Einfügen als feste Werte (Textaufgaben in Physik/Chemie). */
 export const MATH_CONSTANTS: { name: string; value: string; unit: string; label: string }[] = [
@@ -1019,6 +1161,83 @@ export function mathTaskPreset(kind: MathTaskPreset): Record<string, unknown> {
             sentence: 'Das Auto fährt {Lösung} weit.',
           }),
         ],
+        rounds: 1,
+        allowSolution: true,
+        allowNewNumbers: true,
+      };
+    case 'ipv4':
+      return {
+        title: 'IPv4: Netz berechnen',
+        prompt: 'Berechne zu der IP-Adresse Netzadresse, Subnetzmaske, ersten und letzten Host, Broadcastadresse und die Anzahl nutzbarer Hosts.',
+        variables: [
+          v('b', { min: 0, max: 255 }),
+          v('c', { min: 1, max: 254 }),
+          v('p', { kind: 'list', list: '22; 23; 24; 25; 26; 27; 28; 29; 30' }),
+        ],
+        conditions: '',
+        questions: [
+          defaultIpv4Question('192.168.{b}.{c}/{p}', {
+            ipGiven: ['ip', 'prefix'],
+            ipAsk: ['network', 'mask', 'first', 'last', 'broadcast', 'hosts'],
+          }),
+        ],
+        rounds: 3,
+        allowSolution: true,
+        allowNewNumbers: true,
+      };
+    case 'ipv4Subnets':
+      return {
+        title: 'IPv4: Subnetze bilden',
+        prompt: 'Teile das Ausgangsnetz in gleich große Subnetze auf und vervollständige die Netzdokumentation.',
+        variables: [v('a', { min: 1, max: 254 }), v('n', { kind: 'list', list: '4; 8; 16' })],
+        conditions: '',
+        questions: [1, 2, 3].map((k) =>
+          defaultIpv4Question('10.{a}.0.0/16', {
+            text: `Subnetz ${k}`,
+            ipSplit: 'subnets',
+            ipSplitValue: 'n',
+            ipIndex: String(k),
+            ipGiven: ['base', 'need'],
+            ipAsk: ['network', 'prefix', 'mask', 'first', 'last', 'broadcast'],
+          }),
+        ).concat(
+          defaultIpv4Question('10.{a}.0.0/16', {
+            text: 'Letztes Subnetz',
+            ipSplit: 'subnets',
+            ipSplitValue: 'n',
+            ipIndex: 'n',
+            ipGiven: ['base', 'need'],
+            ipAsk: ['network', 'prefix', 'mask', 'first', 'last', 'broadcast'],
+          }),
+        ),
+        rounds: 1,
+        allowSolution: true,
+        allowNewNumbers: true,
+      };
+    case 'ipv4Doc':
+      return {
+        title: 'Netzdokumentation vervollständigen',
+        prompt:
+          'Das Firmennetz wird nach Hostbedarf aufgeteilt (VLSM: größter Bedarf zuerst, ohne Lücken). Vervollständige die Netzdokumentation.',
+        variables: [v('b', { min: 0, max: 255 })],
+        conditions: '',
+        questions: (
+          [
+            ['Verwaltung', 1],
+            ['Vertrieb', 2],
+            ['Technik', 3],
+            ['Server', 4],
+          ] as const
+        ).map(([name, k]) =>
+          defaultIpv4Question('192.168.{b}.0/24', {
+            text: name,
+            ipSplit: 'hosts',
+            ipSplitValue: '50; 25; 12; 5',
+            ipIndex: String(k),
+            ipGiven: ['base', 'need'],
+            ipAsk: ['network', 'prefix', 'mask', 'first', 'last', 'broadcast'],
+          }),
+        ),
         rounds: 1,
         allowSolution: true,
         allowNewNumbers: true,

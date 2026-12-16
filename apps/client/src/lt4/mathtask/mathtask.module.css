@@ -332,3 +332,106 @@
   font-weight: 600;
   white-space: nowrap;
 }
+
+/* IPv4: Netzdokumentation als Tabelle */
+.ipWrap {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.ipScroll {
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.ipTable {
+  border-collapse: collapse;
+  width: auto !important;
+  min-width: 0 !important;
+  margin: 2px 0 !important;
+  font-size: var(--mantine-font-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.ipTable th,
+.ipTable td {
+  border: 1px solid var(--mantine-color-default-border);
+  padding: 4px 8px !important;
+  vertical-align: middle;
+  white-space: nowrap;
+  text-align: left;
+}
+
+.ipTable thead th {
+  white-space: normal;
+  min-width: 4em;
+  line-height: 1.2;
+  font-weight: 600;
+  font-size: var(--mantine-font-size-xs);
+  background: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-6));
+}
+
+.ipLabelCol {
+  font-weight: 600;
+  background: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-6));
+  /* Bezeichnung bleibt beim seitlichen Scrollen stehen */
+  position: sticky !important;
+  left: 0;
+  z-index: 2;
+  box-shadow: inset -1px 0 0 var(--mantine-color-default-border);
+}
+
+.ipGiven {
+  font-size: 13px;
+}
+
+.ipTable .mono,
+.ipInput input {
+  font-size: 13px;
+}
+
+.ipInput input {
+  padding-left: 6px;
+  padding-right: 6px;
+}
+
+.ipAsk {
+  padding: 3px 5px !important;
+}
+
+.ipInput input {
+  text-align: left;
+}
+
+.ipSolution {
+  font-size: var(--mantine-font-size-xs);
+  margin-top: 2px;
+}
+
+.ipStepsCol {
+  width: 1%;
+  text-align: center;
+}
+
+.ipStepsHead {
+  margin-top: 8px;
+  font-size: var(--mantine-font-size-xs);
+  font-weight: 600;
+  color: var(--mantine-color-dimmed);
+}
+
+.ipErrors {
+  margin-top: 4px;
+  font-size: var(--mantine-font-size-xs);
+  color: var(--mantine-color-red-filled);
+}
+
+.ipEditGrid {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) max-content;
+  gap: 4px 14px;
+  align-items: center;
+  padding: 8px 10px;
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: var(--mantine-radius-sm);
+}
