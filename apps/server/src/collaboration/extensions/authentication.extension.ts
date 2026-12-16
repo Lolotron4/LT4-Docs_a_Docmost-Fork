@@ -22,6 +22,7 @@ import { PagePermissionRepo } from '@docmost/db/repos/page/page-permission.repo'
 import { findHighestUserSpaceRole } from '@docmost/db/repos/space/utils';
 import { isLearningPathLocked } from '../../lt4/learning-path/learning-path-gate';
 import { isExamLocked } from '../../lt4/exam/exam-gate';
+import { isEditTimedOut } from '../../lt4/edit-timeout/edit-timeout-gate';
 import { hasProtectedSolutions } from '../../lt4/solution-guard/solution-guard';
 import { Page, User } from '@docmost/db/types/entity.types';
 import { SpaceRole } from '../../common/helpers/types/permission';
@@ -209,7 +210,9 @@ export class AuthenticationExtension implements Extension {
     if (await isLearningPathLocked(page, user.id)) return 'none';
     // LT4: Prüfungsmodus – das echte Dokument enthält die Lösungen
     if (await isExamLocked(page, user.id)) return 'none';
-    if (canWrite && !page.deletedAt) return 'write';
+    // LT4: Bearbeitungssperre – nur lesen
+    const lt4TimedOut = canWrite && (await isEditTimedOut(user, page.spaceId));
+    if (canWrite && !lt4TimedOut && !page.deletedAt) return 'write';
     // LT4: Lösungsschutz – Lesende bekommen bewertete Aufgaben nur bereinigt
     // über die Seiten-API, nicht das echte Dokument
     if (await this.lt4SolutionsHidden(page)) return 'none';

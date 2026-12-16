@@ -26,6 +26,7 @@ Die Versionsnummer von LT4-Docs steht in den Einstellungen unter der Docmost-Ver
 ## Neu in v1.37.0
 
 - **Sicherheit (aus dem Sicherheitsbericht v1.30.0)**: Der Code-Block läuft jetzt abgeschottet in einem Sandbox-Rahmen ohne Zugriff auf Login, Cookies und Speicher von LT4-Docs (auch beim „Alle prüfen“ der Lehrkraft). API-Schlüssel können keine Verwaltungseinstellungen mehr ändern (Rollen, Sicherheit, SSO/LDAP, Webhooks, Beitrittslinks, Mitglieder, Sicherungen …), dafür braucht es eine echte Anmeldung. Bewertete Aufgaben ohne „Prüfen“ und „Lösung zeigen“ werden Lesenden wie im Prüfungsmodus ohne Lösungen ausgeliefert (auch in Export, Verlauf, Gastlinks und Kopien). Abhängigkeiten aktualisiert (Socket.IO, ws, DOMPurify, React Router u. a.) ([Details](docs/lt4/sicherheit.md))
+- **Bearbeitungssperren gegen Trolle**: Personen oder Gruppen zeitweise das Bearbeiten von Seiten entziehen (10 Min. bis 1 Woche, bis Zeitpunkt oder bis zur Aufhebung, alle Bereiche oder einer, mit Grund, optional auch Kommentare). Offene Editoren werden sofort schreibgeschützt, Betroffene sehen einen Hinweis und bekommen eine Benachrichtigung. Neues Rollenrecht „Bearbeitungssperren“, nur für Personen unterhalb der eigenen Rolle ([Details](docs/lt4/bearbeitungssperren.md))
 
 ## Neu in v1.36.2
 

@@ -18,6 +18,7 @@ import { useEntitlements } from "@/lt4/entitlement/use-entitlements";
 import { entitlementAtom } from "@/lt4/entitlement/entitlement-atom";
 import { useSyncUserTimezone } from "@/features/user/hooks/use-sync-user-timezone";
 import { isNetworkError } from "@/lt4/offline/use-online-status";
+import { useEditTimeoutWatcher } from "@/lt4/edit-timeout/edit-timeout-watcher";
 import { OfflineRedirect } from "@/lt4/offline/offline-redirect";
 
 export function UserProvider({
@@ -80,6 +81,8 @@ export function UserProvider({
   useQuerySubscription();
   useTreeSocket();
   useNotificationSocket();
+  // LT4: Bearbeitungssperren aktuell halten
+  useEditTimeoutWatcher(!!data?.user);
 
   useEffect(() => {
     if (data && data.user && data.workspace) {

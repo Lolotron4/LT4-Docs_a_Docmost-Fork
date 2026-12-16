@@ -18,6 +18,7 @@ import { ForbiddenException } from '@nestjs/common';
 export const LT4_PERMISSIONS = [
   'settings', // Allgemeine Einstellungen, Sicherheit, Integrationen, Freigabe
   'members', // Mitglieder einladen, Rollen zuweisen, deaktivieren, Beitrittslinks
+  'edit_timeouts', // Bearbeitungssperren für Personen/Gruppen verhängen und aufheben
   'spaces', // Bereiche anlegen und alle Bereiche verwalten
   'groups', // Gruppen verwalten
   'roles', // Rollen verwalten (nur untergeordnete)
