@@ -1,3 +1,4 @@
+import { readerContent } from '../../../lt4/solution-guard/solution-guard';
 import { isDeepStrictEqual } from 'node:util';
 import {
   BadRequestException,
@@ -788,6 +789,8 @@ export class PageService {
     rootPage: Page,
     targetSpaceId: string | undefined,
     authUser: User,
+    // LT4: Lösungsschutz – Kopie mit nur Leserecht (Recht "Seiten kopieren")
+    lt4Opts?: { hideSolutions?: boolean },
   ) {
     const spaceId = targetSpaceId || rootPage.spaceId;
     const isDuplicateInSameSpace =
@@ -869,7 +872,11 @@ export class PageService {
 
     const insertablePages: InsertablePage[] = await Promise.all(
       pages.map(async (page) => {
-        const pageContent = getProsemirrorContent(page.content);
+        const pageContent = getProsemirrorContent(
+          lt4Opts?.hideSolutions
+            ? readerContent(page.content, page.id).content
+            : page.content,
+        );
         const pageFromMap = pageMap.get(page.id);
 
         const doc = jsonToNode(pageContent);

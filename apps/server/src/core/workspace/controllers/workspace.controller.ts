@@ -40,6 +40,7 @@ import { ListWorkspaceUsersDto } from '../dto/list-workspace-users.dto';
 import { resolveWorkspaceUserListStatus } from '../workspace.util';
 import { WorkspaceRepo } from '@docmost/db/repos/workspace/workspace.repo';
 import { ApiKeyScope } from '../../../common/decorators/api-key-scope.decorator';
+import { RequireSessionAuth } from '../../../common/decorators/require-session-auth.decorator';
 
 @UseGuards(JwtAuthGuard)
 @Controller('workspace')
@@ -86,6 +87,7 @@ export class WorkspaceController {
   }
 
   @HttpCode(HttpStatus.OK)
+  @RequireSessionAuth()
   @Post('update')
   async updateWorkspace(
     @Res({ passthrough: true }) res: FastifyReply,
@@ -143,6 +145,7 @@ export class WorkspaceController {
   }
 
   @HttpCode(HttpStatus.OK)
+  @RequireSessionAuth()
   @Post('members/deactivate')
   async deactivateWorkspaceMember(
     @Body() dto: RemoveWorkspaceUserDto,
@@ -159,6 +162,7 @@ export class WorkspaceController {
   }
 
   @HttpCode(HttpStatus.OK)
+  @RequireSessionAuth()
   @Post('members/activate')
   async activateWorkspaceMember(
     @Body() dto: RemoveWorkspaceUserDto,
@@ -175,6 +179,7 @@ export class WorkspaceController {
   }
 
   @HttpCode(HttpStatus.OK)
+  @RequireSessionAuth()
   @Post('members/delete')
   async deleteWorkspaceMember(
     @Body() dto: RemoveWorkspaceUserDto,
@@ -191,6 +196,7 @@ export class WorkspaceController {
   }
 
   @HttpCode(HttpStatus.OK)
+  @RequireSessionAuth()
   @Post('members/change-role')
   async updateWorkspaceMemberRole(
     @Body() workspaceUserRoleDto: UpdateWorkspaceUserRoleDto,
@@ -245,6 +251,7 @@ export class WorkspaceController {
   }
 
   @HttpCode(HttpStatus.OK)
+  @RequireSessionAuth()
   @Post('invites/create')
   async inviteUser(
     @Body() inviteUserDto: InviteUserDto,
@@ -266,6 +273,7 @@ export class WorkspaceController {
   }
 
   @HttpCode(HttpStatus.OK)
+  @RequireSessionAuth()
   @Post('invites/resend')
   async resendInvite(
     @Body() revokeInviteDto: RevokeInviteDto,
@@ -286,6 +294,7 @@ export class WorkspaceController {
   }
 
   @HttpCode(HttpStatus.OK)
+  @RequireSessionAuth()
   @Post('invites/revoke')
   async revokeInvite(
     @Body() revokeInviteDto: RevokeInviteDto,
@@ -345,6 +354,7 @@ export class WorkspaceController {
   }
 
   @HttpCode(HttpStatus.OK)
+  @RequireSessionAuth()
   @Post('invites/link')
   async getInviteLink(
     @Body() inviteDto: InvitationIdDto,

@@ -2,6 +2,7 @@
 export const LT4_PERMISSIONS = [
   "settings",
   "members",
+  "edit_timeouts",
   "spaces",
   "groups",
   "roles",
@@ -31,7 +32,7 @@ export type Lt4Permission = (typeof LT4_PERMISSIONS)[number];
 /** Gruppen für die Anzeige im Rollen-Dialog. */
 export const PERMISSION_GROUPS: { label: string; items: Lt4Permission[] }[] = [
   { label: "Workspace", items: ["settings", "announcements", "webhooks", "audit", "page_stats", "history_delete", "backups", "scim"] },
-  { label: "People", items: ["members", "groups", "roles"] },
+  { label: "People", items: ["members", "groups", "roles", "edit_timeouts"] },
   { label: "Pages", items: ["pages_root", "pages_delete", "pages_copy"] },
   { label: "Content and tools", items: ["spaces", "shares_unrestricted", "assignments", "grades", "attendance", "templates_create", "templates", "ai_use", "ai_manage", "api"] },
 ];
@@ -48,6 +49,11 @@ export const PERMISSION_LABELS: Record<
     label: "Manage members",
     description:
       "Invite people, create join links, assign roles, deactivate and remove members",
+  },
+  edit_timeouts: {
+    label: "Edit timeouts",
+    description:
+      "Temporarily stop people or groups from editing pages (for example against trolling), and lift such timeouts. Only people below your own role.",
   },
   spaces: {
     label: "Manage spaces",

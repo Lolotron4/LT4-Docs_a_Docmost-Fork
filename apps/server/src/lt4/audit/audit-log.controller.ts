@@ -20,6 +20,7 @@ import { User } from '@docmost/db/types/entity.types';
 import { AUDIT_SERVICE, IAuditService } from '../../integrations/audit/audit.service';
 import { AuditEvent, AuditResource } from '../../common/events/audit-events';
 import { DEFAULT_AUDIT_RETENTION_DAYS, Lt4AuditService } from './lt4-audit.service';
+import { RequireSessionAuth } from '../../common/decorators/require-session-auth.decorator';
 
 class ListDto {
   @IsOptional()
@@ -62,6 +63,8 @@ class RetentionDto {
 }
 
 @UseGuards(JwtAuthGuard)
+// LT4 (Sicherheitsbericht v1.30.0, Punkt 5): Verwaltung nur mit echter Anmeldung, nicht per API-Schlüssel
+@RequireSessionAuth()
 @Controller('audit-logs')
 export class AuditLogController {
   constructor(

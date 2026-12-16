@@ -18,6 +18,7 @@ import { AuthWorkspace } from '../../common/decorators/auth-workspace.decorator'
 import { User, Workspace } from '@docmost/db/types/entity.types';
 import { AiService } from './ai.service';
 import { AiGenerateDto, AiProviderDto, UpdateAiSettingsDto } from './ai.dto';
+import { RequireSessionAuth } from '../../common/decorators/require-session-auth.decorator';
 
 /** Trennzeichen, mit dem ein Fehler mitten im Stream gemeldet wird. */
 export const AI_STREAM_ERROR = '\u0000LT4_AI_ERROR:';
@@ -30,12 +31,14 @@ export class AiController {
   constructor(private readonly ai: AiService) {}
 
   @HttpCode(HttpStatus.OK)
+  @RequireSessionAuth()
   @Post('settings')
   settings(@AuthUser() user: User, @AuthWorkspace() workspace: Workspace) {
     return this.ai.getSettings(user, workspace);
   }
 
   @HttpCode(HttpStatus.OK)
+  @RequireSessionAuth()
   @Post('settings/update')
   update(
     @AuthUser() user: User,

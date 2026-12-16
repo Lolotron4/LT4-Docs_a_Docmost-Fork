@@ -14,6 +14,8 @@ export interface IFreetextAnswer {
   points: number | null;
   maxPoints: number | null;
   feedback: string | null;
+  /** Nur bei "Musterlösung nach der Bewertung", wenn bewertet */
+  sampleSolution?: string;
   gradedAt: string | null;
   gradedByName: string | null;
   updatedAt: string;
