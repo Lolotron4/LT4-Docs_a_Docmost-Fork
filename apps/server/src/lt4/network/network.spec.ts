@@ -24,6 +24,8 @@ import {
   freeNetPort,
   newNetDevice,
   vlsmPlan,
+  networkDocRows,
+  checkNetDocCell,
   type NetDevice,
 } from '@docmost/editor-ext';
 import { htmlToJson, jsonToHtml } from '../../collaboration/collaboration.util';
@@ -373,5 +375,82 @@ describe('LT4 Netzwerk-Simulator – NAT, Dienste, Firewall', () => {
     } as any;
     const items = networkTaskItems(attrs);
     expect(items.map((i) => i.expected)).toEqual(['1', '0']);
+  });
+});
+
+describe('Netzdokumentation vervollständigen', () => {
+  it('Tabelle aus dem Netz, auch per DHCP vergebene Adressen', () => {
+    const { devices, net } = load('home');
+    const rows = networkDocRows(net, devices);
+    const pc = rows.find((r) => r.dev === 'pc1')!;
+    expect(pc.cells.mode).toBe('DHCP');
+    expect(pc.cells.ip).toMatch(/^192\.168\.178\.\d+$/);
+    expect(pc.cells.mask).toBe('255.255.255.0');
+    expect(pc.cells.gateway).toBe('192.168.178.1');
+    expect(pc.cells.dns).toBe('8.8.8.8');
+    expect(pc.cells.broadcast).toBe('192.168.178.255');
+    expect(pc.cells.first).toBe('192.168.178.1');
+    expect(pc.cells.last).toBe('192.168.178.254');
+    expect(pc.cells.port).not.toBe('');
+    // Internet nur, wenn ausgewählt; Router ohne Gateway
+    expect(rows.some((r) => r.type === 'cloud')).toBe(false);
+    expect(rows.filter((r) => r.type === 'router').every((r) => r.cells.gateway === '')).toBe(true);
+  });
+
+  it('Lösungen automatisch, Bewertung je Zelle', () => {
+    const ex = networkExample('routed');
+    const attrs = {
+      networkId: 'd1',
+      taskMode: true,
+      devices: ex.devices,
+      links: ex.links,
+      advanced: false,
+      questions: [{ id: 'a', kind: 'doc', cols: ['ip', 'mask', 'gateway'], els: ['pc1', 'srv'], blank: 'all' }],
+    } as any;
+    const items = networkTaskItems(attrs);
+    expect(items.map((i) => `${i.row}.${i.col}=${i.expected}`)).toEqual([
+      'pc1.0.ip=192.168.10.11',
+      'pc1.0.mask=255.255.255.0',
+      'pc1.0.gateway=192.168.10.1',
+      'srv.0.ip=192.168.20.10',
+      'srv.0.mask=255.255.255.0',
+      'srv.0.gateway=192.168.20.1',
+    ]);
+    const answers = encodeSciAnswers({
+      'a.pc1.0.ip': '192.168.10.11',
+      'a.pc1.0.mask': '/24',
+      'a.pc1.0.gateway': '192.168.10.1',
+      'a.srv.0.ip': '192.168.20.10/24',
+      'a.srv.0.mask': '255.255.0.0',
+    });
+    expect(scoreScienceBlock('network', attrs, answers)).toMatchObject({ correct: 4, total: 6, filled: 5 });
+    // Lehrkraft ändert das Netz: Lösung zieht automatisch nach
+    const moved = { ...attrs, devices: ex.devices.map((d: any) => (d.id === 'pc1' ? { ...d, ifaces: [{ ...d.ifaces[0], ip: '192.168.10.50' }] } : d)) };
+    expect(networkTaskItems(moved)[0].expected).toBe('192.168.10.50');
+  });
+
+  it('Lücken zufällig je Person bzw. selbst gewählt', () => {
+    const ex = networkExample('routed');
+    const q = { id: 'a', kind: 'doc', cols: ['ip', 'mask', 'gateway', 'network'], blank: 'random', ratio: 50 };
+    const attrs = { networkId: 'd2', taskMode: true, devices: ex.devices, links: ex.links, questions: [q] } as any;
+    const anna = networkTaskItems(attrs, { seed: 'd2|u:anna|0' }).map((i) => i.key);
+    const ben = networkTaskItems(attrs, { seed: 'd2|u:ben|0' }).map((i) => i.key);
+    expect(networkTaskItems(attrs, { seed: 'd2|u:anna|0' }).map((i) => i.key)).toEqual(anna);
+    expect(anna.length).toBe(ben.length);
+    expect(anna).not.toEqual(ben);
+    const pick = { ...attrs, questions: [{ id: 'b', kind: 'doc', cols: ['ip', 'gateway'], blank: 'pick', cells: ['pc2.0.gateway', 'srv.0.ip', 'nix.0.ip'] }] };
+    expect(networkTaskItems(pick).map((i) => i.key)).toEqual(['b.pc2.0.gateway', 'b.srv.0.ip']);
+  });
+
+  it('Zellen prüfen: Schreibweisen', () => {
+    expect(checkNetDocCell('mac', '02-4C-1A-2B-3C-4D', '02:4c:1a:2b:3c:4d').ok).toBe(true);
+    expect(checkNetDocCell('mode', 'statisch', 'Manuell').ok).toBe(true);
+    expect(checkNetDocCell('mode', 'DHCP', 'dhcp').ok).toBe(true);
+    expect(checkNetDocCell('port', 'SW1 P3', 'sw1 port 3').ok).toBe(true);
+    expect(checkNetDocCell('port', 'SW1 P3', 'SW1 P4').ok).toBe(false);
+    expect(checkNetDocCell('vlan', 'Trunk', 't').ok).toBe(true);
+    expect(checkNetDocCell('vlan', '10', 'VLAN 10').ok).toBe(true);
+    expect(checkNetDocCell('ip6', '2001:db8:1::10/64', '2001:0db8:0001::10').ok).toBe(true);
+    expect(checkNetDocCell('ip', '192.168.1.10', 'abc').error).not.toBeNull();
   });
 });

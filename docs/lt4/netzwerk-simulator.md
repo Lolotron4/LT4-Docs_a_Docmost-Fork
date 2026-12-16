@@ -142,6 +142,41 @@ Lesende können NAT, Portweiterleitung, Firewall-Regeln und Dienste ihrer
 freigegebenen Geräte selbst einstellen.
 | Netz aufteilen (VLSM) | teilen ein Netz für mehrere Hostanzahlen auf und tragen jedes Teilnetz als `Netz/Präfix` ein | jede gültige Aufteilung zählt: richtiges Präfix, Netzadresse, im Ausgangsnetz, keine Überlappung |
 
+### Netzdokumentation vervollständigen (ab v1.37.1)
+
+Aufgabentyp **Netzdokumentation vervollständigen (IP-Adressplan)**: Lesende
+bekommen eine Tabelle Gerät × Schnittstelle und füllen die Lücken aus. Die
+**Lösungen werden automatisch aus dem Netz ermittelt** – du trägst nichts von
+Hand ein. Ändert sich das Netz (andere Adresse, neues Gerät, DHCP-Bereich), passen
+sich Tabelle und Lösungen sofort an. Auch per DHCP vergebene Adressen, Gateway und
+DNS aus dem DHCP-Server zählen.
+
+- **Spalten:** Schnittstelle, Adressvergabe (statisch/DHCP/APIPA), IP-Adresse,
+  Subnetzmaske, Präfix, Netzadresse, Broadcastadresse, erster und letzter Host,
+  Standardgateway, DNS-Server, MAC-Adresse,
+  Anschluss (z. B. `Switch1 P3`), erweitert auch VLAN und IPv6-Adresse.
+- **Geräte:** leer = alle Endgeräte und Router (Internet nur, wenn ausgewählt).
+- **Lücken:** *Alle* Felder, *Zufällig je Person* (Anteil in %, jede Person bzw.
+  Gruppe bekommt andere Lücken, „Neue Zahlen“ mischt neu) oder *Auswählen* – dann
+  in der Vorschau die Zellen anklicken, die Lesende ausfüllen sollen.
+- **Bewertung je Feld**, tolerant bei der Schreibweise: Maske als `255.255.255.0`
+  oder `/24`, IP auch mit `/24`, MAC mit `-`, `:` oder ohne Trenner, Adressvergabe
+  `statisch`/`manuell`/`DHCP`, Anschluss `Switch1 Port 3` = `Switch1 P3`, VLAN als
+  Zahl oder `Trunk`.
+- Weil die Lösungen im Netzplan stehen, zeigt der Dialog einen Hinweis mit dem
+  Knopf **Für Lesende ausblenden** (Adressen im Netzplan, Konsole und
+  Geräte-Einstellungen aus). Im **Prüfungsmodus** passiert das automatisch.
+
+**Netzdokumentation ohne Aufgabe:** Das Tabellen-Symbol oben rechts im Block
+zeigt den IP-Adressplan des aktuellen Netzes. Spalten wählen, **Kopieren**
+(Tab-getrennt, z. B. für Excel) oder **Als Tabelle darunter einfügen** (nur beim
+Bearbeiten). Die zuletzt gewählten Spalten merkt sich der Browser bzw. die App
+(gilt auch als Vorschlag für neue Doku-Aufgaben). Lesende sehen das Symbol nur mit
+**Lesende dürfen die Netzdokumentation öffnen** (Stift → Anzeige). Beim Einschalten
+des Aufgabenmodus geht der Schalter automatisch aus; bei Aufgaben
+„Netzdokumentation vervollständigen“ und im Prüfungsmodus ist das Symbol für
+Lesende nie sichtbar.
+
 **Zufallszahlen:** Bei Subnetting kann man statt einer festen Adresse
 **Zufallsadresse (je Person)** wählen, mit Präfix-Bereich (z. B. /24 bis /28).
 Aufgaben mit demselben Buchstaben (A–E) nutzen dieselbe Adresse, so fragt man
@@ -171,7 +206,8 @@ Konfiguration fremder Geräte aus.
 - Knoten `network` (`networkId`) in `packages/editor-ext/src/lib/network`:
   `network-model.ts` (Geräte, Links, IPv4/IPv6), `network-sim.ts` (Segmente mit
   VLANs, DHCP/APIPA, SLAAC, Routing, ARP/NDP, Ping, Traceroute, DNS),
-  `network-task.ts` (Aufgaben, Bewertung), `network-examples.ts`.
+  `network-task.ts` (Aufgaben, Bewertung), `network-doc.ts` (Netzdokumentation,
+  Lösungen aus der Simulation), `network-examples.ts`.
 - Ansicht `apps/client/src/lt4/network` (auch von der Client-App genutzt).
 - Antworten über `/api/cloze/*` (Tabelle `lt4_cloze_answers`), keine Migration.
   Eigene Geräteeinstellungen der Lesenden stehen kompakt in den Antworten

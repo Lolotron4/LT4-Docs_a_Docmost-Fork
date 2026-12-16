@@ -40,6 +40,8 @@ export interface NetworkAttributes {
   allowTerminal: boolean;
   /** Lesende sehen die Konfiguration der Geräte */
   allowInspect: boolean;
+  /** Lesende dürfen die Netzdokumentation (IP-Adressplan) öffnen */
+  allowDoc: boolean;
   taskMode: boolean;
   questions: NetQuestion[];
   saveMode: SciSaveMode;
@@ -94,6 +96,7 @@ export const Network = Node.create<NetworkOptions, { autoOpenId: string | null }
       advanced: sciBoolAttr('data-advanced', 'advanced', false),
       allowTerminal: sciBoolAttr('data-allow-terminal', 'allowTerminal', true),
       allowInspect: sciBoolAttr('data-allow-inspect', 'allowInspect', true),
+      allowDoc: sciBoolAttr('data-allow-doc', 'allowDoc', true),
       taskMode: sciBoolAttr('data-task-mode', 'taskMode', false),
       questions: sciJsonAttr<NetQuestion[]>('data-questions', 'questions', () => [], normalizeNetQuestions),
       saveMode: {
@@ -152,6 +155,7 @@ export const Network = Node.create<NetworkOptions, { autoOpenId: string | null }
               advanced: !!ex.advanced,
               allowTerminal: true,
               allowInspect: true,
+              allowDoc: true,
               taskMode: false,
               questions: [],
               saveMode: 'person',
