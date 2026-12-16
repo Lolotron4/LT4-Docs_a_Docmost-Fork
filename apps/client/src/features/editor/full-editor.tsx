@@ -3,6 +3,7 @@ import classes from "@/features/editor/styles/editor.module.css";
 import React, { useEffect } from "react";
 import { TitleEditor } from "@/features/editor/title-editor";
 import PageEditor from "@/features/editor/page-editor";
+import { ProtectedPageEditor } from "@/lt4/solution-guard/protected-page-editor";
 import { useImageLinkNavigation } from "./components/image/use-image-link-navigation";
 import {
   ActionIcon,
@@ -78,6 +79,8 @@ export interface FullEditorProps {
   canComment?: boolean;
   hasCover?: boolean;
   showToolbar: boolean;
+  /** LT4: Lösungsschutz – bereinigter Inhalt ohne Live-Verbindung */
+  lt4SolutionsHidden?: boolean;
 }
 
 export function FullEditor({
@@ -93,6 +96,7 @@ export function FullEditor({
   canComment,
   hasCover,
   showToolbar,
+  lt4SolutionsHidden,
 }: FullEditorProps) {
   const { t } = useTranslation();
   const handleImageLink = useImageLinkNavigation();
@@ -192,13 +196,17 @@ export function FullEditor({
         onClick={handleImageLink}
       >
         <EditorSpaceContext.Provider value={spaceId}>
-          <MemoizedPageEditor
-            key={`${pageId}-${editTimeoutEpoch}`}
-            pageId={pageId}
-            editable={editable}
-            content={content}
-            canComment={canComment}
-          />
+          {lt4SolutionsHidden && !editable ? (
+            <ProtectedPageEditor pageId={pageId} slugId={slugId} content={content} />
+          ) : (
+            <MemoizedPageEditor
+              key={`${pageId}-${editTimeoutEpoch}`}
+              pageId={pageId}
+              editable={editable}
+              content={content}
+              canComment={canComment}
+            />
+          )}
         </EditorSpaceContext.Provider>
       </div>
       <EmptyPageGetStarted

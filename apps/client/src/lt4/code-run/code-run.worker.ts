@@ -26,8 +26,11 @@ type RunMsg = {
   /** Tests: nach der letzten Eingabe Dateiende (C/C++/Rust) */
   eofAtEnd?: boolean;
   compilers?: any;
+  /** Adresse der Seite: relative Pfade gelten von dort (im abgeschotteten
+   *  Rahmen ist location nur eine blob:-Adresse) */
+  base?: string;
 };
-type PreloadMsg = { type: "preload"; pyodide: { path: string; cdn: string } };
+type PreloadMsg = { type: "preload"; pyodide: { path: string; cdn: string }; base?: string };
 
 const ctx = self as any;
 let currentId = 0;
@@ -65,7 +68,7 @@ let errDecoder = new TextDecoder();
 let pyInput: { lines: string[]; idx: number; need: boolean } = { lines: [], idx: 0, need: false };
 
 function absolute(url: string) {
-  return new URL(url, ctx.location.href).href;
+  return new URL(url, ctx.__lt4Base || ctx.location.href).href;
 }
 
 function loadPy(cfg: { path: string; cdn: string }) {
@@ -563,6 +566,7 @@ async function runCompiled(msg: RunMsg) {
 
 ctx.onmessage = async (ev: MessageEvent<RunMsg | PreloadMsg>) => {
   const msg = ev.data;
+  if (msg && typeof msg.base === "string" && msg.base) ctx.__lt4Base = msg.base;
   if (msg.type === "preload") {
     loadPy(msg.pyodide).then(
       () => post({ type: "ready" }),

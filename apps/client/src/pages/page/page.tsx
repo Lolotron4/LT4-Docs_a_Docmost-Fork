@@ -249,6 +249,7 @@ function PageContent({ pageSlug }: { pageSlug: string | undefined }) {
             canComment={canComment}
             hasCover={layout.hasCover}
             showToolbar={layout.showToolbar}
+            lt4SolutionsHidden={!!(page as any).lt4SolutionsHidden}
           />
           <MemoizedHistoryModal pageId={page.id} />
           <OfflineSnapshot page={page} />

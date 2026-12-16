@@ -44,7 +44,7 @@ class NeedInput extends Error {}
 const enc = new TextEncoder();
 
 function absolute(url: string) {
-  return new URL(url, (self as any).location.href).href;
+  return new URL(url, (self as any).__lt4Base || (self as any).location.href).href;
 }
 
 /** Standardeingabe: Zeilen der Reihe nach, fehlende Zeile = NeedInput. */
@@ -220,8 +220,19 @@ let rustAssets: Promise<{ miri: WebAssembly.Module; libs: [string, File][] }> | 
 
 async function cachedFetch(url: string, cacheName: string): Promise<Response> {
   const abs = absolute(url);
+  let cache: Cache | null = null;
   try {
-    const cache = await caches.open(cacheName);
+    // Im abgeschotteten Rahmen (leerer Ursprung) gibt es keinen Cache-Speicher
+    cache = typeof caches === "undefined" ? null : await caches.open(cacheName);
+  } catch {
+    cache = null;
+  }
+  if (!cache) {
+    const res = await fetch(abs, { cache: "force-cache" });
+    if (!res.ok) throw new Error(`HTTP ${res.status} (${url})`);
+    return res;
+  }
+  try {
     const hit = await cache.match(abs);
     if (hit) return hit;
     const res = await fetch(abs);

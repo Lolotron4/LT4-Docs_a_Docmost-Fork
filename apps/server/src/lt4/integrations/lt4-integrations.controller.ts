@@ -28,6 +28,7 @@ import {
   IAuditService,
 } from '../../integrations/audit/audit.service';
 import { AuditEvent, AuditResource } from '../../common/events/audit-events';
+import { RequireSessionAuth } from '../../common/decorators/require-session-auth.decorator';
 
 export type Lt4IntegrationStatus = {
   type: string;
@@ -46,6 +47,8 @@ export type Lt4IntegrationStatus = {
  * öffentliche Repositories.
  */
 @UseGuards(JwtAuthGuard)
+// LT4 (Sicherheitsbericht v1.30.0, Punkt 5): Verwaltung nur mit echter Anmeldung, nicht per API-Schlüssel
+@RequireSessionAuth()
 @Controller('integrations/lt4')
 export class Lt4IntegrationsController {
   constructor(

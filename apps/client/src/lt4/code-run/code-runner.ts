@@ -7,6 +7,9 @@
  */
 import type { CodeRunLanguage } from "@docmost/editor-ext";
 import { runHtmlHidden } from "./html-runner";
+import { createSandboxedWorker, sandboxAvailable, type WorkerLike } from "./code-sandbox";
+// Adresse der fertigen Worker-Datei (für den abgeschotteten Rahmen)
+import sandboxWorkerUrl from "./code-run.worker.ts?worker&url";
 
 declare const __LT4_PYODIDE__: { path: string; cdn: string; version: string } | undefined;
 declare const __LT4_COMPILERS__: any;
@@ -54,15 +57,24 @@ export type RunOptions = {
   eofAtEnd?: boolean;
 };
 
-let worker: Worker | null = null;
+let worker: WorkerLike | null = null;
 let pythonReady = false;
 let nextId = 1;
 let active: { id: number; finish: (e: RunEvent) => void } | null = null;
 const readyListeners = new Set<() => void>();
 
-function createWorker() {
-  const w = new Worker(new URL("./code-run.worker.ts", import.meta.url), { type: "module" });
-  w.onmessage = (ev: MessageEvent<any>) => {
+/** Basisadresse für relative Pfade (Python, Compiler) im Worker. */
+function baseHref() {
+  return typeof window !== "undefined" ? window.location.href : "";
+}
+
+function createWorker(): WorkerLike {
+  // Sicherheitsbericht v1.30.0, Punkt 1: im Browser immer abgeschottet
+  // (leerer Ursprung, keine Cookies, kein Zugriff auf Speicher von LT4-Docs).
+  const w: WorkerLike = sandboxAvailable()
+    ? createSandboxedWorker(new URL(sandboxWorkerUrl, window.location.href).href)
+    : (new Worker(new URL("./code-run.worker.ts", import.meta.url), { type: "module" }) as unknown as WorkerLike);
+  w.onmessage = (ev: { data: any }) => {
     const msg = ev.data;
     if (msg?.type === "ready") {
       pythonReady = true;
@@ -108,7 +120,7 @@ export function onPythonReady(fn: () => void) {
 /** Python schon im Hintergrund laden (z. B. wenn die Maus über "Ausführen" fährt). */
 export function preloadPython() {
   if (pythonReady || active) return;
-  getWorker().postMessage({ type: "preload", pyodide: PYODIDE_CONFIG });
+  getWorker().postMessage({ type: "preload", pyodide: PYODIDE_CONFIG, base: baseHref() });
 }
 
 export function stopActiveRun() {
@@ -172,14 +184,14 @@ export function runCode(opts: RunOptions, onEvent: (e: RunEvent) => void): { sto
       .then(
         (js) => {
           if (active?.id !== id) return;
-          w.postMessage({ type: "run", id, ...opts, language: "javascript", code: js, stage: true, pyodide: PYODIDE_CONFIG });
+          w.postMessage({ type: "run", id, ...opts, language: "javascript", code: js, stage: true, pyodide: PYODIDE_CONFIG, base: baseHref() });
         },
         (e) => {
           if (active?.id === id) active.finish({ type: "done", ok: false, kind: "load", error: String(e?.message ?? e) });
         },
       );
   } else {
-    w.postMessage({ type: "run", id, ...opts, pyodide: PYODIDE_CONFIG, compilers: COMPILERS_CONFIG });
+    w.postMessage({ type: "run", id, ...opts, pyodide: PYODIDE_CONFIG, compilers: COMPILERS_CONFIG, base: baseHref() });
   }
   return {
     stop: () => {
