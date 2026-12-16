@@ -32,6 +32,7 @@ function makeGateway(
     tokenService as any,
     wsService as any,
     baseRealtime as any,
+    { emit: jest.fn() } as any,
   );
   const client = {
     handshake: { headers: { cookie: 'authToken=token' } },

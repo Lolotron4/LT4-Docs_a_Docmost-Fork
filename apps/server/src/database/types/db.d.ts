@@ -938,6 +938,76 @@ export interface Lt4LearningPathProgress {
   createdAt: Generated<Timestamp>;
 }
 
+// LT4-Fork: Freunde, Online-Status und Chat
+export interface Lt4Friendships {
+  id: Generated<string>;
+  workspaceId: string;
+  requesterId: string;
+  addresseeId: string;
+  status: Generated<string>;
+  createdAt: Generated<Timestamp>;
+  acceptedAt: Timestamp | null;
+}
+
+export interface Lt4ChatMessages {
+  id: Generated<string>;
+  workspaceId: string;
+  conversationId: string;
+  senderId: string | null;
+  recipientId: string | null;
+  kind: Generated<string>;
+  body: string;
+  data: Json | null;
+  createdAt: Generated<Timestamp>;
+  readAt: Timestamp | null;
+}
+
+export interface Lt4ChatConversations {
+  id: Generated<string>;
+  workspaceId: string;
+  kind: string;
+  name: string | null;
+  pairKey: string | null;
+  createdBy: string | null;
+  createdAt: Generated<Timestamp>;
+  lastMessageAt: Timestamp | null;
+}
+
+export interface Lt4ChatMembers {
+  conversationId: string;
+  userId: string;
+  role: Generated<string>;
+  joinedAt: Generated<Timestamp>;
+  lastReadAt: Timestamp | null;
+}
+
+export interface Lt4ChatFiles {
+  id: Generated<string>;
+  workspaceId: string;
+  conversationId: string;
+  messageId: string | null;
+  uploaderId: string | null;
+  fileName: string;
+  mimeType: string;
+  fileSize: Int8;
+  storagePath: string;
+  createdAt: Generated<Timestamp>;
+}
+
+export interface Lt4ChatPollVotes {
+  messageId: string;
+  userId: string;
+  optionIds: Json;
+  createdAt: Generated<Timestamp>;
+}
+
+export interface Lt4UserBlocks {
+  workspaceId: string;
+  blockerId: string;
+  blockedId: string;
+  createdAt: Generated<Timestamp>;
+}
+
 // LT4-Fork: Push-Benachrichtigungen
 export interface Lt4PushVapid {
   id: number;
@@ -1310,6 +1380,13 @@ export interface DB {
   lt4Attendance: Lt4Attendance;
   lt4PushVapid: Lt4PushVapid;
   lt4PushDevices: Lt4PushDevices;
+  lt4Friendships: Lt4Friendships;
+  lt4ChatMessages: Lt4ChatMessages;
+  lt4ChatConversations: Lt4ChatConversations;
+  lt4ChatMembers: Lt4ChatMembers;
+  lt4ChatFiles: Lt4ChatFiles;
+  lt4ChatPollVotes: Lt4ChatPollVotes;
+  lt4UserBlocks: Lt4UserBlocks;
   lt4LearningPaths: Lt4LearningPaths;
   lt4Exams: Lt4Exams;
   lt4ExamAttempts: Lt4ExamAttempts;

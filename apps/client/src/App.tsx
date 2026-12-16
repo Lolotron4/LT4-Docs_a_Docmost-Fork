@@ -41,6 +41,7 @@ const WebhooksSettings = lazyWithPrefetch(() => import("@/lt4/webhooks/webhooks-
 const EditTimeoutsSettings = lazyWithPrefetch(() => import("@/lt4/edit-timeout/edit-timeouts-settings"));
 const BackupSettings = lazyWithPrefetch(() => import("@/lt4/backup/backup-settings"));
 const PageHistorySettings = lazyWithPrefetch(() => import("@/lt4/page-history/page-history-settings"));
+const ChatSettingsPage = lazyWithPrefetch(() => import("@/lt4/friends/chat-settings"));
 const ScimSettings = lazyWithPrefetch(() => import("@/lt4/scim/scim-settings"));
 const ReviewsPage = lazyWithPrefetch(() => import("@/lt4/page-verification/pages/reviews-page"));
 const TasksPage = lazyWithPrefetch(() => import("@/lt4/tasks/tasks-page"));
@@ -225,6 +226,7 @@ export default function App() {
             <Route path={"edit-timeouts"} element={<EditTimeoutsSettings />} />
             <Route path={"backups"} element={<BackupSettings />} />
             <Route path={"page-history"} element={<PageHistorySettings />} />
+            <Route path={"friends-chat"} element={<ChatSettingsPage />} />
             <Route path={"scim"} element={<ScimSettings />} />
           </Route>
         </Route>

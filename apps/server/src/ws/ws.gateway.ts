@@ -20,6 +20,11 @@ import {
 } from './ws.utils';
 import { BaseRealtimeBridge } from './base-realtime.bridge';
 import * as cookie from 'cookie';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+
+// LT4: Online-Status (Freunde-Menü) hört auf diese Ereignisse
+export const LT4_WS_CONNECTED = 'lt4.ws.connected';
+export const LT4_WS_DISCONNECTED = 'lt4.ws.disconnected';
 
 @WebSocketGateway({
   cors: { origin: '*' },
@@ -39,6 +44,7 @@ export class WsGateway
     private tokenService: TokenService,
     private wsService: WsService,
     private baseRealtime: BaseRealtimeBridge,
+    private eventEmitter: EventEmitter2,
   ) {}
 
   afterInit(server: Server): void {
@@ -72,6 +78,7 @@ export class WsGateway
         : [];
 
       client.join([userRoom, workspaceRoom, ...spaceRooms, ...sessionRooms]);
+      this.eventEmitter.emit(LT4_WS_CONNECTED, { userId, workspaceId });
     } catch (err) {
       if (
         err instanceof UnauthorizedException ||
@@ -90,6 +97,12 @@ export class WsGateway
 
   async handleDisconnect(client: Socket): Promise<void> {
     await this.baseRealtime.handleDisconnect(client);
+    if (client.data?.userId) {
+      this.eventEmitter.emit(LT4_WS_DISCONNECTED, {
+        userId: client.data.userId,
+        workspaceId: client.data.workspaceId,
+      });
+    }
   }
 
   @SubscribeMessage('message')

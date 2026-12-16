@@ -21,6 +21,7 @@ import {
   IconDatabaseExport,
   IconIdBadge,
   IconHistoryToggle,
+  IconMessageCircle,
 } from "@tabler/icons-react";
 import { Link, useLocation } from "react-router-dom";
 import classes from "./settings.module.css";
@@ -138,6 +139,12 @@ const groupedData: DataGroup[] = [
         icon: IconHistoryToggle,
         path: "/settings/page-history",
         permission: "history_delete",
+      },
+      {
+        label: "Friends and chat",
+        icon: IconMessageCircle,
+        path: "/settings/friends-chat",
+        permission: "settings",
       },
       {
         label: "Backups",

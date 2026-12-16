@@ -1,0 +1,140 @@
+// LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
+// Symbol "Freunde" in der Kopfzeile mit Zähler (ungelesene Nachrichten +
+// Freundschaftsanfragen). Öffnet das Freunde-Menü als Seitenleiste.
+import { ActionIcon, Drawer, Group, Indicator, Text, Tooltip } from "@mantine/core";
+import { IconUsers } from "@tabler/icons-react";
+import { useAtom } from "jotai";
+import { useTranslation } from "react-i18next";
+import useUserRole from "@/hooks/use-user-role.tsx";
+import { notifications } from "@mantine/notifications";
+import {
+  errorText,
+  IChatFeatures,
+  openDirectChat,
+  useConversations,
+  useFriendsOverview,
+  useFriendsSummary,
+} from "./friends-service";
+import { activeChatAtom, friendsDrawerAtom } from "./friends-atoms";
+import { useFriendsSocket } from "./use-friends-socket";
+import { ChatPerson, FriendsPanel } from "./friends-panel";
+import { ChatPanel } from "./chat-panel";
+import classes from "./friends.module.css";
+
+const DEFAULT_FEATURES: IChatFeatures = {
+  retentionDays: 30,
+  fileRetentionDays: 30,
+  filesEnabled: false,
+  maxFileSizeMb: 10,
+  voiceEnabled: false,
+  pollsEnabled: false,
+  groupsEnabled: false,
+  gifEnabled: false,
+};
+
+export function FriendsButton() {
+  const { t } = useTranslation();
+  const { can } = useUserRole();
+  const enabled = can("friends");
+  const [opened, setOpened] = useAtom(friendsDrawerAtom);
+  const [chat, setChat] = useAtom(activeChatAtom);
+  const { data: summary } = useFriendsSummary();
+  const overview = useFriendsOverview(enabled && opened);
+  const conversations = useConversations(enabled && opened);
+  useFriendsSocket(enabled);
+
+  if (!enabled) return null;
+
+  const count = (summary?.unread ?? 0) + (summary?.incoming ?? 0);
+  const friend = chat?.otherUserId
+    ? overview.data?.friends.find((f) => f.userId === chat.otherUserId)
+    : undefined;
+  const features: IChatFeatures = overview.data?.chat ?? DEFAULT_FEATURES;
+  const unread = chat
+    ? (conversations.data?.items.find((c) => c.id === chat.conversationId)?.unread ?? 0)
+    : 0;
+
+  const openPerson = async (p: ChatPerson) => {
+    try {
+      const { conversationId } = await openDirectChat(p.userId);
+      setChat({
+        conversationId,
+        kind: "direct",
+        name: p.name,
+        avatarUrl: p.avatarUrl,
+        otherUserId: p.userId,
+      });
+    } catch (err) {
+      notifications.show({ color: "red", message: t(errorText(err)) });
+    }
+  };
+
+  return (
+    <>
+      <Tooltip label={t("Friends")} withArrow>
+        <ActionIcon
+          variant="subtle"
+          color="dark"
+          size="sm"
+          aria-label={
+            count ? t("Friends ({{count}} new)", { count }) : t("Friends")
+          }
+          aria-haspopup="dialog"
+          aria-expanded={opened}
+          onClick={() => setOpened((o) => !o)}
+        >
+          <Indicator
+            offset={5}
+            color="red"
+            withBorder
+            disabled={count === 0}
+          >
+            <IconUsers size={20} />
+          </Indicator>
+        </ActionIcon>
+      </Tooltip>
+
+      <Drawer
+        opened={opened}
+        onClose={() => setOpened(false)}
+        position="right"
+        size={420}
+        title={
+          <Group gap="xs">
+            <IconUsers size={18} />
+            <Text fw={600}>{t("Friends")}</Text>
+          </Group>
+        }
+        classNames={{ body: classes.body }}
+        styles={{ content: { display: "flex", flexDirection: "column" } }}
+      >
+        {chat ? (
+          <ChatPanel
+            key={chat.conversationId}
+            chat={chat}
+            friend={friend}
+            friends={overview.data?.friends ?? []}
+            features={features}
+            unread={unread}
+            onBack={() => setChat(null)}
+          />
+        ) : (
+          <FriendsPanel
+            overview={overview.data}
+            loading={overview.isLoading}
+            onOpenChat={openPerson}
+            onOpenConversation={(c) =>
+              setChat({
+                conversationId: c.id,
+                kind: c.kind,
+                name: c.name,
+                avatarUrl: c.avatarUrl,
+                otherUserId: c.otherUserId,
+              })
+            }
+          />
+        )}
+      </Drawer>
+    </>
+  );
+}
