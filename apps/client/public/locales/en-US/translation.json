@@ -3661,5 +3661,7 @@
   "Network documentation": "Network documentation",
   "Created automatically from the simulated network, including addresses assigned by DHCP.": "Created automatically from the simulated network, including addresses assigned by DHCP.",
   "No end devices or routers in the network yet.": "No end devices or routers in the network yet.",
-  "Insert as table below": "Insert as table below"
+  "Insert as table below": "Insert as table below",
+  "First host": "First host",
+  "Last host": "Last host"
 }

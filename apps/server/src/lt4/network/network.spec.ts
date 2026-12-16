@@ -388,6 +388,9 @@ describe('Netzdokumentation vervollständigen', () => {
     expect(pc.cells.mask).toBe('255.255.255.0');
     expect(pc.cells.gateway).toBe('192.168.178.1');
     expect(pc.cells.dns).toBe('8.8.8.8');
+    expect(pc.cells.broadcast).toBe('192.168.178.255');
+    expect(pc.cells.first).toBe('192.168.178.1');
+    expect(pc.cells.last).toBe('192.168.178.254');
     expect(pc.cells.port).not.toBe('');
     // Internet nur, wenn ausgewählt; Router ohne Gateway
     expect(rows.some((r) => r.type === 'cloud')).toBe(false);

@@ -152,7 +152,8 @@ sich Tabelle und Lösungen sofort an. Auch per DHCP vergebene Adressen, Gateway 
 DNS aus dem DHCP-Server zählen.
 
 - **Spalten:** Schnittstelle, Adressvergabe (statisch/DHCP/APIPA), IP-Adresse,
-  Subnetzmaske, Präfix, Netzadresse, Standardgateway, DNS-Server, MAC-Adresse,
+  Subnetzmaske, Präfix, Netzadresse, Broadcastadresse, erster und letzter Host,
+  Standardgateway, DNS-Server, MAC-Adresse,
   Anschluss (z. B. `Switch1 P3`), erweitert auch VLAN und IPv6-Adresse.
 - **Geräte:** leer = alle Endgeräte und Router (Internet nur, wenn ausgewählt).
 - **Lücken:** *Alle* Felder, *Zufällig je Person* (Anteil in %, jede Person bzw.

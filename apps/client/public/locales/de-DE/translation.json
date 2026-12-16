@@ -6056,5 +6056,7 @@
   "Network documentation": "Netzdokumentation",
   "Created automatically from the simulated network, including addresses assigned by DHCP.": "Automatisch aus dem simulierten Netz erstellt, auch mit per DHCP vergebenen Adressen.",
   "No end devices or routers in the network yet.": "Im Netz gibt es noch keine Endgeräte oder Router.",
-  "Insert as table below": "Als Tabelle darunter einfügen"
+  "Insert as table below": "Als Tabelle darunter einfügen",
+  "First host": "Erster Host",
+  "Last host": "Letzter Host"
 }

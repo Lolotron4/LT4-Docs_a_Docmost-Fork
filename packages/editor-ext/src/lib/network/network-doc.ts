@@ -11,9 +11,9 @@
 import { type NetDevice, ip6ToString, ipToString, isNetL2, netMac, netPortName, parseIp, parseIp6, parseMask, subnetInfo } from './network-model';
 import { type ResolvedNetwork, physPort } from './network-sim';
 
-export type NetDocCol = 'iface' | 'mode' | 'ip' | 'mask' | 'prefix' | 'network' | 'gateway' | 'dns' | 'mac' | 'port' | 'vlan' | 'ip6';
+export type NetDocCol = 'iface' | 'mode' | 'ip' | 'mask' | 'prefix' | 'network' | 'broadcast' | 'first' | 'last' | 'gateway' | 'dns' | 'mac' | 'port' | 'vlan' | 'ip6';
 
-export const NET_DOC_COLS: NetDocCol[] = ['iface', 'mode', 'ip', 'mask', 'prefix', 'network', 'gateway', 'dns', 'mac', 'port', 'vlan', 'ip6'];
+export const NET_DOC_COLS: NetDocCol[] = ['iface', 'mode', 'ip', 'mask', 'prefix', 'network', 'broadcast', 'first', 'last', 'gateway', 'dns', 'mac', 'port', 'vlan', 'ip6'];
 /** Nur mit erweiterten Funktionen */
 export const NET_DOC_ADVANCED_COLS: NetDocCol[] = ['vlan', 'ip6'];
 /** Voreinstellung für neue Aufgaben */
@@ -26,6 +26,9 @@ export const NET_DOC_COL_NAME: Record<NetDocCol, string> = {
   mask: 'Subnetzmaske',
   prefix: 'Präfix',
   network: 'Netzadresse',
+  broadcast: 'Broadcastadresse',
+  first: 'Erster Host',
+  last: 'Letzter Host',
   gateway: 'Standardgateway',
   dns: 'DNS-Server',
   mac: 'MAC-Adresse',
@@ -117,6 +120,9 @@ export function networkDocRows(net: ResolvedNetwork, devices: NetDevice[], els?:
           mask: info ? info.mask : '',
           prefix: info ? `/${info.prefix}` : '',
           network: info ? info.network : '',
+          broadcast: info && info.prefix < 31 ? info.broadcast : '',
+          first: info && info.prefix < 31 ? info.first : '',
+          last: info && info.prefix < 31 ? info.last : '',
           gateway: host && e.gateway !== null ? ipToString(e.gateway) : '',
           dns: host && e.dns !== null ? ipToString(e.dns) : '',
           mac: port >= 0 ? netMac(d.id, port) : '',
@@ -149,7 +155,10 @@ export function checkNetDocCell(col: NetDocCol, expected: string, text: string):
     case 'ip':
     case 'gateway':
     case 'dns':
-    case 'network': {
+    case 'network':
+    case 'broadcast':
+    case 'first':
+    case 'last': {
       // "192.168.1.10/24" bei der IP-Adresse ist auch in Ordnung
       const v = parseIp(raw.replace(/\s*\/\s*\d{1,2}$/, ''));
       return v === null ? { empty: false, ok: false, error: 'IPv4-Adresse wie 192.168.1.10' } : { empty: false, ok: ipToString(v) === expected, error: null };
@@ -193,6 +202,9 @@ export const NET_DOC_PLACEHOLDER: Record<NetDocCol, string> = {
   mask: '255.255.255.0',
   prefix: '/24',
   network: '192.168.1.0',
+  broadcast: '192.168.1.255',
+  first: '192.168.1.1',
+  last: '192.168.1.254',
   gateway: '192.168.1.1',
   dns: '192.168.1.1',
   mac: '02-4C-…',

@@ -26,7 +26,7 @@ export default function NetworkDocModal(props: {
   const advanced = props.net.advanced;
   const [cols, setCols] = useState<NetDocCol[]>(() => {
     const used = netDocUsedCols(rows, advanced);
-    return used.filter((c) => c !== "prefix" && c !== "network");
+    return used.filter((c) => !["prefix", "network", "broadcast", "first", "last"].includes(c));
   });
   const [copied, setCopied] = useState(false);
   const multi = (dev: string) => rows.filter((r) => r.dev === dev).length > 1;
