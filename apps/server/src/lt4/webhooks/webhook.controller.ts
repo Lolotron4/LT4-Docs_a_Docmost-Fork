@@ -6,8 +6,11 @@ import { AuthWorkspace } from '../../common/decorators/auth-workspace.decorator'
 import { User, Workspace } from '@docmost/db/types/entity.types';
 import { WebhookService } from './webhook.service';
 import { CreateWebhookDto, UpdateWebhookDto, WebhookIdDto } from './webhook.dto';
+import { RequireSessionAuth } from '../../common/decorators/require-session-auth.decorator';
 
 @UseGuards(JwtAuthGuard)
+// LT4 (Sicherheitsbericht v1.30.0, Punkt 5): Verwaltung nur mit echter Anmeldung, nicht per API-Schlüssel
+@RequireSessionAuth()
 @Controller('webhooks')
 export class WebhookController {
   constructor(private readonly webhooks: WebhookService) {}

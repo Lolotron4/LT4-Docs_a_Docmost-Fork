@@ -21,9 +21,12 @@ import { AuthWorkspace } from '../../common/decorators/auth-workspace.decorator'
 import { User, Workspace } from '@docmost/db/types/entity.types';
 import { MfaService } from './mfa.service';
 import { MfaCodeDto, MfaResetUserDto } from './mfa.dto';
+import { RequireSessionAuth } from '../../common/decorators/require-session-auth.decorator';
 
 @SkipThrottle({ ...ALL_NAMED_THROTTLERS_SKIPPED, [AUTH_THROTTLER]: false })
 @UseGuards(ThrottlerGuard)
+// LT4 (Sicherheitsbericht v1.30.0, Punkt 5): Verwaltung nur mit echter Anmeldung, nicht per API-Schlüssel
+@RequireSessionAuth()
 @Controller('mfa')
 export class MfaController {
   constructor(private readonly mfaService: MfaService) {}

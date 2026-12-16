@@ -13,6 +13,7 @@ import { AUDIT_SERVICE, IAuditService } from '../../integrations/audit/audit.ser
 import { AuditEvent, AuditResource } from '../../common/events/audit-events';
 import { getPasswordPolicy, normalizePolicy } from './password-policy';
 import { getAccountPolicy, normalizeAccountPolicy } from './account-policy';
+import { RequireSessionAuth } from '../../common/decorators/require-session-auth.decorator';
 
 class AccountPolicyDto {
   @IsBoolean()
@@ -35,6 +36,8 @@ class PasswordPolicyDto {
   requireSymbol: boolean;
 }
 
+// LT4 (Sicherheitsbericht v1.30.0, Punkt 5): Verwaltung nur mit echter Anmeldung, nicht per API-Schlüssel
+@RequireSessionAuth()
 @Controller('security-settings')
 export class SecuritySettingsController {
   constructor(

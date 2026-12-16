@@ -7,6 +7,7 @@ import { AuthUser } from '../../common/decorators/auth-user.decorator';
 import { AuthWorkspace } from '../../common/decorators/auth-workspace.decorator';
 import { User, Workspace } from '@docmost/db/types/entity.types';
 import { ScimTokenService } from './scim-token.service';
+import { RequireSessionAuth } from '../../common/decorators/require-session-auth.decorator';
 
 class ScimEnabledDto {
   @IsBoolean()
@@ -31,6 +32,8 @@ class ScimTokenEnabledDto extends ScimTokenIdDto {
 }
 
 @UseGuards(JwtAuthGuard)
+// LT4 (Sicherheitsbericht v1.30.0, Punkt 5): Verwaltung nur mit echter Anmeldung, nicht per API-Schlüssel
+@RequireSessionAuth()
 @Controller('lt4/scim')
 export class ScimSettingsController {
   constructor(private readonly tokens: ScimTokenService) {}

@@ -13,6 +13,7 @@ import {
   ListAnnouncementsDto,
   UpdateAnnouncementDto,
 } from './announcement.dto';
+import { RequireSessionAuth } from '../../common/decorators/require-session-auth.decorator';
 
 @UseGuards(JwtAuthGuard)
 @Controller('announcements')
@@ -45,6 +46,7 @@ export class AnnouncementController {
   }
 
   @HttpCode(HttpStatus.OK)
+  @RequireSessionAuth()
   @Post('create')
   create(
     @AuthUser() user: User,
@@ -55,6 +57,7 @@ export class AnnouncementController {
   }
 
   @HttpCode(HttpStatus.OK)
+  @RequireSessionAuth()
   @Post('update')
   update(
     @AuthUser() user: User,
@@ -65,6 +68,7 @@ export class AnnouncementController {
   }
 
   @HttpCode(HttpStatus.OK)
+  @RequireSessionAuth()
   @Post('archive')
   archive(
     @AuthUser() user: User,
@@ -75,6 +79,7 @@ export class AnnouncementController {
   }
 
   @HttpCode(HttpStatus.OK)
+  @RequireSessionAuth()
   @Post('delete')
   async remove(
     @AuthUser() user: User,
