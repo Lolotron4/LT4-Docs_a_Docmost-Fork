@@ -43,6 +43,7 @@ export const LT4_PERMISSIONS = [
   'grades', // Notenübersicht aller Bereiche sehen (sonst nur Seiten, die man bearbeiten darf)
   'webhooks', // Webhooks (Discord & Co.) einrichten
   'backups', // Sicherungen erstellen, herunterladen und wiederherstellen
+  'storage', // Externen Speicher einrichten (Zugangsdaten) und Dateien verschieben
   'scim', // SCIM-Abgleich mit einem Identitätsanbieter einrichten (Tokens)
 ] as const;
 
@@ -64,7 +65,7 @@ const ALL: Lt4Permission[] = [...LT4_PERMISSIONS];
  * Rechte, die die eingebaute Admin-Rolle NICHT automatisch hat. Owner
  * können sie Admins (oder eigenen Rollen) bewusst geben.
  */
-const OWNER_DEFAULT_ONLY: Lt4Permission[] = ['backups', 'scim'];
+const OWNER_DEFAULT_ONLY: Lt4Permission[] = ['backups', 'scim', 'storage'];
 const ADMIN_DEFAULT: Lt4Permission[] = ALL.filter((p) => !OWNER_DEFAULT_ONLY.includes(p));
 /**
  * Grundrechte, die bisher jede Person hatte. Sie stehen standardmäßig in

@@ -102,7 +102,9 @@ async function cacheFiles(urls) {
       if (u.origin !== self.location.origin || !u.pathname.startsWith("/api/files/")) continue;
       if (await cache.match(u.href)) continue;
       const res = await fetch(u.href, { credentials: "same-origin" });
-      if (res.ok && res.type === "basic") await cache.put(u.href, res);
+      if (res.ok && res.type === "basic" && !res.headers.get("X-LT4-Placeholder")) {
+        await cache.put(u.href, res);
+      }
     } catch {
       // weiter mit der nächsten Datei
     }
@@ -184,6 +186,12 @@ async function networkFirst(request, cacheName, isFile) {
   const key = isFile ? request.url : new URL(request.url).pathname;
   try {
     const response = await fetch(request);
+    // Externer Speicher gerade weg: lieber die echte, gespeicherte Datei zeigen
+    // und den Platzhalter nie ablegen.
+    if (response.headers.get("X-LT4-Placeholder")) {
+      const cached = await cache.match(key);
+      return cached || response;
+    }
     // Dateien nur ablegen, wenn eine gespeicherte Seite sie schon angefordert hat
     // (cacheFiles) – sonst wächst der Speicher mit jedem Bild der Wiki-Nutzung.
     if (response.ok && response.type === "basic") {

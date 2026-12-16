@@ -27,6 +27,7 @@ export const LT4_PERMISSIONS = [
   "attendance",
   "webhooks",
   "backups",
+  "storage",
   "scim",
 ] as const;
 
@@ -34,7 +35,7 @@ export type Lt4Permission = (typeof LT4_PERMISSIONS)[number];
 
 /** Gruppen für die Anzeige im Rollen-Dialog. */
 export const PERMISSION_GROUPS: { label: string; items: Lt4Permission[] }[] = [
-  { label: "Workspace", items: ["settings", "announcements", "webhooks", "audit", "page_stats", "history_delete", "backups", "scim"] },
+  { label: "Workspace", items: ["settings", "announcements", "webhooks", "audit", "page_stats", "history_delete", "backups", "storage", "scim"] },
   { label: "People", items: ["members", "groups", "roles", "edit_timeouts", "presence_all", "friends", "chat_all"] },
   { label: "Pages", items: ["pages_root", "pages_delete", "pages_copy"] },
   { label: "Content and tools", items: ["spaces", "shares_unrestricted", "assignments", "grades", "attendance", "templates_create", "templates", "ai_use", "ai_manage", "api"] },
@@ -164,6 +165,11 @@ export const PERMISSION_LABELS: Record<
     description:
       "See the points of all people in fill-in-the-blank, quiz and other task blocks in every space, not only on pages you can edit",
   },
+  storage: {
+    label: "Manage external storage",
+    description:
+      "Connect external storage (Nextcloud, Storage Box, Dropbox, OneDrive, Google Drive, S3 …) with its access data, and move files between the server and external storage.",
+  },
   backups: {
     label: "Manage backups",
     description:
@@ -179,7 +185,7 @@ export const PERMISSION_LABELS: Record<
 /** Für ältere zwischengespeicherte Sitzungen ohne permissions-Feld. */
 export function fallbackPermissions(role?: string | null): string[] {
   if (role === "owner") return [...LT4_PERMISSIONS];
-  if (role === "admin") return LT4_PERMISSIONS.filter((p) => p !== "backups" && p !== "scim");
+  if (role === "admin") return LT4_PERMISSIONS.filter((p) => p !== "backups" && p !== "scim" && p !== "storage");
   return [...BASIC_PERMISSIONS];
 }
 
