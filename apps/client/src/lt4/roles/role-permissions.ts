@@ -19,6 +19,7 @@ export const LT4_PERMISSIONS = [
   "api",
   "audit",
   "page_stats",
+  "files",
   "history_delete",
   "friends",
   "presence_all",
@@ -34,7 +35,7 @@ export type Lt4Permission = (typeof LT4_PERMISSIONS)[number];
 
 /** Gruppen für die Anzeige im Rollen-Dialog. */
 export const PERMISSION_GROUPS: { label: string; items: Lt4Permission[] }[] = [
-  { label: "Workspace", items: ["settings", "announcements", "webhooks", "audit", "page_stats", "history_delete", "backups", "scim"] },
+  { label: "Workspace", items: ["settings", "announcements", "webhooks", "audit", "page_stats", "files", "history_delete", "backups", "scim"] },
   { label: "People", items: ["members", "groups", "roles", "edit_timeouts", "presence_all", "friends", "chat_all"] },
   { label: "Pages", items: ["pages_root", "pages_delete", "pages_copy"] },
   { label: "Content and tools", items: ["spaces", "shares_unrestricted", "assignments", "grades", "attendance", "templates_create", "templates", "ai_use", "ai_manage", "api"] },
@@ -148,6 +149,11 @@ export const PERMISSION_LABELS: Record<
     label: "Message everyone",
     description:
       "Start chats with every member, even without friendship and regardless of their chat settings. Blocking still applies unless the role is a block exception.",
+  },
+  files: {
+    label: "Manage files",
+    description:
+      "In the file manager, delete any file in all spaces you can see and clean up unused files. Without this right only space admins can, and everyone can delete their own unused uploads.",
   },
   history_delete: {
     label: "Delete page history",

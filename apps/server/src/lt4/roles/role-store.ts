@@ -34,6 +34,7 @@ export const LT4_PERMISSIONS = [
   'ai_use', // KI-Assistent immer nutzen dürfen, auch wenn er eingeschränkt ist
   'api', // API-Schlüssel aller Personen verwalten
   'audit', // Audit-Log lesen
+  'files', // Datei-Manager: Dateien in allen sichtbaren Bereichen löschen und ungenutzte aufräumen
   'history_delete', // Alte Seitenverläufe löschen (einzeln, gesammelt, automatisch)
   'friends', // Freunde hinzufügen, Online-Status von Freunden sehen, Chat (Grundrecht)
   'presence_all', // Online-Status aller Personen sehen (Online-Monitor)

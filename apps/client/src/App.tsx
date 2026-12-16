@@ -58,6 +58,10 @@ const OfflinePagesList = lazyWithPrefetch(() =>
 const OfflinePageReader = lazyWithPrefetch(() =>
   import("@/lt4/offline/offline-pages").then((m) => ({ default: m.OfflinePageReader })),
 );
+const FileManagerPage = lazyWithPrefetch(() => import("@/lt4/file-manager/file-manager-page"));
+const SpaceFilesPage = lazyWithPrefetch(() =>
+  import("@/lt4/file-manager/file-manager-page").then((m) => ({ default: m.SpaceFilesPage })),
+);
 const Home = lazyWithPrefetch(() => import("@/pages/dashboard/home"));
 const AccountSettings = lazyWithPrefetch(
   () => import("@/pages/settings/account/account-settings"),
@@ -197,6 +201,8 @@ export default function App() {
           <Route path={"/labels/:labelName"} element={<LabelPage />} />
           <Route path={"/s/:spaceSlug"} element={<SpaceHome />} />
           <Route path={"/s/:spaceSlug/trash"} element={<SpaceTrash />} />
+          <Route path={"/s/:spaceSlug/files"} element={<SpaceFilesPage />} />
+          <Route path={"/files"} element={<FileManagerPage />} />
           <Route
             path={"/s/:spaceSlug/p/:pageSlug"}
             element={<PageRoute />}
