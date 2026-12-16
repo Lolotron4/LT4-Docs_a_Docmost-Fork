@@ -112,6 +112,7 @@ import { ScimService } from './scim/scim.service';
 import { ScimTokenService } from './scim/scim-token.service';
 import { ScimAuthGuard } from './scim/scim-auth.guard';
 import { Lt4MinecraftModule } from './minecraft/minecraft.module';
+import { Lt4MusicModule } from './music/music.module';
 import { Lt4PushModule } from './push/push.module';
 import { FriendsController } from './friends/friends.controller';
 import { FriendsService } from './friends/friends.service';
@@ -120,7 +121,7 @@ import { ChatFilesService } from './friends/chat-files.service';
 import { GifService } from './friends/gif.service';
 
 @Module({
-  imports: [TokenModule, AuthModule, PageModule, AttachmentModule, SpaceModule, PageAccessModule, NotificationModule, Lt4IntegrationsModule, Lt4McpModule, CollaborationModule, WorkspaceModule, GroupModule, Lt4MinecraftModule, Lt4PushModule],
+  imports: [TokenModule, AuthModule, PageModule, AttachmentModule, SpaceModule, PageAccessModule, NotificationModule, Lt4IntegrationsModule, Lt4McpModule, CollaborationModule, WorkspaceModule, GroupModule, Lt4MinecraftModule, Lt4MusicModule, Lt4PushModule],
   controllers: [PagePermissionController, MfaController, JoinCodeController, SessionNameController, SsoController, BaseController, AiController, TemplateController, PersonalSpaceController, AnnouncementController, ApiKeyController, DocxExportController, PageVerificationController, ReadConfirmationController, AuditLogController, SecuritySettingsController, LoginGuardController, AccountLoginController, AttachmentSearchController, LdapController, RoleController, AssignmentController, PageStatsController, PageHistoryCleanupController, WebhookController, BackupController, TaskController, ScimController, ScimSettingsController, ClozeController, FreetextController, VoiceController, PeerReviewController, GradesController, FlashcardsController, PollController, LearningPathController, SeatingController, ExamController, CodeTaskController, CircuitChipController, PagePolicyController, EditTimeoutController, FriendsController],
   providers: [PagePermissionService, MfaService, LoginGuardService, AccountLoginService, JoinCodeService, SsoProviderService, SsoAuthService, BaseService, AiService, TemplateService, TemplateAccessService, PersonalSpaceService, AnnouncementService, ApiKeyService, DocxExportService, PageVerificationService, PageVerificationSchedulerService, ReadConfirmationService, ImportImageStoreService, DocxImportService, PdfImportService, AttachmentIndexService, LdapService, RoleService, AssignmentService, PageStatsService, PageHistoryCleanupService, WebhookService, WebhookDispatcherService, BackupService, TaskService, TaskReminderService, ScimService, ScimTokenService, ScimAuthGuard, StorageCheckService, ClozeService, FreetextService, VoiceService, VoiceGradeSource, PeerReviewService, FreetextGradeSource, GradeSourceRegistry, ClozeGradeSource, SolutionGuardService, GradesService, FlashcardsService, PollService, LearningPathService, SeatingService, ExamService, CodeTaskService, CodeTaskGradeSource, CircuitChipService, PagePolicyService, EditTimeoutService, FriendsService, ChatService, ChatFilesService, GifService],
   exports: [MfaService, TemplateAccessService, GradeSourceRegistry],

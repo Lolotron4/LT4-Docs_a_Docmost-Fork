@@ -11,6 +11,7 @@ import { useTranslation } from "react-i18next";
 import { useTrackOrigin } from "@/hooks/use-track-origin";
 import AnnouncementBanners from "@/lt4/announcement/components/announcement-banners.tsx";
 import { OfflineBanner } from "@/lt4/offline/offline-banner";
+import MusicMiniPlayerHost from "@/lt4/music/music-mini-player-host";
 
 
 const SetupWorkspace = lazyWithPrefetch(() => import("@/pages/auth/setup-workspace.tsx"));
@@ -122,6 +123,8 @@ export default function App() {
   return (
     <Suspense fallback={null}>
       <OfflineBanner />
+      {/* LT4: Musik läuft beim Seitenwechsel im Mini-Player weiter */}
+      <MusicMiniPlayerHost />
       <Routes>
         <Route index element={<Navigate to="/home" />} />
 

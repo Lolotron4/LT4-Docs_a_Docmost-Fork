@@ -85,6 +85,7 @@ import {
   Matching,
   Timer,
   MinecraftStatus,
+  MusicPlayer,
   Plot,
   Geometry,
   CodeRun,
@@ -139,6 +140,7 @@ import VocabView from "@/lt4/vocab/vocab-view";
 import MatchingView from "@/lt4/matching/matching-view";
 import TimerView from "@/lt4/timer/timer-view";
 import MinecraftStatusView from "@/lt4/minecraft-status/minecraft-status-view";
+import MusicPlayerView from "@/lt4/music/music-player-view";
 import PlotView from "@/lt4/plot/plot-view";
 import GeometryView from "@/lt4/geometry/geometry-view";
 import CodeRunView from "@/lt4/code-run/code-run-view";
@@ -551,6 +553,10 @@ export const mainExtensions = [
   // LT4: Minecraft-Server-Status (live, Abfrage über den LT4-Server)
   MinecraftStatus.configure({
     view: MinecraftStatusView,
+  }),
+  // LT4: Musik-Player mit Wiedergabeliste (Dateien + Web-Streams)
+  MusicPlayer.configure({
+    view: MusicPlayerView,
   }),
   // LT4: Funktionen zeichnen (Mathe) inkl. Aufgabenmodus
   Plot.configure({

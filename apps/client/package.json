@@ -46,6 +46,7 @@
     "dayjs": "1.11.21",
     "file-saver": "2.0.5",
     "highlightjs-sap-abap": "0.3.0",
+    "hls.js": "1.7.5",
     "i18next": "26.7.2",
     "i18next-http-backend": "4.0.6",
     "jotai": "2.20.1",

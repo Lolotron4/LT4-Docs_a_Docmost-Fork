@@ -8,6 +8,8 @@ const ATTACHMENT_NODE_TYPES = [
   'drawio',
   // LT4: Whiteboard speichert sein Bild als Anhang
   'whiteboard',
+  // LT4: Titel im Musik-Player (Datei-Titel tragen attachmentId + src)
+  'musicTrack',
 ];
 
 export function isAttachmentNode(nodeType: string): boolean {

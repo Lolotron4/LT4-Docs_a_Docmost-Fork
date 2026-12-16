@@ -1,0 +1,87 @@
+# Musik-Player (LT4 v1.38.0)
+
+Der Block **Musik-Player** spielt eine Wiedergabeliste ab, gemischt aus
+
+- **Audiodateien auf dem Server** (MP3, M4A/AAC, OGG/Opus, WAV, FLAC, WebM),
+- **Web-Streams**: Internetradio (Icecast/Shoutcast), MP3-/AAC-/OGG-Streams und HLS (`.m3u8`).
+
+Die Musik läuft beim Wechsel auf andere Seiten im **Mini-Player** unten rechts weiter.
+
+## Einfügen
+
+- `/musik` → **Musik-Player**: öffnet gleich die Dateiauswahl (mehrere Dateien gehen auf einmal).
+- `/radio` → **Webradio**: öffnet gleich „Web-Stream hinzufügen“.
+
+Dateien lassen sich auch einfach **auf den Block ziehen**. Titel, Interpret und Dauer werden beim
+Hochladen aus der Datei gelesen (ID3-Tags bei MP3, sonst aus dem Dateinamen wie `Interpret - Titel.mp3`).
+
+## Bedienung
+
+| Was | Wie |
+| --- | --- |
+| Abspielen | **Wiedergeben** oder direkt auf einen Titel klicken |
+| Vor/Zurück | Knöpfe neben Play; „Zurück“ springt nach 3 s erst an den Titelanfang |
+| Zufall / Wiederholen | Knöpfe links/rechts von Play (aus → ganze Liste → ein Titel) |
+| Lautstärke | Regler; wird pro Gerät gemerkt |
+| Titel bearbeiten, verschieben, entfernen, herunterladen | ⋮ am Titel |
+| Einstellungen | Zahnrad: Titel des Blocks, Vorgaben für Zufall/Wiederholen, automatisch weiter, Herunterladen erlauben |
+
+Bearbeiten darf, wer die Seite bearbeiten darf (auch im Lesemodus). Alle anderen können nur hören.
+Zufall und Wiederholen kann jede Person beim Hören für sich umschalten; die Einstellungen sind nur die Vorgabe.
+
+Tasten am Gerät (Medientasten, Sperrbildschirm am Handy) steuern den Player über die Media-Session des Browsers.
+
+## Mini-Player
+
+Sobald etwas läuft und der Block nicht mehr zu sehen ist, erscheint unten rechts ein kleiner Player mit
+Titel, Vor/Zurück, Zufall, Wiederholen, Lautstärke und der Wiedergabeliste. Ein Klick auf den Namen der
+Liste führt zurück zur Seite mit dem Block. Der Player lässt sich einklappen oder mit ✕ stoppen.
+
+## Web-Streams
+
+1. Stream-Symbol (📻) am Block → Adresse eintragen.
+2. **Stream prüfen**: Der Server schaut nach, was hinter der Adresse steckt, und zeigt Sendername,
+   Genre und Bitrate. Wiedergabelisten (`.m3u`, `.pls`, `.xspf`) werden aufgelöst; man wählt, welche
+   Streams hinzukommen.
+3. **Hinzufügen.**
+
+Bei Webradios mit ICY-Metadaten zeigt der Player **„Jetzt läuft“** (Interpret – Titel), für angemeldete
+Personen alle 20 Sekunden aktualisiert.
+
+**Wichtig:** Der Ton selbst läuft direkt vom Sender in den Browser, nicht über den LT4-Server. Der Server
+macht nur die kurze Prüfung und liest alle 20 s den Titel (zwischengespeichert, für alle gemeinsam).
+
+### http:// statt https://
+
+Browser blockieren unverschlüsselte Streams (`http://`) auf https-Seiten. Am besten die https-Adresse des
+Senders nehmen; viele Sender haben beide. Der Dialog weist darauf hin.
+
+### Streams im eigenen Netz
+
+Der Server fragt aus Sicherheitsgründen nur öffentliche Adressen ab. Für einen Stream im eigenen Netz
+(z. B. ein Icecast auf `192.168.1.20`) in der Compose-Datei bzw. den Stack-Variablen
+`ALLOWED_PRIVATE_NETWORKS` setzen, z. B. `192.168.1.0/24` (oder `all` für alle privaten Netze).
+Abspielen klappt auch ohne – nur „Stream prüfen“ und „Jetzt läuft“ brauchen es.
+
+## Dateien, Freigaben, externer Speicher
+
+Jeder Datei-Titel ist ein **normaler Anhang der Seite**. Deshalb gilt automatisch:
+
+- Seitenrechte schützen die Dateien wie Bilder und PDFs.
+- **Öffentliche Freigaben / Gastlinks**: Gäste können die Liste abspielen (ohne „Jetzt läuft“ und ohne Bearbeiten).
+- **Kopieren, Vorlagen, Export (.lt4docs, Markdown-ZIP)** nehmen die Dateien mit.
+- **Externer Speicher**: Liegen Anhänge auf einem externen Speicher, liegt die Musik auch dort – der Player
+  lädt sie über die normale Anhang-Schnittstelle.
+- Die Größe ist durch `FILE_UPLOAD_SIZE_LIMIT` begrenzt (Standard 50 MB pro Datei).
+
+## Client-App
+
+Der Block funktioniert auch in der Client-App (ab 0.24.0): Dateien liegen verschlüsselt im lokalen Notizbuch
+und spielen offline, Web-Streams brauchen Internet. „Stream prüfen“ und „Jetzt läuft“ gibt es nur im Web.
+HLS-Streams (`.m3u8`) gehen in der App nur dort, wo das System sie selbst abspielt (Android, macOS).
+
+## Grenzen
+
+- Höchstens 500 Titel pro Block.
+- Kein Überblenden/Equalizer; Cover-Bilder aus den Dateien werden nicht angezeigt.
+- Im Prüfungsmodus wird der Player nicht gesperrt.

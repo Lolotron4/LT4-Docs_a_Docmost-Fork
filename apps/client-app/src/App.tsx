@@ -40,6 +40,8 @@ import { BasePage, NewBaseItems } from "./base/base-page";
 import type { BaseTemplate } from "../../client/src/lt4/base/types/base.types";
 import { Lt4Logo } from "./components/logo";
 import { clearAttachmentCache } from "./editor/attachment-cache";
+import { musicEngine } from "../../client/src/lt4/music/music-engine";
+import MusicMiniPlayer from "../../client/src/lt4/music/music-mini-player";
 import { forgetBaseCache } from "./base/local-base";
 import { useQueryClient } from "@tanstack/react-query";
 import { flushSecureKv, forgetSecureKv, loadSecureKv } from "./lib/secure-kv";
@@ -357,6 +359,7 @@ function LockBridge(props: {
     await store.flush().catch(() => undefined);
     await flushSecureKv().catch(() => undefined);
     forgetSecureKv();
+    musicEngine.stop();
     clearAttachmentCache();
     forgetBaseCache();
     queryClient.clear();
@@ -364,7 +367,13 @@ function LockBridge(props: {
     props.onLocked();
   }, [store, props, queryClient]);
   useIdleLock(store.state.settings.autoLockMinutes, props.status.kind !== "none", lock);
-  return <Main status={props.status} setStatus={props.setStatus} onLock={lock} onWiped={props.onWiped} />;
+  return (
+    <>
+      <Main status={props.status} setStatus={props.setStatus} onLock={lock} onWiped={props.onWiped} />
+      {/* LT4: Musik läuft beim Seitenwechsel weiter */}
+      <MusicMiniPlayer />
+    </>
+  );
 }
 
 export default function App() {
@@ -407,6 +416,7 @@ export default function App() {
       onLocked={() => setSession((n) => n + 1)}
       onWiped={() => {
         forgetSecureKv();
+        musicEngine.stop();
         clearAttachmentCache();
         forgetBaseCache();
         queryClient.clear();
