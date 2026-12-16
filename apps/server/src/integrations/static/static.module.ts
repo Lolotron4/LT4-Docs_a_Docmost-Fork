@@ -90,6 +90,11 @@ export class StaticModule implements OnModuleInit {
               'Cache-Control',
               'public, max-age=31536000, immutable',
             );
+            // LT4 (Sicherheitsbericht v1.30.0, Punkt 1): Der Code-Block läuft
+            // in einem abgeschotteten Rahmen ohne eigene Herkunft und lädt
+            // Worker, Python und Compiler darum per CORS (ohne Cookies).
+            // Die Dateien sind ohnehin öffentlich.
+            reply.header('Access-Control-Allow-Origin', '*');
           }
         },
       });

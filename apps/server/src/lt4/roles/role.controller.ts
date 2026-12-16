@@ -5,8 +5,11 @@ import { AuthUser } from '../../common/decorators/auth-user.decorator';
 import { User } from '@docmost/db/types/entity.types';
 import { RoleService } from './role.service';
 import { CreateRoleDto, DeleteRoleDto, MoveRoleDto, SetGroupRoleDto, UpdateRoleDto } from './role.dto';
+import { RequireSessionAuth } from '../../common/decorators/require-session-auth.decorator';
 
 @UseGuards(JwtAuthGuard)
+// LT4 (Sicherheitsbericht v1.30.0, Punkt 5): Verwaltung nur mit echter Anmeldung, nicht per API-Schlüssel
+@RequireSessionAuth()
 @Controller('roles')
 export class RoleController {
   constructor(private readonly roles: RoleService) {}

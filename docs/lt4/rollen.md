@@ -23,6 +23,7 @@ Rollen stehen von oben nach unten. Ganz oben steht immer der **Owner**.
 | Mitglieder verwalten | Einladen, Beitrittslinks, Rollen zuweisen, deaktivieren, entfernen |
 | Gruppen verwalten | Gruppen anlegen und Mitglieder ändern |
 | Rollen verwalten | Rollen unterhalb der eigenen bearbeiten |
+| Bearbeitungssperren | Personen/Gruppen unterhalb der eigenen Rolle zeitweise das Bearbeiten entziehen und Sperren aufheben, siehe [bearbeitungssperren.md](bearbeitungssperren.md) |
 | Bereiche verwalten | Bereiche anlegen und alle Bereiche verwalten |
 | Vorlagen erstellen | Neue Vorlagen anlegen (Arbeitsbereich oder eigene Bereiche) und eigene Vorlagen verwalten: wo nutzbar, bearbeiten, löschen |
 | Vorlagen verwalten | Vorlagen anderer verwalten: wo nutzbar, bearbeiten, löschen |

@@ -68,7 +68,7 @@ Wer `friends` nicht hat, sieht das Symbol nicht und taucht in der Suche nicht au
 
 - Server: `apps/server/src/lt4/friends` (Controller `/api/lt4-friends/*`).
 - Tabellen `lt4_friendships` (ein Eintrag pro Paar, `pending`/`accepted`) und
-  `lt4_chat_messages`; Migration `20261215T230000-lt4-friends-chat`.
+  `lt4_chat_messages`; Migration `20261216T100000-lt4-friends-chat`.
 - Online-Status zählt die WebSocket-Verbindungen (`fetchSockets`, funktioniert auch mit
   dem Redis-Adapter). Live-Ereignisse `lt4:friends` und `lt4:chat`.
 - Schutz: höchstens 15 Nachrichten pro 10 Sekunden und 30 Anfragen pro Stunde pro Person.

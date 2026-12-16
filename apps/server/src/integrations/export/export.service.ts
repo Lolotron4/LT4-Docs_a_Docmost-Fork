@@ -1,5 +1,11 @@
 import { isLearningPathLocked } from '../../lt4/learning-path/learning-path-gate';
 import { isExamLocked } from '../../lt4/exam/exam-gate';
+import {
+  hasProtectedSolutions,
+  readerContent,
+} from '../../lt4/solution-guard/solution-guard';
+import { findHighestUserSpaceRole } from '@docmost/db/repos/space/utils';
+import { SpaceRole } from '../../common/helpers/types/permission';
 import { sql } from 'kysely';
 import {
   BadRequestException,
@@ -757,6 +763,38 @@ export class ExportService {
       }
     }
 
-    return pages.filter((p) => includedIds.has(p.id));
+    const included = pages.filter((p) => includedIds.has(p.id));
+    return this.lt4HideSolutions(included, userId, spaceId);
+  }
+
+  /**
+   * LT4: Lösungsschutz – wer eine Seite nicht bearbeiten darf, exportiert
+   * bewertete Aufgaben ohne "Prüfen"/"Lösung" nur ohne Lösungen.
+   */
+  private async lt4HideSolutions(
+    pages: Page[],
+    userId: string,
+    spaceId: string,
+  ): Promise<Page[]> {
+    const affected = pages.filter((p) => hasProtectedSolutions(p.content, p.id));
+    if (!affected.length) return pages;
+    const role = findHighestUserSpaceRole(
+      await this.spaceMemberRepo.getUserSpaceRoles(userId, spaceId),
+    );
+    const hidden = new Set<string>();
+    for (const p of affected) {
+      const { hasAnyRestriction, canEdit } =
+        await this.pagePermissionRepo.canUserEditPage(userId, p.id);
+      const writer = hasAnyRestriction
+        ? canEdit
+        : !!role && role !== SpaceRole.READER;
+      if (!writer) hidden.add(p.id);
+    }
+    if (!hidden.size) return pages;
+    return pages.map((p) =>
+      hidden.has(p.id)
+        ? ({ ...p, content: readerContent(p.content, p.id).content } as Page)
+        : p,
+    );
   }
 }

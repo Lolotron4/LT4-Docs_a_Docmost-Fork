@@ -31,6 +31,7 @@ import { useAtom } from "jotai";
 import { currentUserAtom } from "@/features/user/atoms/current-user-atom";
 import { commentPanelTabAtom } from "@/features/comment/atoms/comment-atom";
 import { CustomAvatar } from "@/components/ui/custom-avatar.tsx";
+import { useCanCommentDuringTimeout } from "@/lt4/edit-timeout/edit-timeout-watcher";
 
 function CommentListWithTabs() {
   const { t } = useTranslation();
@@ -46,9 +47,12 @@ function CommentListWithTabs() {
   const [isLoading, setIsLoading] = useState(false);
   const { data: space } = useGetSpaceBySlugQuery(page?.space?.slug);
 
+  // LT4: Bearbeitungssperre ohne "Kommentare auch sperren"
+  const commentDuringTimeout = useCanCommentDuringTimeout(page?.spaceId, space?.membership?.role);
   const canComment =
     (page?.permissions?.canEdit ?? false) ||
-    (space?.settings?.comments?.allowViewerComments === true);
+    (space?.settings?.comments?.allowViewerComments === true) ||
+    commentDuringTimeout;
 
   // Separate active and resolved comments
   const { activeComments, resolvedComments } = useMemo(() => {

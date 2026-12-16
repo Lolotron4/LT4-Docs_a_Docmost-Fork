@@ -28,9 +28,12 @@ import {
   SetMemberPasswordDto,
   UpdateJoinCodeGroupsDto,
 } from './accounts.dto';
+import { RequireSessionAuth } from '../../common/decorators/require-session-auth.decorator';
 
 @SkipThrottle({ ...ALL_NAMED_THROTTLERS_SKIPPED, [AUTH_THROTTLER]: false })
 @UseGuards(ThrottlerGuard)
+// LT4 (Sicherheitsbericht v1.30.0, Punkt 5): Verwaltung nur mit echter Anmeldung, nicht per API-Schlüssel
+@RequireSessionAuth()
 @Controller('join-links')
 export class JoinCodeController {
   constructor(

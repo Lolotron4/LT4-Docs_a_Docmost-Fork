@@ -3,6 +3,7 @@ import classes from "@/features/editor/styles/editor.module.css";
 import React, { useEffect } from "react";
 import { TitleEditor } from "@/features/editor/title-editor";
 import PageEditor from "@/features/editor/page-editor";
+import { ProtectedPageEditor } from "@/lt4/solution-guard/protected-page-editor";
 import { useImageLinkNavigation } from "./components/image/use-image-link-navigation";
 import {
   ActionIcon,
@@ -18,7 +19,7 @@ import {
   UnstyledButton,
 } from "@mantine/core";
 import { IconInfoCircle } from "@tabler/icons-react";
-import { useAtom, useSetAtom } from "jotai";
+import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { userAtom } from "@/features/user/atoms/current-user-atom.ts";
 import { CustomAvatar } from "@/components/ui/custom-avatar.tsx";
 import { UserProfilePopover } from "@/features/user/components/user-profile-popover";
@@ -49,6 +50,9 @@ import { EmptyPageGetStarted } from "@/features/editor/components/empty-page/emp
 import { AddCoverButton } from "@/features/page-cover/components/add-cover-button.tsx";
 
 const MemoizedTitleEditor = React.memo(TitleEditor);
+import { EditTimeoutBar } from "@/lt4/edit-timeout/edit-timeout-watcher";
+import { editTimeoutEpochAtom } from "@/lt4/edit-timeout/edit-timeout-service";
+
 const MemoizedPageEditor = React.memo(PageEditor);
 const MemoizedDeletedPageBanner = React.memo(DeletedPageBanner);
 
@@ -75,6 +79,8 @@ export interface FullEditorProps {
   canComment?: boolean;
   hasCover?: boolean;
   showToolbar: boolean;
+  /** LT4: Lösungsschutz – bereinigter Inhalt ohne Live-Verbindung */
+  lt4SolutionsHidden?: boolean;
 }
 
 export function FullEditor({
@@ -90,6 +96,7 @@ export function FullEditor({
   canComment,
   hasCover,
   showToolbar,
+  lt4SolutionsHidden,
 }: FullEditorProps) {
   const { t } = useTranslation();
   const handleImageLink = useImageLinkNavigation();
@@ -109,6 +116,8 @@ export function FullEditor({
   const isEditMode = editMode === PageEditMode.Edit;
 
   usePageEditLockSync(pageId);
+  // LT4: nach Ende/Aufhebung einer Bearbeitungssperre Editor neu verbinden
+  const editTimeoutEpoch = useAtomValue(editTimeoutEpochAtom);
   // LT4: bestätigte Löschanfrage -> zur Bereichsübersicht
   const navigate = useNavigate();
 
@@ -136,6 +145,7 @@ export function FullEditor({
       <LearningPathBar pageId={pageId} />
       <LearningPathModals />
       <ExamBar pageId={pageId} />
+      <EditTimeoutBar spaceId={spaceId} />
       <ExamModals />
       <ReadConfirmationBar pageId={pageId} />
       <PagePolicyBar
@@ -186,12 +196,17 @@ export function FullEditor({
         onClick={handleImageLink}
       >
         <EditorSpaceContext.Provider value={spaceId}>
-          <MemoizedPageEditor
-            pageId={pageId}
-            editable={editable}
-            content={content}
-            canComment={canComment}
-          />
+          {lt4SolutionsHidden && !editable ? (
+            <ProtectedPageEditor pageId={pageId} slugId={slugId} content={content} />
+          ) : (
+            <MemoizedPageEditor
+              key={`${pageId}-${editTimeoutEpoch}`}
+              pageId={pageId}
+              editable={editable}
+              content={content}
+              canComment={canComment}
+            />
+          )}
         </EditorSpaceContext.Provider>
       </div>
       <EmptyPageGetStarted
