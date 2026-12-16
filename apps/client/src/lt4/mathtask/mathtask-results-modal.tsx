@@ -25,7 +25,7 @@ import {
   type MathTaskAttributes,
   decodeMathAnswers,
   fillMathTextPlain,
-  formatMathSolution,
+  formatItemSolution,
   mathTaskConfig,
   mathTaskItems,
 } from "@docmost/editor-ext";
@@ -146,7 +146,7 @@ export default function MathTaskResultsModal({ opened, pageId, blockId, attrs, o
                         {items.map((it, i) => {
                           const a = (decoded.values[it.key] ?? "").trim();
                           const task = fillMathTextPlain(it.question.text, it.values).trim() || "…";
-                          const tip = `${task}${/=$/.test(task) ? " " : " → "}${formatMathSolution(it.question, it.values)}`;
+                          const tip = `${task}${/=$/.test(task) ? " " : " → "}${formatItemSolution(it)}`;
                           return (
                             <Table.Td key={it.key}>
                               {a ? (

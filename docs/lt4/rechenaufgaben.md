@@ -2,7 +2,8 @@
 
 Auch für **Zahlensysteme** (Dezimal, Binär, Oktal, Hex) und mit
 **Rechenweg** zu jeder Lösung (ab LT4-Docs v1.36.0), dazu **Textaufgaben**
-mit Einheiten und Gegeben/Gesucht/Formel/Rechnung (ab LT4-Docs v1.36.1).
+mit Einheiten und Gegeben/Gesucht/Formel/Rechnung (ab LT4-Docs v1.36.1) und
+**IPv4-Rechnen** mit Netzdokumentation, Subnetting und VLSM (ab LT4-Docs v1.37.0).
 
 Der Block **Rechenaufgaben** enthält feste Aufgaben (für alle gleich) und/oder
 Aufgaben mit Zufallszahlen. Jede Person
@@ -27,6 +28,14 @@ Im Editor `/rechen` tippen (auch über *Einfügen > Rechenaufgaben*):
 - **Zahlensysteme: feste Aufgaben** – fünf vorgegebene Umrechnungen für alle.
 - **Textaufgaben** (`/textaufgabe`, `/sachaufgabe`) – zwei Beispiele: Ladungsmenge
   aus Elementarladungen und Strecke aus Geschwindigkeit und Zeit.
+- **IPv4: Netz berechnen** (`/ipv4`, `/subnetz`) – zufällige Adresse
+  `192.168.x.y/22…30`, gesucht sind Netzadresse, Subnetzmaske, erster und
+  letzter Host, Broadcast und nutzbare Hosts, drei Durchgänge.
+- **IPv4: Subnetze bilden** (`/subnetting`) – `10.x.0.0/16` in 4, 8 oder 16
+  gleich große Subnetze teilen, Subnetz 1–3 und das letzte ausfüllen.
+- **Netzdokumentation (VLSM)** (`/vlsm`, `/netzdokumentation`) – IP-Adressplan
+  für Verwaltung (50 Hosts), Vertrieb (25), Technik (12), Server (5) in
+  `192.168.x.0/24`.
 
 ## Aufgaben anlegen
 
@@ -134,6 +143,53 @@ Antwort: Die Ladungsmenge beträgt 1,602 · 10⁻¹⁶ C.
 
 Unter „Gegeben“ stehen die Buchstaben aus der Lösungsformel mit Einheit und
 Bezeichnung. Ein eigener Rechenweg ersetzt auch hier den automatischen.
+
+### IPv4 und Netzdokumentation
+
+Aufgaben-Art **IPv4**: Jede IPv4-Aufgabe ist **eine Zeile einer
+Netzdokumentation**. Aufeinanderfolgende IPv4-Zeilen mit denselben Spalten
+erscheinen als eine Tabelle.
+
+- **Bezeichnung** (optional): z. B. „Verwaltung“, „PC 1“, „Serverraum“.
+- **IP-Adresse**: `192.168.1.10/24`, `10.0.0.5 255.0.0.0` oder
+  `172.16.5.200/255.255.240.0`. Mit Platzhaltern wie `192.168.{b}.{c}/{p}`
+  bekommt jede Person eigene Adressen (Buchstaben unter *Zufallszahlen*,
+  z. B. `p` als Liste `24; 25; 26; 27`).
+- **Aufteilen** (optional):
+  - *Gleich große Subnetze (Anzahl)*: das Ausgangsnetz in n Subnetze teilen
+    (5 Subnetze → 3 Bit → 8 Subnetze); „Welches Subnetz“ wählt die Zeile.
+  - *Nach Hostbedarf (VLSM)*: eine Zahl (`50`) = gleich große Subnetze für
+    50 Hosts; mehrere (`50; 25; 12; 5`) = VLSM: größter Bedarf zuerst, ohne
+    Lücken hintereinander. „Welcher Bedarf“ wählt die Zeile (1 = erster).
+  - Anzahl, Bedarf und Nummer dürfen Buchstaben für Zufallszahlen sein.
+
+**Autovervollständigung:** Alle Werte rechnet der Block selbst aus. Im
+Dialog stehen sie mit Beispielzahlen in der Liste „Automatisch ausgerechnet“;
+du wählst pro Spalte nur *Ausgeblendet*, *Gegeben* (Wert steht in der
+Tabelle) oder *Abgefragt* (Lesende tragen ihn ein). Spalten: Ausgangsnetz,
+Bedarf, IP-Adresse, Netzklasse, Netzadresse, Präfix, Subnetzmaske,
+Wildcard-Maske, erster/letzter Host, Broadcast, nutzbare Hosts, Adressen,
+Anzahl Subnetze, IP-Adresse und Subnetzmaske binär.
+
+**Netz aufteilen (Netzdokumentation):** Knopf unter den Aufgaben. Ausgangsnetz
+eingeben, dann entweder die Anzahl Subnetze oder den Hostbedarf (eine Zeile
+pro Subnetz, z. B. `Verwaltung: 50`) und die Spalten zum Ausfüllen wählen –
+der Assistent legt alle Zeilen an.
+
+**Mehrere feste Aufgaben einfügen** versteht auch IPv4-Zeilen:
+`192.168.1.10/24` oder `Vertrieb | 192.168.10.77/26`.
+
+Eingaben der Lernenden: Adressen mit Punkten (Leerzeichen egal, auch binär
+mit 32 Bit), Präfix als `/26` oder `26`, Subnetzmaske ausgeschrieben
+(`255.255.255.192`), Hostanzahl als Zahl (auch `2^6 - 2`), Netzklasse als
+Buchstabe (`C`, „Klasse C“). /31 zählt nach RFC 3021 zwei nutzbare Adressen,
+/32 eine.
+
+Der **Rechenweg** zeigt die Aufteilung (zusätzliche Netzbits bzw. Hostbits,
+VLSM-Tabelle), die UND-Verknüpfung von IP und Maske binär mit Strich an der
+Netz/Host-Grenze und die Hostanzahl `2^h − 2`.
+
+Jede abgefragte Zelle zählt einen Punkt (Notenübersicht).
 
 ### Rechenweg
 
@@ -244,4 +300,11 @@ Seiteninhalt. Für echte Prüfungen deshalb nicht auf Geheimhaltung verlassen.
   `writtenAddition` …, `convertSteps`), Anzeige in
   `apps/client/src/lt4/mathtask/mathtask-steps-view.tsx`. Eigener Text in
   `question.steps`, Schalter `showSteps` am Block (Standard an).
-- Tests: `apps/server/src/lt4/mathtask/mathtask.spec.ts`.
+- IPv4 (ab v1.37.0): Frage-Art `kind: 'ipv4'` mit `answer` (Adresse mit
+  Platzhaltern), `ipGiven`, `ipAsk`, `ipSplit` (`none`/`subnets`/`hosts`),
+  `ipSplitValue`, `ipIndex`. Rechnen in `mathtask-ipv4.ts` (`ipv4Compute`,
+  `checkIpv4Field`), pro abgefragter Spalte eine Antwort
+  `FrageId.Spalte#Durchgang`. Tabelle in
+  `apps/client/src/lt4/mathtask/mathtask-ipv4-table.tsx`. Keine Migration.
+- Tests: `apps/server/src/lt4/mathtask/mathtask.spec.ts`,
+  `mathtask-ipv4.spec.ts`.

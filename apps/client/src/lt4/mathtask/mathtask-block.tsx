@@ -5,7 +5,7 @@
  * der LT4-Docs-App genutzt, darum nur relative Importe. Speichern übernimmt
  * der Aufrufer (`task`).
  */
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { Fragment, type ReactNode, useEffect, useMemo, useState } from "react";
 import { NodeViewWrapper, type NodeViewProps } from "@tiptap/react";
 import { ActionIcon, Badge, Button, Group, Text, TextInput, Tooltip } from "@mantine/core";
 import {
@@ -38,6 +38,7 @@ import {
   wordSymbol,
 } from "@docmost/editor-ext";
 import MathTaskEditModal from "./mathtask-edit-modal";
+import { Ipv4Table, type Ipv4Row, ipv4Columns } from "./mathtask-ipv4-table";
 import { MathStepsView } from "./mathtask-steps-view";
 import { MathText } from "./mathtask-text";
 import classes from "./mathtask.module.css";
@@ -121,7 +122,11 @@ export default function MathTaskBlock(props: Props) {
   const stepsByKey = useMemo(() => {
     const out: Record<string, ReturnType<typeof mathSteps>> = {};
     if (!stepsAllowed || !seeSolutions) return out;
-    for (const it of items) out[it.key] = mathSteps(it, cfg.variables);
+    for (const it of items) {
+      // IPv4: ein Rechenweg pro Zeile (an der ersten gefragten Spalte)
+      if (it.ipv4 && it.question.ipAsk[0] !== it.ipv4.field) continue;
+      out[it.key] = mathSteps(it, cfg.variables);
+    }
     return out;
   }, [items, stepsAllowed, seeSolutions, cfg.variables]);
   const stepKeys = Object.keys(stepsByKey).filter((k) => stepsByKey[k].length);
@@ -145,7 +150,8 @@ export default function MathTaskBlock(props: Props) {
   const failed = items.some((it) => it.conditionFailed);
   const multiRound = cfg.rounds > 1 && cfg.questions.length > 1;
   const hasRandom = mathTaskHasRandom(cfg);
-  const wide = items.some((it) => it.text.length > 40 || it.question.kind === "word");
+  const wide = items.some((it) => it.text.length > 40 || it.question.kind === "word" || !!it.ipv4);
+  const segments = useMemo(() => segmentItems(items, multiRound), [items, multiRound]);
 
   return (
     <NodeViewWrapper
@@ -224,7 +230,32 @@ export default function MathTaskBlock(props: Props) {
         </Text>
       ) : (
         <div className={clsx(classes.list, wide && classes.listWide)} data-mathtask-interactive>
-          {items.map((it, i) => {
+          {segments.map((seg) => {
+            if (seg.type === "ipv4") {
+              const first = seg.rows[0].head;
+              return (
+                <Fragment key={`${first.key}:${variant}`}>
+                  {multiRound && seg.roundStart && <div className={classes.round}>{t("Round {{n}}", { n: first.round + 1 })}</div>}
+                  <Ipv4Table
+                    rows={seg.rows}
+                    startIndex={seg.index}
+                    values={task.answers.values}
+                    checks={checks}
+                    disabled={task.readOnly || editing || task.solutionOnly}
+                    hideInput={editing || task.solutionOnly}
+                    showResults={task.checked && !seeSolutions}
+                    showSolutions={seeSolutions}
+                    steps={stepsByKey}
+                    isStepOpen={isStepOpen}
+                    onToggleSteps={toggleSteps}
+                    onChange={task.setAnswer}
+                    onEnter={task.check}
+                  />
+                </Fragment>
+              );
+            }
+            const it = seg.item;
+            const i = seg.index;
             const value = task.answers.values[it.key] ?? "";
             const check = checks[it.key];
             const showResult = task.checked && !check.empty && !seeSolutions;
@@ -233,7 +264,7 @@ export default function MathTaskBlock(props: Props) {
                 key={`${it.key}:${variant}`}
                 index={i}
                 item={it}
-                roundHeader={multiRound && i % cfg.questions.length === 0 ? t("Round {{n}}", { n: it.round + 1 }) : null}
+                roundHeader={multiRound && seg.roundStart ? t("Round {{n}}", { n: it.round + 1 }) : null}
                 value={value}
                 disabled={task.readOnly || editing || task.solutionOnly}
                 hideInput={editing || task.solutionOnly}
@@ -323,6 +354,44 @@ export default function MathTaskBlock(props: Props) {
       )}
     </NodeViewWrapper>
   );
+}
+
+type Segment =
+  | { type: "item"; item: MathItem; index: number; roundStart: boolean }
+  | { type: "ipv4"; rows: Ipv4Row[]; index: number; roundStart: boolean };
+
+/**
+ * Aufgaben in Abschnitte teilen: normale Aufgaben einzeln, aufeinanderfolgende
+ * IPv4-Zeilen mit denselben Spalten als eine Tabelle (Netzdokumentation).
+ */
+function segmentItems(items: MathItem[], multiRound: boolean): Segment[] {
+  const out: Segment[] = [];
+  let n = 0;
+  let lastRound = -1;
+  let i = 0;
+  while (i < items.length) {
+    const it = items[i];
+    const roundStart = it.round !== lastRound;
+    lastRound = it.round;
+    if (!it.ipv4) {
+      out.push({ type: "item", item: it, index: n++, roundStart });
+      i++;
+      continue;
+    }
+    // Eine Zeile = alle Antworten derselben Frage und Runde
+    const row: Ipv4Row = { key: `${it.question.id}#${it.round}`, head: it, asked: {} };
+    while (i < items.length && items[i].ipv4 && items[i].question.id === it.question.id && items[i].round === it.round) {
+      row.asked[items[i].ipv4!.field] = items[i];
+      i++;
+    }
+    const prev = out[out.length - 1];
+    const cols = ipv4Columns([row]).join(",");
+    // Ohne Runden-Überschriften (nur eine Aufgabe) laufen die Runden in einer Tabelle weiter
+    if ((!roundStart || !multiRound) && prev?.type === "ipv4" && ipv4Columns(prev.rows).join(",") === cols) prev.rows.push(row);
+    else out.push({ type: "ipv4", rows: [row], index: n, roundStart });
+    n++;
+  }
+  return out;
 }
 
 function MathRow(props: {
