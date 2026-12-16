@@ -45,6 +45,7 @@ const ChatSettingsPage = lazyWithPrefetch(() => import("@/lt4/friends/chat-setti
 const ScimSettings = lazyWithPrefetch(() => import("@/lt4/scim/scim-settings"));
 const ReviewsPage = lazyWithPrefetch(() => import("@/lt4/page-verification/pages/reviews-page"));
 const TasksPage = lazyWithPrefetch(() => import("@/lt4/tasks/tasks-page"));
+const ConvertPage = lazyWithPrefetch(() => import("@/lt4/convert/convert-page"));
 const StalePagesPage = lazyWithPrefetch(() => import("@/lt4/page-stats/stale-pages-page"));
 const AssignmentsPage = lazyWithPrefetch(() => import("@/lt4/assignment/assignments-page"));
 const GradesPage = lazyWithPrefetch(() => import("@/lt4/grades/grades-page"));
@@ -188,6 +189,7 @@ export default function App() {
           <Route path={"/templates"} element={<TemplatesPage />} />
           <Route path={"/reviews"} element={<ReviewsPage />} />
           <Route path={"/tasks"} element={<TasksPage />} />
+          <Route path={"/convert"} element={<ConvertPage />} />
           <Route path={"/outdated-pages"} element={<StalePagesPage />} />
           <Route path={"/assignments"} element={<AssignmentsPage />} />
           <Route path={"/grades"} element={<GradesPage />} />
