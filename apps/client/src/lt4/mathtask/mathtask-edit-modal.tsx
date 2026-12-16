@@ -5,7 +5,7 @@
  * Durchgänge und Speicherart. Wird auch von der LT4-Docs-App genutzt (nur
  * relative Importe; Gruppen nur im Web).
  */
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import {
   ActionIcon,
   Button,
@@ -34,6 +34,7 @@ import {
   IconDice5,
   IconFileText,
   IconListNumbers,
+  IconNetwork,
   IconPlus,
   IconStairs,
   IconTrash,
@@ -55,7 +56,17 @@ import {
   defaultMathQuestion,
   defaultMathVar,
   defaultWordQuestion,
+  defaultIpv4Question,
+  drawMathValues,
   evalFormula,
+  formatItemSolution,
+  IPV4_FIELDS,
+  IPV4_GIVEN_ONLY,
+  type Ipv4Field,
+  type Ipv4Split,
+  ipv4Info,
+  ipv4FieldText,
+  ipv4QuestionError,
   formatMathNumber,
   formatMathSolution,
   MATH_CONSTANTS,
@@ -75,6 +86,7 @@ import {
   normalizeRounds,
 } from "@docmost/editor-ext";
 import { MathText } from "./mathtask-text";
+import { ipv4FieldLabel } from "./mathtask-ipv4-table";
 import classes from "./mathtask.module.css";
 
 type Props = {
@@ -120,6 +132,7 @@ export default function MathTaskEditModal({ opened, attrs: saved, onClose, onSav
   );
   const [previewSeed, setPreviewSeed] = useState(0);
   const [bulkOpen, setBulkOpen] = useState(false);
+  const [splitOpen, setSplitOpen] = useState(false);
   const [bulkText, setBulkText] = useState("");
   const [bulkErrors, setBulkErrors] = useState<string[]>([]);
 
@@ -173,7 +186,19 @@ export default function MathTaskEditModal({ opened, attrs: saved, onClose, onSav
     if (v.kind === "range" && v.max < v.min) return t("From must be smaller than to");
     return null;
   });
+  // Beispielzahlen (wie in der Vorschau) für die Autovervollständigung der IPv4-Zeilen
+  const sampleValues = useMemo(
+    () => drawMathValues(variables, mathConditions(conditions), `${attrs.mathTaskId || ""}|preview:${previewSeed}|0|0`).values,
+    [variables, conditions, previewSeed, attrs.mathTaskId],
+  );
   const questionErrors = questions.map((q) => {
+    if (q.kind === "ipv4") {
+      if (!q.answer.trim()) return t("Enter an IPv4 address, e.g. 192.168.1.10/24");
+      const placeholder = [...q.answer.matchAll(/\{([^{}]+)\}/g)].map((m) => formulaError(m[1], names)).find(Boolean);
+      if (placeholder) return t("Placeholder: {{msg}}", { msg: placeholder });
+      const err = ipv4QuestionError(q, sampleValues);
+      return err ? t(err) : null;
+    }
     if (q.kind === "convert") {
       if (!q.answer.trim()) return t("Enter a number");
       const err = convertValueError(q, names);
@@ -253,19 +278,22 @@ export default function MathTaskEditModal({ opened, attrs: saved, onClose, onSav
                         onChange={(k) =>
                           setQ(
                             q.id,
-                            k === "convert"
-                              ? { kind: "convert", answer: q.kind === "convert" ? q.answer : "" }
-                              : { kind: k as "calc" | "word", answer: q.kind === "convert" ? "" : q.answer },
+                            k === "convert" || k === "ipv4"
+                              ? { kind: k, answer: q.kind === k ? q.answer : "" }
+                              : { kind: k as "calc" | "word", answer: q.kind === "convert" || q.kind === "ipv4" ? "" : q.answer },
                           )
                         }
                         data={[
                           { value: "calc", label: t("Calculate") },
                           { value: "word", label: t("Word problem") },
                           { value: "convert", label: t("Convert number system") },
+                          { value: "ipv4", label: t("IPv4") },
                         ]}
                         style={{ alignSelf: "flex-start" }}
                       />
-                      {q.kind === "convert" ? (
+                      {q.kind === "ipv4" ? (
+                        <Ipv4Editor q={q} values={sampleValues} onChange={(patch) => setQ(q.id, patch)} />
+                      ) : q.kind === "convert" ? (
                         <>
                           <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="xs">
                             <TextInput
@@ -475,7 +503,7 @@ export default function MathTaskEditModal({ opened, attrs: saved, onClose, onSav
                           {t("Write own solution steps")}
                         </Button>
                       )}
-                      {q.kind !== "convert" && !names.includes("e") && usesEuler(q) && (
+                      {(q.kind === "calc" || q.kind === "word") && !names.includes("e") && usesEuler(q) && (
                         <Group gap={6} wrap="wrap">
                           <Text size="xs" c="orange">
                             {t("e is Euler's number (2.718…) here. For the elementary charge, add the letter e.")}
@@ -560,6 +588,26 @@ export default function MathTaskEditModal({ opened, attrs: saved, onClose, onSav
                 </Button>
                 <Button
                   size="xs"
+                  variant="light"
+                  leftSection={<IconNetwork size={14} />}
+                  disabled={questions.length >= MATHTASK_MAX_QUESTIONS}
+                  onClick={() =>
+                    setQuestions((l) => [...l.filter((q) => q.text.trim() || q.answer.trim()), defaultIpv4Question("")])
+                  }
+                >
+                  {t("Add IPv4 task")}
+                </Button>
+                <Button
+                  size="xs"
+                  variant="light"
+                  leftSection={<IconNetwork size={14} />}
+                  disabled={questions.length >= MATHTASK_MAX_QUESTIONS}
+                  onClick={() => setSplitOpen((o) => !o)}
+                >
+                  {t("Split network (network documentation)")}
+                </Button>
+                <Button
+                  size="xs"
                   variant="default"
                   leftSection={<IconListNumbers size={14} />}
                   disabled={questions.length >= MATHTASK_MAX_QUESTIONS}
@@ -568,13 +616,22 @@ export default function MathTaskEditModal({ opened, attrs: saved, onClose, onSav
                   {t("Add several fixed tasks")}
                 </Button>
               </Group>
+              {splitOpen && (
+                <SplitGenerator
+                  max={MATHTASK_MAX_QUESTIONS - questions.filter((q) => q.text.trim() || q.answer.trim()).length}
+                  onAdd={(rows) => {
+                    setQuestions((l) => [...l.filter((q) => q.text.trim() || q.answer.trim()), ...rows].slice(0, MATHTASK_MAX_QUESTIONS));
+                    setSplitOpen(false);
+                  }}
+                />
+              )}
               {bulkOpen && (
                 <div className={classes.preview}>
                   <Textarea
                     label={t("Fixed tasks, one per line")}
                     inputWrapperOrder={["label", "input", "description", "error"]}
-                  description={t("12 · 7 (solution is calculated) · 12 · 7 = 84 · word problem with solution after a bar: How many legs do 3 dogs have? | 12 · conversion with an arrow: 202 -> 2, CA_16 -> 10, 1011_2 -> 16")}
-                    placeholder={"125 + 378\n24 · 15 = 360\n3,5 kg + 1200 g in kg | 4,7 kg\n202 -> 2\nCA_16 -> 10"}
+                  description={t("12 · 7 (solution is calculated) · 12 · 7 = 84 · word problem with solution after a bar: How many legs do 3 dogs have? | 12 · conversion with an arrow: 202 -> 2, CA_16 -> 10, 1011_2 -> 16 · IPv4 network documentation: Sales | 192.168.1.10/26")}
+                    placeholder={"125 + 378\n24 · 15 = 360\n3,5 kg + 1200 g in kg | 4,7 kg\n202 -> 2\nCA_16 -> 10\nVerwaltung | 192.168.10.77/26"}
                     autosize
                     minRows={4}
                     classNames={{ input: classes.mono }}
@@ -885,7 +942,12 @@ export default function MathTaskEditModal({ opened, attrs: saved, onClose, onSav
             </Text>
           ) : (
             <Stack gap={2}>
-              {preview.map((it, i) => (
+              {preview.map((it, i) =>
+                it.ipv4 ? (
+                  <Text key={it.key} size="sm">
+                    {i + 1}. {it.text} <span className={classes.solution}>= {formatItemSolution(it)}</span>
+                  </Text>
+                ) : (
                 <Text key={it.key} size="sm" style={it.question.kind === "word" ? { whiteSpace: "pre-wrap" } : undefined}>
                   {i + 1}.{" "}
                   {it.question.kind === "convert" ? (
@@ -904,7 +966,8 @@ export default function MathTaskEditModal({ opened, attrs: saved, onClose, onSav
                     {formatMathSolution(it.question, it.values)}
                   </span>
                 </Text>
-              ))}
+                ),
+              )}
               {preview[0]?.conditionFailed && (
                 <Text size="xs" c="orange">
                   {t("The conditions could not be met with the number ranges. Check variables and conditions.")}
@@ -916,7 +979,10 @@ export default function MathTaskEditModal({ opened, attrs: saved, onClose, onSav
 
         <Group justify="space-between" mt="xs">
           <Text size="xs" c="dimmed">
-            {t("{{count}} points in total", { count: questions.filter((q) => q.answer.trim()).length * rounds })}
+            {t("{{count}} points in total", {
+              count:
+                questions.filter((q) => q.answer.trim()).reduce((n, q) => n + (q.kind === "ipv4" ? q.ipAsk.length : 1), 0) * rounds,
+            })}
           </Text>
           <Group>
             <Button variant="default" onClick={onClose}>
@@ -929,5 +995,257 @@ export default function MathTaskEditModal({ opened, attrs: saved, onClose, onSav
         </Group>
       </Stack>
     </Modal>
+  );
+}
+
+const SPLIT_ASK_DEFAULT: Ipv4Field[] = ["network", "prefix", "mask", "first", "last", "broadcast"];
+
+/**
+ * IPv4-Zeile bearbeiten: Adresse (mit Platzhaltern), optional Aufteilung,
+ * und für jede Spalte der automatisch ausgerechnete Wert mit der Wahl
+ * "nicht zeigen / vorgegeben / gefragt" (Autovervollständigung).
+ */
+function Ipv4Editor({
+  q,
+  values,
+  onChange,
+}: {
+  q: MathQuestion;
+  values: Record<string, number>;
+  onChange: (patch: Partial<MathQuestion>) => void;
+}) {
+  const { t } = useTranslation();
+  const info = useMemo(() => ipv4Info(q, values), [q, values]);
+  const state = (f: Ipv4Field): "off" | "given" | "ask" => (q.ipAsk.includes(f) ? "ask" : q.ipGiven.includes(f) ? "given" : "off");
+  const setState = (f: Ipv4Field, st: "off" | "given" | "ask") => {
+    const order = (l: Ipv4Field[]) => IPV4_FIELDS.filter((x) => l.includes(x));
+    onChange({
+      ipGiven: order(st === "given" ? [...q.ipGiven.filter((x) => x !== f), f] : q.ipGiven.filter((x) => x !== f)),
+      ipAsk: order(st === "ask" ? [...q.ipAsk.filter((x) => x !== f), f] : q.ipAsk.filter((x) => x !== f)),
+    });
+  };
+  const fields = IPV4_FIELDS.filter((f) => (f === "need" ? q.ipSplit !== "none" : f === "subnets" ? q.ipSplit !== "none" : true));
+  return (
+    <>
+      <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xs">
+        <TextInput
+          size="xs"
+          label={t("Name (optional)")}
+          placeholder={t("e.g. Sales, PC 1, Server room")}
+          value={q.text}
+          onChange={(e) => onChange({ text: e.currentTarget.value })}
+        />
+        <TextInput
+          size="xs"
+          label={q.ipSplit === "none" ? t("IP address with prefix or mask") : t("Base network")}
+          placeholder={q.ipSplit === "none" ? "192.168.{b}.{c}/{p}" : "10.0.0.0/16"}
+          classNames={{ input: classes.mono }}
+          value={q.answer}
+          onChange={(e) => onChange({ answer: e.currentTarget.value })}
+          inputWrapperOrder={["label", "input", "description", "error"]}
+          description={t("e.g. 192.168.1.10/24 or 10.0.0.5 255.0.0.0. Placeholders like {b} for random numbers.")}
+        />
+      </SimpleGrid>
+      <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="xs">
+        <Select
+          size="xs"
+          label={t("Split")}
+          value={q.ipSplit}
+          allowDeselect={false}
+          comboboxProps={{ withinPortal: true }}
+          onChange={(v) => {
+            const split = (v || "none") as Ipv4Split;
+            const patch: Partial<MathQuestion> = { ipSplit: split };
+            // Beim ersten Aufteilen: Ausgangsnetz und Bedarf vorgeben
+            if (split !== "none" && q.ipSplit === "none") {
+              patch.ipGiven = IPV4_FIELDS.filter((f) => f === "base" || f === "need");
+              patch.ipAsk = SPLIT_ASK_DEFAULT;
+              if (!q.ipSplitValue.trim()) patch.ipSplitValue = split === "subnets" ? "4" : "50";
+            }
+            if (split === "none") patch.ipGiven = q.ipGiven.filter((f) => !IPV4_GIVEN_ONLY.includes(f));
+            onChange(patch);
+          }}
+          data={[
+            { value: "none", label: t("No split") },
+            { value: "subnets", label: t("Equal subnets (number)") },
+            { value: "hosts", label: t("By hosts needed (VLSM)") },
+          ]}
+        />
+        {q.ipSplit !== "none" && (
+          <>
+            <TextInput
+              size="xs"
+              label={q.ipSplit === "subnets" ? t("Number of subnets") : t("Hosts needed")}
+              placeholder={q.ipSplit === "subnets" ? "4" : "50; 25; 12"}
+              classNames={{ input: classes.mono }}
+              value={q.ipSplitValue}
+              onChange={(e) => onChange({ ipSplitValue: e.currentTarget.value })}
+              inputWrapperOrder={["label", "input", "description", "error"]}
+              description={
+                q.ipSplit === "hosts" ? t("Several with ; = VLSM (largest first, no gaps)") : t("Letters for random numbers allowed")
+              }
+            />
+            <TextInput
+              size="xs"
+              label={q.ipSplit === "hosts" && q.ipSplitValue.includes(";") ? t("Which requirement (1 = first)") : t("Which subnet (1 = first)")}
+              placeholder="1"
+              classNames={{ input: classes.mono }}
+              value={q.ipIndex}
+              onChange={(e) => onChange({ ipIndex: e.currentTarget.value })}
+            />
+          </>
+        )}
+      </SimpleGrid>
+      <div className={classes.ipEditGrid}>
+        <Text size="xs" fw={600} c="dimmed">
+          {t("Column")}
+        </Text>
+        <Text size="xs" fw={600} c="dimmed">
+          {t("Calculated automatically (sample numbers)")}
+        </Text>
+        <Text size="xs" fw={600} c="dimmed">
+          {t("In the table")}
+        </Text>
+        {fields.map((f) => (
+          <Fragment key={f}>
+            <Text size="xs">{t(ipv4FieldLabel(f))}</Text>
+            <Text size="xs" className={classes.mono} c={info.error ? "red" : undefined}>
+              {info.error ? "?" : ipv4FieldText(info, f)}
+            </Text>
+            <SegmentedControl
+              size="xs"
+              value={state(f)}
+              onChange={(v) => setState(f, v as "off" | "given" | "ask")}
+              data={[
+                { value: "off", label: t("Hidden") },
+                { value: "given", label: t("Given") },
+                ...(IPV4_GIVEN_ONLY.includes(f) ? [] : [{ value: "ask", label: t("Asked") }]),
+              ]}
+            />
+          </Fragment>
+        ))}
+      </div>
+    </>
+  );
+}
+
+/**
+ * Netz aufteilen: erzeugt die Zeilen einer Netzdokumentation (ein Subnetz
+ * bzw. ein Hostbedarf pro Zeile). Die Werte rechnet der Block selbst aus.
+ */
+function SplitGenerator({ max, onAdd }: { max: number; onAdd: (rows: MathQuestion[]) => void }) {
+  const { t } = useTranslation();
+  const [base, setBase] = useState("192.168.10.0/24");
+  const [mode, setMode] = useState<"subnets" | "hosts">("hosts");
+  const [count, setCount] = useState<number | string>(4);
+  const [needs, setNeeds] = useState("Verwaltung: 50\nVertrieb: 25\nTechnik: 12\nServer: 5");
+  const [ask, setAsk] = useState<Ipv4Field[]>(SPLIT_ASK_DEFAULT);
+
+  const parsedNeeds = needs
+    .split(/\n/)
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .map((l) => {
+      const m = /^(.*?)[\s:|;,-]*(\d+)\s*(?:hosts?)?$/i.exec(l);
+      return m ? { name: m[1].trim(), hosts: Number(m[2]) } : null;
+    });
+  const n = Math.max(1, Math.min(max, Math.round(Number(count)) || 1));
+  const rows: MathQuestion[] =
+    mode === "subnets"
+      ? Array.from({ length: n }, (_, k) =>
+          defaultIpv4Question(base.trim(), {
+            text: `${t("Subnet")} ${k + 1}`,
+            ipSplit: "subnets",
+            ipSplitValue: String(n),
+            ipIndex: String(k + 1),
+            ipGiven: ["base", "need"],
+            ipAsk: ask,
+          }),
+        )
+      : parsedNeeds.every(Boolean) && parsedNeeds.length
+        ? parsedNeeds.slice(0, max).map((x, k) =>
+            defaultIpv4Question(base.trim(), {
+              text: x!.name || `${t("Subnet")} ${k + 1}`,
+              ipSplit: "hosts",
+              ipSplitValue: parsedNeeds.map((p) => p!.hosts).join("; "),
+              ipIndex: String(k + 1),
+              ipGiven: ["base", "need"],
+              ipAsk: ask,
+            }),
+          )
+        : [];
+  const errors = [...new Set(rows.map((r) => ipv4QuestionError(r, {})).filter(Boolean))] as string[];
+  const badLines = mode === "hosts" && parsedNeeds.some((p) => !p);
+
+  return (
+    <div className={classes.preview}>
+      <Text size="sm" fw={600} mb={4}>
+        {t("Split network (network documentation)")}
+      </Text>
+      <Text size="xs" c="dimmed" mb="xs">
+        {t("Creates one row per subnet. All values are calculated automatically; choose which columns readers fill in.")}
+      </Text>
+      <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xs">
+        <TextInput
+          size="xs"
+          label={t("Base network")}
+          classNames={{ input: classes.mono }}
+          value={base}
+          onChange={(e) => setBase(e.currentTarget.value)}
+          inputWrapperOrder={["label", "input", "description", "error"]}
+          description={t("Placeholders like {b} for random numbers are allowed (add the letter under Random numbers).")}
+        />
+        <Select
+          size="xs"
+          label={t("Split")}
+          value={mode}
+          allowDeselect={false}
+          comboboxProps={{ withinPortal: true }}
+          onChange={(v) => setMode((v as "subnets" | "hosts") || "hosts")}
+          data={[
+            { value: "hosts", label: t("By hosts needed (VLSM)") },
+            { value: "subnets", label: t("Equal subnets (number)") },
+          ]}
+        />
+      </SimpleGrid>
+      {mode === "subnets" ? (
+        <NumberInput size="xs" mt="xs" label={t("Number of subnets")} min={1} max={max} value={count} onChange={(v) => setCount(Number(v) || 1)} w={200} />
+      ) : (
+        <Textarea
+          size="xs"
+          mt="xs"
+          label={t("Hosts needed, one subnet per line")}
+          classNames={{ input: classes.mono }}
+          autosize
+          minRows={3}
+          value={needs}
+          onChange={(e) => setNeeds(e.currentTarget.value)}
+          error={badLines ? t("Each line needs a number of hosts, e.g. Sales: 25") : undefined}
+        />
+      )}
+      <MultiSelect
+        size="xs"
+        mt="xs"
+        label={t("Columns to fill in")}
+        comboboxProps={{ withinPortal: true }}
+        value={ask}
+        onChange={(v) => setAsk(IPV4_FIELDS.filter((f) => v.includes(f)))}
+        data={IPV4_FIELDS.filter((f) => !IPV4_GIVEN_ONLY.includes(f)).map((f) => ({ value: f, label: t(ipv4FieldLabel(f)) }))}
+      />
+      {errors.length > 0 && !/\{/.test(base) && (
+        <Text size="xs" c="red" mt={4}>
+          {errors.map((e) => t(e)).join(" · ")}
+        </Text>
+      )}
+      <Group justify="flex-end" mt="xs">
+        <Button
+          size="xs"
+          onClick={() => onAdd(rows)}
+          disabled={!rows.length || !ask.length || badLines || (errors.length > 0 && !/\{/.test(base))}
+        >
+          {t("Add {{count}} rows", { count: rows.length })}
+        </Button>
+      </Group>
+    </div>
   );
 }

@@ -665,6 +665,31 @@ const CommandGroups: SlashMenuGroupedItemsType = {
         editor.chain().focus().deleteRange(range).insertMathTask(mathTaskPreset("word") as any).run(),
     },
     {
+      // LT4: IPv4-Rechnen (v1.37.0)
+      title: "IPv4: calculate network",
+      description: "Network, broadcast, mask, hosts with random IP addresses and solution steps.",
+      searchTerms: ["ipv4", "ip-adresse", "ip adresse", "subnetz", "subnetzmaske", "netzadresse", "broadcast", "cidr", "präfix", "hosts", "lernfeld 4", "lernfeld 5", "lf5", "rechenaufgaben", "ip rechnen"],
+      icon: IconTopologyStar3,
+      command: ({ editor, range }: CommandProps) =>
+        editor.chain().focus().deleteRange(range).insertMathTask(mathTaskPreset("ipv4") as any).run(),
+    },
+    {
+      title: "IPv4: subnetting",
+      description: "Split a network into equal subnets and complete the network documentation.",
+      searchTerms: ["ipv4", "subnetting", "subnetze", "subnetz", "netz aufteilen", "netzdokumentation", "lf5", "rechenaufgaben"],
+      icon: IconTopologyStar3,
+      command: ({ editor, range }: CommandProps) =>
+        editor.chain().focus().deleteRange(range).insertMathTask(mathTaskPreset("ipv4Subnets") as any).run(),
+    },
+    {
+      title: "Network documentation (VLSM)",
+      description: "Complete an IP address plan by hosts needed. Solutions are calculated automatically.",
+      searchTerms: ["netzdokumentation", "ip-adressplan", "adressplan", "vlsm", "ipv4", "subnetting", "hostbedarf", "lf5", "dokumentation", "rechenaufgaben"],
+      icon: IconTopologyStar3,
+      command: ({ editor, range }: CommandProps) =>
+        editor.chain().focus().deleteRange(range).insertMathTask(mathTaskPreset("ipv4Doc") as any).run(),
+    },
+    {
       title: "Pythagorean theorem",
       description: "Calculate the hypotenuse with random side lengths.",
       searchTerms: ["pythagoras", "hypotenuse", "dreieck", "geometrie", "rechenaufgaben", "zufallszahlen"],

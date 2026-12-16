@@ -19,6 +19,8 @@ import {
   toBaseDigits,
   validBaseValue,
 } from './mathtask-bases';
+import { type Ipv4Field, type Ipv4Info, ipToBinary, ipv4Class } from './mathtask-ipv4';
+import { ipToString } from '../network/network-model';
 import {
   type MathItem,
   type MathQuestion,
@@ -651,6 +653,7 @@ export function mathSteps(item: MathItem, vars: { name: string; unit: string; la
   if (q.steps.trim()) return customSteps(q, item.values);
   if (q.kind === 'convert') return convertSteps(convertValue(q, item.values), q.fromBase, q.toBase);
   if (q.kind === 'word') return wordSteps(item, vars);
+  if (item.ipv4) return ipv4Steps(item.ipv4.info, item.question.ipAsk);
 
   const chain = calcChain(q.answer, item.values);
   if (!chain.length) return [];
@@ -674,6 +677,81 @@ export function mathSteps(item: MathItem, vars: { name: string; unit: string; la
   if (rounded !== null && roundTail) {
     steps.push({ t: 'text', text: `Auf ${q.decimals === 0 ? 'ganze Zahlen' : `${q.decimals} Nachkommastelle${q.decimals === 1 ? '' : 'n'}`} gerundet: ${rounded}${unit}` });
   }
+  return steps;
+}
+
+// ---------------------------------------------------------------------------
+// IPv4
+
+const CLASS_RANGES: Record<string, string> = {
+  A: '0 bis 127',
+  B: '128 bis 191',
+  C: '192 bis 223',
+  D: '224 bis 239 (Multicast)',
+  E: '240 bis 255 (reserviert)',
+};
+
+/** Rechenweg einer Netzdokumentations-Zeile: Aufteilung, UND-Verknüpfung binär, Hostanzahl. */
+export function ipv4Steps(info: Ipv4Info, ask: Ipv4Field[] = []): MathStep[] {
+  if (info.error) return [];
+  const steps: MathStep[] = [];
+  if (ask.includes('class') || info.noPrefix) {
+    const c = ipv4Class(info.ip);
+    steps.push({ t: 'text', text: `Das erste Oktett ${info.ip >>> 24} liegt im Bereich ${CLASS_RANGES[c]} → Klasse ${c}.` });
+  }
+  if (info.noPrefix) {
+    steps.push({ t: 'table', head: ['', 'Dezimal', 'Binär'], rows: [['IP-Adresse', ipToString(info.ip), ipToBinary(info.ip)]], firstColHead: true });
+    return steps;
+  }
+  const p = info.prefix;
+  const size = 2 ** (32 - p);
+  if (info.split === 'subnets') {
+    const bits = p - info.basePrefix;
+    steps.push({
+      t: 'text',
+      text: `Für ${info.needSubnets} Subnetze braucht man ${bits} zusätzliche Netzbit (2^${bits} = ${2 ** bits} ≥ ${info.needSubnets}) → neues Präfix /${info.basePrefix} + ${bits} = /${p}.`,
+    });
+    steps.push({
+      t: 'text',
+      text: `Jedes Subnetz hat 2^${32 - p} = ${size} Adressen. Subnetz ${info.index} beginnt bei ${ipToString(info.baseNetwork)} + ${info.index - 1} · ${size} = ${ipToString(info.network)}.`,
+    });
+  } else if (info.split === 'hosts' && !info.vlsm) {
+    const h = 32 - p;
+    steps.push({
+      t: 'text',
+      text: `Für ${info.needHosts} Hosts braucht man ${h} Hostbit (2^${h} − 2 = ${2 ** h - 2} ≥ ${info.needHosts}) → Präfix /32 − ${h} = /${p}.`,
+    });
+    steps.push({
+      t: 'text',
+      text: `Jedes Subnetz hat ${size} Adressen. Subnetz ${info.index} beginnt bei ${ipToString(info.baseNetwork)} + ${info.index - 1} · ${size} = ${ipToString(info.network)}.`,
+    });
+  } else if (info.vlsm) {
+    steps.push({ t: 'text', text: `VLSM: Den größten Bedarf zuerst vergeben, die Netze lückenlos ab ${ipToString(info.baseNetwork)}/${info.basePrefix} hintereinander.` });
+    const order = info.vlsm.map((a, i) => ({ ...a, i })).sort((a, b) => b.hosts - a.hosts || a.i - b.i);
+    steps.push({
+      t: 'table',
+      head: ['Bedarf', 'Hostbit', 'Präfix', 'Netzadresse', 'Broadcast'],
+      rows: order.map((a) => [
+        `${a.i + 1 === info.index ? '▶ ' : ''}${a.hosts} Hosts`,
+        `${32 - a.prefix} (2^${32 - a.prefix} − 2 = ${2 ** (32 - a.prefix) - 2})`,
+        `/${a.prefix}`,
+        ipToString(a.network),
+        ipToString((a.network + 2 ** (32 - a.prefix) - 1) >>> 0),
+      ]),
+    });
+  }
+  const rows: string[][] = [];
+  if (info.split === 'none') rows.push(['IP-Adresse', ipToString(info.ip), ipToBinary(info.ip, p)]);
+  rows.push([`Subnetzmaske (/${p})`, ipToString(info.mask), ipToBinary(info.mask, p)]);
+  rows.push([info.split === 'none' ? 'Netzadresse (IP UND Maske)' : 'Netzadresse (Hostteil 0)', ipToString(info.network), ipToBinary(info.network, p)]);
+  if (p <= 30) rows.push(['Erster Host (Netz + 1)', ipToString(info.first), ipToBinary(info.first, p)]);
+  if (p <= 30) rows.push(['Letzter Host (Broadcast − 1)', ipToString(info.last), ipToBinary(info.last, p)]);
+  rows.push(['Broadcast (Hostteil alles 1)', ipToString(info.broadcast), ipToBinary(info.broadcast, p)]);
+  if (ask.includes('wildcard')) rows.push(['Wildcard (Maske umgedreht)', ipToString(~info.mask >>> 0), ipToBinary(~info.mask >>> 0, p)]);
+  steps.push({ t: 'table', head: ['', 'Dezimal', 'Binär (Netzteil | Hostteil)'], rows, firstColHead: true });
+  const h = 32 - p;
+  if (p <= 30) steps.push({ t: 'eq', text: `Hostteil: 32 − ${p} = ${h} Bit → 2^${h} − 2 = ${2 ** h - 2} nutzbare Hosts` });
+  else steps.push({ t: 'text', text: p === 31 ? '/31: Punkt-zu-Punkt-Netz (RFC 3021), beide Adressen nutzbar.' : '/32: einzelne Adresse.' });
   return steps;
 }
 
