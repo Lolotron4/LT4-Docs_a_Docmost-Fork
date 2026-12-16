@@ -7,6 +7,8 @@
  * - "reach":  Lesende konfigurieren markierte Geräte so, dass ein Ping
  *   klappt (bewertet wird die Erreichbarkeit, nicht die genaue Adresse)
  * - "predict": Lesende sagen voraus, ob ein Ping klappt (ja/nein)
+ * - "doc":    Netzdokumentation (IP-Adressplan) vervollständigen; die
+ *   Lösungen ergeben sich automatisch aus dem simulierten Netz
  *
  * Eigene Konfiguration der Lesenden steckt kompakt in den Antworten
  * (Schlüssel c./r./h./n.<Geräte-ID>, je höchstens 200 Zeichen).
@@ -36,6 +38,7 @@ import {
   normalizeNetFwRules,
   normalizeNetPorts,
 } from './network-model';
+import { type NetDocCol, type NetDocRow, NET_DOC_COLS, NET_DOC_MAX_BLANKS, checkNetDocCell, networkDocRows } from './network-doc';
 import { type ResolvedNetwork, connect, deviceAddress, fmtAddr, ping, pingDevice, resolveNetwork } from './network-sim';
 
 export type NetSubnetField =
@@ -87,7 +90,7 @@ export interface NetRandomSpec {
 
 export interface NetQuestion {
   id: string;
-  kind: 'subnet' | 'reach' | 'predict' | 'vlsm';
+  kind: 'subnet' | 'reach' | 'predict' | 'vlsm' | 'doc';
   /** subnet: Zufallsadresse je Person statt fester Adresse */
   random?: NetRandomSpec;
   /** vlsm: Ausgangsnetz ("" = zufällig) */
@@ -106,6 +109,16 @@ export interface NetQuestion {
   target?: string;
   /** reach/predict: TCP-Port statt Ping (z. B. 80 = Webseite) */
   port?: number;
+  /** doc: Spalten der Netzdokumentation */
+  cols?: NetDocCol[];
+  /** doc: nur diese Geräte (leer = alle Endgeräte und Router) */
+  els?: string[];
+  /** doc: Lücken – alle Felder, zufällig je Person oder selbst gewählt */
+  blank?: 'all' | 'random' | 'pick';
+  /** doc (zufällig): Anteil der Lücken in Prozent */
+  ratio?: number;
+  /** doc (selbst gewählt): Zellen "<Geräte-ID>.<Schnittstelle>.<Spalte>" */
+  cells?: string[];
   text?: string;
 }
 
@@ -127,7 +140,7 @@ export function normalizeNetQuestions(raw: unknown): NetQuestion[] {
   const seen = new Set<string>();
   for (const q of list.slice(0, NET_MAX_QUESTIONS)) {
     if (!q || typeof q !== 'object') continue;
-    const kind = ['subnet', 'reach', 'predict', 'vlsm'].includes((q as any).kind) ? (q as any).kind : null;
+    const kind = ['subnet', 'reach', 'predict', 'vlsm', 'doc'].includes((q as any).kind) ? (q as any).kind : null;
     if (!kind) continue;
     let id = typeof (q as any).id === 'string' && /^[a-z0-9]{1,12}$/i.test((q as any).id) ? (q as any).id : '';
     if (!id || seen.has(id)) id = 'q' + Math.random().toString(36).slice(2, 8);
@@ -154,6 +167,20 @@ export function normalizeNetQuestions(raw: unknown): NetQuestion[] {
         delete item.iface;
         delete item.cidr;
       }
+    } else if (kind === 'doc') {
+      delete item.el;
+      const cols = Array.isArray((q as any).cols) ? (q as any).cols.filter((c: unknown) => NET_DOC_COLS.includes(c as NetDocCol)) : [];
+      item.cols = cols.length ? Array.from(new Set<NetDocCol>(cols)) : ['ip', 'mask', 'gateway', 'dns'];
+      const ids = (v: unknown, max: number, re: RegExp) =>
+        Array.isArray(v) ? Array.from(new Set(v.filter((x): x is string => typeof x === 'string' && re.test(x)))).slice(0, max) : [];
+      const els = ids((q as any).els, 60, /^[a-z0-9_-]{1,16}$/i);
+      if (els.length) item.els = els;
+      item.blank = ['all', 'random', 'pick'].includes((q as any).blank) ? (q as any).blank : 'all';
+      if (item.blank === 'random') {
+        const r = Math.round(Number((q as any).ratio));
+        item.ratio = Number.isFinite(r) ? Math.min(100, Math.max(10, r)) : 50;
+      }
+      if (item.blank === 'pick') item.cells = ids((q as any).cells, 300, /^[a-z0-9_-]{1,16}\.\d{1,2}\.[a-z0-9]{1,8}$/i);
     } else if (kind === 'vlsm') {
       delete item.el;
       if (typeof (q as any).base === 'string' && (q as any).base.trim()) item.base = (q as any).base.trim().slice(0, 30);
@@ -376,6 +403,9 @@ export interface NetTaskItem {
   hosts?: number;
   /** vlsm: Nummer des Teilnetzes (ab 1) */
   part?: number;
+  /** doc: Zeile ("<Geräte-ID>.<Schnittstelle>") und Spalte der Lücke */
+  row?: string;
+  col?: NetDocCol;
   /** subnet: Lösung als Text; predict: '1'/'0'; reach: '1'; null = nicht berechenbar */
   expected: string | null;
   error?: string;
@@ -580,6 +610,38 @@ export function netQuestionPing(net: ResolvedNetwork, devices: NetDevice[], q: N
   return ping(net, q.el, t);
 }
 
+export interface NetDocTask {
+  rows: NetDocRow[];
+  cols: NetDocCol[];
+  /** Lücken als "<Zeile>.<Spalte>" in Tabellenreihenfolge */
+  blanks: string[];
+}
+
+/** Tabelle und Lücken einer Aufgabe „Netzdokumentation vervollständigen“ */
+export function netDocTask(net: ResolvedNetwork, devices: NetDevice[], q: NetQuestion, ctx: RandomCtx): NetDocTask {
+  const rows = networkDocRows(net, devices, q.els);
+  const cols = (q.cols ?? []).filter((c) => net.advanced || (c !== 'vlan' && c !== 'ip6'));
+  const all: string[] = [];
+  for (const r of rows) for (const c of cols) if (r.cells[c]) all.push(`${r.key}.${c}`);
+  let blanks: string[];
+  if (q.blank === 'pick') {
+    const set = new Set(q.cells ?? []);
+    blanks = all.filter((k) => set.has(k));
+  } else if (q.blank === 'random') {
+    const n = Math.max(1, Math.round((all.length * (q.ratio ?? 50)) / 100));
+    const rnd = seededRandom(hashSeed(`${ctx.seed}|doc|${q.id}`));
+    const chosen = new Set(
+      all
+        .map((k) => ({ k, r: rnd() }))
+        .sort((a, b) => a.r - b.r)
+        .slice(0, n)
+        .map((x) => x.k),
+    );
+    blanks = all.filter((k) => chosen.has(k));
+  } else blanks = all;
+  return { rows, cols, blanks: blanks.slice(0, NET_DOC_MAX_BLANKS) };
+}
+
 /** Bewertbare Einträge mit Lösungen (Grundlage: Konfiguration der Lehrkraft) */
 export function networkTaskItems(attrs: NetTaskAttrsLike, rnd?: RandomCtx): NetTaskItem[] {
   if (!attrs?.taskMode) return [];
@@ -590,6 +652,17 @@ export function networkTaskItems(attrs: NetTaskAttrsLike, rnd?: RandomCtx): NetT
   const links = normalizeNetLinks(attrs.links, devices);
   const net = resolveNetwork(devices, links, { advanced: !!attrs.advanced });
   return questions.flatMap((q): NetTaskItem[] => {
+    if (q.kind === 'doc') {
+      const doc = netDocTask(net, devices, q, ctx);
+      if (!doc.blanks.length) return [{ key: q.id, questionId: q.id, kind: q.kind, expected: null, error: 'Keine Lücken (Geräte ohne Adressen?)' }];
+      return doc.blanks.map((b) => {
+        const i = b.lastIndexOf('.');
+        const row = b.slice(0, i);
+        const col = b.slice(i + 1) as NetDocCol;
+        const r = doc.rows.find((x) => x.key === row)!;
+        return { key: `${q.id}.${b}`, questionId: q.id, kind: q.kind, row, col, expected: r.cells[col] };
+      });
+    }
     if (q.kind === 'vlsm') {
       const plan = vlsmPlan(q, ctx);
       const baseText = `${ipToString(plan.base.ip)}/${plan.base.prefix}`;
@@ -699,6 +772,10 @@ export function evaluateNetwork(attrs: NetTaskAttrsLike, values: Record<string, 
       const c = checkVlsmAnswer(plans.get(q.id)!, (it.part ?? 1) - 1, values, q);
       return { item: it, ...c, reason: undefined as string | undefined };
     }
+    if (it.kind === 'doc' && it.col) {
+      const c = checkNetDocCell(it.col, it.expected ?? '', values[it.key] ?? '');
+      return { item: it, ...c, reason: undefined as string | undefined };
+    }
     const c = checkNetAnswer(it, q?.field, values[it.key] ?? '');
     return { item: it, ...c, reason: undefined as string | undefined };
   });
@@ -725,7 +802,9 @@ export function networkTotal(attrs: NetTaskAttrsLike): number {
 
 /** Gibt es Aufgaben mit Zufallszahlen? */
 export function netHasRandom(attrs: NetTaskAttrsLike): boolean {
-  return normalizeNetQuestions(attrs.questions).some((q) => (q.kind === 'subnet' && !!q.random) || (q.kind === 'vlsm' && (!q.base || !q.hosts)));
+  return normalizeNetQuestions(attrs.questions).some(
+    (q) => (q.kind === 'subnet' && !!q.random) || (q.kind === 'vlsm' && (!q.base || !q.hosts)) || (q.kind === 'doc' && q.blank === 'random'),
+  );
 }
 
 /** Beschreibung einer Aufgabe in einem Satz */
@@ -741,6 +820,7 @@ export function describeNetQuestion(q: NetQuestion, devices: NetDevice[]): strin
     if (q.random) return `${what} zu einer Zufallsadresse ${q.random.slot} (/${q.random.min}–/${q.random.max})`;
     return `${what} zu ${q.cidr ?? '?'}`;
   }
+  if (q.kind === 'doc') return 'Netzdokumentation vervollständigen';
   if (q.kind === 'vlsm') return `VLSM: ${q.base || 'zufälliges Netz'} aufteilen für ${q.hosts || `${q.count ?? 3} zufällige Teilnetze`}`;
   const target = devices.some((d) => d.id === q.target) ? label(q.target) : q.target || '?';
   if (q.port) {

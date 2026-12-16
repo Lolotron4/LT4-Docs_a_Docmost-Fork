@@ -11,7 +11,7 @@ import {
   IconServer2,
   IconSwitch3,
 } from "@tabler/icons-react";
-import type { NetDevice, NetDeviceType, NetQuestion, NetSubnetField, NetTaskItem } from "@docmost/editor-ext";
+import type { NetDevice, NetDeviceType, NetDocCol, NetQuestion, NetSubnetField, NetTaskItem } from "@docmost/editor-ext";
 
 export const NET_TYPE_LABEL: Record<NetDeviceType, string> = {
   pc: "PC",
@@ -69,9 +69,50 @@ export const NET_FIELD_LABEL: Record<NetSubnetField, string> = {
   v6net: "IPv6 prefix (network)",
 };
 
+export const NET_DOC_COL_LABEL: Record<NetDocCol, string> = {
+  iface: "Interface",
+  mode: "Addressing",
+  ip: "IP address",
+  mask: "Subnet mask",
+  prefix: "Prefix",
+  network: "Network address",
+  broadcast: "Broadcast address",
+  first: "First host",
+  last: "Last host",
+  gateway: "Default gateway",
+  dns: "DNS server",
+  mac: "MAC address",
+  port: "Connected to",
+  vlan: "VLAN",
+  ip6: "IPv6 address",
+};
+
+const DOC_COLS_KEY = "lt4-netdoc-cols";
+
+/** Zuletzt gewählte Spalten der Netzdokumentation (auf diesem Gerät) */
+export function loadNetDocCols(): NetDocCol[] | null {
+  try {
+    const raw = JSON.parse(localStorage.getItem(DOC_COLS_KEY) ?? "null");
+    if (!Array.isArray(raw)) return null;
+    const cols = raw.filter((c): c is NetDocCol => typeof c === "string" && c in NET_DOC_COL_LABEL);
+    return cols.length ? cols : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveNetDocCols(cols: NetDocCol[]) {
+  try {
+    localStorage.setItem(DOC_COLS_KEY, JSON.stringify(cols));
+  } catch {
+    /* Speicher nicht verfügbar */
+  }
+}
+
 /** Aufgabe in einem Satz (übersetzt) */
 export function describeQuestion(t: (k: string, o?: any) => string, q: NetQuestion, devices: NetDevice[], item?: NetTaskItem): string {
   const label = (id?: string) => devices.find((d) => d.id === id)?.label ?? id ?? "?";
+  if (q.kind === "doc") return t("Complete the network documentation (IP address plan).");
   if (q.kind === "vlsm") {
     if (item?.cidr) return t("Split {{base}} into subnets (VLSM, largest first).", { base: item.cidr });
     return t("Split {{base}} into subnets (VLSM, largest first).", { base: q.base || t("a random network") });
