@@ -5,6 +5,7 @@ import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { AuthUser } from '../../common/decorators/auth-user.decorator';
 import { User } from '@docmost/db/types/entity.types';
 import { PagePolicyService } from './page-policy.service';
+import { RequireSessionAuth } from '../../common/decorators/require-session-auth.decorator';
 
 class PageIdDto {
   @IsUUID()
@@ -78,6 +79,7 @@ export class PagePolicyController {
   }
 
   @HttpCode(HttpStatus.OK)
+  @RequireSessionAuth()
   @Post('space/set')
   setSpacePolicy(@Body() dto: SpacePolicyDto, @AuthUser() user: User) {
     return this.service.setSpacePolicy(dto, user);

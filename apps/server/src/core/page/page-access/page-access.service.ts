@@ -10,6 +10,11 @@ import { SpaceRepo } from '@docmost/db/repos/space/space.repo';
 import { CacheOptions } from '../../../common/helpers/with-cache';
 import { assertLearningPathOpen } from '../../../lt4/learning-path/learning-path-gate';
 import { assertExamView, examAccessFor } from '../../../lt4/exam/exam-gate';
+import {
+  EDIT_TIMEOUT,
+  assertCanCommentDespiteTimeout,
+  isEditTimedOut,
+} from '../../../lt4/edit-timeout/edit-timeout-gate';
 
 @Injectable()
 export class PageAccessService {
@@ -85,10 +90,13 @@ export class PageAccessService {
     const exam = await assertExamView(page, user, true);
     if (exam) return { canEdit: false, hasRestriction: hasAnyRestriction, lt4ExamPage: true };
 
+    const effectiveCanEdit = hasAnyRestriction
+      ? canEdit
+      : ability.can(SpaceCaslAction.Edit, SpaceCaslSubject.Page);
     return {
-      canEdit: hasAnyRestriction
-        ? canEdit
-        : ability.can(SpaceCaslAction.Edit, SpaceCaslSubject.Page),
+      // LT4: Bearbeitungssperre gilt auch für Seiten mit eigenen Rechten
+      canEdit:
+        effectiveCanEdit && !(hasAnyRestriction && (await isEditTimedOut(user, page.spaceId))),
       hasRestriction: hasAnyRestriction,
     };
   }
@@ -101,8 +109,12 @@ export class PageAccessService {
   async validateCanEdit(
     page: Page,
     user: User,
+    // LT4: nur für Kommentare bei Sperren ohne "Kommentare auch sperren"
+    lt4Opts?: { ignoreEditTimeout?: boolean },
   ): Promise<{ hasRestriction: boolean }> {
-    const ability = await this.spaceAbility.createForUser(user, page.spaceId);
+    const ability = await this.spaceAbility.createForUser(user, page.spaceId, {
+      lt4IgnoreEditTimeout: lt4Opts?.ignoreEditTimeout === true,
+    });
 
     // User must be at least a space member
     if (ability.cannot(SpaceCaslAction.Read, SpaceCaslSubject.Page)) {
@@ -129,6 +141,11 @@ export class PageAccessService {
       throw new ForbiddenException();
     }
 
+    // LT4: Bearbeitungssperre (auch für Seiten mit eigenen Rechten)
+    if (!lt4Opts?.ignoreEditTimeout && (await isEditTimedOut(user, page.spaceId))) {
+      throw new ForbiddenException(EDIT_TIMEOUT);
+    }
+
     return { hasRestriction: hasAnyRestriction };
   }
 
@@ -148,8 +165,11 @@ export class PageAccessService {
     user: User,
     workspaceId: string,
   ): Promise<void> {
+    // LT4: Bearbeitungssperre mit "Kommentare auch sperren"; ohne diese
+    // Option dürfen Gesperrte weiter kommentieren, wenn sie sonst dürften
+    await assertCanCommentDespiteTimeout(user, page.spaceId);
     try {
-      await this.validateCanEdit(page, user);
+      await this.validateCanEdit(page, user, { ignoreEditTimeout: true });
       return;
     } catch {
       // User cannot edit — check if reader commenting is enabled

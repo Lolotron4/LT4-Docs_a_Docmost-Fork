@@ -39,6 +39,8 @@ export default function WorkspaceMembersTable() {
   const changeMemberRoleMutation = useChangeMemberRoleMutation();
   const { can } = useUserRole();
   const isAdmin = can("members");
+  // LT4: Bearbeitungssperren auch ohne Recht "Mitglieder verwalten"
+  const canTimeout = can("edit_timeouts");
   const { labelOf, assignableRoles, canManageRole } = useRoleLabels();
   const mfaUserIds = useMfaMembers(isAdmin);
 
@@ -160,7 +162,7 @@ export default function WorkspaceMembersTable() {
                     )}
                   </Table.Td>
                   <Table.Td>
-                    {isAdmin && !user.deletedAt && canManageRole(user.role) && (
+                    {(isAdmin || canTimeout) && !user.deletedAt && canManageRole(user.role) && (
                       <MemberActionMenu
                         userId={user.id}
                         name={user.name}

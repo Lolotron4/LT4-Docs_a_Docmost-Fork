@@ -36,6 +36,7 @@ import { LearningPathLocked } from "@/lt4/learning-path/learning-path-locked";
 import { isLearningPathLockedError } from "@/lt4/learning-path/learning-path-service";
 import { ExamLocked, ExamPageView } from "@/lt4/exam/exam-page-view";
 import { examError } from "@/lt4/exam/exam-service";
+import { useCanCommentDuringTimeout } from "@/lt4/edit-timeout/edit-timeout-watcher";
 const MemoizedFullEditor = React.memo(FullEditor);
 const MemoizedTitleEditor = React.memo(TitleEditor);
 const MemoizedPageHeader = React.memo(PageHeader);
@@ -92,9 +93,12 @@ function PageContent({ pageSlug }: { pageSlug: string | undefined }) {
 
   const hasBases = useHasFeature(Feature.BASES);
   const canEdit = !page?.deletedAt && (page?.permissions?.canEdit ?? false);
+  // LT4: Bearbeitungssperre ohne "Kommentare auch sperren"
+  const commentDuringTimeout = useCanCommentDuringTimeout(page?.spaceId, space?.membership?.role);
   const canComment =
     canEdit ||
-    (space?.settings?.comments?.allowViewerComments === true);
+    (space?.settings?.comments?.allowViewerComments === true) ||
+    commentDuringTimeout;
 
   const layout = usePageLayout(page);
   const loading =
@@ -245,6 +249,7 @@ function PageContent({ pageSlug }: { pageSlug: string | undefined }) {
             canComment={canComment}
             hasCover={layout.hasCover}
             showToolbar={layout.showToolbar}
+            lt4SolutionsHidden={!!(page as any).lt4SolutionsHidden}
           />
           <MemoizedHistoryModal pageId={page.id} />
           <OfflineSnapshot page={page} />

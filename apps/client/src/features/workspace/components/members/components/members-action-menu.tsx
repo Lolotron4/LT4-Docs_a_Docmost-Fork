@@ -1,6 +1,7 @@
 import { Menu, ActionIcon } from "@mantine/core";
-import React from "react";
-import { IconDots, IconTrash, IconUserOff, IconUserCheck } from "@tabler/icons-react";
+import React, { useState } from "react";
+import { IconDots, IconTrash, IconUserOff, IconUserCheck, IconClockPause } from "@tabler/icons-react";
+import { EditTimeoutModal } from "@/lt4/edit-timeout/edit-timeout-modal";
 import { ResetMemberMfaItem } from "@/lt4/mfa/components/reset-member-mfa-item";
 import { SetMemberPasswordItem } from "@/lt4/accounts/components/set-member-password-item";
 import { useTranslation } from "react-i18next";
@@ -20,6 +21,9 @@ export default function MemberActionMenu({
   const { t } = useTranslation();
   const { can } = useUserRole();
   const isAdmin = can("members");
+  // LT4: Bearbeitung sperren (Editor-Timeout)
+  const canTimeout = can("edit_timeouts");
+  const [timeoutOpen, setTimeoutOpen] = useState(false);
 
   const isDeactivated = !!deactivatedAt;
 
@@ -63,6 +67,15 @@ export default function MemberActionMenu({
             {isDeactivated ? t("Activate member") : t("Deactivate member")}
           </Menu.Item>
 
+          {canTimeout && !isDeactivated && (
+            <Menu.Item
+              onClick={() => setTimeoutOpen(true)}
+              leftSection={<IconClockPause size={16} />}
+            >
+              {t("Pause editing")}
+            </Menu.Item>
+          )}
+
           <SetMemberPasswordItem userId={userId} name={name} disabled={!isAdmin} />
 
           <ResetMemberMfaItem userId={userId} name={name} disabled={!isAdmin} />
@@ -79,6 +92,13 @@ export default function MemberActionMenu({
           </Menu.Item>
         </Menu.Dropdown>
       </Menu>
+      {canTimeout && (
+        <EditTimeoutModal
+          opened={timeoutOpen}
+          onClose={() => setTimeoutOpen(false)}
+          presetUser={{ id: userId, name }}
+        />
+      )}
     </>
   );
 }

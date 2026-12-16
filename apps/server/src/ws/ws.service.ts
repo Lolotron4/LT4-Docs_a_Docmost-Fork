@@ -22,6 +22,7 @@ import {
   getSpaceRoomName,
   getUserRoomName,
 } from './ws.utils';
+import { isEditTimedOut } from '../lt4/edit-timeout/edit-timeout-gate';
 import { BaseRealtimeBridge } from './base-realtime.bridge';
 
 @Injectable()
@@ -83,6 +84,10 @@ export class WsService {
     );
 
     if (!canPublish) {
+      return;
+    }
+    // LT4: Bearbeitungssperre – keine Baum-Änderungen an andere senden
+    if (await isEditTimedOut({ id: client.data.userId }, data.spaceId)) {
       return;
     }
 

@@ -85,6 +85,7 @@ import { searchSpotlight } from "@/features/search/constants.ts";
 import { useEditorScroll } from "./hooks/use-editor-scroll";
 import { usePageYdoc } from "./hooks/use-page-ydoc";
 import { useDestroyEditorBeforeChildren } from "./hooks/use-destroy-editor-before-children";
+import { refreshPageQueries } from "@/lt4/solution-guard/protected-page-editor";
 import { EditorAiMenu } from "@/lt4/ai/components/editor/ai-menu/ai-menu";
 import { usePageEditMode, usePageSyncPermission } from "@/lt4/page-verification/hooks/use-page-edit-mode";
 import { unlockedVerifiedPageIdAtom } from "@/lt4/page-verification/atoms/page-edit-lock-atom";
@@ -183,6 +184,11 @@ export default function PageEditor({
       const message = JSON.parse(payload);
       if (message?.type === "page.permissions") {
         restrictPage(message.access);
+        return;
+      }
+      // LT4: Lösungsschutz – Seite bereinigt neu laden (ohne Live-Verbindung)
+      if (message?.type === "lt4.solutions-hidden") {
+        void refreshPageQueries(pageId, slugId);
         return;
       }
       if (message?.type !== "page.updated" || !message.updatedAt) return;

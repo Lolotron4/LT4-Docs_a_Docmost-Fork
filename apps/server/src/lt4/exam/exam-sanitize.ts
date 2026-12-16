@@ -76,7 +76,7 @@ function keepShape(original: unknown, value: any) {
   return typeof original === 'string' ? JSON.stringify(value) : value;
 }
 
-function sanitizeAttrs(type: string, attrs: Json, random: () => number): Json {
+export function sanitizeAttrs(type: string, attrs: Json, random: () => number): Json {
   const a: Json = { ...attrs };
   switch (type) {
     case 'cloze': {

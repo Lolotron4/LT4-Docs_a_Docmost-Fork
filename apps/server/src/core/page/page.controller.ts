@@ -1,4 +1,5 @@
 import { sanitizeExamContent } from '../../lt4/exam/exam-sanitize';
+import { readerContent } from '../../lt4/solution-guard/solution-guard';
 import {
   BadRequestException,
   Body,
@@ -107,6 +108,14 @@ export class PageController {
     if (lt4ExamPage) {
       (page as any).content = sanitizeExamContent(page.content);
       (page as any).lt4Exam = true;
+    } else if (!canEdit) {
+      // LT4: Lösungsschutz – bewertete Aufgaben ohne "Prüfen"/"Lösung" für
+      // Lesende ohne Lösungen ausliefern (die Seite lädt dann ohne Collab)
+      const reader = readerContent(page.content, page.id);
+      if (reader.changed) {
+        (page as any).content = reader.content;
+        (page as any).lt4SolutionsHidden = true;
+      }
     }
 
     if (dto.format && dto.format !== 'json' && page.content) {
@@ -564,7 +573,18 @@ export class PageController {
       throw new NotFoundException('Page not found');
     }
 
+    // Prüfungsseiten bleiben hier gesperrt (validateCanView ohne lt4AllowExam)
     await this.pageAccessService.validateCanView(page, user);
+    const { canEdit } =
+      await this.pageAccessService.validateCanViewWithPermissions(page, user);
+
+    // LT4: Lösungsschutz – auch ältere Fassungen nur ohne Lösungen
+    if (!canEdit && history.content) {
+      const reader = readerContent(history.content, page.id);
+      if (reader.changed) {
+        return { ...history, content: reader.content, lt4SolutionsHidden: true };
+      }
+    }
 
     return history;
   }
@@ -729,6 +749,12 @@ export class PageController {
         copiedPage,
         dto.spaceId,
         user,
+        {
+          hideSolutions: sourceAbility.cannot(
+            SpaceCaslAction.Edit,
+            SpaceCaslSubject.Page,
+          ),
+        },
       );
 
       this.auditService.log({

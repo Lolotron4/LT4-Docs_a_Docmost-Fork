@@ -259,8 +259,11 @@ export default function FreetextView(props: NodeViewProps) {
 
   const showFeedback =
     useServer && !!serverItem && (status === "graded" || status === "returned" || !!serverItem.feedback);
+  // LT4 (Lösungsschutz): Lesende bekommen die Musterlösung "nach der
+  // Bewertung" vom Server statt aus dem Seiteninhalt
+  const sampleSolution: string = attrs.sampleSolution || serverItem?.sampleSolution || "";
   const solutionVisible =
-    !!attrs.sampleSolution &&
+    !!sampleSolution &&
     (canGrade ||
       attrs.solutionMode === "always" ||
       (attrs.solutionMode === "afterGrading" && status === "graded"));
@@ -442,7 +445,7 @@ export default function FreetextView(props: NodeViewProps) {
                 </Text>
               )}
               <Text size="sm" className={clozeClasses.preWrap}>
-                {attrs.sampleSolution}
+                {sampleSolution}
               </Text>
             </Box>
           </Collapse>

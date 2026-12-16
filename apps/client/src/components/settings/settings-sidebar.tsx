@@ -13,6 +13,7 @@ import {
   IconShieldLock,
   IconSparkles,
   IconWebhook,
+  IconClockPause,
   IconSpeakerphone,
   IconKey,
   IconHistory,
@@ -94,6 +95,12 @@ const groupedData: DataGroup[] = [
         icon: IconShieldCheck,
         path: "/settings/roles",
         permission: "roles",
+      },
+      {
+        label: "Edit timeouts",
+        icon: IconClockPause,
+        path: "/settings/edit-timeouts",
+        permission: "edit_timeouts",
       },
       {
         label: "Spaces",
