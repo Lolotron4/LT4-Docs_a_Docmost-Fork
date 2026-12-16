@@ -43,7 +43,7 @@ import {
   normalizeSciSaveMode,
 } from "@docmost/editor-ext";
 import type { LoadGroups } from "../science/sci-task";
-import { NET_DOC_COL_LABEL, NET_FIELD_LABEL } from "./network-texts";
+import { NET_DOC_COL_LABEL, NET_FIELD_LABEL, loadNetDocCols, saveNetDocCols } from "./network-texts";
 import classes from "./network.module.css";
 import { clsx } from "../science/sci-task";
 import SciTaskSettings, { type SciTaskSettingsValue } from "../science/sci-task-settings";
@@ -67,6 +67,7 @@ export default function NetworkEditModal(props: {
   const [advanced, setAdvanced] = useState(!!attrs.advanced);
   const [allowTerminal, setAllowTerminal] = useState(attrs.allowTerminal !== false);
   const [allowInspect, setAllowInspect] = useState(attrs.allowInspect !== false);
+  const [allowDoc, setAllowDoc] = useState(attrs.allowDoc !== false);
   const [taskMode, setTaskMode] = useState(!!attrs.taskMode);
   const [devices, setDevices] = useState(() => normalizeNetDevices(attrs.devices));
   const [questions, setQuestions] = useState<NetQuestion[]>(() => normalizeNetQuestions(attrs.questions));
@@ -108,7 +109,7 @@ export default function NetworkEditModal(props: {
       kind === "subnet"
         ? { id: newId(), kind, field: "network", cidr: "192.168.10.77/26" }
         : kind === "doc"
-          ? { id: newId(), kind, cols: [...NET_DOC_DEFAULT_COLS], blank: "all" }
+          ? { id: newId(), kind, cols: loadNetDocCols() ?? [...NET_DOC_DEFAULT_COLS], blank: "all" }
         : kind === "vlsm"
           ? { id: newId(), kind, base: "192.168.10.0/24", hosts: "50, 25, 10", count: 3 }
           : { id: newId(), kind, el: first, target: second ?? "" },
@@ -143,6 +144,13 @@ export default function NetworkEditModal(props: {
             <Switch label={t("Show addresses on the devices")} checked={showAddresses} onChange={(e) => setShowAddresses(e.currentTarget.checked)} />
             <Switch label={t("Readers may use the console (ping, ipconfig …)")} checked={allowTerminal} onChange={(e) => setAllowTerminal(e.currentTarget.checked)} />
             <Switch label={t("Readers may open device settings")} checked={allowInspect} onChange={(e) => setAllowInspect(e.currentTarget.checked)} />
+            <Switch
+              label={t("Readers may open the network documentation")}
+              description={t("Never shown for tasks “Complete the network documentation”.")}
+              checked={allowDoc && allowInspect}
+              disabled={!allowInspect}
+              onChange={(e) => setAllowDoc(e.currentTarget.checked)}
+            />
           </SimpleGrid>
         </Fieldset>
         <Fieldset legend={t("Advanced features (from 2nd year)")}>
@@ -158,7 +166,12 @@ export default function NetworkEditModal(props: {
           label={t("Task mode")}
           description={t("Readers answer questions; answers are checked and appear in the grade overview.")}
           checked={taskMode}
-          onChange={(e) => setTaskMode(e.currentTarget.checked)}
+          onChange={(e) => {
+            const on = e.currentTarget.checked;
+            setTaskMode(on);
+            // Im Aufgabenmodus verrät die Netzdokumentation oft die Lösung
+            if (on && !attrs.taskMode) setAllowDoc(false);
+          }}
         />
         {taskMode && (
           <>
@@ -241,7 +254,15 @@ export default function NetworkEditModal(props: {
                             <Text size="xs" fw={500} mb={4}>
                               {t("Columns")}
                             </Text>
-                            <Chip.Group multiple value={q.cols ?? []} onChange={(v) => update(q.id, { cols: NET_DOC_COLS.filter((c) => v.includes(c)) })}>
+                            <Chip.Group
+                              multiple
+                              value={q.cols ?? []}
+                              onChange={(v) => {
+                                const cols = NET_DOC_COLS.filter((c) => v.includes(c));
+                                saveNetDocCols(cols);
+                                update(q.id, { cols });
+                              }}
+                            >
                               <Group gap={4}>
                                 {NET_DOC_COLS.filter((c) => advanced || !NET_DOC_ADVANCED_COLS.includes(c)).map((c) => (
                                   <Chip key={c} value={c} size="xs">
@@ -339,6 +360,7 @@ export default function NetworkEditModal(props: {
                                   setShowAddresses(false);
                                   setAllowTerminal(false);
                                   setAllowInspect(false);
+                                  setAllowDoc(false);
                                 }}
                               >
                                 {t("Hide from readers")}
@@ -510,6 +532,7 @@ export default function NetworkEditModal(props: {
                 advanced,
                 allowTerminal,
                 allowInspect,
+                allowDoc,
                 taskMode,
                 devices,
                 questions,

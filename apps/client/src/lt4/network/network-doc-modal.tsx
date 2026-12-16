@@ -9,7 +9,7 @@ import { Button, Chip, Group, Modal, Stack, Text } from "@mantine/core";
 import { IconCopy, IconTableExport } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import { type NetDevice, type NetDocCol, type ResolvedNetwork, NET_DOC_ADVANCED_COLS, NET_DOC_COLS, netDocUsedCols, networkDocRows } from "@docmost/editor-ext";
-import { NET_DOC_COL_LABEL } from "./network-texts";
+import { NET_DOC_COL_LABEL, loadNetDocCols, saveNetDocCols } from "./network-texts";
 import classes from "./network.module.css";
 
 export default function NetworkDocModal(props: {
@@ -24,10 +24,18 @@ export default function NetworkDocModal(props: {
   const { t } = useTranslation();
   const rows = useMemo(() => networkDocRows(props.net, props.devices), [props.net, props.devices]);
   const advanced = props.net.advanced;
-  const [cols, setCols] = useState<NetDocCol[]>(() => {
+  const [cols, setColsState] = useState<NetDocCol[]>(() => {
+    const saved = loadNetDocCols();
+    const own = saved?.filter((c) => advanced || !NET_DOC_ADVANCED_COLS.includes(c));
+    if (own?.length) return own;
     const used = netDocUsedCols(rows, advanced);
     return used.filter((c) => !["prefix", "network", "broadcast", "first", "last"].includes(c));
   });
+  // Letzte Spaltenauswahl merken (gilt für alle Netzwerk-Blöcke auf diesem Gerät)
+  const setCols = (next: NetDocCol[]) => {
+    setColsState(next);
+    saveNetDocCols(next);
+  };
   const [copied, setCopied] = useState(false);
   const multi = (dev: string) => rows.filter((r) => r.dev === dev).length > 1;
   const head = [t("Device"), ...cols.map((c) => t(NET_DOC_COL_LABEL[c]))];

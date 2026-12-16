@@ -201,6 +201,7 @@ export function sanitizeAttrs(type: string, attrs: Json, random: () => number): 
       a.allowSolution = false;
       const qs = Array.isArray(a.questions) ? a.questions : [];
       if (qs.some((q: any) => q?.kind === 'predict')) a.allowTerminal = false;
+      a.allowDoc = false;
       // Netzdokumentation: Adressen stünden sonst im Netzplan, in der Konsole
       // und in den Geräte-Einstellungen
       if (qs.some((q: any) => q?.kind === 'doc')) {

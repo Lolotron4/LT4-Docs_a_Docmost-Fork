@@ -6058,5 +6058,7 @@
   "No end devices or routers in the network yet.": "Im Netz gibt es noch keine Endgeräte oder Router.",
   "Insert as table below": "Als Tabelle darunter einfügen",
   "First host": "Erster Host",
-  "Last host": "Letzter Host"
+  "Last host": "Letzter Host",
+  "Readers may open the network documentation": "Lesende dürfen die Netzdokumentation öffnen",
+  "Never shown for tasks “Complete the network documentation”.": "Bei Aufgaben „Netzdokumentation vervollständigen“ nie sichtbar."
 }

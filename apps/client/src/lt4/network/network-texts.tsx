@@ -87,6 +87,28 @@ export const NET_DOC_COL_LABEL: Record<NetDocCol, string> = {
   ip6: "IPv6 address",
 };
 
+const DOC_COLS_KEY = "lt4-netdoc-cols";
+
+/** Zuletzt gewählte Spalten der Netzdokumentation (auf diesem Gerät) */
+export function loadNetDocCols(): NetDocCol[] | null {
+  try {
+    const raw = JSON.parse(localStorage.getItem(DOC_COLS_KEY) ?? "null");
+    if (!Array.isArray(raw)) return null;
+    const cols = raw.filter((c): c is NetDocCol => typeof c === "string" && c in NET_DOC_COL_LABEL);
+    return cols.length ? cols : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveNetDocCols(cols: NetDocCol[]) {
+  try {
+    localStorage.setItem(DOC_COLS_KEY, JSON.stringify(cols));
+  } catch {
+    /* Speicher nicht verfügbar */
+  }
+}
+
 /** Aufgabe in einem Satz (übersetzt) */
 export function describeQuestion(t: (k: string, o?: any) => string, q: NetQuestion, devices: NetDevice[], item?: NetTaskItem): string {
   const label = (id?: string) => devices.find((d) => d.id === id)?.label ?? id ?? "?";

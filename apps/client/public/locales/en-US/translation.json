@@ -3663,5 +3663,7 @@
   "No end devices or routers in the network yet.": "No end devices or routers in the network yet.",
   "Insert as table below": "Insert as table below",
   "First host": "First host",
-  "Last host": "Last host"
+  "Last host": "Last host",
+  "Readers may open the network documentation": "Readers may open the network documentation",
+  "Never shown for tasks “Complete the network documentation”.": "Never shown for tasks “Complete the network documentation”."
 }

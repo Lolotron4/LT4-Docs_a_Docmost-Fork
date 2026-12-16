@@ -457,7 +457,8 @@ export default function NetworkBlock(props: SciBlockProps) {
         </Group>
         <Group gap={2} wrap="nowrap" data-network-interactive>
           {isTask && task.headerExtras}
-          {(editing || (!attrs.taskMode && attrs.allowInspect !== false)) && (
+          {(editing ||
+            (attrs.allowDoc !== false && attrs.allowInspect !== false && !(attrs.taskMode && questions.some((q) => q.kind === "doc")))) && (
             <Tooltip label={t("Network documentation")} withArrow>
               <ActionIcon variant="subtle" color="gray" onClick={() => setDocOpen(true)} aria-label={t("Network documentation")}>
                 <IconTable size={18} />

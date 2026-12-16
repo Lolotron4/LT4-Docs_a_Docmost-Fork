@@ -170,8 +170,12 @@ DNS aus dem DHCP-Server zählen.
 **Netzdokumentation ohne Aufgabe:** Das Tabellen-Symbol oben rechts im Block
 zeigt den IP-Adressplan des aktuellen Netzes. Spalten wählen, **Kopieren**
 (Tab-getrennt, z. B. für Excel) oder **Als Tabelle darunter einfügen** (nur beim
-Bearbeiten). Lesende sehen das Symbol nur, wenn der Block keine Aufgaben hat und
-Geräte-Einstellungen ansehen dürfen.
+Bearbeiten). Die zuletzt gewählten Spalten merkt sich der Browser bzw. die App
+(gilt auch als Vorschlag für neue Doku-Aufgaben). Lesende sehen das Symbol nur mit
+**Lesende dürfen die Netzdokumentation öffnen** (Stift → Anzeige). Beim Einschalten
+des Aufgabenmodus geht der Schalter automatisch aus; bei Aufgaben
+„Netzdokumentation vervollständigen“ und im Prüfungsmodus ist das Symbol für
+Lesende nie sichtbar.
 
 **Zufallszahlen:** Bei Subnetting kann man statt einer festen Adresse
 **Zufallsadresse (je Person)** wählen, mit Präfix-Bereich (z. B. /24 bis /28).
