@@ -4,6 +4,9 @@ import { useMemo, useState } from "react";
 import {
   ActionIcon,
   Button,
+  Chip,
+  MultiSelect,
+  SegmentedControl,
   Fieldset,
   Group,
   Menu,
@@ -25,6 +28,12 @@ import {
   type NetReaderMode,
   type NetworkAttributes,
   NET_DEVICE_ONLY_FIELDS,
+  NET_DOC_ADVANCED_COLS,
+  NET_DOC_COLS,
+  NET_DOC_DEFAULT_COLS,
+  netDocTask,
+  normalizeNetLinks,
+  resolveNetwork,
   NET_SUBNET_FIELDS,
   NET_V6_FIELDS,
   isNetL2,
@@ -34,7 +43,9 @@ import {
   normalizeSciSaveMode,
 } from "@docmost/editor-ext";
 import type { LoadGroups } from "../science/sci-task";
-import { NET_FIELD_LABEL } from "./network-texts";
+import { NET_DOC_COL_LABEL, NET_FIELD_LABEL } from "./network-texts";
+import classes from "./network.module.css";
+import { clsx } from "../science/sci-task";
 import SciTaskSettings, { type SciTaskSettingsValue } from "../science/sci-task-settings";
 
 const newId = () => "q" + Math.random().toString(36).slice(2, 8);
@@ -72,6 +83,14 @@ export default function NetworkEditModal(props: {
     () => networkTaskItems({ devices, links: attrs.links, questions, taskMode: true, advanced, networkId: attrs.networkId }),
     [devices, attrs.links, questions, advanced],
   );
+  // Netzdokumentation: Vorschau mit automatisch ermittelten Lösungen
+  const docNet = useMemo(
+    () => (questions.some((q) => q.kind === "doc") ? resolveNetwork(devices, normalizeNetLinks(attrs.links, devices), { advanced }) : null),
+    [devices, attrs.links, advanced, questions],
+  );
+  const docPreview = (q: NetQuestion) => (docNet ? netDocTask(docNet, devices, q, { seed: `${attrs.networkId ?? ""}|preview|0` }) : null);
+  const docDeviceOptions = devices.filter((d) => !isNetL2(d.type)).map((d) => ({ value: d.id, label: d.label }));
+  const leaks = showAddresses || allowTerminal || allowInspect;
   const update = (id: string, patch: Partial<NetQuestion>) => setQuestions((l) => l.map((q) => (q.id === id ? { ...q, ...patch } : q)));
   const move = (idx: number, dir: -1 | 1) =>
     setQuestions((l) => {
@@ -88,6 +107,8 @@ export default function NetworkEditModal(props: {
       ...l,
       kind === "subnet"
         ? { id: newId(), kind, field: "network", cidr: "192.168.10.77/26" }
+        : kind === "doc"
+          ? { id: newId(), kind, cols: [...NET_DOC_DEFAULT_COLS], blank: "all" }
         : kind === "vlsm"
           ? { id: newId(), kind, base: "192.168.10.0/24", hosts: "50, 25, 10", count: 3 }
           : { id: newId(), kind, el: first, target: second ?? "" },
@@ -180,7 +201,9 @@ export default function NetworkEditModal(props: {
                     <Group justify="space-between" mb={6}>
                       <Text size="sm" fw={600}>
                         {idx + 1}.{" "}
-                        {q.kind === "subnet"
+                        {q.kind === "doc"
+                          ? t("Complete the network documentation")
+                          : q.kind === "subnet"
                           ? t("Subnetting")
                           : q.kind === "vlsm"
                             ? t("Split a network (VLSM)")
@@ -202,7 +225,129 @@ export default function NetworkEditModal(props: {
                         </ActionIcon>
                       </Group>
                     </Group>
-                    {q.kind === "vlsm" ? (
+                    {q.kind === "doc" ? (() => {
+                      const doc = docPreview(q);
+                      const blanks = new Set(doc?.blanks ?? []);
+                      const picked = new Set(q.cells ?? []);
+                      const toggle = (k: string) => {
+                        const next = new Set(picked);
+                        if (next.has(k)) next.delete(k);
+                        else next.add(k);
+                        update(q.id, { cells: Array.from(next) });
+                      };
+                      return (
+                        <Stack gap={6}>
+                          <div>
+                            <Text size="xs" fw={500} mb={4}>
+                              {t("Columns")}
+                            </Text>
+                            <Chip.Group multiple value={q.cols ?? []} onChange={(v) => update(q.id, { cols: NET_DOC_COLS.filter((c) => v.includes(c)) })}>
+                              <Group gap={4}>
+                                {NET_DOC_COLS.filter((c) => advanced || !NET_DOC_ADVANCED_COLS.includes(c)).map((c) => (
+                                  <Chip key={c} value={c} size="xs">
+                                    {t(NET_DOC_COL_LABEL[c])}
+                                  </Chip>
+                                ))}
+                              </Group>
+                            </Chip.Group>
+                          </div>
+                          <SimpleGrid cols={{ base: 1, sm: 2 }} spacing={6}>
+                            <MultiSelect
+                              size="xs"
+                              label={t("Devices")}
+                              placeholder={t("All end devices and routers")}
+                              data={docDeviceOptions}
+                              value={q.els ?? []}
+                              clearable
+                              onChange={(v) => update(q.id, { els: v.length ? v : undefined })}
+                            />
+                            <div>
+                              <Text size="xs" fw={500} mb={4}>
+                                {t("Fields to fill in")}
+                              </Text>
+                              <Group gap={6} wrap="nowrap">
+                                <SegmentedControl
+                                  size="xs"
+                                  value={q.blank ?? "all"}
+                                  onChange={(v) => update(q.id, { blank: v as any, ...(v === "random" && !q.ratio ? { ratio: 50 } : {}) })}
+                                  data={[
+                                    { value: "all", label: t("All") },
+                                    { value: "random", label: t("Random per person") },
+                                    { value: "pick", label: t("Choose") },
+                                  ]}
+                                />
+                                {q.blank === "random" && (
+                                  <NumberInput size="xs" w={80} min={10} max={100} step={10} suffix=" %" value={q.ratio ?? 50} onChange={(v) => update(q.id, { ratio: Number(v) || 50 })} />
+                                )}
+                              </Group>
+                            </div>
+                          </SimpleGrid>
+                          {doc && doc.rows.length > 0 && doc.cols.length > 0 && (
+                            <>
+                              <Text size="xs" c="dimmed">
+                                {q.blank === "pick"
+                                  ? t("Click the cells readers should fill in. The values are filled in automatically from the network.")
+                                  : t("Solutions are filled in automatically from the network (also addresses assigned by DHCP). Highlighted = readers fill in.")}
+                              </Text>
+                              <div className={classes.docWrap} style={{ paddingLeft: 0 }}>
+                                <table className={classes.docTable}>
+                                  <thead>
+                                    <tr>
+                                      <th>{t("Device")}</th>
+                                      {doc.cols.map((c) => (
+                                        <th key={c}>{t(NET_DOC_COL_LABEL[c])}</th>
+                                      ))}
+                                    </tr>
+                                  </thead>
+                                  <tbody>
+                                    {doc.rows.map((r) => (
+                                      <tr key={r.key}>
+                                        <td className={classes.docDevice}>
+                                          {r.label}
+                                          {doc.rows.filter((x) => x.dev === r.dev).length > 1 && <span className={classes.docIface}> {r.cells.iface}</span>}
+                                        </td>
+                                        {doc.cols.map((c) => {
+                                          const k = `${r.key}.${c}`;
+                                          const can = q.blank === "pick" && !!r.cells[c];
+                                          return (
+                                            <td
+                                              key={c}
+                                              className={clsx(blanks.has(k) && (q.blank === "pick" ? classes.docPicked : classes.docBlank), can && classes.docPick)}
+                                              onClick={can ? () => toggle(k) : undefined}
+                                            >
+                                              {r.cells[c] || "—"}
+                                            </td>
+                                          );
+                                        })}
+                                      </tr>
+                                    ))}
+                                  </tbody>
+                                </table>
+                              </div>
+                            </>
+                          )}
+                          {leaks && (
+                            <Group gap={6} wrap="nowrap">
+                              <Text size="xs" c="orange" style={{ flex: 1 }}>
+                                {t("Readers could read the solutions from the address labels, the console or the device settings.")}
+                              </Text>
+                              <Button
+                                size="compact-xs"
+                                variant="light"
+                                color="orange"
+                                onClick={() => {
+                                  setShowAddresses(false);
+                                  setAllowTerminal(false);
+                                  setAllowInspect(false);
+                                }}
+                              >
+                                {t("Hide from readers")}
+                              </Button>
+                            </Group>
+                          )}
+                        </Stack>
+                      );
+                    })() : q.kind === "vlsm" ? (
                       <SimpleGrid cols={{ base: 1, sm: 3 }} spacing={6}>
                         <TextInput
                           size="xs"
@@ -313,6 +458,8 @@ export default function NetworkEditModal(props: {
                     <Text size="xs" mt={4} c={it?.expected == null ? "red" : "dimmed"}>
                       {it?.expected == null
                         ? `${t("Task incomplete")}${it?.error ? `: ${it.error}` : ""}`
+                        : q.kind === "doc"
+                          ? `${t("{{n}} fields to fill in", { n: items.filter((i) => i.questionId === q.id).length })}${q.blank === "random" ? `. ${t("Every person gets their own numbers.")}` : ""}`
                         : q.kind === "vlsm"
                           ? `${t("Example")}: ${items
                               .filter((i) => i.questionId === q.id)
@@ -340,6 +487,7 @@ export default function NetworkEditModal(props: {
                   <Menu.Item onClick={() => add("vlsm")}>{t("Split a network (VLSM)")}</Menu.Item>
                   <Menu.Item onClick={() => add("reach")}>{t("Establish connectivity (readers configure)")}</Menu.Item>
                   <Menu.Item onClick={() => add("predict")}>{t("Predict a ping (yes/no)")}</Menu.Item>
+                  <Menu.Item onClick={() => add("doc")}>{t("Complete the network documentation (IP address plan)")}</Menu.Item>
                 </Menu.Dropdown>
               </Menu>
             </Stack>

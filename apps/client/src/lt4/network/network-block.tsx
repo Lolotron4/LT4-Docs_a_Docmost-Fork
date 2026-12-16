@@ -18,6 +18,7 @@ import {
   IconMinimize,
   IconPencil,
   IconPointer,
+  IconTable,
   IconTemplate,
   IconTopologyStar3,
   IconTrash,
@@ -39,6 +40,8 @@ import {
   networkExample,
   netHasRandom,
   netRandomCtx,
+  netDocTask,
+  type NetDocTask,
   networkTaskItems,
   newNetDevice,
   nextNetLabel,
@@ -53,6 +56,7 @@ import sciClasses from "../science/science.module.css";
 import NetworkCanvas, { type NetAnimation } from "./network-canvas";
 import NetworkDevicePanel from "./network-device-panel";
 import NetworkEditModal from "./network-edit-modal";
+import NetworkDocModal from "./network-doc-modal";
 import NetworkTaskList from "./network-task-list";
 import NetworkTerminal from "./network-terminal";
 import NetworkStepsPanel from "./network-steps-panel";
@@ -62,13 +66,14 @@ import classes from "./network.module.css";
 type Snapshot = { devices: NetDevice[]; links: NetLink[] };
 
 export default function NetworkBlock(props: SciBlockProps) {
-  const { node, editor, updateAttributes, selected, canControl, task } = props;
+  const { node, editor, updateAttributes, selected, canControl, task, getPos } = props;
   const { t } = useTranslation();
   const attrs = node.attrs as NetworkAttributes;
   const blockId = attrs.networkId || "";
   const editing = useEditable(editor);
   const [editOpen, setEditOpen] = useEditDialog(editor, "network", blockId, editing);
   const [showSolution, setShowSolution] = useState(false);
+  const [docOpen, setDocOpen] = useState(false);
   const seeSolutions = showSolution || task.solutionOnly;
   const advanced = !!attrs.advanced;
 
@@ -97,13 +102,22 @@ export default function NetworkBlock(props: SciBlockProps) {
     () => (isTask ? networkTaskItems(attrs, netRandomCtx(attrs, scopeKey, { _v: variant })) : []),
     [isTask, attrs.devices, attrs.links, attrs.questions, attrs.advanced, attrs.networkId, scopeKey, variant],
   );
+  // Netzdokumentation: Tabelle aus dem Netz der Lehrkraft (Lösungen automatisch)
+  const docTables = useMemo(() => {
+    const out: Record<string, NetDocTask> = {};
+    if (!isTask || !questions.some((q) => q.kind === "doc")) return out;
+    const net = resolveNetwork(baseDevices, links, { advanced });
+    const ctx = netRandomCtx(attrs, scopeKey, { _v: variant });
+    for (const q of questions) if (q.kind === "doc") out[q.id] = netDocTask(net, baseDevices, q, ctx);
+    return out;
+  }, [isTask, questions, baseDevices, links, advanced, attrs.networkId, scopeKey, variant]);
   const evals = useMemo(() => (isTask ? evaluateNetwork(attrs, task.values, scopeKey) : []), [isTask, attrs.devices, attrs.links, attrs.questions, attrs.advanced, task.values, scopeKey]);
   const hasRandom = useMemo(() => isTask && netHasRandom(attrs), [isTask, attrs.questions]);
   const newNumbers = () => {
     const patch: Record<string, string> = { _v: String((Number(task.values._v) || 0) + 1) };
     for (const q of questions) {
       if (q.kind === "subnet" && q.random) patch[q.id] = "";
-      if (q.kind === "vlsm") for (const k of Object.keys(task.values)) if (k.startsWith(`${q.id}.`)) patch[k] = "";
+      if (q.kind === "vlsm" || (q.kind === "doc" && q.blank === "random")) for (const k of Object.keys(task.values)) if (k.startsWith(`${q.id}.`)) patch[k] = "";
     }
     if (task.setValues) task.setValues(patch);
     else Object.entries(patch).forEach(([k, v]) => task.setValue(k, v));
@@ -443,6 +457,13 @@ export default function NetworkBlock(props: SciBlockProps) {
         </Group>
         <Group gap={2} wrap="nowrap" data-network-interactive>
           {isTask && task.headerExtras}
+          {(editing || (!attrs.taskMode && attrs.allowInspect !== false)) && (
+            <Tooltip label={t("Network documentation")} withArrow>
+              <ActionIcon variant="subtle" color="gray" onClick={() => setDocOpen(true)} aria-label={t("Network documentation")}>
+                <IconTable size={18} />
+              </ActionIcon>
+            </Tooltip>
+          )}
           <Tooltip label={full ? t("Exit full screen (Esc)") : t("Full screen")} withArrow>
             <ActionIcon
               variant="subtle"
@@ -710,6 +731,7 @@ export default function NetworkBlock(props: SciBlockProps) {
             questions={questions}
             devices={baseDevices}
             items={items}
+            docTables={docTables}
             evals={evals}
             values={task.values}
             onValue={task.setValue}
@@ -770,6 +792,37 @@ export default function NetworkBlock(props: SciBlockProps) {
             updateAttributes(next);
             setEditOpen(false);
           }}
+        />
+      )}
+      {docOpen && (
+        <NetworkDocModal
+          opened={docOpen}
+          onClose={() => setDocOpen(false)}
+          net={resolved}
+          devices={shownDevices}
+          title={attrs.title || t("Network")}
+          onInsert={
+            editing && editor.schema.nodes.table && typeof getPos === "function"
+              ? (head, rows) => {
+                  const pos = getPos();
+                  if (typeof pos !== "number") return;
+                  const cell = (type: string, text: string) => ({
+                    type,
+                    content: [{ type: "paragraph", content: text ? [{ type: "text", text }] : [] }],
+                  });
+                  editor
+                    .chain()
+                    .insertContentAt(pos + node.nodeSize, {
+                      type: "table",
+                      content: [
+                        { type: "tableRow", content: head.map((h) => cell("tableHeader", h)) },
+                        ...rows.map((r) => ({ type: "tableRow", content: r.map((v) => cell("tableCell", v)) })),
+                      ],
+                    })
+                    .run();
+                }
+              : undefined
+          }
         />
       )}
       {paletteDrag &&

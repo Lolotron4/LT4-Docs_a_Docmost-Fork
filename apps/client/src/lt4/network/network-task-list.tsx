@@ -4,10 +4,35 @@ import { Fragment } from "react";
 import { Button, Group, SegmentedControl, Text, TextInput } from "@mantine/core";
 import { IconCheck, IconDice5, IconX } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
-import { type NetDevice, type NetQuestion, type NetTaskItem, checkNetAnswer } from "@docmost/editor-ext";
+import {
+  type NetDevice,
+  type NetDocCol,
+  type NetDocTask,
+  type NetQuestion,
+  type NetTaskItem,
+  NET_DOC_PLACEHOLDER,
+  checkNetAnswer,
+  checkNetDocCell,
+} from "@docmost/editor-ext";
 import { clsx } from "../science/sci-task";
 import sciClasses from "../science/science.module.css";
-import { NET_FIELD_LABEL, describeQuestion } from "./network-texts";
+import { NET_DOC_COL_LABEL, NET_FIELD_LABEL, describeQuestion } from "./network-texts";
+import classes from "./network.module.css";
+
+const DOC_INPUT_WIDTH: Record<NetDocCol, number> = {
+  iface: 80,
+  mode: 92,
+  ip: 122,
+  mask: 122,
+  prefix: 56,
+  network: 122,
+  gateway: 122,
+  dns: 122,
+  mac: 150,
+  port: 100,
+  vlan: 64,
+  ip6: 180,
+};
 
 export type NetEval = { item: NetTaskItem; empty: boolean; ok: boolean; reason?: string; error: string | null };
 
@@ -15,6 +40,8 @@ export default function NetworkTaskList(props: {
   questions: NetQuestion[];
   devices: NetDevice[];
   items: NetTaskItem[];
+  /** Netzdokumentation je Aufgabe (Tabelle + Lücken) */
+  docTables?: Record<string, NetDocTask>;
   evals: NetEval[];
   values: Record<string, string>;
   onValue: (k: string, v: string) => void;
@@ -73,6 +100,92 @@ export default function NetworkTaskList(props: {
       {props.questions.map((q, n) => {
         const its = props.items.filter((i) => i.questionId === q.id);
         const it = its[0];
+        if (q.kind === "doc") {
+          const doc = props.docTables?.[q.id];
+          const blanks = new Set(doc?.blanks ?? []);
+          const multi = (dev: string) => (doc?.rows.filter((r) => r.dev === dev).length ?? 0) > 1;
+          const done = its.filter((sub) => evalOf(sub.key)?.ok).length;
+          return (
+            <Fragment key={q.id}>
+              <div className={sciClasses.taskItem}>
+                <Text size="sm" fw={600} c="dimmed" w={22}>
+                  {n + 1}.
+                </Text>
+                <div style={{ flex: "1 1 240px", minWidth: 0 }}>
+                  {q.text && <Text size="sm">{q.text}</Text>}
+                  <Text size="sm" c={q.text ? "dimmed" : undefined}>
+                    {describeQuestion(t, q, props.devices, it)}
+                  </Text>
+                  {!props.hideInput && !props.seeSolutions && (
+                    <Text size="xs" c="dimmed">
+                      {t("Fill in the empty fields. Use the network plan to work out the values.")}
+                    </Text>
+                  )}
+                </div>
+                {(!it || it.expected === null) && (
+                  <Text size="sm" c="red">
+                    {it?.error ? `${t("Task incomplete")}: ${it.error}` : t("Task incomplete")}
+                  </Text>
+                )}
+                {props.checked && !props.seeSolutions && it?.expected != null && (
+                  <Text size="sm" c={done === its.length ? "green" : "dimmed"}>
+                    {done}/{its.length}
+                  </Text>
+                )}
+              </div>
+              {doc && it?.expected != null && (
+                <div className={classes.docWrap}>
+                  <table className={classes.docTable}>
+                    <thead>
+                      <tr>
+                        <th>{t("Device")}</th>
+                        {doc.cols.map((c) => (
+                          <th key={c}>{t(NET_DOC_COL_LABEL[c])}</th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {doc.rows.map((r) => (
+                        <tr key={r.key}>
+                          <td className={classes.docDevice}>
+                            {r.label}
+                            {multi(r.dev) && !doc.cols.includes("iface") && <span className={classes.docIface}> {r.cells.iface}</span>}
+                          </td>
+                          {doc.cols.map((c) => {
+                            const cellKey = `${r.key}.${c}`;
+                            if (!blanks.has(cellKey)) return <td key={c}>{r.cells[c] || "—"}</td>;
+                            const key = `${q.id}.${cellKey}`;
+                            const res = resOf(q, key);
+                            const raw = props.values[key] ?? "";
+                            const err = raw.trim() ? checkNetDocCell(c, r.cells[c], raw).error : null;
+                            return (
+                              <td key={c} className={clsx(classes.docBlank, res === true && classes.docOk, res === false && classes.docWrong)}>
+                                <Group gap={4} wrap="nowrap">
+                                  {props.hideInput ? (
+                                    !props.seeSolutions && <span className={classes.docGap}>{r.cells[c]}</span>
+                                  ) : (
+                                    input(key, `${n + 1} ${r.label} ${t(NET_DOC_COL_LABEL[c])}`, DOC_INPUT_WIDTH[c], NET_DOC_PLACEHOLDER[c], err)
+                                  )}
+                                  {props.seeSolutions && (
+                                    <Text size="sm" className={sciClasses.solution}>
+                                      {r.cells[c]}
+                                    </Text>
+                                  )}
+                                  {res === true && <IconCheck size={15} color="var(--mantine-color-green-filled)" aria-label={t("Correct")} />}
+                                  {res === false && <IconX size={15} color="var(--mantine-color-red-filled)" aria-label={t("Wrong")} />}
+                                </Group>
+                              </td>
+                            );
+                          })}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </Fragment>
+          );
+        }
         if (q.kind === "vlsm") {
           return (
             <Fragment key={q.id}>

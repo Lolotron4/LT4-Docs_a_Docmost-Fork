@@ -201,6 +201,13 @@ function sanitizeAttrs(type: string, attrs: Json, random: () => number): Json {
       a.allowSolution = false;
       const qs = Array.isArray(a.questions) ? a.questions : [];
       if (qs.some((q: any) => q?.kind === 'predict')) a.allowTerminal = false;
+      // Netzdokumentation: Adressen stünden sonst im Netzplan, in der Konsole
+      // und in den Geräte-Einstellungen
+      if (qs.some((q: any) => q?.kind === 'doc')) {
+        a.allowTerminal = false;
+        a.allowInspect = false;
+        a.showAddresses = false;
+      }
       if (Array.isArray(a.devices)) a.devices = a.devices.map((d: any) => (d?.reader === 'blank' ? blankNetDevice(normalizeNetDevices([d])[0] ?? d) : d));
       return a;
     }
