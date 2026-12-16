@@ -142,7 +142,7 @@ Lesende können NAT, Portweiterleitung, Firewall-Regeln und Dienste ihrer
 freigegebenen Geräte selbst einstellen.
 | Netz aufteilen (VLSM) | teilen ein Netz für mehrere Hostanzahlen auf und tragen jedes Teilnetz als `Netz/Präfix` ein | jede gültige Aufteilung zählt: richtiges Präfix, Netzadresse, im Ausgangsnetz, keine Überlappung |
 
-### Netzdokumentation vervollständigen (ab v1.37.0)
+### Netzdokumentation vervollständigen (ab v1.37.1)
 
 Aufgabentyp **Netzdokumentation vervollständigen (IP-Adressplan)**: Lesende
 bekommen eine Tabelle Gerät × Schnittstelle und füllen die Lücken aus. Die
