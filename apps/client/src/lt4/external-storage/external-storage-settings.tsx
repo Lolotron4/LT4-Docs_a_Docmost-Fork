@@ -33,10 +33,14 @@ import {
 import {
   IconAlertTriangle,
   IconArrowBackUp,
+  IconArrowRight,
   IconCheck,
   IconCloudUpload,
   IconCopy,
   IconDots,
+  IconDownload,
+  IconExternalLink,
+  IconFile,
   IconFolder,
   IconPencil,
   IconPlugConnected,
@@ -65,7 +69,9 @@ import {
   FileKind,
   KIND_LABELS,
   MoveJob,
+  MoveJobFile,
   PRESETS,
+  StorageFile,
   StorageOverview,
   StoragePreset,
   StorageTarget,
@@ -147,7 +153,7 @@ export default function ExternalStorageSettings() {
       {data && (
         <Stack gap="xl">
           <UsageCards data={data} />
-          <JobCard initial={data.job} onFinished={refresh} />
+          <JobCard initial={data.job} targets={data.targets} onFinished={refresh} />
           <TargetsCard data={data} onEdit={setEditing} onChanged={refresh} />
           <RulesCard data={data} onChanged={refresh} />
           <FilesCard data={data} onChanged={refresh} />
@@ -208,8 +214,71 @@ function UsageCards({ data }: { data: StorageOverview }) {
 
 // ------------------------------------------------------------------ Fortschritt
 
-function JobCard({ initial, onFinished }: { initial: MoveJob | null; onFinished: () => void }) {
+/** Eine Zeile „Datei · Von → Nach“ in der Fortschrittsanzeige. */
+function MoveLine({
+  file,
+  placeName,
+  active,
+  ok,
+  skipped,
+}: {
+  file: MoveJobFile;
+  placeName: (id: string) => string;
+  active?: boolean;
+  ok?: boolean;
+  skipped?: boolean;
+}) {
   const { t } = useTranslation();
+  const icon = active ? (
+    <Loader size={12} />
+  ) : ok === false ? (
+    <IconAlertTriangle size={14} color="var(--mantine-color-red-6)" />
+  ) : (
+    <IconCheck size={14} color={skipped ? "var(--mantine-color-dimmed)" : "var(--mantine-color-teal-6)"} />
+  );
+  return (
+    <Group gap={8} wrap="nowrap" mt={active ? 6 : 0}>
+      {icon}
+      <Text size={active ? "sm" : "xs"} fw={active ? 500 : 400} truncate style={{ minWidth: 0, flex: 1 }} title={file.name}>
+        {file.name}
+        {file.size != null && (
+          <Text span c="dimmed" size="xs">
+            {" · "}
+            {formatBytes(file.size)}
+          </Text>
+        )}
+        {skipped && (
+          <Text span c="dimmed" size="xs">
+            {" · "}
+            {t("already there")}
+          </Text>
+        )}
+      </Text>
+      <Group gap={4} wrap="nowrap" style={{ flexShrink: 0 }}>
+        <Badge size="sm" variant="light" color={file.from === "internal" ? "blue" : "teal"} style={{ textTransform: "none" }}>
+          {placeName(file.from)}
+        </Badge>
+        <IconArrowRight size={14} color="var(--mantine-color-dimmed)" />
+        <Badge size="sm" variant="light" color={file.to === "internal" ? "blue" : "teal"} style={{ textTransform: "none" }}>
+          {placeName(file.to)}
+        </Badge>
+      </Group>
+    </Group>
+  );
+}
+
+function JobCard({
+  initial,
+  targets,
+  onFinished,
+}: {
+  initial: MoveJob | null;
+  targets: StorageTarget[];
+  onFinished: () => void;
+}) {
+  const { t } = useTranslation();
+  const placeName = (id: string) =>
+    id === "internal" ? t("This server") : (targets.find((x) => x.id === id)?.name ?? t("External"));
   const queryClient = useQueryClient();
   const { data } = useQuery({
     queryKey: ["lt4-storage-job"],
@@ -248,6 +317,7 @@ function JobCard({ initial, onFinished }: { initial: MoveJob | null; onFinished:
       <Progress value={pct} animated={job.running} mb={6} />
       <Text size="sm">
         {t("Moved: {{moved}}", { moved: job.moved })}
+        {(job.bytesMoved ?? 0) > 0 && ` (${formatBytes(job.bytesMoved)})`}
         {job.failed > 0 && (
           <Text span c="red" size="sm">
             {" · "}
@@ -255,6 +325,17 @@ function JobCard({ initial, onFinished }: { initial: MoveJob | null; onFinished:
           </Text>
         )}
       </Text>
+      {job.current && <MoveLine file={job.current} placeName={placeName} active />}
+      {(job.recent?.length ?? 0) > 0 && (
+        <Stack gap={2} mt={6}>
+          <Text size="xs" c="dimmed" fw={600}>
+            {t("Recently moved")}
+          </Text>
+          {job.recent!.slice(0, job.running ? 4 : 8).map((f, i) => (
+            <MoveLine key={i} file={f} placeName={placeName} ok={f.ok} skipped={f.skipped} />
+          ))}
+        </Stack>
+      )}
       {job.errors.length > 0 && (
         <Stack gap={2} mt={6}>
           {job.errors.slice(0, 5).map((e, i) => (
@@ -905,6 +986,7 @@ function FilesCard({ data, onChanged }: { data: StorageOverview; onChanged: () =
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [preview, setPreview] = useState<StorageFile | null>(null);
 
   useEffect(() => {
     const h = setTimeout(() => setFilter((f) => ({ ...f, q })), 300);
@@ -1006,6 +1088,15 @@ function FilesCard({ data, onChanged }: { data: StorageOverview; onChanged: () =
           w={190}
         />
         <Select
+          data={(data.spaces ?? []).map((x) => ({ value: x.id, label: x.name }))}
+          placeholder={t("All spaces")}
+          value={filter.spaceId ?? null}
+          onChange={(v) => setFilter((f) => ({ ...f, spaceId: v || undefined }))}
+          clearable
+          searchable
+          w={180}
+        />
+        <Select
           data={[
             { value: "", label: t("All kinds") },
             ...FILE_KINDS.map((k) => ({ value: k, label: t(KIND_LABELS[k]) })),
@@ -1079,7 +1170,15 @@ function FilesCard({ data, onChanged }: { data: StorageOverview; onChanged: () =
                     />
                   </Table.Td>
                   <Table.Td maw={260}>
-                    <Text size="sm" truncate="end" title={f.fileName}>{f.fileName}</Text>
+                    <Anchor
+                      component="button"
+                      size="sm"
+                      title={f.fileName}
+                      onClick={() => setPreview(f)}
+                      style={{ display: "block", maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", textAlign: "left" }}
+                    >
+                      {f.fileName}
+                    </Anchor>
                   </Table.Td>
                   <Table.Td maw={240}>
                     {f.pageSlug && f.spaceSlug ? (
@@ -1125,6 +1224,103 @@ function FilesCard({ data, onChanged }: { data: StorageOverview; onChanged: () =
       {(files?.total ?? 0) > PAGE_SIZE && (
         <Pagination mt="sm" size="sm" total={Math.ceil((files?.total ?? 0) / PAGE_SIZE)} value={page} onChange={setPage} />
       )}
+      <StorageFilePreview
+        file={preview}
+        targetName={preview?.targetId ? (targetsById.get(preview.targetId)?.name ?? t("External")) : t("This server")}
+        onClose={() => setPreview(null)}
+      />
     </Card>
+  );
+}
+
+/** Adresse, unter der die Datei abgerufen wird (wie im Editor). */
+function storageFileUrl(f: StorageFile) {
+  return `/api/files/${f.id}/${encodeURIComponent(f.fileName)}`;
+}
+
+function previewKind(f: StorageFile): "image" | "video" | "audio" | "pdf" | "other" {
+  const m = (f.mimeType ?? "").toLowerCase();
+  if (m.startsWith("image/")) return "image";
+  if (m.startsWith("video/")) return "video";
+  if (m.startsWith("audio/")) return "audio";
+  if (m === "application/pdf") return "pdf";
+  return "other";
+}
+
+/**
+ * Datei prüfen: lädt die Datei über denselben Weg wie die Seiten. Liegt sie
+ * auf einem nicht erreichbaren Ziel, erscheint hier der Platzhalter.
+ */
+function StorageFilePreview({
+  file,
+  targetName,
+  onClose,
+}: {
+  file: StorageFile | null;
+  targetName: string;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  const kind = file ? previewKind(file) : "other";
+  const url = file ? storageFileUrl(file) : "";
+  return (
+    <Modal
+      opened={!!file}
+      onClose={onClose}
+      size={kind === "pdf" ? "xl" : "lg"}
+      centered
+      title={
+        <Text fw={600} truncate maw={500}>
+          {file?.fileName}
+        </Text>
+      }
+    >
+      {file && (
+        <Stack gap="sm">
+          {kind === "image" && (
+            <img src={url} alt={file.fileName} style={{ display: "block", maxWidth: "100%", maxHeight: "70vh", margin: "0 auto", objectFit: "contain" }} />
+          )}
+          {kind === "video" && <video src={url} controls style={{ display: "block", width: "100%", maxHeight: "70vh" }} />}
+          {kind === "audio" && <audio src={url} controls style={{ width: "100%" }} />}
+          {kind === "pdf" && <iframe src={url} title={file.fileName} style={{ width: "100%", height: "70vh", border: 0 }} />}
+          {kind === "other" && (
+            <Stack align="center" py="xl" gap="xs">
+              <IconFile size={48} stroke={1.2} color="var(--mantine-color-dimmed)" />
+              <Text c="dimmed" size="sm">
+                {t("No preview available for this file type.")}
+              </Text>
+            </Stack>
+          )}
+          <Group justify="space-between" wrap="nowrap">
+            <Text size="xs" c="dimmed" truncate>
+              {formatBytes(file.fileSize)} · {targetName}
+            </Text>
+            <Group gap="xs" wrap="nowrap">
+              <Button
+                size="xs"
+                variant="default"
+                component="a"
+                href={url}
+                target="_blank"
+                rel="noopener"
+                leftSection={<IconExternalLink size={14} />}
+              >
+                {t("Open in new tab")}
+              </Button>
+              <Button
+                size="xs"
+                variant="default"
+                component="a"
+                href={url}
+                download={file.fileName}
+                leftSection={<IconDownload size={14} />}
+              >
+                {t("Download")}
+              </Button>
+            </Group>
+          </Group>
+        </Stack>
+      )}
+    </Modal>
   );
 }

@@ -56,6 +56,17 @@ export interface MoveJob {
   running: boolean;
   startedAt: string;
   finishedAt: string | null;
+  current?: MoveJobFile | null;
+  recent?: (MoveJobFile & { ok: boolean; skipped?: boolean })[];
+  bytesMoved?: number;
+}
+
+export interface MoveJobFile {
+  name: string;
+  size: number | null;
+  /** 'internal' oder Ziel-ID */
+  from: string;
+  to: string;
 }
 
 interface AreaUsage {
@@ -67,6 +78,7 @@ interface AreaUsage {
 
 export interface StorageOverview {
   targets: StorageTarget[];
+  spaces?: { id: string; name: string }[];
   settings: StorageSettings;
   usage: { pages: AreaUsage; chat: AreaUsage };
   types: StorageType[];
@@ -95,6 +107,7 @@ export interface FileFilter {
   q?: string;
   kinds?: FileKind[];
   location?: string;
+  spaceId?: string;
   minSizeMb?: number;
   sort?: "size" | "newest" | "name";
 }

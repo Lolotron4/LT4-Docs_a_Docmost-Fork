@@ -73,6 +73,18 @@ export interface MoveJob {
   cancel: boolean;
   startedAt: string;
   finishedAt: string | null;
+  /** Datei, die gerade verschoben wird (from/to: 'internal' oder Ziel-ID) */
+  current: MoveJobFile | null;
+  /** Zuletzt bearbeitete Dateien, neueste zuerst (höchstens 8) */
+  recent: (MoveJobFile & { ok: boolean; skipped?: boolean })[];
+  bytesMoved: number;
+}
+
+export interface MoveJobFile {
+  name: string;
+  size: number | null;
+  from: string;
+  to: string;
 }
 
 export interface OAuthState {
@@ -188,8 +200,18 @@ export class ExternalStorageService {
       .where('id', '=', workspace.id)
       .executeTakeFirst();
 
+    // Bereiche für den Bereichsfilter der Dateiliste
+    const spaces = await this.db
+      .selectFrom('spaces')
+      .select(['id', 'name'])
+      .where('workspaceId', '=', workspace.id)
+      .where('deletedAt', 'is', null)
+      .orderBy('name', 'asc')
+      .execute();
+
     return {
       targets: rows.map((r) => this.toClient(r, byTarget.get(r.id))),
+      spaces,
       settings: {
         ...readSettings((ws?.settings as any)?.lt4Storage),
         // Sicherungen gelten für die ganze Installation (Einstellungen der Sicherungen)
@@ -520,7 +542,10 @@ export class ExternalStorageService {
     };
   }
 
-  private fileWhere(workspaceId: string, f: { q?: string; kinds?: string[]; location?: string; minSizeMb?: number }) {
+  private fileWhere(
+    workspaceId: string,
+    f: { q?: string; kinds?: string[]; location?: string; minSizeMb?: number; spaceId?: string },
+  ) {
     const parts = [
       sql`a.workspace_id = ${workspaceId}`,
       sql`a.file_path LIKE ${workspaceId + '/files/%'}`,
@@ -531,6 +556,7 @@ export class ExternalStorageService {
     if (kinds.length && kinds.length < FILE_KINDS.length) {
       parts.push(sql`(${sql.join(kinds.map((k) => sql.raw(KIND_SQL[k])), sql` OR `)})`);
     }
+    if (f.spaceId) parts.push(sql`a.space_id = ${f.spaceId}`);
     if (f.minSizeMb && f.minSizeMb > 0) parts.push(sql`a.file_size >= ${Math.round(f.minSizeMb * 1024 * 1024)}`);
     if (f.location === 'internal') parts.push(sql`e.file_path IS NULL`);
     else if (f.location === 'external') parts.push(sql`e.file_path IS NOT NULL`);
@@ -585,6 +611,26 @@ export class ExternalStorageService {
     }
   }
 
+  /** Name, Größe und aktueller Ort einer Datei für die Fortschrittsanzeige. */
+  private async describeFile(filePath: string) {
+    const { rows } = await sql<{ name: string | null; size: string | null; targetId: string | null }>`
+      SELECT coalesce(a.file_name, c.file_name) AS name,
+             coalesce(a.file_size, c.file_size)::text AS size,
+             e.target_id
+      FROM (SELECT ${filePath}::text AS p) x
+      LEFT JOIN attachments a ON a.file_path = x.p
+      LEFT JOIN lt4_chat_files c ON c.storage_path = x.p
+      LEFT JOIN lt4_external_files e ON e.file_path = x.p
+      LIMIT 1
+    `.execute(this.db);
+    const r = rows[0];
+    return {
+      name: r?.name ?? null,
+      size: r?.size != null ? Number(r.size) : null,
+      from: r?.targetId ?? 'internal',
+    };
+  }
+
   private startJob(workspaceId: string, paths: string[], to: string, label: string) {
     const running = this.jobs.get(workspaceId);
     if (running?.running) throw new BadRequestException('A move is already running');
@@ -601,23 +647,43 @@ export class ExternalStorageService {
       cancel: false,
       startedAt: new Date().toISOString(),
       finishedAt: null,
+      current: null,
+      recent: [],
+      bytesMoved: 0,
     };
     this.jobs.set(workspaceId, job);
     void (async () => {
       for (const p of paths) {
         if (job.cancel) break;
+        const info = await this.describeFile(p).catch(() => null);
+        const cur: MoveJobFile = {
+          name: info?.name ?? p.split('/').pop() ?? p,
+          size: info?.size ?? null,
+          from: info?.from ?? 'internal',
+          to,
+        };
+        job.current = cur;
+        let ok = true;
+        let skipped = false;
         try {
           const moved =
             to === 'internal'
               ? await this.router.moveToInternal(p)
               : await this.router.moveToExternal(p, workspaceId, to);
-          if (moved) job.moved++;
+          if (moved) {
+            job.moved++;
+            job.bytesMoved += cur.size ?? 0;
+          } else skipped = true;
         } catch (err: any) {
+          ok = false;
           job.failed++;
-          if (job.errors.length < 20) job.errors.push(`${p.split('/').pop()}: ${err?.message ?? err}`);
+          if (job.errors.length < 20) job.errors.push(`${cur.name}: ${err?.message ?? err}`);
         }
+        job.recent.unshift({ ...cur, ok, ...(skipped ? { skipped } : {}) });
+        if (job.recent.length > 8) job.recent.length = 8;
         job.done++;
       }
+      job.current = null;
       job.running = false;
       job.finishedAt = new Date().toISOString();
     })();
