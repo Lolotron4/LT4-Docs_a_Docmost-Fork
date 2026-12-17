@@ -75,6 +75,35 @@ https-Adresse sein).
 Nach dem Speichern leitet LT4-Docs zur Anmeldung beim Anbieter weiter. Das
 Refresh-Token wird verschlüsselt gespeichert (Schlüssel aus `APP_SECRET`).
 
+## Eigene Ordner
+
+Jedes Ziel hat einen **Hauptordner** (Standard `LT4-Docs-Data`) und darin
+beliebig viele eigene Ordner (bis 30, Unterordner mit `/`, z. B.
+`Seiten/Bilder`). Für jeden Ordner wählst du, was hineinkommt:
+
+| Inhalt | Standardordner, wenn nicht zugeordnet |
+| --- | --- |
+| Bilder, Videos, PDF, andere Dateien in Seiten | `Pages` |
+| Audio und Musik (z. B. Musik-Player) | `Music` |
+| Direktnachrichten (Chat-Dateien, Sprachnachrichten) | `DMs` |
+| Sicherungen | `Backups` |
+
+Jeder Inhalt gehört zu genau einem Ordner. Beispiel:
+
+```
+LT4-Docs-Data/
+  Seiten/Bilder/<Anhang-ID>/foto.png
+  Seiten/Videos/<Anhang-ID>/versuch.mp4
+  Musik/<Anhang-ID>/lied.mp3
+  Direktnachrichten/<Unterhaltung>/datei.pdf
+  Sicherungen/lt4-backup-….tar.gz
+```
+
+Ordner ändern gilt nur für Dateien, die danach verschoben werden; vorhandene
+Dateien bleiben, wo sie sind, und werden weiter gefunden. Den Hauptordner kann
+man nur ändern, solange das Ziel keine Dateien enthält (vorher zurückholen).
+Pfade mit `..` werden abgelehnt. Google Drive legt echte Ordner an.
+
 ## Regeln
 
 - **Neue Dateien in Seiten verschieben nach:** Neue Uploads landen zuerst auf
@@ -85,6 +114,12 @@ Refresh-Token wird verschlüsselt gespeichert (Schlüssel aus `APP_SECRET`).
   Sprachnachrichten aus dem Chat werden auf dem gewählten Ziel gespeichert.
   Vorhandene Chat-Dateien lassen sich mit einem Knopf dorthin verschieben oder
   zurückholen. Namen einzelner Chat-Dateien zeigt die Seite bewusst nicht.
+- **Sicherungen zusätzlich kopieren nach:** Jede neue Sicherung (von Hand und
+  geplant) wird nach dem Erstellen zusätzlich in den Sicherungsordner des Ziels
+  kopiert. In Einstellungen > Sicherungen zeigt ein Abzeichen die Kopie (oder
+  „Kopie fehlgeschlagen“). Löschen einer Sicherung löscht auch die Kopie.
+  Ändern darf das nur, wer das Rollenrecht „Sicherungen“ hat. Zurückspielen
+  geht weiterhin von der Sicherung auf dem Server (oder per Hochladen).
 
 ## Dateien verschieben
 
@@ -121,6 +156,7 @@ Zeitpunkt nicht erreichbar, kommt stattdessen ein Platzhalter in die Datei
 
 - **Sicherungen** (Einstellungen > Sicherungen) enthalten nur Dateien auf dem
   Server. Dateien auf externem Speicher sichert der jeweilige Anbieter.
+  Eine Kopie der Sicherung kann aber auf einem Ziel liegen (siehe Regeln).
 - Dropbox, OneDrive und Google Drive sind nach den offiziellen APIs gebaut, aber
   ohne echte Konten getestet. WebDAV, SFTP und Server-Ordner sind getestet
   (inkl. Ausfall und Platzhalter), S3 nutzt dieselbe Bibliothek wie der

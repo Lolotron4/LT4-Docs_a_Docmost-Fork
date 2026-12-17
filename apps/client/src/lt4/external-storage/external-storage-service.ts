@@ -40,6 +40,8 @@ export interface StorageSettings {
   autoKinds: FileKind[];
   autoMinSizeMb: number;
   chatTargetId: string | null;
+  /** Sicherungen zusätzlich auf dieses Ziel kopieren */
+  backupTargetId: string | null;
 }
 
 export interface MoveJob {
@@ -154,47 +156,47 @@ export const PRESETS: StoragePreset[] = [
     key: "nextcloud",
     label: "Nextcloud / ownCloud (WebDAV)",
     type: "webdav",
-    defaults: { url: "https://cloud.example.com/remote.php/dav/files/USERNAME/", basePath: "LT4-Docs" },
+    defaults: { url: "https://cloud.example.com/remote.php/dav/files/USERNAME/", basePath: "LT4-Docs-Data" },
     hint: "In Nextcloud: Settings > Security > create an app password and use it here. The WebDAV address is shown under Files > Settings.",
   },
   {
     key: "storagebox-webdav",
     label: "Hetzner Storage Box (WebDAV)",
     type: "webdav",
-    defaults: { url: "https://uXXXXXX.your-storagebox.de", basePath: "LT4-Docs" },
+    defaults: { url: "https://uXXXXXX.your-storagebox.de", basePath: "LT4-Docs-Data" },
     hint: "Enable WebDAV for the Storage Box in the Hetzner console. For a sub-account use https://uXXXXXX-subN.your-storagebox.de.",
   },
   {
     key: "storagebox-sftp",
     label: "Hetzner Storage Box (SFTP)",
     type: "sftp",
-    defaults: { host: "uXXXXXX.your-storagebox.de", port: 23, basePath: "LT4-Docs" },
+    defaults: { host: "uXXXXXX.your-storagebox.de", port: 23, basePath: "LT4-Docs-Data" },
     hint: "Enable SSH support for the Storage Box. Port 23 is the Storage Box SFTP port.",
   },
-  { key: "webdav", label: "Other WebDAV server", type: "webdav", defaults: { basePath: "LT4-Docs" } },
-  { key: "sftp", label: "SFTP server", type: "sftp", defaults: { port: 22, basePath: "LT4-Docs" } },
+  { key: "webdav", label: "Other WebDAV server", type: "webdav", defaults: { basePath: "LT4-Docs-Data" } },
+  { key: "sftp", label: "SFTP server", type: "sftp", defaults: { port: 22, basePath: "LT4-Docs-Data" } },
   {
     key: "s3",
     label: "S3-compatible (Hetzner Object Storage, MinIO, Backblaze, R2 …)",
     type: "s3",
-    defaults: { basePath: "lt4-docs" },
+    defaults: { basePath: "lt4-docs-data" },
     hint: "Hetzner Object Storage: endpoint https://fsn1.your-objectstorage.com, region fsn1.",
   },
-  { key: "dropbox", label: "Dropbox", type: "dropbox", defaults: { basePath: "LT4-Docs" } },
-  { key: "onedrive", label: "OneDrive", type: "onedrive", defaults: { basePath: "LT4-Docs" } },
-  { key: "gdrive", label: "Google Drive", type: "gdrive", defaults: { basePath: "LT4-Docs" } },
+  { key: "dropbox", label: "Dropbox", type: "dropbox", defaults: { basePath: "LT4-Docs-Data" } },
+  { key: "onedrive", label: "OneDrive", type: "onedrive", defaults: { basePath: "LT4-Docs-Data" } },
+  { key: "gdrive", label: "Google Drive", type: "gdrive", defaults: { basePath: "LT4-Docs-Data" } },
   {
     key: "proton",
     label: "Proton Drive (via rclone)",
     type: "local",
-    defaults: { url: "proton", basePath: "LT4-Docs" },
+    defaults: { url: "proton", basePath: "LT4-Docs-Data" },
     hint: "Proton Drive has no official API for other apps yet. Mount it on the server with rclone (rclone mount proton: …) into the external storage folder and choose that folder here.",
   },
   {
     key: "local",
     label: "Folder on the server (rclone, NFS, USB disk …)",
     type: "local",
-    defaults: { basePath: "LT4-Docs" },
+    defaults: { basePath: "LT4-Docs-Data" },
   },
 ];
 
@@ -207,3 +209,36 @@ export const TYPE_LABELS: Record<StorageType, string> = {
   gdrive: "Google Drive",
   local: "Server folder",
 };
+
+/** Inhalte, die einem eigenen Ordner auf dem Ziel zugeordnet werden können. */
+export type FolderContent = FileKind | "chat" | "backups";
+export const FOLDER_CONTENTS: FolderContent[] = ["image", "video", "audio", "pdf", "other", "chat", "backups"];
+export const FOLDER_CONTENT_LABELS: Record<FolderContent, string> = {
+  image: "Images",
+  video: "Videos",
+  audio: "Audio and music",
+  pdf: "PDF",
+  other: "Other files",
+  chat: "Direct messages",
+  backups: "Backups",
+};
+/** Ordner, wenn ein Inhalt keinem eigenen Ordner zugeordnet ist (wie auf dem Server). */
+export const DEFAULT_FOLDER: Record<FolderContent, string> = {
+  image: "Pages",
+  video: "Pages",
+  pdf: "Pages",
+  other: "Pages",
+  audio: "Music",
+  chat: "DMs",
+  backups: "Backups",
+};
+export interface FolderRule {
+  path: string;
+  contents: FolderContent[];
+}
+export const DEFAULT_FOLDER_RULES: FolderRule[] = [
+  { path: "Pages", contents: ["image", "video", "pdf", "other"] },
+  { path: "Music", contents: ["audio"] },
+  { path: "DMs", contents: ["chat"] },
+  { path: "Backups", contents: ["backups"] },
+];

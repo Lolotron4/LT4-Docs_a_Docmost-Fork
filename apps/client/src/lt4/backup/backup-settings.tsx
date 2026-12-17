@@ -29,6 +29,7 @@ import {
   IconTrash,
   IconUpload,
   IconDatabaseExport,
+  IconCloudUpload,
 } from "@tabler/icons-react";
 import { modals } from "@mantine/modals";
 import { notifications } from "@mantine/notifications";
@@ -54,6 +55,9 @@ type Backup = {
   createdBy: string | null;
   postgresVersion: string | null;
   docmostVersion: string | null;
+  // LT4 externer Speicher: Kopie auf einem Ziel
+  external?: { targetId: string; targetName: string | null; at: string } | null;
+  externalError?: string | null;
 };
 
 type Settings = {
@@ -121,6 +125,7 @@ const STEP_LABEL: Record<string, string> = {
   check: "Checking backup…",
   "safety-backup": "Saving current state first…",
   extract: "Unpacking backup…",
+  external: "Copying to external storage…",
 };
 
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -542,6 +547,20 @@ export default function BackupSettings() {
                     <Badge variant="light" color={KIND_LABEL[b.kind]?.color ?? "gray"}>
                       {t(KIND_LABEL[b.kind]?.label ?? b.kind)}
                     </Badge>
+                    {b.external && (
+                      <Tooltip label={t("Copy on external storage")}>
+                        <Badge variant="light" color="teal" ml={4} leftSection={<IconCloudUpload size={12} />}>
+                          {b.external.targetName ?? t("External")}
+                        </Badge>
+                      </Tooltip>
+                    )}
+                    {!b.external && b.externalError && (
+                      <Tooltip label={b.externalError} multiline w={300}>
+                        <Badge variant="light" color="red" ml={4} leftSection={<IconCloudUpload size={12} />}>
+                          {t("Copy failed")}
+                        </Badge>
+                      </Tooltip>
+                    )}
                   </Table.Td>
                   <Table.Td>
                     <Text size="sm">{formatSize(b.size)}</Text>

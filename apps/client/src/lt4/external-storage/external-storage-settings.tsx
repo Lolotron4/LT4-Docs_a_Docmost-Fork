@@ -15,6 +15,7 @@ import {
   Loader,
   Menu,
   Modal,
+  MultiSelect,
   NumberInput,
   Pagination,
   PasswordInput,
@@ -36,6 +37,7 @@ import {
   IconCloudUpload,
   IconCopy,
   IconDots,
+  IconFolder,
   IconPencil,
   IconPlugConnected,
   IconPlus,
@@ -53,6 +55,12 @@ import { DocumentTitle } from "@/components/ui/document-title.tsx";
 import useUserRole from "@/hooks/use-user-role.tsx";
 import {
   FILE_KINDS,
+  DEFAULT_FOLDER,
+  DEFAULT_FOLDER_RULES,
+  FOLDER_CONTENTS,
+  FOLDER_CONTENT_LABELS,
+  FolderContent,
+  FolderRule,
   FileFilter,
   FileKind,
   KIND_LABELS,
@@ -454,9 +462,9 @@ type FieldDef = {
 function fieldsFor(type: StorageType, mountRoot: string): FieldDef[] {
   const base: FieldDef = {
     key: "basePath",
-    label: "Folder on the storage",
-    placeholder: "LT4-Docs",
-    description: "All files are put into this folder.",
+    label: "Main folder on the storage",
+    placeholder: "LT4-Docs-Data",
+    description: "All folders below are created inside it.",
   };
   switch (type) {
     case "webdav":
@@ -483,7 +491,7 @@ function fieldsFor(type: StorageType, mountRoot: string): FieldDef[] {
         { key: "accessKeyId", label: "Access key", required: true },
         { key: "secretAccessKey", label: "Secret key", kind: "secret", required: true },
         { key: "forcePathStyle", label: "Path-style addresses (MinIO and others)", kind: "switch" },
-        { ...base, placeholder: "lt4-docs" },
+        { ...base, placeholder: "lt4-docs-data" },
       ];
     case "local":
       return [
@@ -655,18 +663,25 @@ function TargetModal({
               <Switch key={f.key} label={label} checked={!!values[f.key]} onChange={(e) => set(f.key, e.currentTarget.checked)} />
             );
           }
+          const locked = f.key === "basePath" && (target?.files ?? 0) > 0;
           return (
             <TextInput
               key={f.key}
               label={label}
               required={f.required}
-              description={description}
+              disabled={locked}
+              description={locked ? t("Can only be changed while the target holds no files.") : description}
               placeholder={f.placeholder}
               value={values[f.key] ?? ""}
               onChange={(e) => set(f.key, e.currentTarget.value)}
             />
           );
         })}
+        <FolderEditor
+          base={(values.basePath ?? "").trim()}
+          rules={values.folders ?? DEFAULT_FOLDER_RULES}
+          onChange={(r) => set("folders", r)}
+        />
         <Switch label={t("Enabled")} checked={enabled} onChange={(e) => setEnabled(e.currentTarget.checked)} />
         <Group justify="flex-end" mt="sm">
           <Button variant="default" onClick={onClose}>{t("Cancel")}</Button>
@@ -681,8 +696,92 @@ function TargetModal({
 
 // ------------------------------------------------------------------ Regeln
 
+/** Eigene Ordner auf einem Ziel: Pfad + welche Inhalte hinein. */
+function FolderEditor({
+  base,
+  rules,
+  onChange,
+}: {
+  base: string;
+  rules: FolderRule[];
+  onChange: (r: FolderRule[]) => void;
+}) {
+  const { t } = useTranslation();
+  const update = (i: number, patch: Partial<FolderRule>) =>
+    onChange(rules.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  const owner = (c: FolderContent) => rules.findIndex((r) => r.contents.includes(c));
+  const unassigned = FOLDER_CONTENTS.filter((c) => owner(c) < 0 || !rules[owner(c)].path.trim());
+  const prefix = base ? `${base.replace(/^\/+|\/+$/g, "")}/` : "";
+
+  return (
+    <Stack gap={6} mt={4}>
+      <Text size="sm" fw={500}>{t("Folders")}</Text>
+      <Text size="xs" c="dimmed" mt={-4}>
+        {t("Create as many folders as you like inside the main folder (subfolders with /) and choose what goes into each. Changes only affect files moved afterwards.")}
+      </Text>
+      {rules.map((r, i) => (
+        <Group key={i} gap="xs" align="flex-start" wrap="nowrap">
+          <TextInput
+            placeholder={t("e.g. Pages/Images")}
+            leftSection={<IconFolder size={14} />}
+            value={r.path}
+            onChange={(e) => update(i, { path: e.currentTarget.value })}
+            style={{ flex: "0 0 38%" }}
+            aria-label={t("Folder")}
+          />
+          <MultiSelect
+            placeholder={r.contents.length ? undefined : t("Nothing yet")}
+            data={FOLDER_CONTENTS.map((c) => ({
+              value: c,
+              label: t(FOLDER_CONTENT_LABELS[c]),
+              disabled: owner(c) >= 0 && owner(c) !== i,
+            }))}
+            value={r.contents}
+            onChange={(v) => update(i, { contents: v as FolderContent[] })}
+            style={{ flex: 1 }}
+            aria-label={t("Contents")}
+          />
+          <ActionIcon
+            variant="subtle"
+            color="red"
+            mt={4}
+            onClick={() => onChange(rules.filter((_, j) => j !== i))}
+            aria-label={t("Remove folder")}
+          >
+            <IconTrash size={16} />
+          </ActionIcon>
+        </Group>
+      ))}
+      <Group justify="space-between" align="flex-start">
+        <Button
+          size="xs"
+          variant="light"
+          leftSection={<IconPlus size={14} />}
+          onClick={() => onChange([...rules, { path: "", contents: [] }])}
+          disabled={rules.length >= 30}
+        >
+          {t("Add folder")}
+        </Button>
+        {rules !== DEFAULT_FOLDER_RULES && (
+          <Button size="xs" variant="subtle" onClick={() => onChange(DEFAULT_FOLDER_RULES)}>
+            {t("Reset")}
+          </Button>
+        )}
+      </Group>
+      {unassigned.length > 0 && (
+        <Text size="xs" c="dimmed">
+          {t("Not assigned, uses the standard folder:")}{" "}
+          {unassigned.map((c) => `${t(FOLDER_CONTENT_LABELS[c])} → ${prefix}${DEFAULT_FOLDER[c]}`).join(", ")}
+        </Text>
+      )}
+    </Stack>
+  );
+}
+
 function RulesCard({ data, onChanged }: { data: StorageOverview; onChanged: () => void }) {
   const { t } = useTranslation();
+  const { can } = useUserRole();
+  const canBackups = can("backups");
   const queryClient = useQueryClient();
   const s = data.settings;
   const usable = data.targets.filter((x) => x.enabled && (!OAUTH.includes(x.type) || x.connected));
@@ -775,6 +874,20 @@ function RulesCard({ data, onChanged }: { data: StorageOverview; onChanged: () =
             )}
           </Group>
         </div>
+        <Select
+          label={t("Copy backups to")}
+          description={
+            canBackups
+              ? t("Every new backup (manual and scheduled) is also copied there. Deleting a backup also deletes the copy.")
+              : t("Only people who may manage backups can change this.")
+          }
+          data={[{ value: "", label: t("Do not copy") }, ...targetOptions]}
+          value={s.backupTargetId ?? ""}
+          onChange={(v) => save({ backupTargetId: v || null })}
+          disabled={!canBackups}
+          allowDeselect={false}
+          maw={420}
+        />
         {usable.length === 0 && (
           <Text size="xs" c="dimmed">{t("Add and connect a storage target first.")}</Text>
         )}

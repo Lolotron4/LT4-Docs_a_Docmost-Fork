@@ -68,6 +68,12 @@ export class UpdateStorageSettingsDto {
   @ValidateIf((_, v) => v !== null)
   @IsUUID()
   chatTargetId?: string | null;
+
+  /** Sicherungen zusätzlich auf dieses Ziel kopieren (null = aus) */
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @IsUUID()
+  backupTargetId?: string | null;
 }
 
 export class ListFilesDto {

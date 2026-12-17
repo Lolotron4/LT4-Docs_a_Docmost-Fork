@@ -1,5 +1,5 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
-// OneDrive (Microsoft Graph). Dateien liegen im Ordner basePath (Standard "LT4-Docs").
+// OneDrive (Microsoft Graph). Dateien liegen im Ordner basePath (Standard "LT4-Docs-Data").
 import { Readable } from 'stream';
 import {
   ExternalProvider,
@@ -28,7 +28,7 @@ export class OneDriveProvider implements ExternalProvider {
   ) {}
 
   private item(ref: string) {
-    const path = joinKey(this.cfg.basePath ?? 'LT4-Docs', ref);
+    const path = joinKey(this.cfg.basePath ?? 'LT4-Docs-Data', ref);
     return `${GRAPH}/me/drive/root:/${path.split('/').map(encodeURIComponent).join('/')}:`;
   }
 

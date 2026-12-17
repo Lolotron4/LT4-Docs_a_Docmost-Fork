@@ -27,7 +27,7 @@ import {
   readAll,
 } from './providers';
 import { imageSize } from './image-size';
-import { StorageSettings, areaOf, kindOf, readSettings } from './storage-settings';
+import { StorageSettings, areaOf, backupKey, kindOf, readSettings, remoteKey } from './storage-settings';
 
 /** Datei liegt extern, das Ziel antwortet aber nicht: Platzhalter zeigen. */
 export class ExternalFileUnavailableError extends ExternalStorageError {
@@ -62,6 +62,7 @@ export interface TargetRow {
 interface CachedTarget {
   row: TargetRow;
   provider: ExternalProvider;
+  cfg: TargetConfig;
 }
 
 const HEALTH_INTERVAL_MS = 5 * 60 * 1000;
@@ -159,7 +160,7 @@ export class ExternalStorageRouter implements Lt4StorageRouter, OnModuleInit, On
         .execute()
         .catch((err) => this.logger.warn(`Token speichern fehlgeschlagen: ${err?.message}`));
     });
-    const entry = { row, provider };
+    const entry = { row, provider, cfg };
     this.targets.set(id, entry);
     return entry;
   }
@@ -304,7 +305,12 @@ export class ExternalStorageRouter implements Lt4StorageRouter, OnModuleInit, On
       },
       copyTo: async (toFilePath) => {
         const ref = await guard(() =>
-          target.provider.copy(m.remoteRef, toFilePath, meta.size ?? 0, m.mimeType ?? undefined),
+          target.provider.copy(
+            m.remoteRef,
+            remoteKey(target.cfg, toFilePath, m.mimeType),
+            meta.size ?? 0,
+            m.mimeType ?? undefined,
+          ),
         );
         await this.insertMapping({
           filePath: toFilePath,
@@ -441,7 +447,7 @@ export class ExternalStorageRouter implements Lt4StorageRouter, OnModuleInit, On
 
       let ref: string;
       try {
-        ref = await target.provider.put(filePath, body(), size, mimeType);
+        ref = await target.provider.put(remoteKey(target.cfg, filePath, mimeType), body(), size, mimeType);
       } catch (err: any) {
         if (!(err instanceof ExternalStorageError) || err.unreachable) {
           await this.setStatus(target, false, err?.message ?? String(err));
@@ -509,5 +515,43 @@ export class ExternalStorageRouter implements Lt4StorageRouter, OnModuleInit, On
       this.logger.warn(`Externe Kopie ${m.remoteRef} nicht gelöscht: ${err?.message}`),
     );
     return true;
+  }
+
+  // ---------------------------------------------------------------- Sicherungen
+
+  /** Sicherungsdatei auf ein Ziel kopieren (Ordner "Backups"). */
+  async uploadBackup(targetId: string, file: string): Promise<{ targetId: string; ref: string; name: string }> {
+    const target = await this.getTarget(targetId);
+    if (!target) throw new Error('Ziel nicht gefunden');
+    if (!target.row.enabled) throw new Error(`Ziel "${target.row.name}" ist ausgeschaltet`);
+    const size = (await fs.stat(file)).size;
+    const name = path.basename(file);
+    try {
+      const ref = await target.provider.put(
+        backupKey(target.cfg, name),
+        createReadStream(file),
+        size,
+        'application/gzip',
+      );
+      if (target.row.status !== 'online') void this.setStatus(target, true);
+      return { targetId, ref, name: target.row.name };
+    } catch (err: any) {
+      if (!(err instanceof ExternalStorageError) || err.unreachable) {
+        await this.setStatus(target, false, err?.message ?? String(err));
+      }
+      throw err;
+    }
+  }
+
+  async deleteBackup(targetId: string, ref: string) {
+    const target = await this.getTarget(targetId);
+    if (!target) return;
+    await target.provider.delete(ref).catch((err) =>
+      this.logger.warn(`Sicherung ${ref} auf "${target.row.name}" nicht gelöscht: ${err?.message}`),
+    );
+  }
+
+  async targetName(targetId: string): Promise<string | null> {
+    return (await this.getTarget(targetId).catch(() => null))?.row.name ?? null;
   }
 }

@@ -25,7 +25,8 @@ import {
 import { OAuthType, buildAuthorizeUrl, exchangeCode } from './providers/oauth';
 import { mountRoot, resolveMountDir } from './providers/local';
 import { ExternalStorageRouter, TargetRow } from './external-storage.router';
-import { FILE_KINDS, FileKind, readSettings } from './storage-settings';
+import { BackupService } from '../backup/backup.service';
+import { FILE_KINDS, FileKind, cleanFolderPath, readFolderRules, readSettings } from './storage-settings';
 import {
   BulkMoveDto,
   ListFilesDto,
@@ -56,6 +57,7 @@ const PUBLIC_FIELDS: (keyof TargetConfig)[] = [
   'clientId',
   'accountName',
   'basePath',
+  'folders',
 ];
 
 export interface MoveJob {
@@ -98,6 +100,7 @@ export class ExternalStorageService {
     @InjectKysely() private readonly db: KyselyDB,
     private readonly env: EnvironmentService,
     private readonly router: ExternalStorageRouter,
+    private readonly backups: BackupService,
   ) {}
 
   private assertAllowed(user: User) {
@@ -187,7 +190,11 @@ export class ExternalStorageService {
 
     return {
       targets: rows.map((r) => this.toClient(r, byTarget.get(r.id))),
-      settings: readSettings((ws?.settings as any)?.lt4Storage),
+      settings: {
+        ...readSettings((ws?.settings as any)?.lt4Storage),
+        // Sicherungen gelten für die ganze Installation (Einstellungen der Sicherungen)
+        backupTargetId: (await this.backups.getSettings()).externalTargetId ?? null,
+      },
       usage: {
         pages: { internalFiles: u.pages.internal[0], internalBytes: u.pages.internal[1], externalFiles: u.pages.external[0], externalBytes: u.pages.external[1] },
         chat: { internalFiles: u.chat.internal[0], internalBytes: u.chat.internal[1], externalFiles: u.chat.external[0], externalBytes: u.chat.external[1] },
@@ -209,7 +216,20 @@ export class ExternalStorageService {
       const v = input[k];
       if (typeof v === 'string' && v.trim() !== '') (cfg as any)[k] = v.trim();
     };
-    for (const f of PUBLIC_FIELDS) if (f !== 'port' && f !== 'forcePathStyle' && f !== 'accountName') str(f);
+    for (const f of PUBLIC_FIELDS)
+      if (f !== 'port' && f !== 'forcePathStyle' && f !== 'accountName' && f !== 'folders') str(f);
+    if (input.folders !== undefined) {
+      try {
+        cfg.folders = readFolderRules(input.folders);
+      } catch (e: any) {
+        throw new BadRequestException(e?.message ?? 'Invalid folders');
+      }
+    } else if (existing.folders) cfg.folders = existing.folders;
+    if (cfg.basePath !== undefined) {
+      const bp = cleanFolderPath(cfg.basePath);
+      if (!bp) throw new BadRequestException('Invalid main folder');
+      cfg.basePath = bp;
+    }
     if (input.port !== undefined && input.port !== null && input.port !== '') {
       const port = Number(input.port);
       if (!Number.isInteger(port) || port < 1 || port > 65535) throw new BadRequestException('Invalid port');
@@ -292,7 +312,21 @@ export class ExternalStorageService {
     if (!dto.targetId) throw new BadRequestException('targetId missing');
     const row = await this.findTarget(workspace.id, dto.targetId);
     const type = row.type as StorageType;
-    const cfg = this.buildConfig(type, dto, this.router.decryptConfig(row));
+    const old = this.router.decryptConfig(row);
+    const cfg = this.buildConfig(type, dto, old);
+    // Gespeicherte Verweise sind relativ zum Hauptordner: ändern nur, wenn das Ziel leer ist.
+    if ((old.basePath ?? '') !== (cfg.basePath ?? '')) {
+      const used = await this.db
+        .selectFrom('lt4ExternalFiles')
+        .select((eb) => eb.fn.countAll<string>().as('n'))
+        .where('targetId', '=', row.id)
+        .executeTakeFirst();
+      if (Number(used?.n ?? 0) > 0) {
+        throw new BadRequestException(
+          'The main folder can only be changed while the target holds no files. Move them back first.',
+        );
+      }
+    }
     const updated = await this.db
       .updateTable('lt4StorageTargets')
       .set({
@@ -323,6 +357,8 @@ export class ExternalStorageService {
     }
     await this.db.deleteFrom('lt4StorageTargets').where('id', '=', row.id).execute();
     this.router.forgetTarget(row.id);
+    const b = await this.backups.getSettings();
+    if (b.externalTargetId === row.id) await this.backups.saveSettings({ externalTargetId: null });
     // Regeln, die auf das Ziel zeigen, ausschalten
     const s = await this.router.getSettings(workspace.id);
     if (s.autoTargetId === row.id || s.chatTargetId === row.id) {
@@ -424,11 +460,19 @@ export class ExternalStorageService {
     this.assertAllowed(user);
     const current = await this.router.getSettings(workspace.id);
     const next = readSettings({ ...current, ...dto });
-    for (const id of [next.autoTargetId, next.chatTargetId]) {
+    for (const id of [next.autoTargetId, next.chatTargetId, dto.backupTargetId]) {
       if (id) await this.findTarget(workspace.id, id);
     }
     await this.saveSettings(workspace.id, next);
-    return next;
+    if (dto.backupTargetId !== undefined) {
+      // Kopien von Sicherungen enthalten alle Daten: nur wer Sicherungen verwalten darf
+      if (!hasPermission(user, 'backups')) throw new ForbiddenException('Backup permission required');
+      await this.backups.saveSettings({ externalTargetId: dto.backupTargetId ?? null });
+    }
+    return {
+      ...next,
+      backupTargetId: (await this.backups.getSettings()).externalTargetId ?? null,
+    };
   }
 
   // ---------------------------------------------------------------- Dateien

@@ -39,6 +39,18 @@ export interface TargetConfig {
   accountName?: string;
   // alle
   basePath?: string;
+  /** Eigene Ordner im Basisordner; jeder Inhalt geht in den ersten passenden Ordner. */
+  folders?: FolderRule[];
+}
+
+/** Inhaltsarten, die einem Ordner zugeordnet werden können. */
+export const FOLDER_CONTENTS = ['image', 'video', 'audio', 'pdf', 'other', 'chat', 'backups'] as const;
+export type FolderContent = (typeof FOLDER_CONTENTS)[number];
+
+export interface FolderRule {
+  /** Pfad unterhalb des Basisordners, z. B. "Seiten/Bilder" */
+  path: string;
+  contents: FolderContent[];
 }
 
 /** Fehler eines externen Ziels. unreachable = Netz/Anmeldung, nicht "Datei fehlt". */

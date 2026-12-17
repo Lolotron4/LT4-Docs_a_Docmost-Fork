@@ -1,6 +1,8 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 // Regeln für den externen Speicher (workspaces.settings.lt4Storage).
 
+import { FOLDER_CONTENTS, FolderContent, FolderRule } from './providers/types';
+
 export const FILE_KINDS = ['image', 'video', 'audio', 'pdf', 'other'] as const;
 export type FileKind = (typeof FILE_KINDS)[number];
 
@@ -60,4 +62,73 @@ export function areaOf(filePath: string): { workspaceId: string; area: FileArea 
   const m = filePath.match(/^([0-9a-f-]{36})\/(files|lt4-chat)\//i);
   if (!m) return null;
   return { workspaceId: m[1], area: m[2] === 'files' ? 'pages' : 'chat' };
+}
+
+/** Standardordner, wenn eine Inhaltsart keinem eigenen Ordner zugeordnet ist. */
+export const DEFAULT_FOLDER: Record<FolderContent, string> = {
+  image: 'Pages',
+  video: 'Pages',
+  pdf: 'Pages',
+  other: 'Pages',
+  audio: 'Music',
+  chat: 'DMs',
+  backups: 'Backups',
+};
+
+export const MAX_FOLDERS = 30;
+
+/** Ordnerpfad säubern: Schrägstriche vereinheitlichen, ".." und leere Teile verbieten. */
+export function cleanFolderPath(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const parts = raw
+    .replace(/\\/g, '/')
+    .split('/')
+    .map((p) => p.trim())
+    .filter((p) => p !== '' && p !== '.');
+  if (!parts.length || parts.length > 10) return null;
+  if (parts.some((p) => p === '..' || p.length > 120 || /[\x00-\x1f]/.test(p))) return null;
+  return parts.join('/');
+}
+
+/** Eingabe aus der Oberfläche prüfen. Wirft bei ungültigen Pfaden. */
+export function readFolderRules(raw: unknown): FolderRule[] {
+  if (!Array.isArray(raw)) return [];
+  if (raw.length > MAX_FOLDERS) throw new Error(`At most ${MAX_FOLDERS} folders`);
+  const out: FolderRule[] = [];
+  for (const r of raw) {
+    const path = cleanFolderPath(r?.path);
+    if (!path) throw new Error(`Invalid folder: ${String(r?.path ?? '')}`);
+    const contents = Array.isArray(r?.contents)
+      ? FOLDER_CONTENTS.filter((c) => r.contents.includes(c))
+      : [];
+    out.push({ path, contents });
+  }
+  return out;
+}
+
+export function folderFor(cfg: { folders?: FolderRule[] }, content: FolderContent): string {
+  for (const r of cfg.folders ?? []) {
+    if (r.contents?.includes(content)) {
+      const p = cleanFolderPath(r.path);
+      if (p) return p;
+    }
+  }
+  return DEFAULT_FOLDER[content];
+}
+
+/**
+ * Wo eine Datei auf dem Ziel liegt (relativ zum Basisordner):
+ *  - Seiten-Anhänge: <Ordner der Dateiart>/<Anhang-ID>/<Name>
+ *  - Chat-Dateien:   <Ordner für Direktnachrichten>/<Unterhaltung>/<Datei>
+ *  - Sonstiges:      Pfad wie im Hauptspeicher
+ */
+export function remoteKey(cfg: { folders?: FolderRule[] }, filePath: string, mimeType?: string | null): string {
+  const m = filePath.match(/^[0-9a-f-]{36}\/(files|lt4-chat)\/(.+)$/i);
+  if (!m) return filePath;
+  if (m[1] === 'lt4-chat') return `${folderFor(cfg, 'chat')}/${m[2]}`;
+  return `${folderFor(cfg, kindOf(filePath, mimeType))}/${m[2]}`;
+}
+
+export function backupKey(cfg: { folders?: FolderRule[] }, fileName: string): string {
+  return `${folderFor(cfg, 'backups')}/${fileName}`;
 }

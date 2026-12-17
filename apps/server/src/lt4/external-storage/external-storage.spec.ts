@@ -1,7 +1,7 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 import { imageSize } from './image-size';
 import { placeholderSvg } from './placeholder';
-import { areaOf, kindOf, readSettings } from './storage-settings';
+import { areaOf, backupKey, kindOf, readFolderRules, readSettings, remoteKey } from './storage-settings';
 import { dropboxArg } from './providers/dropbox';
 import { joinKey } from './providers/types';
 import { resolveMountDir } from './providers/local';
@@ -56,5 +56,25 @@ describe('Externer Speicher', () => {
 
   it('kodiert Dropbox-Argumente als ASCII', () => {
     expect(dropboxArg({ path: '/Übung.pdf' })).toBe('{"path":"/\\u00dcbung.pdf"}');
+  });
+
+  it('legt Dateien in die eigenen Ordner des Ziels', () => {
+    const ws = '11111111-2222-3333-4444-555555555555';
+    const cfg = {
+      folders: readFolderRules([
+        { path: '/Seiten/Bilder/', contents: ['image', 'video'] },
+        { path: 'Musik', contents: ['audio'] },
+        { path: 'Chats\\Dateien', contents: ['chat', 'unbekannt'] },
+      ]),
+    };
+    expect(cfg.folders[2]).toEqual({ path: 'Chats/Dateien', contents: ['chat'] });
+    expect(remoteKey(cfg, `${ws}/files/a1/bild.png`)).toBe('Seiten/Bilder/a1/bild.png');
+    expect(remoteKey(cfg, `${ws}/files/a2/lied.mp3`)).toBe('Musik/a2/lied.mp3');
+    expect(remoteKey(cfg, `${ws}/files/a3/doc.pdf`)).toBe('Pages/a3/doc.pdf');
+    expect(remoteKey(cfg, `${ws}/lt4-chat/c1/f.bin`)).toBe('Chats/Dateien/c1/f.bin');
+    expect(backupKey(cfg, 'x.tar.gz')).toBe('Backups/x.tar.gz');
+    expect(remoteKey({}, `${ws}/files/a2/lied.mp3`)).toBe('Music/a2/lied.mp3');
+    expect(() => readFolderRules([{ path: '../raus', contents: [] }])).toThrow();
+    expect(() => readFolderRules([{ path: '  ', contents: [] }])).toThrow();
   });
 });
