@@ -65,6 +65,7 @@ export default function QuizEditModal({ opened, attrs, onClose, onSave, loadGrou
     return qs.length ? qs : [newQuizQuestion(false)];
   });
   const [shuffle, setShuffle] = useState(!!attrs.shuffle);
+  const [numbered, setNumbered] = useState(attrs.numbered !== false);
   const [allowCheck, setAllowCheck] = useState(attrs.allowCheck ?? true);
   const [allowSolution, setAllowSolution] = useState(!!attrs.allowSolution);
   const [saveMode, setSaveMode] = useState<QuizSaveMode>(attrs.saveMode || "person");
@@ -152,6 +153,7 @@ export default function QuizEditModal({ opened, attrs, onClose, onSave, loadGrou
       instruction,
       questions: cleaned,
       shuffle,
+      numbered,
       allowCheck,
       allowSolution,
       saveMode,
@@ -422,6 +424,12 @@ export default function QuizEditModal({ opened, attrs, onClose, onSave, loadGrou
           />
         )}
 
+        <Switch
+          label={t("Number the questions")}
+          description={t("Turn off if your questions are already numbered.")}
+          checked={numbered}
+          onChange={(e) => setNumbered(e.currentTarget.checked)}
+        />
         <Switch
           label={t("Shuffle answers")}
           description={t("Same order for everyone, but not as typed in.")}
