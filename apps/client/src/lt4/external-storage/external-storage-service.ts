@@ -56,6 +56,17 @@ export interface MoveJob {
   running: boolean;
   startedAt: string;
   finishedAt: string | null;
+  current?: MoveJobFile | null;
+  recent?: (MoveJobFile & { ok: boolean; skipped?: boolean })[];
+  bytesMoved?: number;
+}
+
+export interface MoveJobFile {
+  name: string;
+  size: number | null;
+  /** 'internal' oder Ziel-ID */
+  from: string;
+  to: string;
 }
 
 interface AreaUsage {
