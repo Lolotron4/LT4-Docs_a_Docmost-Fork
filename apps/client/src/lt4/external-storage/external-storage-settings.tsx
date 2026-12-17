@@ -1006,6 +1006,15 @@ function FilesCard({ data, onChanged }: { data: StorageOverview; onChanged: () =
           w={190}
         />
         <Select
+          data={(data.spaces ?? []).map((x) => ({ value: x.id, label: x.name }))}
+          placeholder={t("All spaces")}
+          value={filter.spaceId ?? null}
+          onChange={(v) => setFilter((f) => ({ ...f, spaceId: v || undefined }))}
+          clearable
+          searchable
+          w={180}
+        />
+        <Select
           data={[
             { value: "", label: t("All kinds") },
             ...FILE_KINDS.map((k) => ({ value: k, label: t(KIND_LABELS[k]) })),
