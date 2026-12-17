@@ -145,3 +145,7 @@ Beim Word-Export und im Text-Export stehen Gleichungen, Formeln und Moleküle al
 - Antworten in `lt4_cloze_answers` über `/api/cloze/*`, keine Migration. Bewertet wird immer gegen
   den aktuellen Seiteninhalt.
 - Tests: `apps/server/src/lt4/science/science.spec.ts`.
+
+## Nummerierung ausblenden (Physik-Aufgaben)
+
+Im Aufgabenmodus des Physik-Blocks schaltet **Aufgaben nummerieren** im Bearbeiten-Dialog die Nummern „1.“, „2.“ … vor den Aufgaben ab (Standard an, seit LT4 v1.37.3).

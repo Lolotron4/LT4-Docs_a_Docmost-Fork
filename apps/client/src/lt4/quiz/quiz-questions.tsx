@@ -27,6 +27,8 @@ type Props = {
   checked: Record<string, boolean> | null;
   showSolution: boolean;
   shuffle: boolean;
+  /** Fragen vorne nummerieren (Standard: ja) */
+  numbered?: boolean;
   readOnly: boolean;
   onToggle: (question: QuizQuestion, optionId: string) => void;
 };
@@ -38,6 +40,7 @@ export default function QuizQuestions({
   checked,
   showSolution,
   shuffle,
+  numbered = true,
   readOnly,
   onToggle,
 }: Props) {
@@ -62,7 +65,7 @@ export default function QuizQuestions({
         return (
           <div key={q.id} className={classes.question} role="group" aria-label={q.text || t("Question {{n}}", { n: qi + 1 })}>
             <div className={classes.questionHead}>
-              <span className={classes.questionNumber}>{qi + 1}.</span>
+              {numbered && <span className={classes.questionNumber}>{qi + 1}.</span>}
               <span className={classes.questionText}>{q.text || t("Question {{n}}", { n: qi + 1 })}</span>
               <Badge size="sm" variant="light" color={q.multiple ? "grape" : "blue"} tt="none" radius="sm">
                 {q.multiple ? t("Several answers") : t("One answer")}
