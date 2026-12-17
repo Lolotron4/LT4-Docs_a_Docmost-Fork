@@ -67,6 +67,7 @@ interface AreaUsage {
 
 export interface StorageOverview {
   targets: StorageTarget[];
+  spaces?: { id: string; name: string }[];
   settings: StorageSettings;
   usage: { pages: AreaUsage; chat: AreaUsage };
   types: StorageType[];
@@ -95,6 +96,7 @@ export interface FileFilter {
   q?: string;
   kinds?: FileKind[];
   location?: string;
+  spaceId?: string;
   minSizeMb?: number;
   sort?: "size" | "newest" | "name";
 }

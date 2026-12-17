@@ -93,6 +93,11 @@ export class ListFilesDto {
   @MaxLength(40)
   location?: string;
 
+  /** Nur Dateien aus diesem Bereich */
+  @IsOptional()
+  @IsUUID()
+  spaceId?: string;
+
   @IsOptional()
   @IsNumber()
   @Min(0)

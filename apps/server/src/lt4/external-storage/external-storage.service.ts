@@ -188,8 +188,18 @@ export class ExternalStorageService {
       .where('id', '=', workspace.id)
       .executeTakeFirst();
 
+    // Bereiche für den Bereichsfilter der Dateiliste
+    const spaces = await this.db
+      .selectFrom('spaces')
+      .select(['id', 'name'])
+      .where('workspaceId', '=', workspace.id)
+      .where('deletedAt', 'is', null)
+      .orderBy('name', 'asc')
+      .execute();
+
     return {
       targets: rows.map((r) => this.toClient(r, byTarget.get(r.id))),
+      spaces,
       settings: {
         ...readSettings((ws?.settings as any)?.lt4Storage),
         // Sicherungen gelten für die ganze Installation (Einstellungen der Sicherungen)
@@ -520,7 +530,10 @@ export class ExternalStorageService {
     };
   }
 
-  private fileWhere(workspaceId: string, f: { q?: string; kinds?: string[]; location?: string; minSizeMb?: number }) {
+  private fileWhere(
+    workspaceId: string,
+    f: { q?: string; kinds?: string[]; location?: string; minSizeMb?: number; spaceId?: string },
+  ) {
     const parts = [
       sql`a.workspace_id = ${workspaceId}`,
       sql`a.file_path LIKE ${workspaceId + '/files/%'}`,
@@ -531,6 +544,7 @@ export class ExternalStorageService {
     if (kinds.length && kinds.length < FILE_KINDS.length) {
       parts.push(sql`(${sql.join(kinds.map((k) => sql.raw(KIND_SQL[k])), sql` OR `)})`);
     }
+    if (f.spaceId) parts.push(sql`a.space_id = ${f.spaceId}`);
     if (f.minSizeMb && f.minSizeMb > 0) parts.push(sql`a.file_size >= ${Math.round(f.minSizeMb * 1024 * 1024)}`);
     if (f.location === 'internal') parts.push(sql`e.file_path IS NULL`);
     else if (f.location === 'external') parts.push(sql`e.file_path IS NOT NULL`);
