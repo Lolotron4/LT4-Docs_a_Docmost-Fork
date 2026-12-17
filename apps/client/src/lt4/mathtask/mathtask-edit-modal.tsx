@@ -127,6 +127,7 @@ export default function MathTaskEditModal({ opened, attrs: saved, onClose, onSav
   const [allowSolution, setAllowSolution] = useState(!!attrs.allowSolution);
   const [allowNewNumbers, setAllowNewNumbers] = useState(!!attrs.allowNewNumbers);
   const [showSteps, setShowSteps] = useState(attrs.showSteps !== false);
+  const [numbered, setNumbered] = useState(attrs.numbered !== false);
   const [stepsOpen, setStepsOpen] = useState<Set<string>>(
     () => new Set(normalizeMathQuestions(attrs.questions).filter((q) => q.steps.trim()).map((q) => q.id)),
   );
@@ -168,11 +169,12 @@ export default function MathTaskEditModal({ opened, attrs: saved, onClose, onSav
     allowSolution,
     allowNewNumbers,
     showSteps,
+    numbered,
   });
 
   useEffect(() => {
     onDraft?.(next());
-  }, [title, prompt, variables, conditions, questions, rounds, saveMode, groupIds, allowCheck, allowSolution, allowNewNumbers, showSteps]);
+  }, [title, prompt, variables, conditions, questions, rounds, saveMode, groupIds, allowCheck, allowSolution, allowNewNumbers, showSteps, numbered]);
 
   // Fehler: Namen, Formeln, Platzhalter
   const names = variables.map((v) => v.name.trim());
@@ -912,6 +914,12 @@ export default function MathTaskEditModal({ opened, attrs: saved, onClose, onSav
                     description={t("Automatic (e.g. written calculation, division-remainder method) or your own steps.")}
                     checked={showSteps}
                     onChange={(e) => setShowSteps(e.currentTarget.checked)}
+                  />
+                  <Switch
+                    label={t("Number the tasks")}
+                    description={t("Turn off if your tasks are already numbered.")}
+                    checked={numbered}
+                    onChange={(e) => setNumbered(e.currentTarget.checked)}
                   />
                 </SimpleGrid>
               </Fieldset>

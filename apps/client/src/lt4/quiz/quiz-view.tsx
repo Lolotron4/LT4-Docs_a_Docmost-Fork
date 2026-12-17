@@ -368,6 +368,7 @@ export default function QuizView(props: NodeViewProps) {
           checked={checked}
           showSolution={solutionVisible}
           shuffle={!!attrs.shuffle}
+          numbered={attrs.numbered !== false}
           readOnly={readOnly}
           onToggle={toggle}
         />

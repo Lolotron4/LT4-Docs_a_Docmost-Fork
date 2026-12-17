@@ -45,6 +45,8 @@ export interface PhysCalcAttributes {
   groupIds: string[];
   allowCheck: boolean;
   allowSolution: boolean;
+  /** Aufgaben vorne automatisch nummerieren (1., 2., …) */
+  numbered: boolean;
 }
 
 export interface PhysCalcOptions {
@@ -114,6 +116,7 @@ export const PhysCalc = Node.create<PhysCalcOptions, { autoOpenId: string | null
       groupIds: sciGroupIdsAttr(),
       allowCheck: sciBoolAttr('data-allow-check', 'allowCheck', true),
       allowSolution: sciBoolAttr('data-allow-solution', 'allowSolution', false),
+      numbered: sciBoolAttr('data-numbered', 'numbered', true),
     };
   },
 
@@ -167,6 +170,7 @@ export const PhysCalc = Node.create<PhysCalcOptions, { autoOpenId: string | null
               groupIds: [],
               allowCheck: true,
               allowSolution: false,
+              numbered: true,
               ...opts,
               physId,
             },
