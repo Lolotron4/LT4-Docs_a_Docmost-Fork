@@ -285,10 +285,14 @@ export class FileManagerService {
     const totalSize = rows.length ? Number(rows[0].totalSize) : 0;
     const rights = await this.manageableSpaces(user, rows.map((r) => r.spaceId));
     const usage = await this.usageDetails(user, workspace.id, rows.map((r) => r.id));
+    const external = await this.externalLocations(workspace.id, rows.map((r) => r.filePath));
 
     return {
       items: rows.map((r) => ({
         ...this.toItem(r),
+        ...(external.has(r.filePath)
+          ? { location: 'external', locationName: external.get(r.filePath) }
+          : {}),
         usedIn: usage.get(r.id)?.pages ?? [],
         hiddenUsages: usage.get(r.id)?.hidden ?? 0,
         canDelete: this.canDelete(user, r, rights),
@@ -321,11 +325,28 @@ export class FileManagerService {
         slugId: r.pageSlugId,
         deleted: !!r.pageDeletedAt,
       },
-      // Platz für externen Speicher (v1.38.0): solange es ihn nicht gibt,
-      // liegen alle Dateien im internen Speicher des Servers.
-      location: 'internal' as const,
+      // Externer Speicher überschreibt das in list() (externalLocations).
+      location: 'internal' as string,
+      locationName: null as string | null,
       url: `/api/files/${r.id}/${encodeURIComponent(r.fileName)}`,
     };
+  }
+
+  /**
+   * Speicherort aus dem externen Speicher (lt4_external_files): Pfad -> Name
+   * des Speicherziels. Fehlt ein Eintrag, liegt die Datei auf diesem Server.
+   */
+  private async externalLocations(workspaceId: string, paths: string[]) {
+    const out = new Map<string, string>();
+    const list = paths.filter(Boolean);
+    if (list.length === 0) return out;
+    const { rows } = await sql<{ filePath: string; name: string }>`
+      select f.file_path, t.name
+      from lt4_external_files f
+      join lt4_storage_targets t on t.id = f.target_id
+      where f.workspace_id = ${workspaceId} and f.file_path in (${sql.join(list)})`.execute(this.db);
+    for (const r of rows) out.set(r.filePath, r.name);
+    return out;
   }
 
   /**

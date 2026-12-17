@@ -46,6 +46,7 @@ import {
   IconPhoto,
   IconSearch,
   IconServer,
+  IconCloud,
   IconSparkles,
   IconTrash,
 } from "@tabler/icons-react";
@@ -762,11 +763,24 @@ function FileRow({
         </Group>
       </Table.Td>
       <Table.Td>
-        <Tooltip label={t("Stored on this server")} withArrow>
+        <Tooltip
+          label={
+            f.location === "internal"
+              ? t("Stored on this server")
+              : f.locationName || t("External")
+          }
+          withArrow
+        >
           <Badge
             variant="light"
-            color="gray"
-            leftSection={<IconServer size={11} />}
+            color={f.location === "internal" ? "gray" : "blue"}
+            leftSection={
+              f.location === "internal" ? (
+                <IconServer size={11} />
+              ) : (
+                <IconCloud size={11} />
+              )
+            }
             style={{ textTransform: "none" }}
           >
             {f.location === "internal" ? t("Internal") : t("External")}

@@ -38,6 +38,8 @@ export interface IManagedFile {
   page: { id: string; title: string | null; slugId: string; deleted: boolean };
   /** Speicherort – vorbereitet für externen Speicher. */
   location: "internal" | string;
+  /** Name des externen Speicherziels, wenn die Datei ausgelagert ist. */
+  locationName?: string | null;
   url: string;
   usedIn: IFileUsage[];
   hiddenUsages: number;
