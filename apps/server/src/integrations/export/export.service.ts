@@ -53,6 +53,7 @@ import {
 } from '../../common/helpers/prosemirror/utils';
 import { htmlToMarkdown, ItemsByLabel } from '@docmost/editor-ext';
 import { validate as isValidUUID } from 'uuid';
+import { lt4ExportPlaceholder } from '../../lt4/external-storage/export-placeholder';
 import { buildLt4DocsZip } from '../../lt4/lt4docs-export/lt4docs-export';
 import { filterProtectedPages } from '../../lt4/page-policy/page-policy-gate';
 
@@ -536,6 +537,7 @@ export class ExportService {
       })),
       attachments: allowed,
       readFile: (filePath) => this.storageService.read(filePath),
+      placeholderFor: (a, err) => lt4ExportPlaceholder(a, err),
       loadBase: (pageId) => this.loadBaseForExport(pageId),
       generator: `LT4-Docs Server ${packageJson.version}`,
     });

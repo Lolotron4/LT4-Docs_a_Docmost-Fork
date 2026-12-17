@@ -14,6 +14,7 @@ import {
   IconInbox,
   IconCloudDown,
   IconSchool,
+  IconFiles,
 } from "@tabler/icons-react";
 import { Link, useLocation } from "react-router-dom";
 import classes from "./global-sidebar.module.css";
@@ -113,6 +114,7 @@ export default function GlobalSidebar() {
           },
         ]
       : []),
+    { label: "Files", icon: IconFiles, path: "/files" },
     { label: "Offline pages", icon: IconCloudDown, path: "/offline" },
   ];
   const { data: favoriteSpacesData, isPending: isFavoritesPending } = useFavoritesQuery("space");

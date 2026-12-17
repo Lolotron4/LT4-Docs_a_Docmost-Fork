@@ -80,6 +80,7 @@ import {
   IAuditService,
 } from '../../integrations/audit/audit.service';
 import { ApiKeyScope } from '../../common/decorators/api-key-scope.decorator';
+import { sendExternalPlaceholder } from '../../lt4/external-storage/placeholder-response';
 
 @Controller()
 export class AttachmentController {
@@ -686,6 +687,21 @@ export class AttachmentController {
   }
 
   private async sendFileResponse(
+    req: FastifyRequest,
+    res: FastifyReply,
+    attachment: Attachment,
+    cacheScope: 'private' | 'public',
+  ) {
+    // LT4-Fork: externer Speicher nicht erreichbar -> Platzhalter statt Fehler
+    try {
+      return await this.sendFileResponseInner(req, res, attachment, cacheScope);
+    } catch (err) {
+      if (sendExternalPlaceholder(res, err, attachment.fileName)) return;
+      throw err;
+    }
+  }
+
+  private async sendFileResponseInner(
     req: FastifyRequest,
     res: FastifyReply,
     attachment: Attachment,

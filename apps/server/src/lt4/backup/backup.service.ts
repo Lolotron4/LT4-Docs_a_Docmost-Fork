@@ -23,6 +23,7 @@ import * as fsp from 'node:fs/promises';
 import * as path from 'node:path';
 import { EnvironmentService } from '../../integrations/environment/environment.service';
 import { LOCAL_STORAGE_PATH } from '../../common/helpers';
+import { ExternalStorageRouter } from '../external-storage/external-storage.router';
 
 export const BACKUP_FORMAT = 1;
 const BACKUP_DIR_NAME = 'lt4-backups';
@@ -46,6 +47,9 @@ export interface BackupInfo {
   format: number;
   /** Bei hochgeladenen Sicherungen: wann sie ursprünglich erstellt wurde */
   originalCreatedAt?: string | null;
+  /** LT4 externer Speicher: Kopie auf einem Ziel (Ordner "Backups") */
+  external?: { targetId: string; ref: string; targetName: string | null; at: string } | null;
+  externalError?: string | null;
 }
 
 export interface BackupSettings {
@@ -59,6 +63,8 @@ export interface BackupSettings {
   lastScheduledKey: string | null;
   lastScheduledAt: string | null;
   lastError: string | null;
+  /** LT4 externer Speicher: jede neue Sicherung zusätzlich auf dieses Ziel kopieren */
+  externalTargetId: string | null;
 }
 
 export interface BackupStatus {
@@ -82,6 +88,7 @@ const DEFAULT_SETTINGS: BackupSettings = {
   lastScheduledKey: null,
   lastScheduledAt: null,
   lastError: null,
+  externalTargetId: null,
 };
 
 /** Startet ein Programm und sammelt stderr. Wirft bei Exit-Code != 0. */
@@ -144,6 +151,7 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
   constructor(
     @InjectKysely() private readonly db: KyselyDB,
     private readonly env: EnvironmentService,
+    private readonly external: ExternalStorageRouter,
   ) {}
 
   onModuleInit() {
@@ -241,6 +249,8 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
           lastMigration: meta.lastMigration ?? null,
           format: meta.format ?? BACKUP_FORMAT,
           originalCreatedAt: meta.originalCreatedAt ?? null,
+          external: meta.external ?? null,
+          externalError: meta.externalError ?? null,
         });
       } catch {
         // Datei verschwand gerade (z. B. gelöscht)
@@ -254,7 +264,33 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
     return (await this.list()).find((b) => b.id === id);
   }
 
+  /** LT4: Kopie auf den externen Speicher legen (Fehler brechen die Sicherung nicht ab). */
+  async copyToExternal(info: BackupInfo) {
+    const { externalTargetId } = await this.getSettings();
+    if (!externalTargetId) return;
+    this.status.step = 'external';
+    try {
+      const up = await this.external.uploadBackup(externalTargetId, this.filePath(info.id));
+      info.external = { targetId: up.targetId, ref: up.ref, targetName: up.name, at: new Date().toISOString() };
+      info.externalError = null;
+      this.logger.log(`Backup copied to external storage "${up.name}"`);
+    } catch (err: any) {
+      info.externalError = String(err?.message ?? err).slice(0, 300);
+      this.logger.warn(`Backup copy to external storage failed: ${info.externalError}`);
+    }
+    await fsp.writeFile(this.metaPath(info.id), JSON.stringify(info, null, 2)).catch(() => undefined);
+  }
+
   async remove(id: string) {
+    // LT4: Kopie auf dem externen Speicher mit entfernen
+    try {
+      const meta = JSON.parse(await fsp.readFile(this.metaPath(id), 'utf8'));
+      if (meta?.external?.targetId && meta.external.ref) {
+        await this.external.deleteBackup(meta.external.targetId, meta.external.ref);
+      }
+    } catch {
+      /* keine Metadaten */
+    }
     await fsp.rm(this.filePath(id), { force: true });
     await fsp.rm(this.metaPath(id), { force: true });
   }
@@ -434,6 +470,7 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
       };
       await fsp.writeFile(this.metaPath(id), JSON.stringify(info, null, 2));
       this.logger.log(`Backup created: ${info.fileName} (${stat.size} bytes)`);
+      await this.copyToExternal(info);
       return info;
     } catch (err) {
       await fsp.rm(partial, { force: true }).catch(() => undefined);

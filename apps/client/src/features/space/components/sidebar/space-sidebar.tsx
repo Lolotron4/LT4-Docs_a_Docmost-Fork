@@ -11,6 +11,7 @@ import {
   IconDots,
   IconEye,
   IconEyeOff,
+  IconFiles,
   IconFileExport,
   IconHome,
   IconPlus,
@@ -326,6 +327,15 @@ function SpaceMenu({
             }
           >
             {isFavorited ? t("Remove from favorites") : t("Add to favorites")}
+          </Menu.Item>
+
+          {/* LT4: Datei-Manager des Bereichs */}
+          <Menu.Item
+            component={Link}
+            to={`/s/${spaceSlug}/files`}
+            leftSection={<IconFiles size={16} />}
+          >
+            {t("Files")}
           </Menu.Item>
 
           <Menu.Item

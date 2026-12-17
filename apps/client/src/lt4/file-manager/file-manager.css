@@ -1,0 +1,53 @@
+/* LT4-Fork: Datei-Manager */
+.lt4-files-thumb {
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  border-radius: 6px;
+  object-fit: cover;
+  background: var(--mantine-color-default-hover);
+}
+.lt4-files-thumb-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.lt4-files-name {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
+.lt4-files-table td {
+  vertical-align: middle;
+}
+.lt4-files-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+.lt4-files-selection {
+  position: sticky;
+  top: 8px;
+  z-index: 5;
+}
+.lt4-files-preview-img {
+  display: block;
+  max-width: 100%;
+  max-height: 70vh;
+  margin: 0 auto;
+  object-fit: contain;
+}
+.lt4-files-preview-media {
+  display: block;
+  width: 100%;
+  max-height: 70vh;
+}
+.lt4-files-preview-pdf {
+  width: 100%;
+  height: 70vh;
+  border: 0;
+}
