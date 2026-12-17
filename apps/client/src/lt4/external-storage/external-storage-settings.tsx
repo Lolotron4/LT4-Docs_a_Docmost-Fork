@@ -37,6 +37,9 @@ import {
   IconCloudUpload,
   IconCopy,
   IconDots,
+  IconDownload,
+  IconExternalLink,
+  IconFile,
   IconFolder,
   IconPencil,
   IconPlugConnected,
@@ -66,6 +69,7 @@ import {
   KIND_LABELS,
   MoveJob,
   PRESETS,
+  StorageFile,
   StorageOverview,
   StoragePreset,
   StorageTarget,
@@ -905,6 +909,7 @@ function FilesCard({ data, onChanged }: { data: StorageOverview; onChanged: () =
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [preview, setPreview] = useState<StorageFile | null>(null);
 
   useEffect(() => {
     const h = setTimeout(() => setFilter((f) => ({ ...f, q })), 300);
@@ -1088,7 +1093,15 @@ function FilesCard({ data, onChanged }: { data: StorageOverview; onChanged: () =
                     />
                   </Table.Td>
                   <Table.Td maw={260}>
-                    <Text size="sm" truncate="end" title={f.fileName}>{f.fileName}</Text>
+                    <Anchor
+                      component="button"
+                      size="sm"
+                      title={f.fileName}
+                      onClick={() => setPreview(f)}
+                      style={{ display: "block", maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", textAlign: "left" }}
+                    >
+                      {f.fileName}
+                    </Anchor>
                   </Table.Td>
                   <Table.Td maw={240}>
                     {f.pageSlug && f.spaceSlug ? (
@@ -1134,6 +1147,103 @@ function FilesCard({ data, onChanged }: { data: StorageOverview; onChanged: () =
       {(files?.total ?? 0) > PAGE_SIZE && (
         <Pagination mt="sm" size="sm" total={Math.ceil((files?.total ?? 0) / PAGE_SIZE)} value={page} onChange={setPage} />
       )}
+      <StorageFilePreview
+        file={preview}
+        targetName={preview?.targetId ? (targetsById.get(preview.targetId)?.name ?? t("External")) : t("This server")}
+        onClose={() => setPreview(null)}
+      />
     </Card>
+  );
+}
+
+/** Adresse, unter der die Datei abgerufen wird (wie im Editor). */
+function storageFileUrl(f: StorageFile) {
+  return `/api/files/${f.id}/${encodeURIComponent(f.fileName)}`;
+}
+
+function previewKind(f: StorageFile): "image" | "video" | "audio" | "pdf" | "other" {
+  const m = (f.mimeType ?? "").toLowerCase();
+  if (m.startsWith("image/")) return "image";
+  if (m.startsWith("video/")) return "video";
+  if (m.startsWith("audio/")) return "audio";
+  if (m === "application/pdf") return "pdf";
+  return "other";
+}
+
+/**
+ * Datei prüfen: lädt die Datei über denselben Weg wie die Seiten. Liegt sie
+ * auf einem nicht erreichbaren Ziel, erscheint hier der Platzhalter.
+ */
+function StorageFilePreview({
+  file,
+  targetName,
+  onClose,
+}: {
+  file: StorageFile | null;
+  targetName: string;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  const kind = file ? previewKind(file) : "other";
+  const url = file ? storageFileUrl(file) : "";
+  return (
+    <Modal
+      opened={!!file}
+      onClose={onClose}
+      size={kind === "pdf" ? "xl" : "lg"}
+      centered
+      title={
+        <Text fw={600} truncate maw={500}>
+          {file?.fileName}
+        </Text>
+      }
+    >
+      {file && (
+        <Stack gap="sm">
+          {kind === "image" && (
+            <img src={url} alt={file.fileName} style={{ display: "block", maxWidth: "100%", maxHeight: "70vh", margin: "0 auto", objectFit: "contain" }} />
+          )}
+          {kind === "video" && <video src={url} controls style={{ display: "block", width: "100%", maxHeight: "70vh" }} />}
+          {kind === "audio" && <audio src={url} controls style={{ width: "100%" }} />}
+          {kind === "pdf" && <iframe src={url} title={file.fileName} style={{ width: "100%", height: "70vh", border: 0 }} />}
+          {kind === "other" && (
+            <Stack align="center" py="xl" gap="xs">
+              <IconFile size={48} stroke={1.2} color="var(--mantine-color-dimmed)" />
+              <Text c="dimmed" size="sm">
+                {t("No preview available for this file type.")}
+              </Text>
+            </Stack>
+          )}
+          <Group justify="space-between" wrap="nowrap">
+            <Text size="xs" c="dimmed" truncate>
+              {formatBytes(file.fileSize)} · {targetName}
+            </Text>
+            <Group gap="xs" wrap="nowrap">
+              <Button
+                size="xs"
+                variant="default"
+                component="a"
+                href={url}
+                target="_blank"
+                rel="noopener"
+                leftSection={<IconExternalLink size={14} />}
+              >
+                {t("Open in new tab")}
+              </Button>
+              <Button
+                size="xs"
+                variant="default"
+                component="a"
+                href={url}
+                download={file.fileName}
+                leftSection={<IconDownload size={14} />}
+              >
+                {t("Download")}
+              </Button>
+            </Group>
+          </Group>
+        </Stack>
+      )}
+    </Modal>
   );
 }
