@@ -31,6 +31,8 @@ export interface QuizAttributes {
   questions: QuizQuestion[];
   /** Antworten in gemischter (aber pro Block fester) Reihenfolge zeigen */
   shuffle: boolean;
+  /** Fragen vorne automatisch nummerieren (1., 2., …); aus z. B. bei schon nummerierten Fragen */
+  numbered: boolean;
   allowCheck: boolean;
   allowSolution: boolean;
   saveMode: QuizSaveMode;
@@ -107,6 +109,7 @@ export const Quiz = Node.create<QuizOptions, QuizStorage>({
         }),
       },
       shuffle: bool('data-shuffle', 'shuffle', false),
+      numbered: bool('data-numbered', 'numbered', true),
       allowCheck: bool('data-allow-check', 'allowCheck', true),
       allowSolution: bool('data-allow-solution', 'allowSolution', false),
       saveMode: {
