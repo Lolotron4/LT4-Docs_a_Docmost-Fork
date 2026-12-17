@@ -33,6 +33,7 @@ import {
 import {
   IconAlertTriangle,
   IconArrowBackUp,
+  IconArrowRight,
   IconCheck,
   IconCloudUpload,
   IconCopy,
@@ -68,6 +69,7 @@ import {
   FileKind,
   KIND_LABELS,
   MoveJob,
+  MoveJobFile,
   PRESETS,
   StorageFile,
   StorageOverview,
@@ -151,7 +153,7 @@ export default function ExternalStorageSettings() {
       {data && (
         <Stack gap="xl">
           <UsageCards data={data} />
-          <JobCard initial={data.job} onFinished={refresh} />
+          <JobCard initial={data.job} targets={data.targets} onFinished={refresh} />
           <TargetsCard data={data} onEdit={setEditing} onChanged={refresh} />
           <RulesCard data={data} onChanged={refresh} />
           <FilesCard data={data} onChanged={refresh} />
@@ -212,8 +214,71 @@ function UsageCards({ data }: { data: StorageOverview }) {
 
 // ------------------------------------------------------------------ Fortschritt
 
-function JobCard({ initial, onFinished }: { initial: MoveJob | null; onFinished: () => void }) {
+/** Eine Zeile „Datei · Von → Nach“ in der Fortschrittsanzeige. */
+function MoveLine({
+  file,
+  placeName,
+  active,
+  ok,
+  skipped,
+}: {
+  file: MoveJobFile;
+  placeName: (id: string) => string;
+  active?: boolean;
+  ok?: boolean;
+  skipped?: boolean;
+}) {
   const { t } = useTranslation();
+  const icon = active ? (
+    <Loader size={12} />
+  ) : ok === false ? (
+    <IconAlertTriangle size={14} color="var(--mantine-color-red-6)" />
+  ) : (
+    <IconCheck size={14} color={skipped ? "var(--mantine-color-dimmed)" : "var(--mantine-color-teal-6)"} />
+  );
+  return (
+    <Group gap={8} wrap="nowrap" mt={active ? 6 : 0}>
+      {icon}
+      <Text size={active ? "sm" : "xs"} fw={active ? 500 : 400} truncate style={{ minWidth: 0, flex: 1 }} title={file.name}>
+        {file.name}
+        {file.size != null && (
+          <Text span c="dimmed" size="xs">
+            {" · "}
+            {formatBytes(file.size)}
+          </Text>
+        )}
+        {skipped && (
+          <Text span c="dimmed" size="xs">
+            {" · "}
+            {t("already there")}
+          </Text>
+        )}
+      </Text>
+      <Group gap={4} wrap="nowrap" style={{ flexShrink: 0 }}>
+        <Badge size="sm" variant="light" color={file.from === "internal" ? "blue" : "teal"} style={{ textTransform: "none" }}>
+          {placeName(file.from)}
+        </Badge>
+        <IconArrowRight size={14} color="var(--mantine-color-dimmed)" />
+        <Badge size="sm" variant="light" color={file.to === "internal" ? "blue" : "teal"} style={{ textTransform: "none" }}>
+          {placeName(file.to)}
+        </Badge>
+      </Group>
+    </Group>
+  );
+}
+
+function JobCard({
+  initial,
+  targets,
+  onFinished,
+}: {
+  initial: MoveJob | null;
+  targets: StorageTarget[];
+  onFinished: () => void;
+}) {
+  const { t } = useTranslation();
+  const placeName = (id: string) =>
+    id === "internal" ? t("This server") : (targets.find((x) => x.id === id)?.name ?? t("External"));
   const queryClient = useQueryClient();
   const { data } = useQuery({
     queryKey: ["lt4-storage-job"],
@@ -252,6 +317,7 @@ function JobCard({ initial, onFinished }: { initial: MoveJob | null; onFinished:
       <Progress value={pct} animated={job.running} mb={6} />
       <Text size="sm">
         {t("Moved: {{moved}}", { moved: job.moved })}
+        {(job.bytesMoved ?? 0) > 0 && ` (${formatBytes(job.bytesMoved)})`}
         {job.failed > 0 && (
           <Text span c="red" size="sm">
             {" · "}
@@ -259,6 +325,17 @@ function JobCard({ initial, onFinished }: { initial: MoveJob | null; onFinished:
           </Text>
         )}
       </Text>
+      {job.current && <MoveLine file={job.current} placeName={placeName} active />}
+      {(job.recent?.length ?? 0) > 0 && (
+        <Stack gap={2} mt={6}>
+          <Text size="xs" c="dimmed" fw={600}>
+            {t("Recently moved")}
+          </Text>
+          {job.recent!.slice(0, job.running ? 4 : 8).map((f, i) => (
+            <MoveLine key={i} file={f} placeName={placeName} ok={f.ok} skipped={f.skipped} />
+          ))}
+        </Stack>
+      )}
       {job.errors.length > 0 && (
         <Stack gap={2} mt={6}>
           {job.errors.slice(0, 5).map((e, i) => (
