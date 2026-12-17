@@ -107,7 +107,7 @@ export default function QuizView({ node, editor, updateAttributes, selected }: N
         <Text size="sm" c="dimmed" mt="sm">Noch keine Fragen. Klicke auf den Stift, um Fragen und Antworten anzulegen.</Text>
       ) : (
         <QuizQuestions quizId={id} questions={questions} selection={selection} checked={checked}
-          showSolution={solution || solutionOnly} shuffle={!!attrs.shuffle} readOnly={solutionOnly} onToggle={toggle} />
+          showSolution={solution || solutionOnly} shuffle={!!attrs.shuffle} numbered={attrs.numbered !== false} readOnly={solutionOnly} onToggle={toggle} />
       )}
 
       {questions.length > 0 && !solutionOnly && (

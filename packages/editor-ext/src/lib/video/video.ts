@@ -242,6 +242,10 @@ export const TiptapVideo = Node.create<VideoOptions>({
       el.style.display = "block";
       el.style.maxWidth = "100%";
       el.style.borderRadius = "8px";
+      // LT4-Fork: Datei nicht ladbar (z. B. externer Speicher weg) -> Platzhalter als Vorschaubild
+      el.addEventListener("error", () => {
+        el.poster = lt4UnavailablePoster();
+      });
 
       if (typeof node.attrs.width === "number" && node.attrs.width > 0) {
         el.style.width = `${node.attrs.width}px`;
@@ -280,6 +284,7 @@ export const TiptapVideo = Node.create<VideoOptions>({
           }
 
           if (updatedNode.attrs.src !== currentNode.attrs.src) {
+            el.removeAttribute("poster");
             el.src = normalizeFileUrl(updatedNode.attrs.src);
           }
 
@@ -368,4 +373,18 @@ function applyAlignment(container: HTMLElement, align: string) {
   } else {
     container.style.justifyContent = "center";
   }
+}
+
+/** LT4-Fork: Vorschaubild für Videos, deren Datei gerade nicht erreichbar ist. */
+function lt4UnavailablePoster(): string {
+  const de = (document.documentElement.lang || navigator.language || "").toLowerCase().startsWith("de");
+  const line1 = de ? "Video gerade nicht erreichbar" : "Video currently not reachable";
+  const line2 = de ? "Externer Speicher antwortet nicht" : "External storage does not respond";
+  const svg =
+    `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360">` +
+    `<rect x="1" y="1" width="638" height="358" rx="12" fill="#f1f3f5" stroke="#adb5bd" stroke-width="2" stroke-dasharray="8 6"/>` +
+    `<g fill="#495057" font-family="system-ui,sans-serif" text-anchor="middle">` +
+    `<text x="320" y="172" font-size="26" font-weight="600">${line1}</text>` +
+    `<text x="320" y="210" font-size="20">${line2}</text></g></svg>`;
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }

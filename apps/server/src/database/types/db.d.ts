@@ -994,6 +994,33 @@ export interface Lt4ChatFiles {
   createdAt: Generated<Timestamp>;
 }
 
+export interface Lt4StorageTargets {
+  id: Generated<string>;
+  workspaceId: string;
+  name: string;
+  type: string;
+  config: string;
+  enabled: Generated<boolean>;
+  status: Generated<string>;
+  lastError: string | null;
+  lastCheckedAt: Timestamp | null;
+  creatorId: string | null;
+  createdAt: Generated<Timestamp>;
+  updatedAt: Generated<Timestamp>;
+}
+
+export interface Lt4ExternalFiles {
+  filePath: string;
+  workspaceId: string;
+  targetId: string;
+  remoteRef: string;
+  size: Int8 | null;
+  mimeType: string | null;
+  width: number | null;
+  height: number | null;
+  createdAt: Generated<Timestamp>;
+}
+
 export interface Lt4ChatPollVotes {
   messageId: string;
   userId: string;
@@ -1387,6 +1414,8 @@ export interface DB {
   lt4ChatFiles: Lt4ChatFiles;
   lt4ChatPollVotes: Lt4ChatPollVotes;
   lt4UserBlocks: Lt4UserBlocks;
+  lt4StorageTargets: Lt4StorageTargets;
+  lt4ExternalFiles: Lt4ExternalFiles;
   lt4LearningPaths: Lt4LearningPaths;
   lt4Exams: Lt4Exams;
   lt4ExamAttempts: Lt4ExamAttempts;

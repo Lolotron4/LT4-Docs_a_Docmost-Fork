@@ -76,7 +76,7 @@ Jeder Datei-Titel ist ein **normaler Anhang der Seite**. Deshalb gilt automatisc
 
 ## Client-App
 
-Der Block funktioniert auch in der Client-App (ab 0.24.0): Dateien liegen verschlüsselt im lokalen Notizbuch
+Der Block funktioniert auch in der Client-App (ab 0.24.1): Dateien liegen verschlüsselt im lokalen Notizbuch
 und spielen offline, Web-Streams brauchen Internet. „Stream prüfen“ und „Jetzt läuft“ gibt es nur im Web.
 HLS-Streams (`.m3u8`) gehen in der App nur dort, wo das System sie selbst abspielt (Android, macOS).
 

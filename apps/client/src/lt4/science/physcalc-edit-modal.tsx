@@ -63,6 +63,7 @@ export default function PhysCalcEditModal(props: {
   const [tasks, setTasks] = useState(attrs.tasks ?? "");
   const [conversions, setConversions] = useState(attrs.conversions ?? "");
   const [taskMode, setTaskMode] = useState(!!attrs.taskMode);
+  const [numbered, setNumbered] = useState(attrs.numbered !== false);
   const [tolerance, setTolerance] = useState(normalizeTolerance(attrs.tolerance));
   const [sigDigits, setSigDigits] = useState(Number(attrs.sigDigits) || 4);
   const [settings, setSettings] = useState<SciTaskSettingsValue>({
@@ -240,6 +241,13 @@ export default function PhysCalcEditModal(props: {
             checked={taskMode}
             onChange={(e) => setTaskMode(e.currentTarget.checked)}
           />
+          {taskMode && (
+            <Switch
+              label={t("Number the tasks")}
+              checked={numbered}
+              onChange={(e) => setNumbered(e.currentTarget.checked)}
+            />
+          )}
           <NumberInput size="xs" w={150} label={t("Significant digits")} min={2} max={8} value={sigDigits} onChange={(v) => setSigDigits(Number(v) || 4)} />
           {taskMode && (
             <NumberInput
@@ -299,6 +307,7 @@ export default function PhysCalcEditModal(props: {
                 tasks,
                 conversions,
                 taskMode,
+                numbered,
                 tolerance,
                 sigDigits,
                 ...settings,

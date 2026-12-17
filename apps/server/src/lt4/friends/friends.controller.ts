@@ -1,4 +1,5 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
+import { sendExternalPlaceholder } from '../external-storage/placeholder-response';
 import {
   BadRequestException,
   Body,
@@ -482,7 +483,13 @@ export class FriendsController {
         res.header('Content-Range', `bytes */${size}`);
         return res.send();
       }
-      const stream = await this.files.readRangeStream(f.storagePath, { start, end });
+      let stream: any;
+      try {
+        stream = await this.files.readRangeStream(f.storagePath, { start, end });
+      } catch (err) {
+        if (sendExternalPlaceholder(res, err, f.fileName)) return;
+        throw err;
+      }
       res.status(206);
       res.headers({
         'Content-Type': type,
@@ -491,7 +498,13 @@ export class FriendsController {
       });
       return res.send(stream);
     }
-    const stream = await this.files.readStream(f.storagePath);
+    let stream: any;
+    try {
+      stream = await this.files.readStream(f.storagePath);
+    } catch (err) {
+      if (sendExternalPlaceholder(res, err, f.fileName)) return;
+      throw err;
+    }
     res.headers({ 'Content-Type': type, 'Content-Length': size });
     return res.send(stream);
   }
