@@ -21,8 +21,11 @@ import {
   IconRotate,
   IconRotateClockwise,
   IconTrash,
+  IconTransform,
   IconZoomIn,
 } from "@tabler/icons-react";
+import { openConvert } from "@/lt4/convert/convert-store";
+import { collectPageImages, insertResults } from "@/lt4/convert/editor-convert";
 import { useTranslation } from "react-i18next";
 import { getFileUrl } from "@/lib/config.ts";
 import { uploadImageAction } from "@/features/editor/components/image/upload-image-action.tsx";
@@ -289,6 +292,27 @@ export function ImageMenu({ editor }: EditorMenuProps) {
             variant="subtle"
           >
             <IconDownload size={18} />
+          </ActionIcon>
+        </Tooltip>
+
+        {/* LT4: Bild(er) in PDF umwandeln */}
+        <Tooltip position="top" label={t("Convert to PDF")} withinPortal={false}>
+          <ActionIcon
+            onClick={() => {
+              if (!editorState?.src) return;
+              const after = editor.state.selection.to;
+              openConvert({
+                sources: [{ url: editorState.src }],
+                target: "images-to-pdf",
+                onInsert: (results) => insertResults(editor, after, results),
+                collectMore: { label: "Add all images of this page", load: () => collectPageImages(editor) },
+              });
+            }}
+            size="lg"
+            aria-label={t("Convert to PDF")}
+            variant="subtle"
+          >
+            <IconTransform size={18} />
           </ActionIcon>
         </Tooltip>
 

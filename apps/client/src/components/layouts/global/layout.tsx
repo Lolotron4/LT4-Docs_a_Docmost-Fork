@@ -10,6 +10,8 @@ import { AppErrorBoundary } from "@/components/ui/app-error-boundary.tsx";
 import { PageLoading } from "@/pages/page/page-loading";
 import { OfflineSync } from "@/lt4/offline/offline-sync";
 
+const ConvertModalHost = React.lazy(() => import("@/lt4/convert/convert-modal"));
+
 export default function Layout() {
   const { spaceSlug, pageSlug } = useParams();
   const { data: space } = useGetSpaceBySlugQuery(spaceSlug);
@@ -31,6 +33,10 @@ export default function Layout() {
       </GlobalAppShell>
       {isCloud() && <PosthogUser />}
       <OfflineSync />
+      {/* LT4: Dateien umwandeln (Dialog) */}
+      <React.Suspense fallback={null}>
+        <ConvertModalHost />
+      </React.Suspense>
       <SearchSpotlight spaceId={space?.id} />
     </UserProvider>
   );

@@ -13,6 +13,7 @@ import {
   IconClockExclamation,
   IconInbox,
   IconCloudDown,
+  IconTransform,
   IconSchool,
   IconFiles,
 } from "@tabler/icons-react";
@@ -116,6 +117,7 @@ export default function GlobalSidebar() {
       : []),
     { label: "Files", icon: IconFiles, path: "/files" },
     { label: "Offline pages", icon: IconCloudDown, path: "/offline" },
+    { label: "Convert files", icon: IconTransform, path: "/convert" },
   ];
   const { data: favoriteSpacesData, isPending: isFavoritesPending } = useFavoritesQuery("space");
   const favoriteSpaces = favoriteSpacesData?.pages.flatMap((p) => p.items) ?? [];
