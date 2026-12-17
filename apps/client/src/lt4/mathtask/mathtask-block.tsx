@@ -263,6 +263,7 @@ export default function MathTaskBlock(props: Props) {
               <MathRow
                 key={`${it.key}:${variant}`}
                 index={i}
+                numbered={attrs.numbered !== false}
                 item={it}
                 roundHeader={multiRound && seg.roundStart ? t("Round {{n}}", { n: it.round + 1 }) : null}
                 value={value}
@@ -396,6 +397,8 @@ function segmentItems(items: MathItem[], multiRound: boolean): Segment[] {
 
 function MathRow(props: {
   index: number;
+  /** Nummer vorne zeigen (Standard: ja) */
+  numbered: boolean;
   item: MathItem;
   roundHeader: string | null;
   value: string;
@@ -495,7 +498,7 @@ function MathRow(props: {
       <div className={clsx(showSteps && classes.itemWithSteps)}>
       {word ? (
         <div className={clsx(classes.item, classes.wordItem, props.result === true && classes.itemOk, props.result === false && classes.itemWrong)}>
-          <span className={clsx(classes.nr, classes.wordNr)}>{props.index + 1}.</span>
+          {props.numbered && <span className={clsx(classes.nr, classes.wordNr)}>{props.index + 1}.</span>}
           <div className={classes.textWrap}>
             {q.text.trim() && (
               <Text component="div" className={clsx(classes.text, classes.wordText)}>
@@ -528,7 +531,7 @@ function MathRow(props: {
         </div>
       ) : (
       <div className={clsx(classes.item, props.result === true && classes.itemOk, props.result === false && classes.itemWrong)}>
-        <span className={classes.nr}>{props.index + 1}.</span>
+        {props.numbered && <span className={classes.nr}>{props.index + 1}.</span>}
         <div className={classes.textWrap}>
           <Text component="span" className={classes.text}>
             {convert ? (

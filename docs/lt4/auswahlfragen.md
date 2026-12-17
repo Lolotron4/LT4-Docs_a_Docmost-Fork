@@ -20,6 +20,7 @@ Einstellungen im Dialog:
 | Einstellung | Wirkung |
 |---|---|
 | Antworten speichern | wie beim Lückentext, siehe unten |
+| Fragen nummerieren | setzt „1.“, „2.“ … vor die Fragen (Standard an); ausschalten, wenn die Fragen schon selbst nummeriert sind (seit LT4 v1.37.3) |
 | Antworten mischen | Antworten in fester, aber nicht eingegebener Reihenfolge (für alle gleich) |
 | Lesende dürfen ihre Antworten prüfen | Knopf **Prüfen**: grün/rot je Antwort und Frage, „x von y richtig“ |
 | Lesende dürfen die Lösung anzeigen | Knopf **Lösung zeigen** markiert jede Antwort als *richtig* (grün) oder *falsch* (rot), auch ohne vorher anzukreuzen, und zeigt die Erklärungen (standardmäßig aus) |

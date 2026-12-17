@@ -41,6 +41,8 @@ export interface MathTaskAttributes {
   allowNewNumbers: boolean;
   /** Rechenweg bei der Lösung zeigen (automatisch oder eigener Text) */
   showSteps: boolean;
+  /** Aufgaben vorne automatisch nummerieren (1., 2., …); aus z. B. bei schon nummerierten Aufgaben */
+  numbered: boolean;
 }
 
 export interface MathTaskOptions {
@@ -150,6 +152,7 @@ export const MathTask = Node.create<MathTaskOptions, MathTaskStorage>({
       allowSolution: bool('data-allow-solution', 'allowSolution', false),
       allowNewNumbers: bool('data-allow-new-numbers', 'allowNewNumbers', false),
       showSteps: bool('data-show-steps', 'showSteps', true),
+      numbered: bool('data-numbered', 'numbered', true),
     };
   },
 
@@ -204,6 +207,7 @@ export const MathTask = Node.create<MathTaskOptions, MathTaskStorage>({
               allowSolution: false,
               allowNewNumbers: false,
               showSteps: true,
+              numbered: true,
               ...newMathTaskContent(),
               ...opts,
               mathTaskId,

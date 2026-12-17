@@ -442,9 +442,11 @@ function TaskList(props: {
         const uv = ft ? vars.find((v) => v.name === ft.unknown) : null;
         return (
           <div key={it.key} className={clsx(classes.taskItem, result === true && classes.taskOk, result === false && classes.taskWrong)}>
-            <Text size="sm" fw={600} c="dimmed" w={22}>
-              {i + 1}.
-            </Text>
+            {attrs.numbered !== false && (
+              <Text size="sm" fw={600} c="dimmed" w={22}>
+                {i + 1}.
+              </Text>
+            )}
             {it.error ? (
               <Text size="sm" c="red">
                 {it.error}

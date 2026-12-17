@@ -308,3 +308,7 @@ Seiteninhalt. Für echte Prüfungen deshalb nicht auf Geheimhaltung verlassen.
   `apps/client/src/lt4/mathtask/mathtask-ipv4-table.tsx`. Keine Migration.
 - Tests: `apps/server/src/lt4/mathtask/mathtask.spec.ts`,
   `mathtask-ipv4.spec.ts`.
+
+## Nummerierung ausblenden
+
+Im Bearbeiten-Dialog unter **Hilfen für Lesende** schaltet **Aufgaben nummerieren** die automatischen Nummern „1.“, „2.“ … vor den Aufgaben ab, z. B. wenn die Aufgaben schon selbst nummeriert sind (Standard an, seit LT4 v1.37.3).
