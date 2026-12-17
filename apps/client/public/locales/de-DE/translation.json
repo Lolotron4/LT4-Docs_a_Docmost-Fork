@@ -6422,5 +6422,6 @@
   "Copy failed": "Kopie fehlgeschlagen",
   "Copying to external storage…": "Kopiere auf externen Speicher…",
   "The main folder can only be changed while the target holds no files. Move them back first.": "Der Hauptordner lässt sich nur ändern, solange das Ziel keine Dateien enthält. Hole sie vorher zurück.",
-  "Can only be changed while the target holds no files.": "Nur änderbar, solange das Ziel keine Dateien enthält."
+  "Can only be changed while the target holds no files.": "Nur änderbar, solange das Ziel keine Dateien enthält.",
+  "Open in new tab": "In neuem Tab öffnen"
 }
