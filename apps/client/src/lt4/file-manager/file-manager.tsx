@@ -393,8 +393,13 @@ export default function FileManager({ spaceId: fixedSpaceId }: FileManagerProps)
             </Text>
             {isFetching && <Loader size="xs" />}
           </Group>
-          <Table.ScrollContainer minWidth={820}>
-            <Table verticalSpacing={6} highlightOnHover className="lt4-files-table">
+          <Table.ScrollContainer minWidth={700}>
+            <Table
+              verticalSpacing={6}
+              highlightOnHover
+              className="lt4-files-table"
+              style={{ tableLayout: "fixed" }}
+            >
               <Table.Thead>
                 <Table.Tr>
                   <Table.Th w={36}>
@@ -413,12 +418,11 @@ export default function FileManager({ spaceId: fixedSpaceId }: FileManagerProps)
                     />
                   </Table.Th>
                   <Table.Th>{t("File")}</Table.Th>
-                  <Table.Th w={90}>{t("Size")}</Table.Th>
-                  <Table.Th>{t("Page")}</Table.Th>
-                  <Table.Th w={130}>{t("Usage")}</Table.Th>
-                  <Table.Th w={150}>{t("Uploaded")}</Table.Th>
-                  <Table.Th w={90}>{t("Storage")}</Table.Th>
-                  <Table.Th w={40} />
+                  <Table.Th w="20%">{t("Page")}</Table.Th>
+                  <Table.Th w={110}>{t("Usage")}</Table.Th>
+                  <Table.Th w={125}>{t("Uploaded")}</Table.Th>
+                  <Table.Th w={115}>{t("Storage")}</Table.Th>
+                  <Table.Th w={44} />
                 </Table.Tr>
               </Table.Thead>
               <Table.Tbody>
@@ -720,17 +724,15 @@ function FileRow({
             >
               {f.fileName}
             </Anchor>
-            <Text size="xs" c="dimmed">
+            <Text size="xs" c="dimmed" truncate>
               {t(KIND_SINGLE[f.kind] ?? "Other file")}
+              {` · ${formatSize(f.fileSize)}`}
               {f.type === "page-cover" ? ` · ${t("Cover image")}` : ""}
             </Text>
           </div>
         </Group>
       </Table.Td>
       <Table.Td>
-        <Text size="sm">{formatSize(f.fileSize)}</Text>
-      </Table.Td>
-      <Table.Td style={{ maxWidth: 220 }}>
         <Anchor component={Link} to={pageUrl} size="sm" className="lt4-files-name">
           {f.page.title || t("Untitled")}
         </Anchor>
@@ -756,7 +758,7 @@ function FileRow({
             </Tooltip>
           )}
           <Tooltip label={formatFullDateTime(created)} withArrow>
-            <Text size="xs" c="dimmed">
+            <Text size="xs" c="dimmed" truncate>
               {timeAgo(created)}
             </Text>
           </Tooltip>
