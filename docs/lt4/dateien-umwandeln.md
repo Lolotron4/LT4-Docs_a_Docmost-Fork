@@ -10,6 +10,7 @@ PDF in Word, Word in PDF, PDF in Bilder und Bilder in PDF – direkt in LT4-Docs
   - Eingebettetes PDF: Knopf **Umwandeln** oben rechts (auch mit Leserecht, dann nur Herunterladen).
   - Bild anklicken: **In PDF umwandeln**, dazu **Alle Bilder dieser Seite hinzufügen** (z. B. abfotografierte Tafelbilder zu einem PDF).
   - Slash-Befehl **/Dateien umwandeln** (auch `/umwandeln`).
+  - Datei-Manager: im Menü einer Datei **Umwandeln**.
   - Mit Schreibrecht landet das Ergebnis per **In Seite einfügen** direkt hinter dem Block: Bilder als Bild-Blöcke, PDF/Word als Anhang.
 
 ## Was geht?
