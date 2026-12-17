@@ -7,7 +7,7 @@
         <a href="docs/lt4"><strong>Anleitungen</strong></a> |
         <a href="https://github.com/Lolotron4/Docmost-LT4-Fork/releases/tag/client-latest"><strong>Client-App herunterladen</strong></a>
     </p>
-    <p><b>LT4-Docs v1.37.1</b> · basiert auf Docmost v0.98.0 · Client-App v0.23.0</p>
+    <p><b>LT4-Docs v1.38.0</b> · basiert auf Docmost v0.98.0 · Client-App v0.24.0</p>
 </div>
 <br />
 
@@ -22,6 +22,15 @@ Dazu kommen eigene Funktionen, vor allem für den Einsatz in der Schule (Übunge
 für private Notizen und für kleine Teams wie ein Minecraft-Serverteam.
 
 Die Versionsnummer von LT4-Docs steht in den Einstellungen unter der Docmost-Version.
+
+## Neu in v1.38.0
+
+- **Datei-Manager**: alle Dateien und Bilder pro Bereich oder über alle Bereiche (linke Leiste „Dateien“ und Bereichsmenü). Suchen, nach Bereich, Art und Verwendung filtern, sehen, auf welchen Seiten eine Datei verwendet wird, Vorschau, mehrere als ZIP herunterladen und ungenutzte Dateien aufräumen. Spalte „Speicherort“ zeigt, ob eine Datei auf dem Server oder extern liegt. Neues Rollenrecht „Dateien verwalten“ ([Anleitung](docs/lt4/datei-manager.md))
+- **Externer Speicher**: Dateien auf Nextcloud/ownCloud, Hetzner Storage Box (WebDAV oder SFTP), S3, Dropbox, OneDrive, Google Drive oder einen Server-Ordner (z. B. rclone für Proton Drive) auslagern. Eigene Ordner pro Ziel, Regeln nach Dateiart und Größe, Chat-Dateien und Sicherungen auf ein Ziel, Dateiliste mit Bereichsfilter, Vorschau per Klick und Fortschrittsanzeige mit Richtung. Ist ein Ziel nicht erreichbar, zeigen Seiten Platzhalter in Originalgröße. Neues Rollenrecht „Externen Speicher verwalten“ (nur Owner) (Web + Client-App 0.24.0, [Anleitung](docs/lt4/externer-speicher.md))
+
+## Neu in v1.37.3
+
+- **Nummerierung bei Aufgaben ausblendbar**: Schalter „Fragen/Aufgaben nummerieren“ in Auswahlfragen, Rechenaufgaben und Physik-Aufgaben (Web + Client-App 0.23.1)
 
 ## Neu in v1.37.1
 
@@ -118,6 +127,8 @@ Diagramme (Draw.io, Excalidraw, Mermaid), Einbettungen und Übersetzungen.
 - **Konten ohne E-Mail**: Beitrittslinks mit Registrierungscode, Anmeldung mit Benutzername, automatische Gruppenzuordnung
 - **Eigene Rollen** mit Rangfolge und Einzelrechten, auch als Gruppen-Rollen ([Anleitung](docs/lt4/rollen.md))
 - **Sicherungen aus der Oberfläche** mit Zeitplan und Wiederherstellung ([Anleitung](docs/lt4/sicherungen.md))
+- **Datei-Manager** für alle Dateien und Bilder, mit Verwendung, Vorschau, ZIP und Aufräumen ([Anleitung](docs/lt4/datei-manager.md))
+- **Externer Speicher** (Nextcloud, Storage Box, S3, Dropbox, OneDrive, Google Drive, Server-Ordner) ([Anleitung](docs/lt4/externer-speicher.md))
 - **Webhooks** für Discord und eigene Dienste mit HMAC-Signatur ([Anleitung](docs/lt4/webhooks.md))
 - **Gastlinks**: öffentliche Links mit Ablaufdatum und Passwort ([Anleitung](docs/lt4/gastlinks.md))
 - **Aufgaben** mit Zuweisung und Fälligkeit ([Anleitung](docs/lt4/aufgaben.md)) und **Abgaben** für Gruppenarbeit mit Frist und Sperre ([Anleitung](docs/lt4/abgaben.md))

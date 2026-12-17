@@ -19,6 +19,7 @@ import {
   IconHistory,
   IconShieldCheck,
   IconDatabaseExport,
+  IconCloudUpload,
   IconIdBadge,
   IconHistoryToggle,
   IconMessageCircle,
@@ -151,6 +152,12 @@ const groupedData: DataGroup[] = [
         icon: IconDatabaseExport,
         path: "/settings/backups",
         permission: "backups",
+      },
+      {
+        label: "External storage",
+        icon: IconCloudUpload,
+        path: "/settings/external-storage",
+        permission: "storage",
       },
       {
         label: "SCIM provisioning",

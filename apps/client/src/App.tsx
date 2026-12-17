@@ -40,6 +40,7 @@ const RolesSettings = lazyWithPrefetch(() => import("@/lt4/roles/roles-settings"
 const WebhooksSettings = lazyWithPrefetch(() => import("@/lt4/webhooks/webhooks-settings"));
 const EditTimeoutsSettings = lazyWithPrefetch(() => import("@/lt4/edit-timeout/edit-timeouts-settings"));
 const BackupSettings = lazyWithPrefetch(() => import("@/lt4/backup/backup-settings"));
+const ExternalStorageSettings = lazyWithPrefetch(() => import("@/lt4/external-storage/external-storage-settings"));
 const PageHistorySettings = lazyWithPrefetch(() => import("@/lt4/page-history/page-history-settings"));
 const ChatSettingsPage = lazyWithPrefetch(() => import("@/lt4/friends/chat-settings"));
 const ScimSettings = lazyWithPrefetch(() => import("@/lt4/scim/scim-settings"));
@@ -58,6 +59,10 @@ const OfflinePagesList = lazyWithPrefetch(() =>
 );
 const OfflinePageReader = lazyWithPrefetch(() =>
   import("@/lt4/offline/offline-pages").then((m) => ({ default: m.OfflinePageReader })),
+);
+const FileManagerPage = lazyWithPrefetch(() => import("@/lt4/file-manager/file-manager-page"));
+const SpaceFilesPage = lazyWithPrefetch(() =>
+  import("@/lt4/file-manager/file-manager-page").then((m) => ({ default: m.SpaceFilesPage })),
 );
 const Home = lazyWithPrefetch(() => import("@/pages/dashboard/home"));
 const AccountSettings = lazyWithPrefetch(
@@ -199,6 +204,8 @@ export default function App() {
           <Route path={"/labels/:labelName"} element={<LabelPage />} />
           <Route path={"/s/:spaceSlug"} element={<SpaceHome />} />
           <Route path={"/s/:spaceSlug/trash"} element={<SpaceTrash />} />
+          <Route path={"/s/:spaceSlug/files"} element={<SpaceFilesPage />} />
+          <Route path={"/files"} element={<FileManagerPage />} />
           <Route
             path={"/s/:spaceSlug/p/:pageSlug"}
             element={<PageRoute />}
@@ -227,6 +234,7 @@ export default function App() {
             <Route path={"webhooks"} element={<WebhooksSettings />} />
             <Route path={"edit-timeouts"} element={<EditTimeoutsSettings />} />
             <Route path={"backups"} element={<BackupSettings />} />
+            <Route path={"external-storage"} element={<ExternalStorageSettings />} />
             <Route path={"page-history"} element={<PageHistorySettings />} />
             <Route path={"friends-chat"} element={<ChatSettingsPage />} />
             <Route path={"scim"} element={<ScimSettings />} />

@@ -10,7 +10,8 @@ export function attachmentUrl(id: string, mimeType = "application/octet-stream")
       id,
       files.read(id).then((b64) => {
         if (!b64) return null;
-        const blob = new Blob([base64ToBytes(b64) as BlobPart], { type: mimeType });
+        const bytes = base64ToBytes(b64);
+        const blob = new Blob([bytes as BlobPart], { type: sniffSvg(bytes, mimeType) });
         return URL.createObjectURL(blob);
       }),
     );
@@ -24,4 +25,14 @@ export function clearAttachmentCache() {
     p.then((u) => u && URL.revokeObjectURL(u)).catch(() => undefined);
   }
   cache.clear();
+}
+
+/**
+ * SVG wird von Browsern nur mit passendem Typ als Bild angezeigt (kein Sniffing).
+ * Wichtig für Platzhalter-Bilder (externer Speicher war beim Herunterladen weg).
+ */
+export function sniffSvg(bytes: Uint8Array, mimeType: string): string {
+  if (mimeType !== "application/octet-stream") return mimeType;
+  const head = new TextDecoder().decode(bytes.subarray(0, 256)).trimStart();
+  return /^(<\?xml[^>]*>\s*)?<svg[\s>]/i.test(head) ? "image/svg+xml" : mimeType;
 }

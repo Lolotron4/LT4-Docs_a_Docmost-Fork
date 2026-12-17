@@ -83,6 +83,14 @@ export async function buildLt4DocsZip(opts: {
   /** Anhänge, die der Nutzer sehen darf (nach ID). */
   attachments: Map<string, Lt4DocsExportAttachment>;
   readFile: (filePath: string) => Promise<Buffer>;
+  /**
+   * Ersatz, wenn eine Datei gerade nicht lesbar ist (externer Speicher nicht
+   * erreichbar). null = Anhang weglassen.
+   */
+  placeholderFor?: (
+    a: Lt4DocsExportAttachment,
+    err: unknown,
+  ) => { data: Buffer | string; mimeType: string } | null;
   /** Datenbank-Daten für Seiten mit isBase. */
   loadBase?: (pageId: string) => Promise<Lt4DocsExportBase>;
   generator: string;
@@ -113,18 +121,27 @@ export async function buildLt4DocsZip(opts: {
   for (const a of usedAttachments) {
     const name = safeFileName(a.fileName);
     const filePath = `attachments/${a.id}/${name}`;
+    let placeholder: { data: Buffer | string; mimeType: string } | null = null;
     try {
       zip.file(filePath, await opts.readFile(a.filePath));
-    } catch {
-      continue; // fehlende Datei im Speicher: Anhang weglassen
+    } catch (err) {
+      placeholder = opts.placeholderFor?.(a, err) ?? null;
+      if (!placeholder) continue; // fehlende Datei im Speicher: Anhang weglassen
+      zip.file(filePath, placeholder.data);
     }
     manifestAttachments.push({
       id: a.id,
       pageId: a.forPage,
       fileName: name,
-      mimeType: a.mimeType ?? undefined,
-      size: a.fileSize != null ? Number(a.fileSize) : undefined,
+      mimeType: placeholder ? placeholder.mimeType : (a.mimeType ?? undefined),
+      size: placeholder
+        ? Buffer.byteLength(placeholder.data)
+        : a.fileSize != null
+          ? Number(a.fileSize)
+          : undefined,
       path: filePath,
+      // LT4: Platzhalter, weil der externe Speicher beim Herunterladen fehlte
+      ...(placeholder ? { placeholder: true } : {}),
     });
   }
 

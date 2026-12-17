@@ -32,6 +32,9 @@
 #                  DATA_DIR/docmost). Im Container ist es immer /app/data/storage.
 #   Dateirechte: Der Dienst "storage-permissions" gibt diesen Dateiordner vor jedem Start
 #                  dem Benutzer node (UID 1000). Hängt Docmost beim Start, dessen Log prüfen.
+#   LT4_EXTERNAL_DIR  Host-Ordner für "Externer Speicher > Ordner auf dem Server" (z. B. ein
+#                  rclone-Mount für Proton Drive, NFS, USB-Platte). Im Container /mnt/external.
+#                  Standard: DATA_DIR/extern (Anleitung: docs/lt4/externer-speicher.md)
 #   LT4_BACKUP_UPLOAD_LIMIT  Höchstgröße beim Hochladen einer Sicherung (Standard 20gb).
 #                  Sicherungen liegen in DATA_DIR/docmost/lt4-backups (Anleitung: docs/lt4/sicherungen.md)
 #   LT4_MINECRAFT_ALLOW_PRIVATE  true = Minecraft-Status-Block darf auch Server im eigenen
@@ -125,6 +128,8 @@ services:
     restart: unless-stopped
     volumes:
       - ${LT4_STORAGE_DIR:-${DATA_DIR:-./lt4-data}/docmost}:/app/data/storage
+      # LT4: Ordner für externen Speicher "Ordner auf dem Server" (rclone, NFS, USB …)
+      - ${LT4_EXTERNAL_DIR:-${DATA_DIR:-./lt4-data}/extern}:/mnt/external
     networks:
       - lt4-internal
       - proxy
@@ -139,10 +144,11 @@ services:
     image: ${LT4_IMAGE:-ghcr.io/lolotron4/lt4-docs_a_docmost-fork:main}
     pull_policy: ${LT4_PULL_POLICY:-always}
     user: "0:0"
-    entrypoint: ["sh", "-c", "find /app/data/storage ! -user 1000 -exec chown -h 1000:1000 {} + && echo Dateirechte ok || echo WARNUNG Dateirechte nicht anpassbar; exit 0"]
+    entrypoint: ["sh", "-c", "find /app/data/storage ! -user 1000 -exec chown -h 1000:1000 {} + && echo Dateirechte ok || echo WARNUNG Dateirechte nicht anpassbar; chown 1000:1000 /mnt/external 2>/dev/null; exit 0"]
     restart: "no"
     volumes:
       - ${LT4_STORAGE_DIR:-${DATA_DIR:-./lt4-data}/docmost}:/app/data/storage
+      - ${LT4_EXTERNAL_DIR:-${DATA_DIR:-./lt4-data}/extern}:/mnt/external
     network_mode: none
 
   # Nur wenn auf dem Server gebaut werden soll: COMPOSE_PROFILES=local-build,
