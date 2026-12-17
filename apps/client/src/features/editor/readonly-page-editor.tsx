@@ -86,7 +86,10 @@ export default function ReadonlyPageEditor({
           : // LT4: Minecraft-Status auf Freigaben über Seite + Block abfragen
             ext.name === "minecraftStatus" && shareId && pageId
             ? ext.configure({ sharePageId: pageId })
-            : ext,
+            : // LT4: Musik-Player auf Freigaben ohne Server-Abfragen/Hochladen
+              ext.name === "musicPlayer" && (shareId || spaceSlug)
+              ? ext.configure({ shared: true })
+              : ext,
       );
 
     return [

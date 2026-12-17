@@ -53,6 +53,7 @@ import { circuitToPlainText } from '../circuit/circuit-model';
 import { networkToPlainText } from '../network/network-model';
 import { periodicToPlainText } from '../science/periodic';
 import { mindmapToLines } from '../mindmap/mindmap-utils';
+import { musicPlayerToPlainText, normalizeMusicTrack } from '../music-player/music-player-utils';
 
 export type DocxImageResolver = OptionsAsync['getImageBuffer'];
 
@@ -557,6 +558,22 @@ export const defaultAsyncNodes: NodeSerializerAsync = {
     const a = node.attrs as any;
     state.text(timerToPlainText(a.title, a), { bold: true });
     state.closeBlock(node);
+  },
+  // LT4: Musik-Player als Titelliste (abspielen geht nur online)
+  musicPlayer(state, node) {
+    const tracks: any[] = [];
+    node.forEach((child) => {
+      if (child.type.name === 'musicTrack') tracks.push(normalizeMusicTrack(child.attrs as any));
+    });
+    musicPlayerToPlainText(node.attrs.title, tracks)
+      .split('\n')
+      .forEach((line, i) => {
+        state.text(line, i === 0 ? { bold: true } : undefined);
+        state.closeBlock(node);
+      });
+  },
+  musicTrack() {
+    // wird vom Musik-Player oben mit ausgegeben
   },
   // LT4: Minecraft-Server-Status als Zeile mit Adresse (Live-Status gibt es nur online)
   minecraftStatus(state, node) {
