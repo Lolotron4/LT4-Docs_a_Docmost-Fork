@@ -19,6 +19,9 @@ export default function WorkspaceMembers() {
   const [searchParams] = useSearchParams();
   const { can } = useUserRole();
   const isAdmin = can("members");
+  // LT4: Rollenrechte für Sichtbarkeit
+  const seesAll = can("members_all");
+  const seesInvites = can("members_invites");
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -51,10 +54,10 @@ export default function WorkspaceMembers() {
           onChange={handleSegmentChange}
           data={[
             {
-              label: t("Members") + ` (${workspace?.memberCount})`,
+              label: t("Members") + (seesAll ? ` (${workspace?.memberCount})` : ""),
               value: "members",
             },
-            { label: t("Pending"), value: "invites" },
+            ...(seesInvites ? [{ label: t("Pending"), value: "invites" }] : []),
             ...(isAdmin ? [{ label: t("Join links"), value: "join-links" }] : []),
           ]}
           withItemsBorders={false}
@@ -67,7 +70,7 @@ export default function WorkspaceMembers() {
 
       {segmentValue === "join-links" && isAdmin ? (
         <JoinLinksPanel />
-      ) : segmentValue === "invites" ? (
+      ) : segmentValue === "invites" && seesInvites ? (
         <WorkspaceInvitesTable />
       ) : (
         <WorkspaceMembersTable />

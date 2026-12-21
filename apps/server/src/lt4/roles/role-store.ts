@@ -18,9 +18,17 @@ import { ForbiddenException } from '@nestjs/common';
 export const LT4_PERMISSIONS = [
   'settings', // Allgemeine Einstellungen, Sicherheit, Integrationen, Freigabe
   'members', // Mitglieder einladen, Rollen zuweisen, deaktivieren, Beitrittslinks
+  // Sichtbarkeit der Mitgliederliste: genau eine Stufe pro Rolle (die weiteste zählt)
+  'members_all', // Alle Mitglieder sehen
+  'members_lower', // Nur Mitglieder der eigenen Rollen und darunter
+  'members_same', // Nur Mitglieder der eigenen Rollen
+  'members_email', // E-Mail-Adressen anderer Personen sehen
+  'members_invites', // Ausstehende Einladungen sehen
   'edit_timeouts', // Bearbeitungssperren für Personen/Gruppen verhängen und aufheben
   'spaces', // Bereiche anlegen und alle Bereiche verwalten
   'groups', // Gruppen verwalten
+  'groups_all', // Alle Gruppen sehen (Einstellungen > Gruppen)
+  'groups_own', // Nur Gruppen sehen, in denen man Mitglied ist
   'roles', // Rollen verwalten (nur untergeordnete)
   'announcements', // Ankündigungen (Banner) verwalten
   'templates_create', // Vorlagen erstellen und eigene Vorlagen verwalten
@@ -32,8 +40,10 @@ export const LT4_PERMISSIONS = [
   'assignments', // Abgaben aller Personen verwalten: gesperrte Seiten freischalten, Frist verlängern
   'ai_manage', // KI-Assistent einrichten (Anbieter, Schlüssel, Freigabe)
   'ai_use', // KI-Assistent immer nutzen dürfen, auch wenn er eingeschränkt ist
+  'api_use', // Eigene API-Schlüssel erstellen und nutzen (Grundrecht)
   'api', // API-Schlüssel aller Personen verwalten
   'audit', // Audit-Log lesen
+  'files_use', // Datei-Manager öffnen und nutzen (Grundrecht)
   'files', // Datei-Manager: Dateien in allen sichtbaren Bereichen löschen und ungenutzte aufräumen
   'history_delete', // Alte Seitenverläufe löschen (einzeln, gesammelt, automatisch)
   'friends', // Freunde hinzufügen, Online-Status von Freunden sehen, Chat (Grundrecht)
@@ -62,17 +72,65 @@ export interface Lt4Role {
 }
 
 const ALL: Lt4Permission[] = [...LT4_PERMISSIONS];
+
+/** Stufen von weit nach eng. Eine weitere Stufe enthält alle engeren. */
+const LEVELS: Lt4Permission[][] = [
+  ['members_all', 'members_lower', 'members_same'],
+  ['groups_all', 'groups_own'],
+];
+
+/** Verwaltungsrechte, die ohne das passende Grundrecht nicht nutzbar wären. */
+const IMPLIED: Partial<Record<Lt4Permission, Lt4Permission[]>> = {
+  members: ['members_all', 'members_invites'],
+  groups: ['groups_all'],
+  api: ['api_use'],
+  files: ['files_use'],
+};
+
+/** Behält je Stufengruppe nur die weiteste Stufe (so wird gespeichert und angezeigt). */
+export function normalizeLevels(permissions: Lt4Permission[]): Lt4Permission[] {
+  const drop = new Set<Lt4Permission>();
+  for (const level of LEVELS) {
+    const widest = level.findIndex((p) => permissions.includes(p));
+    if (widest >= 0) level.slice(widest + 1).forEach((p) => drop.add(p));
+  }
+  return permissions.filter((p) => !drop.has(p));
+}
+
+/** Ergänzt mitenthaltene Rechte (engere Stufen, Voraussetzungen von Verwaltungsrechten). */
+function withImplied(permissions: Iterable<Lt4Permission>): Lt4Permission[] {
+  const set = new Set(permissions);
+  for (const p of [...set]) IMPLIED[p]?.forEach((i) => set.add(i));
+  for (const level of LEVELS) {
+    const widest = level.findIndex((p) => set.has(p));
+    if (widest >= 0) level.slice(widest).forEach((p) => set.add(p));
+  }
+  return LT4_PERMISSIONS.filter((p) => set.has(p));
+}
+
 /**
  * Rechte, die die eingebaute Admin-Rolle NICHT automatisch hat. Owner
  * können sie Admins (oder eigenen Rollen) bewusst geben.
  */
 const OWNER_DEFAULT_ONLY: Lt4Permission[] = ['backups', 'scim', 'storage'];
-const ADMIN_DEFAULT: Lt4Permission[] = ALL.filter((p) => !OWNER_DEFAULT_ONLY.includes(p));
+const ADMIN_DEFAULT: Lt4Permission[] = normalizeLevels(
+  ALL.filter((p) => !OWNER_DEFAULT_ONLY.includes(p)),
+);
 /**
  * Grundrechte, die bisher jede Person hatte. Sie stehen standardmäßig in
  * jeder Rolle und lassen sich abwählen, um eine Rolle einzuschränken.
  */
-export const BASIC_PERMISSIONS: Lt4Permission[] = ['pages_root', 'pages_delete', 'friends'];
+export const BASIC_PERMISSIONS: Lt4Permission[] = [
+  'members_all',
+  'members_email',
+  'members_invites',
+  'groups_all',
+  'pages_root',
+  'pages_delete',
+  'api_use',
+  'files_use',
+  'friends',
+];
 const MEMBER_DEFAULT: Lt4Permission[] = [...BASIC_PERMISSIONS];
 
 export function defaultRoles(): Lt4Role[] {
@@ -82,7 +140,7 @@ export function defaultRoles(): Lt4Role[] {
       name: 'Owner',
       description: null,
       position: 0,
-      permissions: ALL,
+      permissions: normalizeLevels(ALL),
       isSystem: true,
     },
     {
@@ -106,7 +164,7 @@ export function defaultRoles(): Lt4Role[] {
 
 export function sanitizePermissions(value: unknown): Lt4Permission[] {
   if (!Array.isArray(value)) return [];
-  return LT4_PERMISSIONS.filter((p) => value.includes(p));
+  return normalizeLevels(LT4_PERMISSIONS.filter((p) => value.includes(p)));
 }
 
 const cache = new Map<string, Lt4Role[]>();
@@ -125,7 +183,7 @@ export function setWorkspaceRoles(workspaceId: string, stored: Lt4Role[]) {
             description: s.description ?? null,
             position: def.key === 'owner' ? 0 : s.position,
             // Owner hat immer alle Rechte
-            permissions: def.key === 'owner' ? ALL : s.permissions,
+            permissions: def.key === 'owner' ? def.permissions : s.permissions,
           }
         : def,
     );
@@ -257,7 +315,7 @@ export function permissionsOf(user: RoleHolder): Lt4Permission[] {
   for (const key of roleKeysOf(user)) {
     for (const p of permissionsOfKey(user.workspaceId, key)) set.add(p);
   }
-  return LT4_PERMISSIONS.filter((p) => set.has(p));
+  return withImplied(set);
 }
 
 export function hasPermission(user: RoleHolder, permission: Lt4Permission) {

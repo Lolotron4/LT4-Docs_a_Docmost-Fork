@@ -41,6 +41,18 @@ import { resolveWorkspaceUserListStatus } from '../workspace.util';
 import { WorkspaceRepo } from '@docmost/db/repos/workspace/workspace.repo';
 import { ApiKeyScope } from '../../../common/decorators/api-key-scope.decorator';
 import { RequireSessionAuth } from '../../../common/decorators/require-session-auth.decorator';
+import { hasPermission } from '../../../lt4/roles/role-store';
+import {
+  canSeeEmails,
+  hideEmails,
+  maskEmail,
+  visibleMembersWhere,
+} from '../../../lt4/roles/visibility';
+
+/** LT4-Fork: Suche in Einladungen läuft über die E-Mail-Adresse. */
+function withoutQuery(pagination: PaginationOptions): PaginationOptions {
+  return Object.assign(new PaginationOptions(), pagination, { query: undefined });
+}
 
 @UseGuards(JwtAuthGuard)
 @Controller('workspace')
@@ -138,10 +150,18 @@ export class WorkspaceController {
       WorkspaceCaslSubject.Member,
     );
 
-    return this.workspaceService.getWorkspaceUsers(workspace.id, dto, {
-      status: resolveWorkspaceUserListStatus(dto.status, canManageMembers),
-      adminView: canManageMembers,
-    });
+    // LT4-Fork: Sichtbarkeit nach Rolle
+    const result = await this.workspaceService.getWorkspaceUsers(
+      workspace.id,
+      dto,
+      {
+        status: resolveWorkspaceUserListStatus(dto.status, canManageMembers),
+        adminView: canManageMembers,
+        visibleWhere: visibleMembersWhere(user),
+        hideEmails: !canSeeEmails(user),
+      },
+    );
+    return { ...result, items: hideEmails(user, result.items) };
   }
 
   @HttpCode(HttpStatus.OK)
@@ -231,10 +251,20 @@ export class WorkspaceController {
       throw new ForbiddenException();
     }
 
-    return this.workspaceInvitationService.getInvitations(
+    // LT4-Fork: eigenes Rollenrecht; ohne Recht auf E-Mail-Adressen gekürzt
+    if (!hasPermission(user, 'members_invites')) {
+      throw new ForbiddenException();
+    }
+    const showEmails = canSeeEmails(user);
+    const result = await this.workspaceInvitationService.getInvitations(
       workspace.id,
-      pagination,
+      showEmails ? pagination : withoutQuery(pagination),
     );
+    if (showEmails) return result;
+    return {
+      ...result,
+      items: result.items.map((i) => ({ ...i, email: maskEmail(i.email) })),
+    };
   }
 
   @Public()

@@ -1,3 +1,4 @@
+import RequirePermission from "@/lt4/roles/require-permission";
 import { Suspense, useEffect } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import Layout from "@/components/layouts/global/layout.tsx";
@@ -202,8 +203,8 @@ export default function App() {
           <Route path={"/labels/:labelName"} element={<LabelPage />} />
           <Route path={"/s/:spaceSlug"} element={<SpaceHome />} />
           <Route path={"/s/:spaceSlug/trash"} element={<SpaceTrash />} />
-          <Route path={"/s/:spaceSlug/files"} element={<SpaceFilesPage />} />
-          <Route path={"/files"} element={<FileManagerPage />} />
+          <Route path={"/s/:spaceSlug/files"} element={<RequirePermission permission="files_use" fallback="/home"><SpaceFilesPage /></RequirePermission>} />
+          <Route path={"/files"} element={<RequirePermission permission="files_use" fallback="/home"><FileManagerPage /></RequirePermission>} />
           <Route
             path={"/s/:spaceSlug/p/:pageSlug"}
             element={<PageRoute />}
@@ -216,11 +217,11 @@ export default function App() {
               element={<AccountPreferences />}
             />
             <Route path={"account/connections"} element={<Connections />} />
-            <Route path={"account/api-keys"} element={<ApiKeysPage />} />
+            <Route path={"account/api-keys"} element={<RequirePermission permission="api_use"><ApiKeysPage /></RequirePermission>} />
             <Route path={"workspace"} element={<WorkspaceSettings />} />
-            <Route path={"members"} element={<WorkspaceMembers />} />
-            <Route path={"groups"} element={<Groups />} />
-            <Route path={"groups/:groupId"} element={<GroupInfo />} />
+            <Route path={"members"} element={<RequirePermission permission="members_same"><WorkspaceMembers /></RequirePermission>} />
+            <Route path={"groups"} element={<RequirePermission permission="groups_own"><Groups /></RequirePermission>} />
+            <Route path={"groups/:groupId"} element={<RequirePermission permission="groups_own"><GroupInfo /></RequirePermission>} />
             <Route path={"spaces"} element={<Spaces />} />
             <Route path={"sharing"} element={<Shares />} />
             <Route path={"integrations"} element={<Integrations />} />

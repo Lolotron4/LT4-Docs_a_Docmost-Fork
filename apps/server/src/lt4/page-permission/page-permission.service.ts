@@ -3,6 +3,7 @@
 // Verwaltung von Seitenrechten. Die Prüfung, wer eine eingeschränkte Seite sehen
 // oder bearbeiten darf, steckt bereits im AGPL-Kern (PagePermissionRepo,
 // PageAccessService). Dieser Service ergänzt nur das Setzen und Ändern.
+import { canSeeEmails, hideEmails } from '../roles/visibility';
 import {
   BadRequestException,
   ForbiddenException,
@@ -173,7 +174,9 @@ export class PagePermissionService {
     const result = await this.pagePermissionRepo.getPagePermissionsPaginated(
       access.id,
       pagination,
+      { hideEmails: !canSeeEmails(user) },
     );
+    result.items = hideEmails(user, result.items);
     if (result.items.some((m) => m.type === 'role')) {
       const counts = await this.countRoleMembers(workspaceId);
       for (const member of result.items) {
