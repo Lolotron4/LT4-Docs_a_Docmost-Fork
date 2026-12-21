@@ -37,6 +37,12 @@ Der Build ist fertig, wenn unter GitHub → Actions → "LT4 Image" ein grüner 
 Branch-Referenz im Stack umstellen **und** `LT4_IMAGE` auf den passenden Tag setzen
 (z. B. `...:lt4-themes`), warten bis der Build auf GitHub grün ist, dann "Pull and redeploy".
 
+### Vorab-Version mit eigenem Tag
+
+Unter Actions → "LT4 Image" → "Run workflow" lässt sich zusätzlich ein Tag wie
+`1.38.1-pre01` angeben. Das Image liegt dann auch unter
+`ghcr.io/lolotron4/lt4-docs_a_docmost-fork:1.38.1-pre01`.
+
 ## Standard seit LT4 v1.2.0
 
 Die Compose-Datei enthält kein `build:` mehr beim App-Dienst, weil Portainer bei
