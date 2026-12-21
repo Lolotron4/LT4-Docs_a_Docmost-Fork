@@ -27,6 +27,7 @@ Die Versionsnummer von LT4-Docs steht in den Einstellungen unter der Docmost-Ver
 
 - **Update-Hinweis für LT4-Docs**: „Neues Update“ in den Einstellungen erscheint nicht mehr für Docmost, sondern neben der LT4-Docs-Version, sobald es eine neuere gibt. Ein Klick öffnet die Neuerungen. Der Server fragt höchstens einmal pro Stunde bei GitHub nach; abschalten mit `DISABLE_VERSION_CHECK=true` ([Details](docs/lt4/schnelles-deployment.md#update-hinweis))
 - **Neue Rollenrechte für Sichtbarkeit**: pro Rolle einstellen, wen man unter Einstellungen > Mitglieder sieht (alle, eigene und niedrigere Rollen, nur eigene Rollen, keine) und welche Gruppen (alle, nur eigene, keine). Dazu eigene Rechte für E-Mail-Adressen, ausstehende Einladungen, API-Schlüssel und den Datei-Manager. Vorhandene Rollen behalten beim Update alles wie bisher ([Anleitung](docs/lt4/rollen.md#sichtbarkeit))
+- **Freunde und Chat erweitert**: neuer Reiter „Chat“ in der Glocke für Nachrichten und Freundschaftsanfragen (auch als Push), klickbare Links mit abschaltbarer Sicherheitsabfrage, YouTube-Videos direkt im Chat, Links auf interne Seiten (Titel nur mit Zugriffsrecht), private Notizen über Freunde und ein Knopf für Freundschaftsanfragen unter „Alle“ und „Weitere Chats“ ([Anleitung](docs/lt4/freunde-chat.md))
 
 ## Neu in v1.38.0
 

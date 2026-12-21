@@ -20,6 +20,9 @@ export type NotificationType =
   | "lt4.freetext_feedback"
   | "lt4.code_feedback"
   | "lt4.peer_review"
+  | "lt4.chat_message"
+  | "lt4.friend_request"
+  | "lt4.friend_accepted"
   | "siem_destination.failing"
   | "siem_destination.disabled"
   | "siem_destination.recovered"
@@ -60,4 +63,4 @@ export type INotification = {
 
 export type NotificationFilter = "all" | "unread";
 
-export type NotificationTab = "direct" | "updates" | "all";
+export type NotificationTab = "direct" | "updates" | "chat" | "all";

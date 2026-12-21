@@ -10,6 +10,11 @@ import {
 } from "../types/notification.types";
 import { groupNotificationsByTime } from "../notification.utils";
 import { useNotificationsQuery } from "../queries/notification-query";
+import {
+  ChatNotificationItem,
+  isChatNotification,
+  withChatTime,
+} from "@/lt4/friends/chat-notification-item";
 import classes from "../notification.module.css";
 
 type NotificationListProps = {
@@ -60,7 +65,7 @@ export function NotificationList({
   }
 
   const allNotifications =
-    data?.pages.flatMap((page) => page.items) ?? [];
+    data?.pages.flatMap((page) => page.items.map(withChatTime)) ?? [];
 
   const filtered =
     filter === "unread"
@@ -99,13 +104,21 @@ export function NotificationList({
           <Text size="xs" fw={600} c="dimmed" px="md" pt="sm" pb={4}>
             {group.label}
           </Text>
-          {group.notifications.map((notification: INotification) => (
-            <NotificationItem
-              key={notification.id}
-              notification={notification}
-              onNavigate={onNavigate}
-            />
-          ))}
+          {group.notifications.map((notification: INotification) =>
+            isChatNotification(notification) ? (
+              <ChatNotificationItem
+                key={notification.id}
+                notification={notification}
+                onNavigate={onNavigate}
+              />
+            ) : (
+              <NotificationItem
+                key={notification.id}
+                notification={notification}
+                onNavigate={onNavigate}
+              />
+            ),
+          )}
         </div>
       ))}
 
