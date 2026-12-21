@@ -166,7 +166,7 @@ export class GroupService {
   async getWorkspaceGroups(
     workspaceId: string,
     paginationOptions: PaginationOptions,
-    opts?: { adminView?: boolean },
+    opts?: Parameters<GroupRepo['getGroupsPaginated']>[2],
   ): Promise<CursorPaginationResult<Group>> {
     return this.groupRepo.getGroupsPaginated(
       workspaceId,

@@ -2,9 +2,16 @@
 export const LT4_PERMISSIONS = [
   "settings",
   "members",
+  "members_all",
+  "members_lower",
+  "members_same",
+  "members_email",
+  "members_invites",
   "edit_timeouts",
   "spaces",
   "groups",
+  "groups_all",
+  "groups_own",
   "roles",
   "announcements",
   "templates_create",
@@ -16,9 +23,11 @@ export const LT4_PERMISSIONS = [
   "assignments",
   "ai_manage",
   "ai_use",
+  "api_use",
   "api",
   "audit",
   "page_stats",
+  "files_use",
   "files",
   "history_delete",
   "friends",
@@ -34,12 +43,55 @@ export const LT4_PERMISSIONS = [
 
 export type Lt4Permission = (typeof LT4_PERMISSIONS)[number];
 
+/**
+ * Sichtbarkeit in Stufen, von weit nach eng. Eine Rolle hat höchstens eine
+ * Stufe; ohne Stufe ist der Punkt in den Einstellungen ausgeblendet.
+ */
+export type PermissionLevel = {
+  id: string;
+  label: string;
+  description: string;
+  options: Lt4Permission[];
+  noneLabel: string;
+};
+
+export const MEMBER_LEVEL: PermissionLevel = {
+  id: "members",
+  label: "Members in the workspace settings",
+  description:
+    "Who this role sees in the member list. A person's highest role counts. People from shared spaces can still be mentioned and shown on pages.",
+  options: ["members_all", "members_lower", "members_same"],
+  noneLabel: "Nobody (Members is hidden)",
+};
+
+export const GROUP_LEVEL: PermissionLevel = {
+  id: "groups",
+  label: "Groups in the workspace settings",
+  description: "Which groups this role sees in the group list.",
+  options: ["groups_all", "groups_own"],
+  noneLabel: "None (Groups is hidden)",
+};
+
+/** Verwaltungsrechte enthalten die passenden Grundrechte (wie im Server). */
+export const IMPLIED_BY: Partial<Record<Lt4Permission, Lt4Permission>> = {
+  members_all: "members",
+  members_invites: "members",
+  groups_all: "groups",
+  api_use: "api",
+  files_use: "files",
+};
+
 /** Gruppen für die Anzeige im Rollen-Dialog. */
-export const PERMISSION_GROUPS: { label: string; items: Lt4Permission[] }[] = [
-  { label: "Workspace", items: ["settings", "announcements", "webhooks", "audit", "page_stats", "files", "history_delete", "backups", "storage", "scim"] },
+export const PERMISSION_GROUPS: {
+  label: string;
+  levels?: PermissionLevel[];
+  items: Lt4Permission[];
+}[] = [
+  { label: "Visibility", levels: [MEMBER_LEVEL, GROUP_LEVEL], items: ["members_email", "members_invites"] },
+  { label: "Workspace", items: ["settings", "announcements", "webhooks", "audit", "page_stats", "files_use", "files", "history_delete", "backups", "storage", "scim"] },
   { label: "People", items: ["members", "groups", "roles", "edit_timeouts", "presence_all", "friends", "chat_all"] },
   { label: "Pages", items: ["pages_root", "pages_delete", "pages_copy"] },
-  { label: "Content and tools", items: ["spaces", "shares_unrestricted", "assignments", "grades", "attendance", "templates_create", "templates", "ai_use", "ai_manage", "api"] },
+  { label: "Content and tools", items: ["spaces", "shares_unrestricted", "assignments", "grades", "attendance", "templates_create", "templates", "ai_use", "ai_manage", "api_use", "api"] },
 ];
 
 export const PERMISSION_LABELS: Record<
@@ -54,6 +106,46 @@ export const PERMISSION_LABELS: Record<
     label: "Manage members",
     description:
       "Invite people, create join links, assign roles, deactivate and remove members",
+  },
+  members_all: {
+    label: "Sees all members",
+    description: "Everyone",
+  },
+  members_lower: {
+    label: "Sees members of own roles and below",
+    description: "Own roles and lower roles",
+  },
+  members_same: {
+    label: "Sees only members of own roles",
+    description: "Only own roles",
+  },
+  groups_all: {
+    label: "Sees all groups",
+    description: "All groups",
+  },
+  groups_own: {
+    label: "Sees only own groups",
+    description: "Only groups they are a member of",
+  },
+  members_email: {
+    label: "See email addresses",
+    description:
+      "See the email addresses of other people (member lists, profiles, search). Without this right only names are shown.",
+  },
+  members_invites: {
+    label: "See pending invitations",
+    description:
+      "See the list of pending invitations under Members. Without the right to see email addresses they are shortened.",
+  },
+  api_use: {
+    label: "Use API keys",
+    description:
+      "Create and use own API keys (also for MCP). Without this right existing keys stop working.",
+  },
+  files_use: {
+    label: "Use the file manager",
+    description:
+      "Open the file manager (Files) for all spaces and single spaces. Files on pages can always be opened.",
   },
   edit_timeouts: {
     label: "Edit timeouts",
@@ -192,8 +284,19 @@ export const PERMISSION_LABELS: Record<
 export function fallbackPermissions(role?: string | null): string[] {
   if (role === "owner") return [...LT4_PERMISSIONS];
   if (role === "admin") return LT4_PERMISSIONS.filter((p) => p !== "backups" && p !== "scim" && p !== "storage");
-  return [...BASIC_PERMISSIONS];
+  // Mit den engeren Stufen, wie der Server sie liefert
+  return [...BASIC_PERMISSIONS, "members_lower", "members_same", "groups_own"];
 }
 
 /** Grundrechte, die neue Rollen standardmäßig haben (abwählbar). */
-export const BASIC_PERMISSIONS: Lt4Permission[] = ["pages_root", "pages_delete", "friends"];
+export const BASIC_PERMISSIONS: Lt4Permission[] = [
+  "members_all",
+  "members_email",
+  "members_invites",
+  "groups_all",
+  "pages_root",
+  "pages_delete",
+  "api_use",
+  "files_use",
+  "friends",
+];

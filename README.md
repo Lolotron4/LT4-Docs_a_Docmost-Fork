@@ -7,7 +7,7 @@
         <a href="docs/lt4"><strong>Anleitungen</strong></a> |
         <a href="https://github.com/Lolotron4/Docmost-LT4-Fork/releases/tag/client-latest"><strong>Client-App herunterladen</strong></a>
     </p>
-    <p><b>LT4-Docs v1.38.0</b> · basiert auf Docmost v0.98.0 · Client-App v0.24.0</p>
+    <p><b>LT4-Docs v1.38.1</b> · basiert auf Docmost v0.98.0 · Client-App v0.24.0</p>
 </div>
 <br />
 
@@ -22,6 +22,10 @@ Dazu kommen eigene Funktionen, vor allem für den Einsatz in der Schule (Übunge
 für private Notizen und für kleine Teams wie ein Minecraft-Serverteam.
 
 Die Versionsnummer von LT4-Docs steht in den Einstellungen unter der Docmost-Version.
+
+## Neu in v1.38.1
+
+- **Neue Rollenrechte für Sichtbarkeit**: pro Rolle einstellen, wen man unter Einstellungen > Mitglieder sieht (alle, eigene und niedrigere Rollen, nur eigene Rollen, keine) und welche Gruppen (alle, nur eigene, keine). Dazu eigene Rechte für E-Mail-Adressen, ausstehende Einladungen, API-Schlüssel und den Datei-Manager. Vorhandene Rollen behalten beim Update alles wie bisher ([Anleitung](docs/lt4/rollen.md#sichtbarkeit))
 
 ## Neu in v1.38.0
 

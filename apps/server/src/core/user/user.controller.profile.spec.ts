@@ -23,6 +23,7 @@ describe('UserController profile routes', () => {
       {} as any,
       profileService as any,
       new WorkspaceAbilityFactory(),
+      {} as any,
     );
   });
 

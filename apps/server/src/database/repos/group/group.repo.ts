@@ -7,7 +7,7 @@ import {
   InsertableGroup,
   UpdatableGroup,
 } from '@docmost/db/types/entity.types';
-import { ExpressionBuilder, sql } from 'kysely';
+import { ExpressionBuilder, RawBuilder, sql } from 'kysely';
 import { PaginationOptions } from '../../pagination/pagination-options';
 import { DB, Groups } from '@docmost/db/types/db';
 import { DefaultGroup } from '../../../core/group/dto/create-group.dto';
@@ -138,7 +138,8 @@ export class GroupRepo {
   async getGroupsPaginated(
     workspaceId: string,
     pagination: PaginationOptions,
-    opts?: { adminView?: boolean },
+    // visibleWhere: LT4-Fork, siehe lt4/roles/visibility.ts
+    opts?: { adminView?: boolean; visibleWhere?: RawBuilder<boolean> },
   ) {
     let baseQuery = this.db
       .selectFrom('groups')
@@ -159,6 +160,8 @@ export class GroupRepo {
         ),
       );
     }
+
+    if (opts?.visibleWhere) baseQuery = baseQuery.where(opts.visibleWhere);
 
     const query = this.db.selectFrom(baseQuery.as('sub')).selectAll('sub');
     return executeWithCursorPagination(query, {

@@ -39,6 +39,7 @@ import { CreateSpaceDto } from './dto/create-space.dto';
 import { ListSpacesDto } from './dto/list-spaces.dto';
 import { PagePermissionRepo } from '@docmost/db/repos/page/page-permission.repo';
 import { ApiKeyScope } from '../../common/decorators/api-key-scope.decorator';
+import { canSeeEmails, hideEmails } from '../../lt4/roles/visibility';
 
 @UseGuards(JwtAuthGuard)
 @Controller('spaces')
@@ -255,7 +256,7 @@ export class SpaceController {
       user,
       workspace,
     );
-    return this.spaceMemberService.getSpaceMembers(
+    const result = await this.spaceMemberService.getSpaceMembers(
       spaceIdDto.spaceId,
       workspace.id,
       pagination,
@@ -264,8 +265,11 @@ export class SpaceController {
           WorkspaceCaslAction.Manage,
           WorkspaceCaslSubject.Member,
         ),
+        // LT4-Fork: Rollenrecht "E-Mail-Adressen sehen"
+        hideEmails: !canSeeEmails(user),
       },
     );
+    return { ...result, items: hideEmails(user, result.items) };
   }
 
   @HttpCode(HttpStatus.OK)
