@@ -32,8 +32,12 @@ export class NotificationController {
   @HttpCode(HttpStatus.OK)
   @Post('unread-count')
   async getUnreadCount(@AuthUser() user: User) {
-    const count = await this.notificationService.getUnreadCount(user.id);
-    return { count };
+    const [count, chat] = await Promise.all([
+      this.notificationService.getUnreadCount(user.id),
+      // LT4: Zähler am Reiter "Chat"
+      this.notificationService.getUnreadChatCount(user.id),
+    ]);
+    return { count, chat };
   }
 
   @HttpCode(HttpStatus.OK)

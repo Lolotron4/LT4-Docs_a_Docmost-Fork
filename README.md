@@ -7,7 +7,7 @@
         <a href="docs/lt4"><strong>Anleitungen</strong></a> |
         <a href="https://github.com/Lolotron4/Docmost-LT4-Fork/releases/tag/client-latest"><strong>Client-App herunterladen</strong></a>
     </p>
-    <p><b>LT4-Docs v1.38.0</b> · basiert auf Docmost v0.98.0 · Client-App v0.24.0</p>
+    <p><b>LT4-Docs v1.38.1</b> · basiert auf Docmost v0.98.0 · Client-App v0.24.0</p>
 </div>
 <br />
 
@@ -22,6 +22,10 @@ Dazu kommen eigene Funktionen, vor allem für den Einsatz in der Schule (Übunge
 für private Notizen und für kleine Teams wie ein Minecraft-Serverteam.
 
 Die Versionsnummer von LT4-Docs steht in den Einstellungen unter der Docmost-Version.
+
+## Neu in v1.38.1
+
+- **Freunde und Chat erweitert**: neuer Reiter „Chat“ in der Glocke für Nachrichten und Freundschaftsanfragen (auch als Push), klickbare Links mit abschaltbarer Sicherheitsabfrage, YouTube-Videos direkt im Chat, Links auf interne Seiten (Titel nur mit Zugriffsrecht), private Notizen über Freunde und ein Knopf für Freundschaftsanfragen unter „Alle“ und „Weitere Chats“ ([Anleitung](docs/lt4/freunde-chat.md))
 
 ## Neu in v1.38.0
 

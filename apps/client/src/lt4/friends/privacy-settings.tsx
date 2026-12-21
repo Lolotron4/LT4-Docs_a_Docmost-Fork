@@ -1,6 +1,6 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 // Meine Einstellungen: Wer darf mir Nachrichten schicken? Blockierte Personen.
-import { Button, Divider, Group, Select, Stack, Text } from "@mantine/core";
+import { Button, Divider, Group, Select, Stack, Switch, Text } from "@mantine/core";
 import { useTranslation } from "react-i18next";
 import useUserRole from "@/hooks/use-user-role.tsx";
 import { CustomAvatar } from "@/components/ui/custom-avatar.tsx";
@@ -8,6 +8,7 @@ import {
   MessagePolicy,
   useBlockAction,
   usePrivacy,
+  useSetConfirmLinks,
   useSetMessagePolicy,
 } from "./friends-service";
 
@@ -17,6 +18,7 @@ export default function Lt4ChatPrivacySettings() {
   const enabled = can("friends");
   const { data } = usePrivacy(enabled);
   const setPolicy = useSetMessagePolicy();
+  const setConfirmLinks = useSetConfirmLinks();
   const unblock = useBlockAction("unblock");
   if (!enabled || !data) return null;
 
@@ -45,6 +47,22 @@ export default function Lt4ChatPrivacySettings() {
               { value: "friends", label: t("Only friends") },
             ]}
             aria-label={t("Who can message me")}
+          />
+        </Group>
+        <Group justify="space-between" wrap="nowrap" align="flex-start">
+          <div>
+            <Text size="md">{t("Ask before opening links in chat")}</Text>
+            <Text size="sm" c="dimmed">
+              {t(
+                "Shows the real address of an external link before it opens. Links to pages in LT4-Docs open without asking.",
+              )}
+            </Text>
+          </div>
+          <Switch
+            checked={data.confirmLinks}
+            disabled={setConfirmLinks.isPending}
+            onChange={(e) => setConfirmLinks.mutate(e.currentTarget.checked)}
+            aria-label={t("Ask before opening links in chat")}
           />
         </Group>
         <div>

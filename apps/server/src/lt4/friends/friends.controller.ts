@@ -28,6 +28,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
   Max,
   MaxLength,
   Min,
@@ -38,10 +39,11 @@ import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { AuthUser } from '../../common/decorators/auth-user.decorator';
 import { FileInterceptor } from '../../common/interceptors/file.interceptor';
 import { User } from '@docmost/db/types/entity.types';
-import { FriendsService, MESSAGE_POLICIES, MessagePolicy } from './friends.service';
+import { FriendsService, MAX_NOTE_LENGTH, MESSAGE_POLICIES, MessagePolicy } from './friends.service';
 import { ChatService, MAX_GROUP_NAME, MAX_MESSAGE_LENGTH } from './chat.service';
 import { ChatFilesService } from './chat-files.service';
 import { GifService } from './gif.service';
+import { ChatLinksService, MAX_PAGE_LINKS } from './chat-links.service';
 import {
   FileSizeUnit,
   GIF_PROVIDERS,
@@ -242,6 +244,31 @@ class MessagePolicyDto {
   messagePolicy: MessagePolicy;
 }
 
+class ConfirmLinksDto {
+  @IsBoolean()
+  confirmLinks: boolean;
+}
+
+class NoteDto extends UserIdDto {
+  @IsString()
+  @MaxLength(MAX_NOTE_LENGTH + 200)
+  note: string;
+}
+
+class PageLinksDto {
+  @IsArray()
+  @ArrayMaxSize(MAX_PAGE_LINKS)
+  @IsString({ each: true })
+  @Matches(/^[A-Za-z0-9-]{1,40}$/, { each: true })
+  ids: string[];
+}
+
+class YoutubeDto {
+  @IsString()
+  @Matches(/^[A-Za-z0-9_-]{11}$/)
+  id: string;
+}
+
 @UseGuards(JwtAuthGuard)
 @Controller('lt4-friends')
 export class FriendsController {
@@ -252,6 +279,7 @@ export class FriendsController {
     private readonly chat: ChatService,
     private readonly files: ChatFilesService,
     private readonly gifs: GifService,
+    private readonly links: ChatLinksService,
   ) {}
 
   // ------------------------------------------------------------- Freunde
@@ -308,6 +336,18 @@ export class FriendsController {
   @Post('privacy/policy')
   setPolicy(@Body() dto: MessagePolicyDto, @AuthUser() user: User) {
     return this.friends.setMessagePolicy(user, dto.messagePolicy);
+  }
+
+  @HttpCode(HttpStatus.OK)
+  @Post('privacy/links')
+  setConfirmLinks(@Body() dto: ConfirmLinksDto, @AuthUser() user: User) {
+    return this.friends.setConfirmLinks(user, dto.confirmLinks);
+  }
+
+  @HttpCode(HttpStatus.OK)
+  @Post('note')
+  setNote(@Body() dto: NoteDto, @AuthUser() user: User) {
+    return this.friends.setNote(user, dto.userId, dto.note);
   }
 
   @HttpCode(HttpStatus.OK)
@@ -507,6 +547,33 @@ export class FriendsController {
     }
     res.headers({ 'Content-Type': type, 'Content-Length': size });
     return res.send(stream);
+  }
+
+  // ----------------------------------------------------------------- Links
+
+  /** Titel interner Seiten; null = Seite fehlt oder kein Zugriff. */
+  @HttpCode(HttpStatus.OK)
+  @Post('chat/page-links')
+  pageLinks(@Body() dto: PageLinksDto, @AuthUser() user: User) {
+    return this.links.pageLinks(user, dto.ids);
+  }
+
+  @HttpCode(HttpStatus.OK)
+  @Post('chat/youtube')
+  youtube(@Body() dto: YoutubeDto, @AuthUser() user: User) {
+    return this.links.youtubeInfo(user, dto.id);
+  }
+
+  @Get('chat/youtube/thumb')
+  async youtubeThumb(@Query('id') id: string, @AuthUser() user: User, @Res() res: FastifyReply) {
+    const { body, type } = await this.links.youtubeThumb(user, id);
+    res.headers({
+      'Content-Type': type,
+      'Cache-Control': 'private, max-age=86400',
+      'X-Content-Type-Options': 'nosniff',
+      'Content-Security-Policy': "default-src 'none'",
+    });
+    return res.send(body);
   }
 
   // ------------------------------------------------------------------ GIFs

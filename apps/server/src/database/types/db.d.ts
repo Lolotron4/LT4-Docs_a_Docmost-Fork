@@ -1035,6 +1035,14 @@ export interface Lt4UserBlocks {
   createdAt: Generated<Timestamp>;
 }
 
+export interface Lt4FriendNotes {
+  workspaceId: string;
+  ownerId: string;
+  aboutId: string;
+  note: string;
+  updatedAt: Generated<Timestamp>;
+}
+
 // LT4-Fork: Push-Benachrichtigungen
 export interface Lt4PushVapid {
   id: number;
@@ -1414,6 +1422,7 @@ export interface DB {
   lt4ChatFiles: Lt4ChatFiles;
   lt4ChatPollVotes: Lt4ChatPollVotes;
   lt4UserBlocks: Lt4UserBlocks;
+  lt4FriendNotes: Lt4FriendNotes;
   lt4StorageTargets: Lt4StorageTargets;
   lt4ExternalFiles: Lt4ExternalFiles;
   lt4LearningPaths: Lt4LearningPaths;

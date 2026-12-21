@@ -550,6 +550,9 @@ export class PushService {
     });
     let url = '/home';
     if (row.type.startsWith('siem_destination.')) url = '/settings/audit/siem';
+    else if (row.type === 'lt4.chat_message') {
+      url = `/home?lt4chat=${(row.data as any)?.conversationId ?? 'friends'}`;
+    } else if (row.type.startsWith('lt4.friend_')) url = '/home?lt4chat=friends';
     else if (row.pageSlugId && row.spaceSlug) {
       url = `/s/${row.spaceSlug}/p/${row.pageSlugId}`;
       if (row.commentId) url += `?commentId=${row.commentId}`;

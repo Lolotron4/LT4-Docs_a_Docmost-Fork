@@ -1,6 +1,7 @@
 import { useId, useState } from "react";
 import {
   ActionIcon,
+  Badge,
   Group,
   Indicator,
   Menu,
@@ -27,6 +28,7 @@ import {
   useMarkAllReadMutation,
   useUnreadCountQuery,
 } from "../queries/notification-query";
+import useUserRole from "@/hooks/use-user-role.tsx";
 import classes from "../notification.module.css";
 
 export function NotificationPopover() {
@@ -42,6 +44,9 @@ export function NotificationPopover() {
   const markAllRead = useMarkAllReadMutation();
 
   const unreadCount = unreadData?.count ?? 0;
+  // LT4: Reiter "Chat" (Nachrichten und Freundschaftsanfragen)
+  const { can } = useUserRole();
+  const unreadChat = unreadData?.chat ?? 0;
   const isSubMenuOpen = filterMenuOpened || moreMenuOpened;
 
   const handleMarkAllRead = () => {
@@ -173,6 +178,20 @@ export function NotificationPopover() {
           <Tabs.List px="md">
             <Tabs.Tab value="direct">{t("Direct")}</Tabs.Tab>
             <Tabs.Tab value="updates">{t("Updates")}</Tabs.Tab>
+            {can("friends") && (
+              <Tabs.Tab
+                value="chat"
+                rightSection={
+                  unreadChat > 0 ? (
+                    <Badge size="xs" color="red" circle={unreadChat < 10}>
+                      {unreadChat > 99 ? "99+" : unreadChat}
+                    </Badge>
+                  ) : null
+                }
+              >
+                {t("Chat")}
+              </Tabs.Tab>
+            )}
           </Tabs.List>
         </Tabs>
 
