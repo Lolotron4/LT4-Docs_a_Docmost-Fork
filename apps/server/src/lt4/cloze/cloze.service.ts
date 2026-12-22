@@ -35,6 +35,7 @@ import {
   SCIENCE_ID_ATTR,
   isScienceBlockType,
   scoreScienceBlock,
+  parseWordHunt,
 } from '@docmost/editor-ext';
 
 export type ClozeScope = 'person' | 'group' | 'all';
@@ -43,7 +44,7 @@ export type ClozeScope = 'person' | 'group' | 'all';
 // Aufgaben ("matching") teilen sich Tabelle und Speicherlogik; nur die
 // Auswertung unterscheidet sich.
 type ClozeNodeAttrs = {
-  blockType: 'cloze' | 'quiz' | 'matching' | 'plot' | 'mathtask' | 'chemeq' | 'physcalc' | 'molecule' | 'circuit' | 'network';
+  blockType: 'cloze' | 'quiz' | 'matching' | 'plot' | 'mathtask' | 'chemeq' | 'physcalc' | 'molecule' | 'circuit' | 'network' | 'wordhunt';
   clozeId?: string;
   quizId?: string;
   matchingId?: string;
@@ -502,10 +503,40 @@ export class ClozeService {
       };
     }
 
+    // Wort-Detektiv: wie oft jedes Wort gefunden und welche Wörter falsch
+    // markiert wurden (nur aktueller Modus, nur wer etwas markiert hat)
+    let wordhunt: {
+      items: { text: string; note: string; found: number }[];
+      answered: number;
+      wrong: { text: string; count: number }[];
+    } | null = null;
+    if (block?.blockType === 'wordhunt') {
+      const modeRows = result.filter(
+        (r) => r.filled > 0 && (r.kind === mode || (mode === 'allEdit' && r.kind === 'all')),
+      );
+      const wrong = new Map<string, number>();
+      for (const r of modeRows) {
+        for (const w of new Set((r as { wrong?: string[] }).wrong ?? [])) wrong.set(w, (wrong.get(w) ?? 0) + 1);
+      }
+      wordhunt = {
+        answered: modeRows.length,
+        items: parseWordHunt(block.text).targets.map((x) => ({
+          text: x.text,
+          note: x.note,
+          found: modeRows.filter((r) => r.results[x.index]).length,
+        })),
+        wrong: [...wrong.entries()]
+          .map(([text, count]) => ({ text, count }))
+          .sort((a, b) => b.count - a.count || a.text.localeCompare(b.text, 'de'))
+          .slice(0, 30),
+      };
+    }
+
     return {
       found: !!block,
       blockType: block?.blockType ?? null,
       matching,
+      wordhunt,
       mode,
       title: block?.title ?? '',
       gaps: gaps.map((g) => g.answers),

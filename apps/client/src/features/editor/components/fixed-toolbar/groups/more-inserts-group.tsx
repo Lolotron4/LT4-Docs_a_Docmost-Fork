@@ -24,6 +24,7 @@ import {
   IconAtom2,
   IconRulerMeasure,
   IconCircuitResistor,
+  IconHighlight,
   IconTopologyStar3,
   IconRotate2,
   IconSitemap,
@@ -272,6 +273,9 @@ export const MoreInsertsGroup: FC<Props> = ({ editor, templateMode }) => {
           onClick={() => editor.chain().focus().insertCodeRun({ language: "python" }).run()}
         >
           {t("Run Python code")}
+        </Menu.Item>
+        <Menu.Item leftSection={<IconHighlight size={16} />} onClick={() => editor.chain().focus().insertWordHunt().run()}>
+          {t("Word detective")}
         </Menu.Item>
         <Menu.Item
           leftSection={<IconCalculator size={16} />}

@@ -34,6 +34,7 @@ import {
   IconFlask,
   IconAtom,
   IconCircuitResistor,
+  IconHighlight,
   IconTopologyStar3,
   IconCode,
   IconSchool,
@@ -113,6 +114,8 @@ export function useBlockLabel() {
         return t("Circuit simulator");
       case "network":
         return t("Network simulator");
+      case "wordhunt":
+        return t("Word detective");
       default:
         return b.type;
     }
@@ -128,6 +131,7 @@ function BlockIcon({ type }: { type: string }) {
   if (type === "physcalc") return <IconAtom size={14} stroke={1.6} />;
   if (type === "circuit") return <IconCircuitResistor size={14} stroke={1.6} />;
   if (type === "network") return <IconTopologyStar3 size={14} stroke={1.6} />;
+  if (type === "wordhunt") return <IconHighlight size={14} stroke={1.6} />;
   if (type === "codeRun") return <IconCode size={14} stroke={1.6} />;
   return <IconListCheck size={14} stroke={1.6} />;
 }

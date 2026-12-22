@@ -7,7 +7,7 @@
         <a href="docs/lt4"><strong>Anleitungen</strong></a> |
         <a href="https://github.com/Lolotron4/Docmost-LT4-Fork/releases/tag/client-latest"><strong>Client-App herunterladen</strong></a>
     </p>
-    <p><b>LT4-Docs v1.38.1</b> · basiert auf Docmost v0.98.0 · Client-App v0.24.0</p>
+    <p><b>LT4-Docs v1.39.0</b> · basiert auf Docmost v0.98.0 · Client-App v0.25.0</p>
 </div>
 <br />
 
@@ -22,6 +22,10 @@ Dazu kommen eigene Funktionen, vor allem für den Einsatz in der Schule (Übunge
 für private Notizen und für kleine Teams wie ein Minecraft-Serverteam.
 
 Die Versionsnummer von LT4-Docs steht in den Einstellungen unter der Docmost-Version.
+
+## Neu in v1.39.0
+
+- **Wort-Detektiv**: neuer Aufgabenblock, in dem Lernende gesuchte Wörter im Text (z. B. Fach- oder Fremdwörter) anklicken und so markieren. Die Lehrkraft wählt die Wörter per Klick, auf Wunsch mit Erklärung; Prüfen, Ergebnisübersicht, Notenübersicht und Prüfungsmodus wie bei den anderen Aufgaben (Web + Client-App 0.25.0, [Anleitung](docs/lt4/wort-detektiv.md))
 
 ## Neu in v1.38.1
 
@@ -156,6 +160,7 @@ oder gar nicht gespeichert werden; Schreibberechtigte sehen eine Ergebnisübersi
 | Lückentext | Texte mit Lücken und Wortliste | [lueckentext.md](docs/lt4/lueckentext.md) |
 | Auswahlfragen | Single und Multiple Choice | [auswahlfragen.md](docs/lt4/auswahlfragen.md) |
 | Zuordnen | Paare und Reihenfolgen per Drag & Drop | [zuordnen.md](docs/lt4/zuordnen.md) |
+| Wort-Detektiv | Gesuchte Wörter (z. B. Fach- oder Fremdwörter) im Text anklicken und markieren | [wort-detektiv.md](docs/lt4/wort-detektiv.md) |
 | Freitext | Offene Antworten mit Feedback und Punkten | [freitext.md](docs/lt4/freitext.md) |
 | Sprachaufnahme | Mündliche Antworten (z. B. Aussprache, Vortrag) direkt im Browser aufnehmen und abgeben; Text zum Nachsprechen mit Vorlesen; Lehrkraft hört an, gibt Feedback und Punkte | [vorlesen-sprachaufnahme.md](docs/lt4/vorlesen-sprachaufnahme.md) |
 | Peer-Feedback | Lernende bewerten Freitext-Antworten gegenseitig nach Kriterien, auf Wunsch anonym; die Lehrkraft verteilt und sieht alles | [peer-feedback.md](docs/lt4/peer-feedback.md) |

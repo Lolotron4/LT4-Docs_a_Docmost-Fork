@@ -29,6 +29,7 @@ import {
   IconCards,
   IconLanguage,
   IconSchool,
+  IconHighlight,
   IconPuzzle,
   IconLayoutColumns,
   IconArrowsSort,
@@ -410,6 +411,15 @@ const CommandGroups: SlashMenuGroupedItemsType = {
       icon: IconArrowsSort,
       command: ({ editor, range }: CommandProps) =>
         editor.chain().focus().deleteRange(range).insertMatching({ kind: "order" }).run(),
+    },
+    {
+      // LT4: Wort-Detektiv (gesuchte Wörter im Text anklicken)
+      title: "Word detective",
+      description: "Find words in a text, e.g. technical terms, and mark them.",
+      searchTerms: ["wort-detektiv", "wortdetektiv", "detektiv", "wörter", "suchen", "finden", "markieren", "anklicken", "textmarker", "fachwörter", "fremdwörter", "nomen", "verben", "word", "detective", "highlight", "text", "übung", "quiz", "aufgabe"],
+      icon: IconHighlight,
+      command: ({ editor, range }: CommandProps) =>
+        editor.chain().focus().deleteRange(range).insertWordHunt().run(),
     },
     {
       // LT4: Timer für Arbeitsphasen und Countdown bis Termin
