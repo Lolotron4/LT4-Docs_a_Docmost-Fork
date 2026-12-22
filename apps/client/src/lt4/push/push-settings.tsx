@@ -54,6 +54,7 @@ import {
 
 const CATEGORY_LABELS: Record<PushCategory, string> = {
   mentions: "Mentions",
+  chat: "Chat and friend requests",
   comments: "Comments",
   pageUpdates: "Page updates",
   tasks: "Tasks and due dates",

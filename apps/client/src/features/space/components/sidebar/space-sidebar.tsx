@@ -1,3 +1,4 @@
+import useUserRole from "@/hooks/use-user-role.tsx";
 import {
   ActionIcon,
   Group,
@@ -265,6 +266,7 @@ function SpaceMenu({
     templatePickerOpened,
     { open: openTemplatePicker, close: closeTemplatePicker },
   ] = useDisclosure(false);
+  const { can } = useUserRole();
   const hasTemplates = useHasFeature(Feature.TEMPLATES);
   const upgradeLabel = useUpgradeLabel();
   const { exportDisabled, exportDisabledLabel } = useExportDisabled(spaceSlug);
@@ -330,13 +332,15 @@ function SpaceMenu({
           </Menu.Item>
 
           {/* LT4: Datei-Manager des Bereichs */}
-          <Menu.Item
-            component={Link}
-            to={`/s/${spaceSlug}/files`}
-            leftSection={<IconFiles size={16} />}
-          >
-            {t("Files")}
-          </Menu.Item>
+          {can("files_use") && (
+            <Menu.Item
+              component={Link}
+              to={`/s/${spaceSlug}/files`}
+              leftSection={<IconFiles size={16} />}
+            >
+              {t("Files")}
+            </Menu.Item>
+          )}
 
           <Menu.Item
             onClick={handleToggleWatch}

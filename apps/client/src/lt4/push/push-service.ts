@@ -3,6 +3,7 @@ import api from "@/lib/api-client";
 
 export const PUSH_CATEGORIES = [
   "mentions",
+  "chat",
   "comments",
   "pageUpdates",
   "tasks",

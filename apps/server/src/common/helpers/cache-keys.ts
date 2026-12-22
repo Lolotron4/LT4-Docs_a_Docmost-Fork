@@ -5,7 +5,7 @@ export const CacheKey = {
   PAGE_CAN_EDIT: (userId: string, pageId: string) =>
     `perm:can-edit:${userId}:${pageId}`,
   SIEM_LICENSED: (workspaceId: string) => `siem:licensed:${workspaceId}`,
-  LATEST_VERSION: 'version:latest',
+  LT4_LATEST_VERSION: 'version:lt4-latest',
 };
 
 // Permission caches dedupe repeated checks within and across short request bursts.

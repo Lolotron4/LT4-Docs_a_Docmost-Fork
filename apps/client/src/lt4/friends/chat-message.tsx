@@ -37,6 +37,7 @@ import {
   useClosePoll,
   useVote,
 } from "./friends-service";
+import { ChatText } from "./chat-text";
 import classes from "./friends.module.css";
 
 export function timeLabel(iso: string) {
@@ -131,9 +132,7 @@ function FileContent({ m }: { m: IChatMessage }) {
         </Group>
       )}
       {caption && (
-        <Text size="sm" className={classes.bubbleText}>
-          {caption}
-        </Text>
+        <ChatText text={caption} />
       )}
     </Stack>
   );
@@ -323,11 +322,7 @@ export function ChatMessage({
   } else if (m.kind === "poll") {
     content = <PollContent m={m} meId={meId} members={members} />;
   } else {
-    content = (
-      <Text size="sm" className={classes.bubbleText}>
-        {m.body}
-      </Text>
-    );
+    content = <ChatText text={m.body} />;
   }
 
   return (

@@ -28,6 +28,7 @@ import { StorageService } from '../../integrations/storage/storage.service';
 import { FriendsService } from './friends.service';
 import { chatSettingsFromWorkspace, defaultRetentionDays } from './chat-settings';
 import { isAllowedGifUrl } from './gif.service';
+import { ChatNotificationService } from './chat-notification.service';
 
 export const CHAT_WS_EVENT = 'lt4:chat';
 export const MAX_MESSAGE_LENGTH = 2000;
@@ -102,6 +103,7 @@ export class ChatService implements OnModuleInit, OnModuleDestroy {
     private readonly ws: WsGateway,
     private readonly friends: FriendsService,
     private readonly storage: StorageService,
+    private readonly notifications: ChatNotificationService,
   ) {}
 
   onModuleInit() {
@@ -185,6 +187,12 @@ export class ChatService implements OnModuleInit, OnModuleDestroy {
           AND m.created_at < now() - make_interval(days => ${days('retentionDays')})
       `.execute(this.db);
       messages = Number(res.numAffectedRows ?? 0);
+
+      let allQuery = this.db.selectFrom('workspaces').select(['id', 'settings']);
+      if (workspaceId) allQuery = allQuery.where('id', '=', workspaceId);
+      for (const ws of await allQuery.execute()) {
+        await this.notifications.cleanup(ws.id, chatSettingsFromWorkspace(ws.settings).retentionDays);
+      }
       if (messages || files) {
         this.logger.log(`Deleted ${messages} expired chat messages and ${files} files`);
       }
@@ -301,6 +309,7 @@ export class ChatService implements OnModuleInit, OnModuleDestroy {
         .where('conversationId', '=', conversationId)
         .where('userId', '=', user.id)
         .execute();
+      await this.notifications.markRead(user.id, conversationId);
     }
     const message = this.toDto(row);
     const conv = await this.db
@@ -320,6 +329,7 @@ export class ChatService implements OnModuleInit, OnModuleDestroy {
       },
       extraUserIds,
     );
+    if (kind !== 'system') this.notifications.schedule(conversationId);
     return kind === 'poll' ? { ...message, poll: { votes: {} } } : message;
   }
 
@@ -382,11 +392,12 @@ export class ChatService implements OnModuleInit, OnModuleDestroy {
     const others = otherIds.length
       ? await this.db
           .selectFrom('users')
-          .select(['id', 'name', 'avatarUrl'])
+          .select(['id', 'name', 'avatarUrl', 'role', 'workspaceId'])
           .where('id', 'in', otherIds)
           .execute()
       : [];
     const otherBy = new Map(others.map((o) => [o.id, o]));
+    const relations = await this.friends.relations(user, others);
 
     const items = visible.map((r) => {
       const otherId = r.kind === 'direct' ? otherOf(r.pairKey) : null;
@@ -398,6 +409,8 @@ export class ChatService implements OnModuleInit, OnModuleDestroy {
         name: r.kind === 'group' ? r.name : other?.name ?? null,
         avatarUrl: other?.avatarUrl ?? null,
         otherUserId: otherId,
+        relation: (otherId && relations.get(otherId)?.relation) || 'none',
+        canRequest: !!otherId && !!relations.get(otherId)?.canRequest,
         isOwner: r.role === 'owner',
         memberCount: memberCount.get(r.id) ?? 0,
         unread: unread.get(r.id) ?? 0,
@@ -580,6 +593,7 @@ export class ChatService implements OnModuleInit, OnModuleDestroy {
       .where('userId', '=', memberId)
       .executeTakeFirst();
     if (!Number(res.numDeletedRows)) throw new NotFoundException();
+    await this.notifications.dropConversation(conversationId, [memberId]);
     const names = await this.names([memberId]);
     await this.insertMessage(
       user,
@@ -602,6 +616,7 @@ export class ChatService implements OnModuleInit, OnModuleDestroy {
       .where('conversationId', '=', conversationId)
       .where('userId', '=', user.id)
       .execute();
+    await this.notifications.dropConversation(conversationId, [user.id]);
     const rest = await this.db
       .selectFrom('lt4ChatMembers')
       .select(['userId', 'role'])
@@ -770,6 +785,7 @@ export class ChatService implements OnModuleInit, OnModuleDestroy {
       .where('conversationId', '=', conversationId)
       .where('userId', '=', user.id)
       .execute();
+    await this.notifications.markRead(user.id, conversationId);
     await this.emit(conversationId, { type: 'read', userId: user.id, at: now.toISOString() });
     return { ok: true };
   }
@@ -796,6 +812,7 @@ export class ChatService implements OnModuleInit, OnModuleDestroy {
       await this.db.deleteFrom('lt4ChatFiles').where('messageId', '=', id).execute();
     }
     await this.db.deleteFrom('lt4ChatMessages').where('id', '=', id).execute();
+    await this.notifications.recount(msg.conversationId);
     await this.emit(msg.conversationId, { type: 'deleted', id });
     return { ok: true };
   }

@@ -6,7 +6,17 @@ import {
   HttpCode,
   HttpStatus,
   ForbiddenException,
+  NotFoundException,
 } from '@nestjs/common';
+import { InjectKysely } from 'nestjs-kysely';
+import { KyselyDB } from '@docmost/db/types/kysely.types';
+import {
+  canSeeEmails,
+  canSeeGroup,
+  hideEmails,
+  visibleGroupMembersWhere,
+  visibleGroupsWhere,
+} from '../../lt4/roles/visibility';
 import { groupRoleOf, isBelow, scheduleGroupRoleReload } from '../../lt4/roles/role-store';
 import { GroupService } from './services/group.service';
 import { CreateGroupDto } from './dto/create-group.dto';
@@ -34,6 +44,7 @@ export class GroupController {
     private readonly groupService: GroupService,
     private readonly groupUserService: GroupUserService,
     private readonly workspaceAbility: WorkspaceAbilityFactory,
+    @InjectKysely() private readonly db: KyselyDB,
   ) {}
 
   @ApiKeyScope('read')
@@ -54,13 +65,15 @@ export class GroupController {
         WorkspaceCaslAction.Manage,
         WorkspaceCaslSubject.Member,
       ),
+      // LT4-Fork: Sichtbarkeit nach Rolle
+      visibleWhere: visibleGroupsWhere(user),
     });
   }
 
   @ApiKeyScope('read')
   @HttpCode(HttpStatus.OK)
   @Post('/info')
-  getGroup(
+  async getGroup(
     @Body() groupIdDto: GroupIdDto,
     @AuthUser() user: User,
     @AuthWorkspace() workspace: Workspace,
@@ -69,6 +82,7 @@ export class GroupController {
     if (ability.cannot(WorkspaceCaslAction.Read, WorkspaceCaslSubject.Group)) {
       throw new ForbiddenException();
     }
+    await this.assertCanSeeGroup(user, groupIdDto.groupId);
     return this.groupService.getGroupInfo(groupIdDto.groupId, workspace.id, {
       adminView: ability.can(
         WorkspaceCaslAction.Manage,
@@ -118,7 +132,7 @@ export class GroupController {
   @ApiKeyScope('read')
   @HttpCode(HttpStatus.OK)
   @Post('members')
-  getGroupMembers(
+  async getGroupMembers(
     @Body() groupIdDto: GroupIdDto,
     @Body() pagination: PaginationOptions,
     @AuthUser() user: User,
@@ -129,7 +143,9 @@ export class GroupController {
       throw new ForbiddenException();
     }
 
-    return this.groupUserService.getGroupUsers(
+    // LT4-Fork: Sichtbarkeit nach Rolle
+    await this.assertCanSeeGroup(user, groupIdDto.groupId);
+    const result = await this.groupUserService.getGroupUsers(
       groupIdDto.groupId,
       workspace.id,
       pagination,
@@ -138,8 +154,18 @@ export class GroupController {
           WorkspaceCaslAction.Manage,
           WorkspaceCaslSubject.Member,
         ),
+        visibleWhere: visibleGroupMembersWhere(user, groupIdDto.groupId),
+        hideEmails: !canSeeEmails(user),
       },
     );
+    return { ...result, items: hideEmails(user, result.items) };
+  }
+
+  /** LT4-Fork: nicht sichtbare Gruppen verhalten sich wie nicht vorhandene. */
+  private async assertCanSeeGroup(user: User, groupId: string) {
+    if (!(await canSeeGroup(this.db, user, groupId))) {
+      throw new NotFoundException('Group not found');
+    }
   }
 
   @HttpCode(HttpStatus.OK)

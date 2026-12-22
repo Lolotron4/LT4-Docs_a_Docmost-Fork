@@ -34,6 +34,7 @@ import {
   WsGateway,
 } from '../../ws/ws.gateway';
 import { hasPermission, roleKeysOf } from '../roles/role-store';
+import { ChatNotificationService } from './chat-notification.service';
 import {
   ChatSettings,
   chatSettingsFromWorkspace,
@@ -54,6 +55,7 @@ const OFFLINE_GRACE_MS = 4000;
 /** Wie lange die gezählten Verbindungen eines Arbeitsbereichs gelten. */
 const ONLINE_CACHE_MS = 3000;
 const MAX_REQUESTS_PER_HOUR = 30;
+export const MAX_NOTE_LENGTH = 1000;
 
 export type Relation = 'none' | 'friend' | 'incoming' | 'outgoing' | 'blocked';
 
@@ -64,6 +66,11 @@ export type MessagePolicy = (typeof MESSAGE_POLICIES)[number];
 export function messagePolicyOf(settings: unknown): MessagePolicy {
   const p = (settings as any)?.lt4Friends?.messagePolicy;
   return MESSAGE_POLICIES.includes(p) ? p : 'friends';
+}
+
+/** Vor dem Öffnen externer Links im Chat nachfragen? (Standard: ja) */
+export function confirmLinksOf(settings: unknown): boolean {
+  return (settings as any)?.lt4Friends?.confirmLinks !== false;
 }
 
 type RoleHolderLike = { id: string; role: string | null; workspaceId: string };
@@ -92,6 +99,7 @@ export class FriendsService {
   constructor(
     @InjectKysely() private readonly db: KyselyDB,
     private readonly ws: WsGateway,
+    private readonly chatNotifications: ChatNotificationService,
   ) {}
 
   // ------------------------------------------------------------- Rechte
@@ -353,8 +361,17 @@ export class FriendsService {
         ]),
       )
       .execute();
+    await this.chatNotifications.settleRequest(user.id, target.id, false);
+    await this.dropHiddenChat(user, target.id);
     this.emitTo([user.id, target.id], { type: 'changed' });
     return { blocked: true };
+  }
+
+  /** Einzelchat nicht mehr erlaubt (blockiert/entfreundet)? Dann verschwinden auch die Benachrichtigungen. */
+  private async dropHiddenChat(user: User, otherId: string) {
+    if ((await this.contactable(user, [otherId], 'reply')).has(otherId)) return;
+    const info = (await this.directInfo(user.id, user.workspaceId)).get(otherId);
+    if (info) await this.chatNotifications.dropConversation(info.conversationId, [user.id, otherId]);
   }
 
   async unblock(user: User, targetId: string) {
@@ -378,7 +395,55 @@ export class FriendsService {
       .where('b.blockerId', '=', user.id)
       .orderBy('u.name')
       .execute();
-    return { messagePolicy: messagePolicyOf(user.settings), blocked };
+    return {
+      messagePolicy: messagePolicyOf(user.settings),
+      confirmLinks: confirmLinksOf(user.settings),
+      blocked,
+    };
+  }
+
+  async setConfirmLinks(user: User, confirmLinks: boolean) {
+    this.assertCanUse(user);
+    await this.setFriendSetting(user.id, { confirmLinks });
+    return { confirmLinks };
+  }
+
+  // --------------------------------------------------- Private Notizen
+
+  /** Eigene Notizen über andere Personen (Personen-ID -> Text). */
+  private async notes(user: User): Promise<Record<string, string>> {
+    const rows = await this.db
+      .selectFrom('lt4FriendNotes')
+      .select(['aboutId', 'note'])
+      .where('ownerId', '=', user.id)
+      .execute();
+    return Object.fromEntries(rows.map((r) => [r.aboutId, r.note]));
+  }
+
+  /** Notiz über einen Freund speichern; leerer Text löscht sie (auch nach Ende der Freundschaft). */
+  async setNote(user: User, aboutId: string, raw: string) {
+    this.assertCanUse(user);
+    const note = raw.replace(/\r\n?/g, '\n').replace(/\u0000/g, '').trim();
+    if (note.length > MAX_NOTE_LENGTH) throw new BadRequestException('Note is too long');
+    if (!note) {
+      await this.db
+        .deleteFrom('lt4FriendNotes')
+        .where('ownerId', '=', user.id)
+        .where('aboutId', '=', aboutId)
+        .execute();
+      return { note: '' };
+    }
+    if (!(await this.areFriends(user.id, aboutId, user.workspaceId))) {
+      throw new ForbiddenException('You can only write notes about friends');
+    }
+    await this.db
+      .insertInto('lt4FriendNotes')
+      .values({ workspaceId: user.workspaceId, ownerId: user.id, aboutId, note })
+      .onConflict((oc) =>
+        oc.columns(['ownerId', 'aboutId']).doUpdateSet({ note, updatedAt: new Date() }),
+      )
+      .execute();
+    return { note };
   }
 
   async setMessagePolicy(user: User, policy: MessagePolicy) {
@@ -503,6 +568,7 @@ export class FriendsService {
       outgoing,
       hidden: isPresenceHidden(user.settings),
       canSeeAll: this.canSeeAll(user),
+      notes: await this.notes(user),
       retentionDays: settings.retentionDays,
       chat: publicChatSettings(settings),
     };
@@ -570,6 +636,44 @@ export class FriendsService {
     return { enabled: true, unread, incoming: Number(incoming?.n ?? 0) };
   }
 
+  /** Freundschaften und offene Anfragen der Person (andere Person -> Zustand). */
+  private async friendshipStates(user: User): Promise<Map<string, Relation>> {
+    const pairs = await this.db
+      .selectFrom('lt4Friendships')
+      .select(['requesterId', 'addresseeId', 'status'])
+      .where('workspaceId', '=', user.workspaceId)
+      .where((eb) => eb.or([eb('requesterId', '=', user.id), eb('addresseeId', '=', user.id)]))
+      .execute();
+    const states = new Map<string, Relation>();
+    for (const p of pairs) {
+      const other = p.requesterId === user.id ? p.addresseeId : p.requesterId;
+      states.set(
+        other,
+        p.status === 'accepted' ? 'friend' : p.requesterId === user.id ? 'outgoing' : 'incoming',
+      );
+    }
+    return states;
+  }
+
+  /** Beziehung zu Personen und ob man ihnen eine Freundschaftsanfrage senden darf. */
+  async relations(user: User, people: RoleHolderLike[]) {
+    const states = await this.friendshipStates(user);
+    const settings = await this.chatSettings(user.workspaceId);
+    const { iBlocked, blockedMe } = await this.blockSets(user.id, people.map((p) => p.id));
+    const meExempt = this.isBlockExempt(user as any, settings);
+    return new Map(
+      people.map((p) => {
+        const relation: Relation = iBlocked.has(p.id) ? 'blocked' : (states.get(p.id) ?? 'none');
+        const canRequest =
+          p.id !== user.id &&
+          relation === 'none' &&
+          hasPermission(p, 'friends') &&
+          (meExempt || !blockedMe.has(p.id));
+        return [p.id, { relation, canRequest }] as const;
+      }),
+    );
+  }
+
   /** Personen suchen, um sie als Freund hinzuzufügen (nur Name, keine E-Mail). */
   async search(user: User, query: string) {
     this.assertCanUse(user);
@@ -593,25 +697,7 @@ export class FriendsService {
     if (!allowed.length) return { items: [] };
     const canMessage = await this.contactable(user, allowed.map((p) => p.id), 'start');
 
-    const pairs = await this.db
-      .selectFrom('lt4Friendships')
-      .select(['requesterId', 'addresseeId', 'status'])
-      .where('workspaceId', '=', user.workspaceId)
-      .where((eb) =>
-        eb.or([
-          eb.and([eb('requesterId', '=', user.id), eb('addresseeId', 'in', allowed.map((p) => p.id))]),
-          eb.and([eb('addresseeId', '=', user.id), eb('requesterId', 'in', allowed.map((p) => p.id))]),
-        ]),
-      )
-      .execute();
-    const relation = new Map<string, Relation>();
-    for (const p of pairs) {
-      const other = p.requesterId === user.id ? p.addresseeId : p.requesterId;
-      relation.set(
-        other,
-        p.status === 'accepted' ? 'friend' : p.requesterId === user.id ? 'outgoing' : 'incoming',
-      );
-    }
+    const relation = await this.friendshipStates(user);
     return {
       items: allowed.map((p) => ({
         userId: p.id,
@@ -666,6 +752,7 @@ export class FriendsService {
       })
       .onConflict((oc) => oc.doNothing())
       .execute();
+    await this.chatNotifications.friendRequest(user, target.id);
     this.emitTo([target.id], {
       type: 'request',
       userId: user.id,
@@ -685,6 +772,8 @@ export class FriendsService {
       .where('status', '=', 'pending')
       .executeTakeFirst();
     if (!Number(res.numUpdatedRows)) throw new NotFoundException('Friend request not found');
+    await this.chatNotifications.settleRequest(user.id, requesterId, true);
+    await this.chatNotifications.friendAccepted(user, requesterId);
     this.emitTo([requesterId], { type: 'accepted', userId: user.id, name: user.name });
     this.emitTo([user.id], { type: 'changed' });
     return { relation: 'friend' as Relation };
@@ -704,6 +793,8 @@ export class FriendsService {
       )
       .executeTakeFirst();
     if (Number(res.numDeletedRows)) {
+      await this.chatNotifications.settleRequest(user.id, otherId, false);
+      await this.dropHiddenChat(user, otherId);
       this.emitTo([otherId, user.id], { type: 'changed' });
     }
     return { relation: 'none' as Relation };
@@ -788,9 +879,7 @@ export class FriendsService {
       .limit(5000)
       .execute()) as PersonRow[];
     const counts = await this.onlineCounts(user.workspaceId, true);
-    const friendSet = new Set(
-      hasPermission(user, 'friends') ? await this.friendIds(user.id, user.workspaceId) : [],
-    );
+    const relations = hasPermission(user, 'friends') ? await this.relations(user, people) : null;
     const canMessage = hasPermission(user, 'friends')
       ? await this.contactable(user, people.map((p) => p.id), 'start')
       : new Set<string>();
@@ -803,7 +892,8 @@ export class FriendsService {
       connections: counts.get(p.id) ?? 0,
       lastActiveAt: p.lastActiveAt,
       hidden: isPresenceHidden(p.settings),
-      isFriend: friendSet.has(p.id),
+      relation: relations?.get(p.id)?.relation ?? ('none' as Relation),
+      canRequest: relations?.get(p.id)?.canRequest ?? false,
       canMessage: canMessage.has(p.id),
       isSelf: p.id === user.id,
     }));

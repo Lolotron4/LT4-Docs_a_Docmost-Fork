@@ -46,6 +46,8 @@ export interface IFriendsOverview {
   friends: IFriend[];
   incoming: IFriendRequest[];
   outgoing: IFriendRequest[];
+  /** eigene private Notizen (Personen-ID -> Text) */
+  notes: Record<string, string>;
   hidden: boolean;
   canSeeAll: boolean;
   retentionDays: number;
@@ -73,7 +75,8 @@ export interface IMonitorPerson {
   connections: number;
   lastActiveAt: string | null;
   hidden: boolean;
-  isFriend: boolean;
+  relation: Relation;
+  canRequest: boolean;
   canMessage: boolean;
   isSelf: boolean;
 }
@@ -114,6 +117,9 @@ export interface IConversation {
   name: string | null;
   avatarUrl: string | null;
   otherUserId: string | null;
+  /** bei Einzelchats: Beziehung zur anderen Person */
+  relation: Relation;
+  canRequest: boolean;
   isOwner: boolean;
   memberCount: number;
   unread: number;
@@ -227,6 +233,7 @@ export const PRIVACY_KEY = "lt4-friends-privacy";
 
 export interface IPrivacy {
   messagePolicy: MessagePolicy;
+  confirmLinks: boolean;
   blocked: { userId: string; name: string | null; avatarUrl: string | null; createdAt: string }[];
 }
 
@@ -235,6 +242,7 @@ export function usePrivacy(enabled = true) {
     queryKey: [PRIVACY_KEY],
     queryFn: () => post<IPrivacy>("privacy"),
     enabled,
+    staleTime: 60_000,
   });
 }
 
@@ -245,6 +253,29 @@ export function useSetMessagePolicy() {
     mutationFn: (messagePolicy: MessagePolicy) =>
       post<{ messagePolicy: MessagePolicy }>("privacy/policy", { messagePolicy }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: [PRIVACY_KEY] }),
+    onError,
+  });
+}
+
+/** Vor dem Öffnen externer Links im Chat nachfragen? */
+export function useSetConfirmLinks() {
+  const queryClient = useQueryClient();
+  const onError = useErrorToast();
+  return useMutation({
+    mutationFn: (confirmLinks: boolean) =>
+      post<{ confirmLinks: boolean }>("privacy/links", { confirmLinks }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: [PRIVACY_KEY] }),
+    onError,
+  });
+}
+
+/** Private Notiz speichern (leer = löschen). */
+export function useSetNote() {
+  const queryClient = useQueryClient();
+  const onError = useErrorToast();
+  return useMutation({
+    mutationFn: (input: { userId: string; note: string }) => post<{ note: string }>("note", input),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: [FRIENDS_OVERVIEW_KEY] }),
     onError,
   });
 }
@@ -288,10 +319,14 @@ export function errorText(err: any): string {
   return Array.isArray(m) ? m.join(", ") : String(m ?? "Something went wrong");
 }
 
+export function fetchConversations() {
+  return post<{ items: IConversation[] }>("chat/conversations");
+}
+
 export function useConversations(enabled: boolean) {
   return useQuery({
     queryKey: [CONVERSATIONS_KEY],
-    queryFn: () => post<{ items: IConversation[] }>("chat/conversations"),
+    queryFn: fetchConversations,
     enabled,
     refetchInterval: enabled ? 60_000 : false,
   });
@@ -450,6 +485,40 @@ export function chatFileUrl(fileId: string, download = false) {
 
 export function gifMediaUrl(url: string) {
   return `/api/lt4-friends/gif/media?u=${encodeURIComponent(url)}`;
+}
+
+// ---------------------------------------------------------------- Links
+
+export interface IPageLink {
+  slugId: string;
+  title: string | null;
+  icon: string | null;
+  spaceSlug: string;
+  spaceName: string | null;
+}
+
+/** Interne Seite zu einem Link; null = fehlt oder kein Zugriff. */
+export function usePageLink(pageId: string) {
+  return useQuery({
+    queryKey: ["lt4-chat-page-link", pageId],
+    queryFn: async () =>
+      (await post<{ items: Record<string, IPageLink | null> }>("chat/page-links", { ids: [pageId] }))
+        .items[pageId] ?? null,
+    staleTime: 60_000,
+  });
+}
+
+export function useYoutubeInfo(id: string) {
+  return useQuery({
+    queryKey: ["lt4-chat-youtube", id],
+    queryFn: () => post<{ title: string | null; author: string | null }>("chat/youtube", { id }),
+    staleTime: Infinity,
+    retry: false,
+  });
+}
+
+export function youtubeThumbUrl(id: string) {
+  return `/api/lt4-friends/chat/youtube/thumb?id=${encodeURIComponent(id)}`;
 }
 
 // -------------------------------------------------------------- Gruppen

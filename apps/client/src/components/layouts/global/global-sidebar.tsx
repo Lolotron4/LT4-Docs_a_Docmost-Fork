@@ -1,3 +1,4 @@
+import useUserRole from "@/hooks/use-user-role.tsx";
 import { useEffect, useState } from "react";
 import { ScrollArea, Text, Divider, Modal, UnstyledButton, Tooltip, Badge } from "@mantine/core";
 import {
@@ -47,6 +48,7 @@ import { IconTrashX } from "@tabler/icons-react";
 
 export default function GlobalSidebar() {
   const { t } = useTranslation();
+  const { can } = useUserRole();
   const location = useLocation();
   const [active, setActive] = useState(location.pathname);
   const [mobileSidebarOpened] = useAtom(mobileSidebarAtom);
@@ -115,7 +117,8 @@ export default function GlobalSidebar() {
           },
         ]
       : []),
-    { label: "Files", icon: IconFiles, path: "/files" },
+    // LT4: Rollenrecht "Datei-Manager nutzen"
+    ...(can("files_use") ? [{ label: "Files", icon: IconFiles, path: "/files" }] : []),
     { label: "Offline pages", icon: IconCloudDown, path: "/offline" },
     { label: "Convert files", icon: IconTransform, path: "/convert" },
   ];
@@ -245,13 +248,16 @@ export default function GlobalSidebar() {
       </ScrollArea>
 
       <div className={classes.bottomSection}>
-        <UnstyledButton
-          className={classes.link}
-          onClick={openInvite}
-        >
-          <IconUserPlus className={classes.linkIcon} stroke={2} />
-          <span>{t("Invite People")}</span>
-        </UnstyledButton>
+        {/* LT4: Einladen klappt nur mit dem Recht „Mitglieder verwalten“ */}
+        {can("members") && (
+          <UnstyledButton
+            className={classes.link}
+            onClick={openInvite}
+          >
+            <IconUserPlus className={classes.linkIcon} stroke={2} />
+            <span>{t("Invite People")}</span>
+          </UnstyledButton>
+        )}
         <Link
           className={classes.link}
           data-active={active.startsWith("/settings") || undefined}

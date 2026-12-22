@@ -37,6 +37,12 @@ Der Build ist fertig, wenn unter GitHub → Actions → "LT4 Image" ein grüner 
 Branch-Referenz im Stack umstellen **und** `LT4_IMAGE` auf den passenden Tag setzen
 (z. B. `...:lt4-themes`), warten bis der Build auf GitHub grün ist, dann "Pull and redeploy".
 
+### Vorab-Version mit eigenem Tag
+
+Unter Actions → "LT4 Image" → "Run workflow" lässt sich zusätzlich ein Tag wie
+`1.38.1-pre01` angeben. Das Image liegt dann auch unter
+`ghcr.io/lolotron4/lt4-docs_a_docmost-fork:1.38.1-pre01`.
+
 ## Standard seit LT4 v1.2.0
 
 Die Compose-Datei enthält kein `build:` mehr beim App-Dienst, weil Portainer bei
@@ -71,3 +77,15 @@ Von Hand prüfen und beheben:
 docker exec <app-container> sh -c 'id; ls -ld /app/data/storage; touch /app/data/storage/.probe && echo SCHREIBEN_OK'
 sudo chown -R 1000:1000 <DATA_DIR>/docmost
 ```
+
+## Update-Hinweis
+
+Gibt es eine neuere LT4-Docs-Version, steht in den Einstellungen unten links neben
+der LT4-Docs-Version "Neues Update". Ein Klick öffnet den Abschnitt "Neu in …" der
+README. Installiert wird die neue Version wie gewohnt per "Pull and redeploy".
+
+Der Server liest dafür die Versionsnummer aus `apps/client/src/lt4/version.ts` im
+Branch `main` auf GitHub, höchstens einmal pro Stunde. Direkt nach einem Merge kann
+der Hinweis schon erscheinen, während das Image noch gebaut wird (einige Minuten).
+
+Abschalten: im Stack `DISABLE_VERSION_CHECK=true` setzen.

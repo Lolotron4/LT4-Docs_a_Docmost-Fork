@@ -1,4 +1,10 @@
-import { VersionService } from './version.service';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import {
+  LT4_VERSION_URL,
+  parseLt4Version,
+  VersionService,
+} from './version.service';
 
 const START = Date.UTC(2026, 0, 1);
 const MINUTE = 60_000;
@@ -26,9 +32,9 @@ function makeService(opts: { disabled?: boolean } = {}) {
 }
 
 function latest(version: string) {
-  return new Response(JSON.stringify({ latestVersion: version }), {
+  return new Response(`export const LT4_VERSION = "${version}";
+`, {
     status: 200,
-    headers: { 'Content-Type': 'application/json' },
   });
 }
 
@@ -46,7 +52,7 @@ describe('VersionService.getVersion', () => {
     now.mockRestore();
   });
 
-  it('asks version.docmost.com once for requests within the same hour', async () => {
+  it('asks GitHub once for requests within the same hour', async () => {
     fetchMock.mockImplementation(async () => latest('9.9.9'));
     const { service } = makeService();
 
@@ -54,11 +60,12 @@ describe('VersionService.getVersion', () => {
     now.mockReturnValue(START + 59 * MINUTE);
     const second = await service.getVersion();
 
-    expect(first.latestVersion).toBe('9.9.9');
-    expect(second.latestVersion).toBe('9.9.9');
+    expect(first.lt4LatestVersion).toBe('9.9.9');
+    expect(second.lt4LatestVersion).toBe('9.9.9');
+    expect(first.lt4ReleaseUrl).toMatch(/README\.md#neu-in-v999$/);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock).toHaveBeenCalledWith(
-      'https://version.docmost.com/api/version',
+      LT4_VERSION_URL,
       expect.objectContaining({ signal: expect.any(AbortSignal) }),
     );
   });
@@ -73,7 +80,7 @@ describe('VersionService.getVersion', () => {
     now.mockReturnValue(START + 61 * MINUTE);
     const later = await service.getVersion();
 
-    expect(later.latestVersion).toBe('10.0.0');
+    expect(later.lt4LatestVersion).toBe('10.0.0');
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
@@ -82,10 +89,7 @@ describe('VersionService.getVersion', () => {
       .mockImplementationOnce(async () => new Response('', { status: 503 }))
       .mockImplementationOnce(
         async () =>
-          new Response('{}', {
-            status: 200,
-            headers: { 'Content-Type': 'application/json' },
-          }),
+          new Response('404: Not Found', { status: 200 }),
       )
       .mockImplementationOnce(async () => latest('9.9.9'));
     const { service } = makeService();
@@ -95,34 +99,44 @@ describe('VersionService.getVersion', () => {
     const next = await service.getVersion();
 
     expect(refused.currentVersion).toMatch(/^\d+\.\d+\.\d+/);
-    expect(refused.latestVersion).toBe(0);
+    expect(refused.lt4LatestVersion).toBeNull();
     expect(wrongShape.currentVersion).toMatch(/^\d+\.\d+\.\d+/);
-    expect(wrongShape.latestVersion).toBe(0);
-    expect(next.latestVersion).toBe('9.9.9');
+    expect(wrongShape.lt4LatestVersion).toBeNull();
+    expect(next.lt4LatestVersion).toBe('9.9.9');
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
-  it('still reports the running version when version.docmost.com is unreachable', async () => {
+  it('still reports the running version when GitHub is unreachable', async () => {
     fetchMock.mockRejectedValue(new Error('getaddrinfo ENOTFOUND'));
     const { service } = makeService();
 
     const version = await service.getVersion();
 
     expect(version.currentVersion).toMatch(/^\d+\.\d+\.\d+/);
-    expect(version.latestVersion).toBe(0);
+    expect(version.lt4LatestVersion).toBeNull();
   });
 
   it('does not call out when DISABLE_VERSION_CHECK is set, even with a cached answer', async () => {
     const { service, store } = makeService({ disabled: true });
-    store.set('version:latest', {
+    store.set('version:lt4-latest', {
       value: '9.9.9',
       expiresAt: START + 60 * MINUTE,
     });
 
     const version = await service.getVersion();
 
-    expect(version.latestVersion).toBe(0);
+    expect(version.lt4LatestVersion).toBeNull();
     expect(version.currentVersion).toMatch(/^\d+\.\d+\.\d+/);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('parseLt4Version', () => {
+  // Installierte Versionen lesen diese Datei von main: Format muss lesbar bleiben.
+  it('reads the version from the real version.ts', () => {
+    const file = join(__dirname, '../../../../client/src/lt4/version.ts');
+    expect(parseLt4Version(readFileSync(file, 'utf8'))).toMatch(
+      /^\d+\.\d+\.\d+$/,
+    );
   });
 });

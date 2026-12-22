@@ -3,6 +3,7 @@
 import {
   Body,
   Controller,
+  ForbiddenException,
   HttpCode,
   HttpStatus,
   Post,
@@ -28,6 +29,7 @@ import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { AuthUser } from '../../common/decorators/auth-user.decorator';
 import { AuthWorkspace } from '../../common/decorators/auth-workspace.decorator';
 import { User, Workspace } from '@docmost/db/types/entity.types';
+import { hasPermission } from '../roles/role-store';
 import {
   FILE_KINDS,
   FileManagerService,
@@ -104,6 +106,13 @@ class DeleteUnusedDto extends SpaceScopeDto {
   dryRun?: boolean;
 }
 
+/** Rollenrecht "Datei-Manager nutzen". Dateien auf Seiten bleiben davon unberührt. */
+function assertCanUse(user: User) {
+  if (!hasPermission(user, 'files_use')) {
+    throw new ForbiddenException('Your role is not allowed to use the file manager');
+  }
+}
+
 @UseGuards(JwtAuthGuard)
 @Controller('lt4-files')
 export class FileManagerController {
@@ -116,6 +125,7 @@ export class FileManagerController {
     @AuthUser() user: User,
     @AuthWorkspace() workspace: Workspace,
   ) {
+    assertCanUse(user);
     return this.files.list(user, workspace, dto);
   }
 
@@ -126,6 +136,7 @@ export class FileManagerController {
     @AuthUser() user: User,
     @AuthWorkspace() workspace: Workspace,
   ) {
+    assertCanUse(user);
     return this.files.stats(user, workspace, dto.spaceId);
   }
 
@@ -136,6 +147,7 @@ export class FileManagerController {
     @AuthUser() user: User,
     @AuthWorkspace() workspace: Workspace,
   ) {
+    assertCanUse(user);
     return this.files.deleteFiles(user, workspace, dto.ids);
   }
 
@@ -146,6 +158,7 @@ export class FileManagerController {
     @AuthUser() user: User,
     @AuthWorkspace() workspace: Workspace,
   ) {
+    assertCanUse(user);
     return this.files.deleteUnused(user, workspace, dto);
   }
 
@@ -157,6 +170,7 @@ export class FileManagerController {
     @AuthWorkspace() workspace: Workspace,
     @Res() res: FastifyReply,
   ) {
+    assertCanUse(user);
     const stream = await this.files.zip(user, workspace, dto.ids);
     const stamp = new Date().toISOString().slice(0, 10);
     res.headers({
