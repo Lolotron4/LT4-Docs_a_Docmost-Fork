@@ -29,6 +29,7 @@ Eigener Code liegt bewusst in eigenen Ordnern, damit Updates von Docmost (`upstr
 | Beitrittslinks mit Registrierungscode, Konten ohne E-Mail (Benutzername), automatische Gruppenzuordnung | fertig |
 | Abgaben für Gruppenarbeit (Frist, Sperre, Freischalten), siehe docs/lt4/abgaben.md | fertig |
 | Hausaufgaben-Kalender (Klassen, Bereiche, privat) mit Abhaken und Erinnerungen, siehe docs/lt4/hausaufgaben-kalender.md | fertig |
+| Kompetenzraster und Selbsteinschätzung mit Klassenübersicht, siehe docs/lt4/kompetenzraster.md | fertig |
 | Seitenstatistik und veraltete Seiten, siehe docs/lt4/seitenstatistik.md | fertig |
 | Alte Seitenverläufe löschen (einzeln, gesammelt, automatisch), siehe docs/lt4/seitenverlauf-loeschen.md | fertig |
 | Webhooks für Discord und andere Dienste (pro Bereich), siehe docs/lt4/webhooks.md | fertig |

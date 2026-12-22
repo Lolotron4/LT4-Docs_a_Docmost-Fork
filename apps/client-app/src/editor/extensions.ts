@@ -20,6 +20,7 @@ import {
   Whiteboard,
   Poll,
   Seating,
+  Competence,
   Freetext,
   VoiceAnswer,
   Flashcards,
@@ -80,6 +81,7 @@ import QuizView from "./quiz-view";
 import WhiteboardView from "./whiteboard-view";
 import PollView from "./poll-view";
 import SeatingView from "./seating-view";
+import CompetenceView from "./competence-view";
 import FreetextView from "./freetext-view";
 import VoiceView from "./voice-view";
 import FlashcardsView from "./flashcards-view";
@@ -150,6 +152,7 @@ export function buildExtensions(opts: { placeholder?: string } = {}) {
     Whiteboard.configure({ view: WhiteboardView }),
     Poll.configure({ view: PollView }),
     Seating.configure({ view: SeatingView }),
+    Competence.configure({ view: CompetenceView }),
     Freetext.configure({ view: FreetextView }),
     VoiceAnswer.configure({ view: VoiceView }),
     Flashcards.configure({ view: FlashcardsView }),

@@ -81,6 +81,8 @@ export function NotificationItem({
         return notification.data?.kind === "returned"
           ? "<bold>{{name}}</bold> returned your program for revision"
           : "<bold>{{name}}</bold> checked your program";
+      case "lt4.competence_feedback":
+        return "<bold>{{name}}</bold> gave you feedback on your competence grid";
       case "lt4.peer_review":
         if (notification.data?.kind === "assigned") {
           return notification.actor
@@ -203,6 +205,7 @@ export function NotificationItem({
     if (
       notification.type !== "lt4.freetext_feedback" &&
       notification.type !== "lt4.code_feedback" &&
+      notification.type !== "lt4.competence_feedback" &&
       notification.type !== "lt4.peer_review"
     )
       return null;

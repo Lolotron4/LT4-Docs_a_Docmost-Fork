@@ -78,6 +78,7 @@ import {
   Whiteboard,
   Poll,
   Seating,
+  Competence,
   Freetext,
   VoiceAnswer,
   Flashcards,
@@ -206,6 +207,7 @@ const WordHuntView = lazyBlockView(() => import("@/lt4/wordhunt/wordhunt-view"))
 const NetworkView = lazyBlockView(() => import("@/lt4/network/network-view"));
 const PeriodicBlock = lazyBlockView(() => import("@/lt4/science/periodic-block"));
 const MindmapView = lazyBlockView(() => import("@/lt4/mindmap/mindmap-view"));
+const CompetenceView = lazyBlockView(() => import("@/lt4/competence/competence-view"));
 
 const lowlight = createLowlight(common);
 lowlight.register("mermaid", plaintext);
@@ -528,6 +530,9 @@ export const mainExtensions = [
     view: PollView,
   }),
   // LT4: Sitzplan & Anwesenheit
+  Competence.configure({
+    view: CompetenceView,
+  }),
   Seating.configure({
     view: SeatingView,
   }),

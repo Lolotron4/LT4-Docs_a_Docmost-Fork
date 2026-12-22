@@ -7,7 +7,7 @@
         <a href="docs/lt4"><strong>Anleitungen</strong></a> |
         <a href="https://github.com/Lolotron4/Docmost-LT4-Fork/releases/tag/client-latest"><strong>Client-App herunterladen</strong></a>
     </p>
-    <p><b>LT4-Docs v1.40.0</b> · basiert auf Docmost v0.98.0 · Client-App v0.25.1</p>
+    <p><b>LT4-Docs v1.40.0</b> · basiert auf Docmost v0.98.0 · Client-App v0.26.0</p>
 </div>
 <br />
 
@@ -29,6 +29,7 @@ Die Versionsnummer von LT4-Docs steht in den Einstellungen unter der Docmost-Ver
 - **Weniger Last auf dem Server**: Lernpfade, Prüfungen und die Chat-Übersicht brauchen weniger Datenbank-Abfragen
 - **Aufgeräumter Code**: Das Laden und Speichern der Antworten ist für fast alle Aufgabenblöcke jetzt an einer Stelle. An der Bedienung ändert sich nichts
 - **Hausaufgaben-Kalender**: Hausaufgaben, Klassenarbeiten und Termine in Monats-, Wochen- und Listenansicht, für sich selbst, einen Bereich oder eine Gruppe. Jede Person hakt für sich ab, Lehrkräfte sehen, wer fertig ist. Verschieben per Ziehen, Fächer mit Farben, verknüpfte Seiten, Erinnerungen in der Glocke und per Push. Fristen aus „Abgaben“ und „Meine Aufgaben“ erscheinen mit. Neues Rollenrecht „Hausaufgaben-Kalender verwalten“ ([Anleitung](docs/lt4/hausaufgaben-kalender.md))
+- **Kompetenzraster und Selbsteinschätzung**: neuer Block mit Kompetenzen und 2 bis 6 Stufen (`/kompetenzraster`, `/selbsteinschätzung`). Lernende schätzen sich selbst ein und sehen ihren Verlauf, Lehrkräfte sehen die ganze Klasse, geben eine eigene Einschätzung mit Rückmeldung dazu und exportieren als CSV. Tabellen aus Excel oder Word lassen sich einfügen (Web + Client-App 0.26.0, [Anleitung](docs/lt4/kompetenzraster.md))
 
 ## Neu in v1.39.1
 
@@ -201,6 +202,7 @@ oder gar nicht gespeichert werden; Schreibberechtigte sehen eine Ergebnisübersi
 | Molekül | Strukturformel aus Stoffliste, Name (PubChem) oder SMILES, mit Summenformel und molarer Masse; Aufgabe „Name“ oder „Summenformel“ | [chemie-physik.md](docs/lt4/chemie-physik.md) |
 | Physik-Formel | Formelrechner mit Einheiten (jede Größe gesucht), Einheitenrechner, über 20 Formelvorlagen, Aufgaben mit Toleranz | [chemie-physik.md](docs/lt4/chemie-physik.md) |
 | Periodensystem | Interaktiv mit Färbung nach Gruppen, Zustand oder Elektronegativität, Elektronenkonfiguration und Schalenmodell | [chemie-physik.md](docs/lt4/chemie-physik.md) |
+| Kompetenzraster & Selbsteinschätzung | Kompetenzen mit Stufen („Ich kann …“), Selbsteinschätzung mit Verlauf, Einschätzung und Rückmeldung der Lehrkraft, Klassenübersicht und CSV | [kompetenzraster.md](docs/lt4/kompetenzraster.md) |
 | Sitzplan & Anwesenheit | Sitzplan zum Ziehen, Anwesenheit pro Tag mit Auswertung und CSV, Zufallsgruppen und „zufällige Person“ | [sitzplan-anwesenheit.md](docs/lt4/sitzplan-anwesenheit.md) |
 | Whiteboard | Gemeinsames Live-Zeichnen | [whiteboard.md](docs/lt4/whiteboard.md) |
 | Mindmap | Gemeinsam live Ideen sammeln: Punkte per Tastatur oder Ziehen anlegen und ordnen, Farben, Einklappen, drei Anordnungen, Gliederung einfügen, Export als PNG/SVG | [mindmap.md](docs/lt4/mindmap.md) |
