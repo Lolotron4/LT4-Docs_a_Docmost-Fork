@@ -1,5 +1,5 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
-import api from "@/lib/api-client";
+import { post } from "@/lt4/common/request";
 
 export type VerificationType = "expiring" | "qms";
 export type PeriodUnit = "day" | "week" | "month" | "year";
@@ -63,11 +63,6 @@ export interface IVerificationListItem {
   updatedAt: string;
   verifiers: UserRef[];
   isVerifier: boolean;
-}
-
-async function post<T>(url: string, body?: unknown): Promise<T> {
-  const req = await api.post<T>(url, body);
-  return req.data;
 }
 
 export const getVerificationInfo = (pageId: string) =>

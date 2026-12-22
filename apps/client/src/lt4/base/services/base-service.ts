@@ -1,5 +1,4 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
-import api from "@/lib/api-client";
 import {
   BaseTemplate,
   CellValue,
@@ -11,11 +10,7 @@ import {
   PropertyType,
   ViewType,
 } from "../types/base.types";
-
-async function post<T>(url: string, body?: unknown): Promise<T> {
-  const req = await api.post<T>(url, body);
-  return req.data;
-}
+import { post } from "../../common/request";
 
 export const getBase = (pageId: string) => post<IBase>("/bases/info", { pageId });
 export const getBaseRows = (pageId: string) =>

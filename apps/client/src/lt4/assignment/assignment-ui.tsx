@@ -33,6 +33,8 @@ import {
   listAssignments,
   SubmissionState,
 } from "./assignment-service";
+import { errorMessage } from "@/lt4/common/request";
+export { errorMessage } from "@/lt4/common/request";
 
 export const ASSIGNMENT_KEYS = {
   options: ["lt4-assignment-options"],
@@ -47,11 +49,6 @@ export function invalidateAssignments() {
     queryClient.invalidateQueries({ queryKey: key });
   }
 }
-
-export const errorMessage = (err: any) => {
-  const msg = err?.response?.data?.message ?? err?.message;
-  return Array.isArray(msg) ? msg.join(", ") : msg;
-};
 
 export function useAssignmentOptions(enabled = true) {
   return useQuery({

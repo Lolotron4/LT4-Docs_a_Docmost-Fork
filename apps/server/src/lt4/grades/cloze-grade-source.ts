@@ -30,6 +30,7 @@ import {
 import {
   GradeBlock,
   GradeResult,
+  GradeResultsContext,
   GradeSourceRegistry,
   Lt4GradeSource,
   gradeModeOf,
@@ -154,7 +155,7 @@ export class ClozeGradeSource implements Lt4GradeSource, OnModuleInit {
     return null;
   }
 
-  async results(ctx: { workspaceId: string; blocks: GradeBlock[] }): Promise<GradeResult[]> {
+  async results(ctx: GradeResultsContext): Promise<GradeResult[]> {
     if (!ctx.blocks.length) return [];
     const byKey = new Map(ctx.blocks.map((b) => [`${b.pageId}:${b.blockId}`, b]));
     const pageIds = [...new Set(ctx.blocks.map((b) => b.pageId))];
@@ -163,6 +164,7 @@ export class ClozeGradeSource implements Lt4GradeSource, OnModuleInit {
       .select(['pageId', 'clozeId', 'scopeKey', 'answers', 'updatedAt'])
       .where('workspaceId', '=', ctx.workspaceId)
       .where('pageId', 'in', pageIds)
+      .$if(!!ctx.scopeKeys, (qb) => qb.where('scopeKey', 'in', ctx.scopeKeys!))
       .execute();
 
     const out: GradeResult[] = [];

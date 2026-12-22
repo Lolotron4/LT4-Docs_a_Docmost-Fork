@@ -7,16 +7,12 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import api from "@/lib/api-client";
 import { USERNAME_PATTERN } from "../username";
+import { errorMessage } from "@/lt4/common/request";
 
 type LoginInfo = { email: string | null; username: string | null; canRemoveEmail?: boolean };
 
 const KEY = ["lt4-account-login"];
 const getInfo = async () => (await api.post<LoginInfo>("/account-login/info")).data;
-
-const errorMessage = (err: any) => {
-  const msg = err?.response?.data?.message ?? err?.message;
-  return Array.isArray(msg) ? msg.join(", ") : msg;
-};
 
 type Dialog = null | "username" | "email" | "remove-email";
 

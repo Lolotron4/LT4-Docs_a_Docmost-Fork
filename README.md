@@ -7,7 +7,7 @@
         <a href="docs/lt4"><strong>Anleitungen</strong></a> |
         <a href="https://github.com/Lolotron4/Docmost-LT4-Fork/releases/tag/client-latest"><strong>Client-App herunterladen</strong></a>
     </p>
-    <p><b>LT4-Docs v1.39.1</b> · basiert auf Docmost v0.98.0 · Client-App v0.25.1</p>
+    <p><b>LT4-Docs v1.40.0</b> · basiert auf Docmost v0.98.0 · Client-App v0.25.1</p>
 </div>
 <br />
 
@@ -22,6 +22,12 @@ Dazu kommen eigene Funktionen, vor allem für den Einsatz in der Schule (Übunge
 für private Notizen und für kleine Teams wie ein Minecraft-Serverteam.
 
 Die Versionsnummer von LT4-Docs steht in den Einstellungen unter der Docmost-Version.
+
+## Neu in v1.40.0
+
+- **Schnellerer Start**: Die Web-App lädt beim ersten Öffnen rund 60 % weniger Programmcode (gepackt 0,63 statt 1,56 MB). Aufgabenblöcke, Tabellen, Musik-Player und Chat kommen erst, wenn sie gebraucht werden, und werden angemeldet im Hintergrund vorgeladen, damit sie auch offline bereitstehen
+- **Weniger Last auf dem Server**: Lernpfade, Prüfungen und die Chat-Übersicht brauchen weniger Datenbank-Abfragen
+- **Aufgeräumter Code**: Das Laden und Speichern der Antworten ist für fast alle Aufgabenblöcke jetzt an einer Stelle. An der Bedienung ändert sich nichts
 
 ## Neu in v1.39.1
 

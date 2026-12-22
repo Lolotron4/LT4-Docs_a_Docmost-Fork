@@ -1,8 +1,8 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 // Lernpfade: Server-Aufrufe, Typen und Abfragen.
 import { useQuery } from "@tanstack/react-query";
-import api from "@/lib/api-client";
 import { queryClient } from "@/main.tsx";
+import { post } from "@/lt4/common/request";
 
 export type LearningPathRuleType = "open" | "done" | "answered" | "score";
 
@@ -88,11 +88,6 @@ export interface ILearningPathProgress {
 }
 
 export const LEARNING_PATH_LOCKED = "LT4_LEARNING_PATH_LOCKED";
-
-async function post<T>(url: string, body?: unknown): Promise<T> {
-  const req = await api.post<T>(url, body);
-  return req.data;
-}
 
 export const getLearningPathPageState = (pageId: string) =>
   post<ILearningPathPageState>("/learning-paths/page-state", { pageId });

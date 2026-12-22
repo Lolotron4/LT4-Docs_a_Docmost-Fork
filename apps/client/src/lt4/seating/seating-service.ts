@@ -1,13 +1,8 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
-import api from "@/lib/api-client";
 import type { AttendanceRecord } from "@docmost/editor-ext";
 import type { AttendanceMarkEntry, SeatingBackend, SeatingDayState } from "./seating-types";
 import { getClozeGroups } from "../cloze/cloze-service";
-
-async function post<T>(url: string, body?: unknown): Promise<T> {
-  const req = await api.post<T>(url, body);
-  return req.data;
-}
+import { post } from "@/lt4/common/request";
 
 /** Anwesenheit auf dem Server (/api/seating/*). */
 export function serverSeatingBackend(pageId: string, seatingId: string): SeatingBackend {

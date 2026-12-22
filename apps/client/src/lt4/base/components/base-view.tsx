@@ -1,6 +1,6 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 import { ReactNode, useEffect, useMemo, useState } from "react";
-import { Alert, Box, Text } from "@mantine/core";
+import { Alert, Text } from "@mantine/core";
 import { useTranslation } from "react-i18next";
 import { useBaseActions, useBaseQuery, useBaseRowsQuery } from "../queries/base-query";
 import { IBaseView, IViewConfig } from "../types/base.types";
@@ -187,14 +187,5 @@ export function BaseView({
         onClose={() => setOpenRowId(null)}
       />
     </div>
-  );
-}
-
-export function BasePageView(props: { page: any; editable?: boolean; titleSlot?: ReactNode }) {
-  return (
-    <Box style={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0 }}>
-      {props.titleSlot}
-      <BaseView pageId={props.page.id} editable={props.editable} />
-    </Box>
   );
 }

@@ -13,6 +13,7 @@ import { workspaceAtom } from "@/features/user/atoms/current-user-atom.ts";
 import { updateWorkspace } from "@/features/workspace/services/workspace-service.ts";
 import { ShareLinkPolicySection } from "@/lt4/share-guard/share-link-policy-section.tsx";
 import { LoginGuardSection } from "@/lt4/login-guard/login-guard-section.tsx";
+import { errorMessage } from "@/lt4/common/request";
 
 export type PasswordPolicy = {
   minLength: number;
@@ -23,11 +24,6 @@ export type PasswordPolicy = {
 
 export const getPasswordPolicy = async () =>
   (await api.post<PasswordPolicy>("/security-settings/password-policy")).data;
-
-const errorMessage = (err: any) => {
-  const msg = err?.response?.data?.message ?? err?.message;
-  return Array.isArray(msg) ? msg.join(", ") : msg;
-};
 
 function PasswordPolicySection() {
   const { t } = useTranslation();

@@ -8,7 +8,6 @@ import {
   Inject,
   Injectable,
   Logger,
-  NotFoundException,
 } from '@nestjs/common';
 import { InjectKysely } from 'nestjs-kysely';
 import { sql } from 'kysely';
@@ -22,6 +21,7 @@ import { NotificationService } from '../../core/notification/notification.servic
 import { WsService } from '../../ws/ws.service';
 import { AUDIT_SERVICE, IAuditService } from '../../integrations/audit/audit.service';
 import { AuditEvent, AuditResource } from '../../common/events/audit-events';
+import { canEditPage, findPageOrFail } from '../common/page-guards';
 
 export const READ_REQUESTED_NOTIFICATION = 'lt4.read_requested';
 
@@ -58,21 +58,13 @@ export class ReadConfirmationService {
   }
 
   private async loadPage(pageId: string, user: User): Promise<Page> {
-    const page = await this.pageRepo.findById(pageId);
-    if (!page || page.deletedAt || page.workspaceId !== user.workspaceId) {
-      throw new NotFoundException('Page not found');
-    }
+    const page = await findPageOrFail(this.pageRepo, pageId, user);
     await this.pageAccessService.validateCanView(page, user, { lt4AllowExam: true });
     return page;
   }
 
-  private async canManage(page: Page, user: User): Promise<boolean> {
-    try {
-      await this.pageAccessService.validateCanEdit(page, user);
-      return true;
-    } catch {
-      return false;
-    }
+  private canManage(page: Page, user: User) {
+    return canEditPage(this.pageAccessService, page, user);
   }
 
   private findRequest(pageId: string) {

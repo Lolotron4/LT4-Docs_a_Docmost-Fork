@@ -1,5 +1,5 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
-import api from "@/lib/api-client";
+import { post } from "@/lt4/common/request";
 
 export type ClozeScope = "person" | "group" | "all";
 export type GroupRef = { id: string; name: string };
@@ -74,11 +74,6 @@ export interface IClozeResults {
   questions: IQuizQuestionStats[];
   rows: IClozeResultRow[];
   missing: { id: string; name: string | null }[];
-}
-
-async function post<T>(url: string, body?: unknown): Promise<T> {
-  const req = await api.post<T>(url, body);
-  return req.data;
 }
 
 export const getMyClozeAnswers = (pageId: string) =>

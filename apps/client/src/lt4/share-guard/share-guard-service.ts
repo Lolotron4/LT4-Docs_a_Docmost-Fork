@@ -1,6 +1,7 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 // Gastlinks: Ablaufdatum und Passwort für öffentliche Freigaben.
 import api from "@/lib/api-client";
+export { errorMessage } from "@/lt4/common/request";
 
 export type ShareGuardSettings = {
   expiresAt: string | null;
@@ -79,7 +80,3 @@ export function getShareBlock(error: unknown): ShareBlock | null {
   return null;
 }
 
-export const errorMessage = (err: any) => {
-  const msg = err?.response?.data?.message ?? err?.message;
-  return Array.isArray(msg) ? msg.join(", ") : msg;
-};

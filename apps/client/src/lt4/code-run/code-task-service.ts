@@ -1,6 +1,5 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 // Programmieraufgaben: API zum Server (nur Web).
-import api from "@/lib/api-client";
 import type {
   CodeRunLanguage,
   CodeTaskHidden,
@@ -10,6 +9,7 @@ import type {
 } from "@docmost/editor-ext";
 import type { CodeTaskServerApi, GroupRef } from "./code-task-types";
 import { getClozeGroups } from "../cloze/cloze-service";
+import { post } from "@/lt4/common/request";
 
 export type CodeTaskScope = "person" | "group";
 
@@ -48,11 +48,6 @@ export interface ICodeTaskResults {
   hiddenReadable: boolean;
   rows: ICodeSubmissionRow[];
   missing: { id: string; name: string | null }[];
-}
-
-async function post<T>(url: string, body?: unknown): Promise<T> {
-  const req = await api.post<T>(url, body);
-  return req.data;
 }
 
 export const getMyCodeSubmissions = (pageId: string) =>

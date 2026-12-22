@@ -66,7 +66,14 @@ export interface Lt4GradeSource {
   /** Block aus einem ProseMirror-Knoten bauen (null = überspringen) */
   blockFromNode(node: { type: string; attrs?: Record<string, any> }, pageId: string): GradeBlock | null;
   /** Ergebnisse aller übergebenen Blöcke (alle von dieser Quelle) */
-  results(ctx: { workspaceId: string; blocks: GradeBlock[] }): Promise<GradeResult[]>;
+  results(ctx: GradeResultsContext): Promise<GradeResult[]>;
+}
+
+export interface GradeResultsContext {
+  workspaceId: string;
+  blocks: GradeBlock[];
+  /** Nur diese Speicherschlüssel (u:<userId>, g:<groupId>); ohne Angabe alle */
+  scopeKeys?: string[];
 }
 
 /** Sammelstelle aller Quellen. Quellen melden sich in onModuleInit an. */

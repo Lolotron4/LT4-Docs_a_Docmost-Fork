@@ -52,11 +52,7 @@ import {
   WebhookEvent,
   WebhookType,
 } from "./webhook-service";
-
-const errorMessage = (err: any) => {
-  const msg = err?.response?.data?.message ?? err?.message;
-  return Array.isArray(msg) ? msg.join(", ") : msg;
-};
+import { errorMessage } from "@/lt4/common/request";
 
 type FormState = {
   name: string;

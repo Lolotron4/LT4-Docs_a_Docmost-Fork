@@ -48,13 +48,9 @@ import {
 import { deleteTemplate, updateTemplate } from "../services/template-service";
 import { TemplateVariableDialog } from "../components/template-variable-dialog";
 import { TemplatePlaceholderDialog } from "../components/template-placeholder-dialog";
+import { errorMessage } from "@/lt4/common/request";
 
 type SaveState = "saved" | "saving" | "error";
-
-const errorMessage = (err: any) => {
-  const msg = err?.response?.data?.message ?? err?.message;
-  return Array.isArray(msg) ? msg.join(", ") : msg;
-};
 
 export default function TemplateEditorPage() {
   const { templateId } = useParams();

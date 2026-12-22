@@ -1,11 +1,6 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
-import api from "@/lib/api-client";
 import { IApiKey } from "./index";
-
-async function post<T>(url: string, body?: unknown): Promise<T> {
-  const req = await api.post<T>(url, body);
-  return req.data;
-}
+import { post } from "@/lt4/common/request";
 
 export const listApiKeys = (all = false) => post<IApiKey[]>("/api-keys", { all });
 export const createApiKey = (data: { name: string; expiresAt?: string; access?: "read" | "write" }) =>

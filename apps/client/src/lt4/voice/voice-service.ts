@@ -1,6 +1,7 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 import api from "@/lib/api-client";
 import type { VoiceStatus } from "@docmost/editor-ext";
+import { post } from "@/lt4/common/request";
 
 export type VoiceScope = "person" | "group";
 export type GroupRef = { id: string; name: string };
@@ -41,11 +42,6 @@ export interface IVoiceResults {
   maxPoints: number;
   rows: IVoiceResultRow[];
   missing: { id: string; name: string | null }[];
-}
-
-async function post<T>(url: string, body?: unknown): Promise<T> {
-  const req = await api.post<T>(url, body);
-  return req.data;
 }
 
 export const getMyVoiceAnswers = (pageId: string) =>

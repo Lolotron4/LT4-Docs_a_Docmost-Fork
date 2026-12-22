@@ -27,6 +27,7 @@ import { ShareService } from '../../core/share/share.service';
 import { PublicSpaceService } from '../../core/public-space/public-space.service';
 import { WsService } from '../../ws/ws.service';
 import { GuestSession, GuestWriteService } from '../guest-write/guest-write.service';
+import { findPageOrFail } from '../common/page-guards';
 import {
   CreateNoteDto,
   GuestCreateNoteDto,
@@ -92,10 +93,7 @@ export class PageNotesService {
   ) {}
 
   private async loadPage(pageId: string, user: User): Promise<Page> {
-    const page = await this.pageRepo.findById(pageId);
-    if (!page || page.deletedAt || page.workspaceId !== user.workspaceId) {
-      throw new NotFoundException('Page not found');
-    }
+    const page = await findPageOrFail(this.pageRepo, pageId, user);
     await this.pageAccess.validateCanView(page, user);
     return page;
   }

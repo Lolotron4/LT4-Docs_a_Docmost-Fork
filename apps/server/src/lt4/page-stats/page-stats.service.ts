@@ -5,7 +5,7 @@
 // Seite bearbeiten darf, sieht Zahlen ohne Namen. Namen der Lesenden sieht nur,
 // wer das Rollenrecht "page_stats" hat (Datenschutz, z. B. in der Schule).
 // Aufrufe älter als RETENTION_DAYS werden automatisch gelöscht.
-import { ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, Injectable, Logger } from '@nestjs/common';
 import { InjectKysely } from 'nestjs-kysely';
 import { sql } from 'kysely';
 import { KyselyDB } from '@docmost/db/types/kysely.types';
@@ -16,6 +16,7 @@ import { SpaceMemberRepo } from '@docmost/db/repos/space/space-member.repo';
 import { PageAccessService } from '../../core/page/page-access/page-access.service';
 import { ReadConfirmationService } from '../read-confirmation/read-confirmation.service';
 import { hasPermission } from '../roles/role-store';
+import { canEditPage, findPageOrFail } from '../common/page-guards';
 
 export const RETENTION_DAYS = 365;
 /** Erneutes Öffnen innerhalb dieser Zeit zählt nicht als neuer Aufruf. */
@@ -40,21 +41,13 @@ export class PageStatsService {
   ) {}
 
   private async loadPage(pageId: string, user: User): Promise<Page> {
-    const page = await this.pageRepo.findById(pageId);
-    if (!page || page.deletedAt || page.workspaceId !== user.workspaceId) {
-      throw new NotFoundException('Page not found');
-    }
+    const page = await findPageOrFail(this.pageRepo, pageId, user);
     await this.pageAccessService.validateCanView(page, user, { lt4AllowExam: true });
     return page;
   }
 
-  private async canEdit(page: Page, user: User): Promise<boolean> {
-    try {
-      await this.pageAccessService.validateCanEdit(page, user);
-      return true;
-    } catch {
-      return false;
-    }
+  private canEdit(page: Page, user: User) {
+    return canEditPage(this.pageAccessService, page, user);
   }
 
   canSeeNames(user: User) {

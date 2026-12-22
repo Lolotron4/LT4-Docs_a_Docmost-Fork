@@ -37,17 +37,13 @@ import {
   removeRead,
   requestRead,
 } from "./read-confirmation-service";
+import { errorMessage } from "@/lt4/common/request";
 
 export const READ_INFO_KEY = "lt4-read-confirmation";
 export const READ_PENDING_KEY = "lt4-read-pending";
 
 /** Seite, deren Verwaltungsdialog offen ist (vom Seitenmenü gesetzt). */
 const readModalPageAtom = atom(null as string | null) as PrimitiveAtom<string | null>;
-
-const errorMessage = (err: any) => {
-  const msg = err?.response?.data?.message ?? err?.message;
-  return Array.isArray(msg) ? msg.join(", ") : msg;
-};
 
 function setInfo(info: IReadConfirmationInfo) {
   queryClient.setQueryData([READ_INFO_KEY, info.pageId], info);

@@ -55,7 +55,7 @@ import {
   PageVerificationModal,
 } from "@/lt4/page-verification";
 import { ReadConfirmationMenuItem } from "@/lt4/read-confirmation/read-confirmation";
-import { LearningPathMenuItem } from "@/lt4/learning-path/learning-path-modals";
+import { LearningPathMenuItem } from "@/lt4/learning-path/learning-path-menu";
 import { ExamMenuItem } from "@/lt4/exam/exam-modals";
 import { PageStatsMenuItem, PageStatsModal } from "@/lt4/page-stats/page-stats-modal";
 import useUserRole from "@/hooks/use-user-role.tsx";

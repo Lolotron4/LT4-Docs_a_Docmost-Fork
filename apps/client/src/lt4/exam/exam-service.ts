@@ -2,8 +2,8 @@
 // Prüfungsmodus: Server-Aufrufe, Typen und Abfragen.
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import api from "@/lib/api-client";
 import { queryClient } from "@/main.tsx";
+import { post } from "@/lt4/common/request";
 
 export type ExamLockScope = "none" | "space" | "workspace";
 export type ExamStatus = "draft" | "scheduled" | "running" | "ended" | "released";
@@ -100,11 +100,6 @@ export interface IExamLockInfo {
   examPageId: string;
   startsAt?: string | null;
   subpage?: boolean;
-}
-
-async function post<T>(url: string, body?: unknown): Promise<T> {
-  const req = await api.post<T>(url, body);
-  return req.data;
 }
 
 export const getExamPageState = (pageId: string) => post<IExamPageState>("/exams/page-state", { pageId });

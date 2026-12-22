@@ -527,9 +527,12 @@ export class FriendsService {
       .where('u.deactivatedAt', 'is', null)
       .execute();
 
-    const counts = await this.onlineCounts(user.workspaceId);
-    const direct = await this.directInfo(user.id, user.workspaceId);
-    const settings = await this.chatSettings(user.workspaceId);
+    const [counts, direct, settings, notes] = await Promise.all([
+      this.onlineCounts(user.workspaceId),
+      this.directInfo(user.id, user.workspaceId),
+      this.chatSettings(user.workspaceId),
+      this.notes(user),
+    ]);
 
     const friends = [];
     const incoming = [];
@@ -568,7 +571,7 @@ export class FriendsService {
       outgoing,
       hidden: isPresenceHidden(user.settings),
       canSeeAll: this.canSeeAll(user),
-      notes: await this.notes(user),
+      notes,
       retentionDays: settings.retentionDays,
       chat: publicChatSettings(settings),
     };
@@ -590,7 +593,7 @@ export class FriendsService {
   }
 
   /** Einzel-Unterhaltung pro Freund: Ungelesene und letzte Nachricht. */
-  async directInfo(userId: string, workspaceId: string) {
+  async directInfo(userId: string, workspaceId: string, unreadMap?: Map<string, number>) {
     const convs = await this.db
       .selectFrom('lt4ChatConversations as c')
       .innerJoin('lt4ChatMembers as mem', 'mem.conversationId', 'c.id')
@@ -599,7 +602,7 @@ export class FriendsService {
       .where('c.kind', '=', 'direct')
       .where('mem.userId', '=', userId)
       .execute();
-    const unread = await this.unreadByConversation(userId);
+    const unread = unreadMap ?? (await this.unreadByConversation(userId));
     const map = new Map<string, { conversationId: string; unread: number; lastMessageAt: unknown }>();
     for (const c of convs) {
       const other = (c.pairKey ?? '').split(':').find((id) => id !== userId);
@@ -627,7 +630,7 @@ export class FriendsService {
         .executeTakeFirst(),
     ]);
     // Einzelchats, die man nicht (mehr) führen darf, zählen nicht
-    const direct = await this.directInfo(user.id, user.workspaceId);
+    const direct = await this.directInfo(user.id, user.workspaceId, unreadMap);
     const friendSet = await this.contactable(user, [...direct.keys()], 'reply');
     let unread = 0;
     const hiddenConv = new Set<string>();

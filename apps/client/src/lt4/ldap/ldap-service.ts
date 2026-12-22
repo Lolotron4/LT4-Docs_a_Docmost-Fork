@@ -1,5 +1,5 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
-import api from "@/lib/api-client";
+import { post } from "@/lt4/common/request";
 
 export interface ILdapProvider {
   id: string;
@@ -26,11 +26,6 @@ export interface ILdapTestResult {
   ok: boolean;
   message: string;
   user?: { dn: string; username: string | null; email: string | null; name: string | null };
-}
-
-async function post<T>(url: string, body?: unknown): Promise<T> {
-  const req = await api.post<T>(url, body);
-  return req.data;
 }
 
 export const listLdapProviders = () => post<{ items: ILdapProvider[] }>("/ldap/providers");

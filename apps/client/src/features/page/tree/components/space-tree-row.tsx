@@ -29,7 +29,7 @@ import type { RenderRowProps } from "./doc-tree";
 import { NodeMenu } from "./space-tree-node-menu";
 import classes from "@/features/page/tree/styles/tree.module.css";
 import { updateTreeNodeIcon } from "@/features/page/tree/utils/utils.ts";
-import { LearningPathTreeIcon } from "@/lt4/learning-path/learning-path-modals";
+import { LearningPathTreeIcon } from "@/lt4/learning-path/learning-path-menu";
 
 type SpaceTreeRowProps = RenderRowProps<SpaceTreeNode> & {
   readOnly: boolean;

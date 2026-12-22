@@ -1,6 +1,6 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
+import { post } from "@/lt4/common/request";
 // API für "Alte Seitenverläufe löschen" (Rollenrecht history_delete).
-import api from "@/lib/api-client";
 
 export type CleanupMode = "all" | "thin";
 
@@ -42,9 +42,6 @@ export const browserTimeZone = () => {
     return "UTC";
   }
 };
-
-const post = async <T,>(url: string, body?: unknown) =>
-  (await api.post<T>(url, body)).data as T;
 
 export const getHistoryOverview = () =>
   post<HistoryOverview>("/lt4-page-history/overview");

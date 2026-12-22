@@ -6,7 +6,7 @@ import { Injectable, OnModuleInit } from '@nestjs/common';
 import { InjectKysely } from 'nestjs-kysely';
 import { KyselyDB } from '@docmost/db/types/kysely.types';
 import { codeTaskMaxPoints, normalizeCodeRunTask } from '@docmost/editor-ext';
-import { GradeBlock, GradeResult, GradeSourceRegistry, Lt4GradeSource } from '../grades/grade-source';
+import { GradeBlock, GradeResult, GradeResultsContext, GradeSourceRegistry, Lt4GradeSource } from '../grades/grade-source';
 
 @Injectable()
 export class CodeTaskGradeSource implements Lt4GradeSource, OnModuleInit {
@@ -42,7 +42,7 @@ export class CodeTaskGradeSource implements Lt4GradeSource, OnModuleInit {
     };
   }
 
-  async results(ctx: { workspaceId: string; blocks: GradeBlock[] }): Promise<GradeResult[]> {
+  async results(ctx: GradeResultsContext): Promise<GradeResult[]> {
     if (!ctx.blocks.length) return [];
     const byKey = new Map(ctx.blocks.map((b) => [`${b.pageId}:${b.blockId}`, b]));
     const pageIds = [...new Set(ctx.blocks.map((b) => b.pageId))];
@@ -51,6 +51,7 @@ export class CodeTaskGradeSource implements Lt4GradeSource, OnModuleInit {
       .select(['pageId', 'codeId', 'scopeKey', 'status', 'points', 'maxPoints', 'updatedAt'])
       .where('workspaceId', '=', ctx.workspaceId)
       .where('pageId', 'in', pageIds)
+      .$if(!!ctx.scopeKeys, (qb) => qb.where('scopeKey', 'in', ctx.scopeKeys!))
       .where('status', 'in', ['graded', 'submitted'])
       .execute();
 

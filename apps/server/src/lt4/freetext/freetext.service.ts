@@ -18,6 +18,7 @@ import { PageRepo } from '@docmost/db/repos/page/page.repo';
 import { PageAccessService } from '../../core/page/page-access/page-access.service';
 import { NotificationService } from '../../core/notification/notification.service';
 import { ReadConfirmationService } from '../read-confirmation/read-confirmation.service';
+import { canEditPage, findPageOrFail } from '../common/page-guards';
 import {
   FREETEXT_MAX_ANSWER_LENGTH,
   FREETEXT_MAX_FEEDBACK_LENGTH,
@@ -78,21 +79,13 @@ export class FreetextService {
   ) {}
 
   private async loadPage(pageId: string, user: User, withContent = false): Promise<Page> {
-    const page = await this.pageRepo.findById(pageId, { includeContent: withContent });
-    if (!page || page.deletedAt || page.workspaceId !== user.workspaceId) {
-      throw new NotFoundException('Page not found');
-    }
+    const page = await findPageOrFail(this.pageRepo, pageId, user, withContent);
     await this.pageAccessService.validateCanView(page, user, { lt4AllowExam: true });
     return page;
   }
 
-  private async canEdit(page: Page, user: User) {
-    try {
-      await this.pageAccessService.validateCanEdit(page, user);
-      return true;
-    } catch {
-      return false;
-    }
+  private canEdit(page: Page, user: User) {
+    return canEditPage(this.pageAccessService, page, user);
   }
 
   /** Freitext-Block im (gespeicherten) Seiteninhalt. */

@@ -41,6 +41,7 @@ import { DocumentTitle } from "@/components/ui/document-title.tsx";
 import useUserRole from "@/hooks/use-user-role.tsx";
 import { formatFullDateTime } from "@/lib/time.ts";
 import api from "@/lib/api-client";
+import { errorMessage, post } from "@/lt4/common/request";
 
 type BackupKind = "manual" | "scheduled" | "pre-restore" | "uploaded";
 
@@ -89,14 +90,6 @@ type Overview = {
   status: Status;
   filesSupported: boolean;
   disk: { free: number | null; total: number | null };
-};
-
-const post = async <T,>(url: string, body?: unknown) =>
-  (await api.post<T>(url, body)).data as T;
-
-const errorMessage = (err: any) => {
-  const msg = err?.response?.data?.message ?? err?.message;
-  return Array.isArray(msg) ? msg.join(", ") : msg;
 };
 
 function formatSize(n: number | null | undefined) {

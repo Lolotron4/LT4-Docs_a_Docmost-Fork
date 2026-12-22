@@ -27,8 +27,8 @@ import { CustomAvatar } from "@/components/ui/custom-avatar";
 import useUserRole from "@/hooks/use-user-role.tsx";
 import { useWorkspaceMembersQuery } from "@/features/workspace/queries/workspace-query.ts";
 import { formatFullDateTime, timeAgo } from "@/lib/time.ts";
-import api from "@/lib/api-client";
 import { AUDIT_CATEGORIES, AUDIT_EVENT_LABELS } from "./audit-labels";
+import { post } from "@/lt4/common/request";
 
 type AuditEntry = {
   id: string;
@@ -47,8 +47,6 @@ type AuditEntry = {
 };
 
 type Filters = { event?: string; actorId?: string; from?: string; to?: string };
-
-const post = async <T,>(url: string, body?: unknown) => (await api.post<T>(url, body)).data;
 
 const RETENTION = [30, 90, 180, 365, 730, 1825];
 

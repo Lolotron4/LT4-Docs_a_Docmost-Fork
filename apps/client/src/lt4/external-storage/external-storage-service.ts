@@ -1,5 +1,6 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
-import api from "@/lib/api-client";
+import { post } from "@/lt4/common/request";
+export { errorMessage } from "@/lt4/common/request";
 
 export type StorageType =
   | "webdav"
@@ -115,9 +116,6 @@ export interface FileFilter {
   sort?: "size" | "newest" | "name";
 }
 
-const post = async <T,>(url: string, body?: unknown) =>
-  (await api.post<T>(url, body)).data as T;
-
 export const storageApi = {
   overview: () => post<StorageOverview>("/lt4-storage"),
   create: (body: { name: string; type: StorageType; enabled?: boolean; config: Record<string, any> }) =>
@@ -152,11 +150,6 @@ export function formatBytes(n: number | null | undefined) {
     i++;
   }
   return `${v.toFixed(i === 0 ? 0 : 1)} ${units[i]}`;
-}
-
-export function errorMessage(err: any) {
-  const msg = err?.response?.data?.message ?? err?.message;
-  return Array.isArray(msg) ? msg.join(", ") : msg;
 }
 
 /** Vorlagen für den "Hinzufügen"-Dialog: Anbieter -> Typ + Vorbelegung. */
