@@ -16,7 +16,7 @@ import {
   IconVolume2,
   IconVolumeOff,
 } from "@tabler/icons-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { formatMusicTime, type MusicRepeat } from "@docmost/editor-ext";
 import { musicEngine, type MusicState } from "./music-engine";
@@ -168,4 +168,11 @@ export function VolumeControl({ state }: { state: MusicState }) {
       />
     </div>
   );
+}
+
+/** Albumbild; ohne Bild (oder wenn es nicht lädt) das Symbol. */
+export function CoverArt({ url, fallback }: { url: string | null; fallback: ReactNode }) {
+  const [failed, setFailed] = useState<string | null>(null);
+  if (!url || failed === url) return <>{fallback}</>;
+  return <img className={classes.coverImage} src={url} alt="" draggable={false} onError={() => setFailed(url)} />;
 }

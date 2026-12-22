@@ -16,8 +16,8 @@ import {
 } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import { formatMusicTime } from "@docmost/editor-ext";
-import { musicEngine, useMusicState } from "./music-engine";
-import { PlayButton, SeekBar, TransportButtons, VolumeControl } from "./music-controls";
+import { musicCoverUrl, musicEngine, useMusicState } from "./music-engine";
+import { CoverArt, PlayButton, SeekBar, TransportButtons, VolumeControl } from "./music-controls";
 import classes from "./music.module.css";
 
 const clsx = (...c: unknown[]) => c.filter(Boolean).join(" ");
@@ -62,7 +62,9 @@ export default function MusicMiniPlayer({ onOpenSource }: Props) {
   return (
     <div className={classes.mini} role="region" aria-label={t("Music player")}>
       <Group gap={10} wrap="nowrap" align="flex-start">
-        <div className={classes.miniCover}>{icon}</div>
+        <div className={classes.miniCover}>
+          <CoverArt url={musicCoverUrl(src.covers, cur.trackId)} fallback={icon} />
+        </div>
         <div style={{ flex: 1, minWidth: 0 }}>
           <Text size="sm" fw={600} className={classes.miniTitle} title={title}>
             {title}

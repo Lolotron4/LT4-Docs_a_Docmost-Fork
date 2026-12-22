@@ -31,6 +31,20 @@ Zufall und Wiederholen kann jede Person beim Hören für sich umschalten; die Ei
 
 Tasten am Gerät (Medientasten, Sperrbildschirm am Handy) steuern den Player über die Media-Session des Browsers.
 
+## Albumbild
+
+Ab v1.39.1. Wer die Seite bearbeiten darf, klickt auf das Bild links im Player:
+
+- **Albumbild hochladen / ändern**: gilt für die ganze Liste.
+- **Titelbild hochladen**: nur für den gerade laufenden Titel. Für jeden anderen Titel geht das über ⋮ am Titel.
+  Ein Titelbild hat Vorrang vor dem Albumbild und steht klein vor dem Titel in der Liste.
+- **Entfernen**: Danach erscheint wieder das Notensymbol.
+
+Ein einzelnes Bild lässt sich auch auf den Block ziehen, es wird dann zum Albumbild. Erlaubt sind PNG, JPG,
+WebP, GIF und AVIF; nicht quadratische Bilder werden in der Anzeige mittig zugeschnitten. Das Bild erscheint
+auch im Mini-Player und, wo der Browser es unterstützt, auf dem Sperrbildschirm.
+Die Bilder sind normale Anhänge der Seite, es gilt dasselbe wie für die Musikdateien.
+
 ## Mini-Player
 
 Sobald etwas läuft und der Block nicht mehr zu sehen ist, erscheint unten rechts ein kleiner Player mit
@@ -77,13 +91,13 @@ Jeder Datei-Titel ist ein **normaler Anhang der Seite**. Deshalb gilt automatisc
 ## Client-App
 
 Der Block funktioniert auch in der Client-App (ab 0.25.0): Dateien liegen verschlüsselt im lokalen Notizbuch
-und spielen offline, Web-Streams brauchen Internet. „Stream prüfen“ und „Jetzt läuft“ gibt es nur im Web.
+und spielen offline (Albumbilder ab 0.25.1), Web-Streams brauchen Internet. „Stream prüfen“ und „Jetzt läuft“ gibt es nur im Web.
 HLS-Streams (`.m3u8`) gehen in der App nur dort, wo das System sie selbst abspielt (Android, macOS).
 
 ## Grenzen
 
 - Höchstens 500 Titel pro Block.
-- Kein Überblenden/Equalizer; Cover-Bilder aus den Dateien werden nicht angezeigt.
+- Kein Überblenden/Equalizer; in den Musikdateien eingebettete Cover werden nicht übernommen (Bild selbst hochladen, siehe [Albumbild](#albumbild)).
 - Im Prüfungsmodus wird der Player nicht gesperrt.
 
 ## Gemeinsame Wiedergabe (ab v1.39.0)

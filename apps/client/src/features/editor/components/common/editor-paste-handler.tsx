@@ -35,6 +35,7 @@ const ATTACHMENT_NODE_TYPES = [
   "whiteboard",
   // LT4: Titel im Musik-Player
   "musicTrack",
+  "musicCover",
 ];
 
 const ATTACHMENT_URL_RE = /\/api\/files\/([0-9a-f-]+)\//;

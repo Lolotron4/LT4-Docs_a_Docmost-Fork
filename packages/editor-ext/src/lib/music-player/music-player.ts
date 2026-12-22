@@ -13,7 +13,10 @@ import { ReactNodeViewRenderer } from '@tiptap/react';
 import {
   createMusicId,
   musicPlayerToPlainText,
+  normalizeMusicCover,
   normalizeMusicTrack,
+  pruneMusicCovers,
+  type MusicCover,
   type MusicPlayerSettings,
   type MusicRepeat,
   type MusicTrack,
@@ -71,6 +74,25 @@ const bool = (attr: string, key: string, def: boolean) => ({
   renderHTML: (attrs: Record<string, any>) => ({ [attr]: String(attrs[key] ?? def) }),
 });
 
+/** `src` + `attachmentId`, wie sie der Server bei jedem Anhang-Knoten erwartet. */
+const fileAttributes = () => ({
+  src: {
+    default: '',
+    parseHTML: (el: HTMLElement) => {
+      const v = el.getAttribute('data-src') || '';
+      // nur eigene Dateien oder http(s)-Streams, nie javascript: o. ä.
+      return /^(\/api\/files\/|\/files\/|https?:\/\/|local-attachment\/)/i.test(v) ? v : '';
+    },
+    renderHTML: (attrs: Record<string, any>) => (attrs.src ? { 'data-src': String(attrs.src) } : {}),
+  },
+  attachmentId: {
+    default: null,
+    parseHTML: (el: HTMLElement) => el.getAttribute('data-attachment-id') || null,
+    renderHTML: (attrs: Record<string, any>) =>
+      attrs.attachmentId ? { 'data-attachment-id': String(attrs.attachmentId) } : {},
+  },
+});
+
 /** Ein Titel der Wiedergabeliste (nur innerhalb von "musicPlayer"). */
 export const MusicTrackNode = Node.create({
   name: 'musicTrack',
@@ -86,21 +108,7 @@ export const MusicTrackNode = Node.create({
         parseHTML: (el: HTMLElement) => (el.getAttribute('data-kind') === 'stream' ? 'stream' : 'file'),
         renderHTML: (attrs: Record<string, any>) => ({ 'data-kind': attrs.kind === 'stream' ? 'stream' : 'file' }),
       },
-      src: {
-        default: '',
-        parseHTML: (el: HTMLElement) => {
-          const v = el.getAttribute('data-src') || '';
-          // nur eigene Dateien oder http(s)-Streams, nie javascript: o. ä.
-          return /^(\/api\/files\/|\/files\/|https?:\/\/|local-attachment\/)/i.test(v) ? v : '';
-        },
-        renderHTML: (attrs: Record<string, any>) => (attrs.src ? { 'data-src': String(attrs.src) } : {}),
-      },
-      attachmentId: {
-        default: null,
-        parseHTML: (el: HTMLElement) => el.getAttribute('data-attachment-id') || null,
-        renderHTML: (attrs: Record<string, any>) =>
-          attrs.attachmentId ? { 'data-attachment-id': String(attrs.attachmentId) } : {},
-      },
+      ...fileAttributes(),
       name: str('data-name', 'name'),
       artist: str('data-artist', 'artist'),
       fileName: str('data-file-name', 'fileName'),
@@ -130,10 +138,40 @@ export const MusicTrackNode = Node.create({
   },
 });
 
+/**
+ * Albumbild der Liste oder eines Titels (nur innerhalb von "musicPlayer").
+ * Eigener Knoten, damit auch das Bild als normaler Anhang behandelt wird.
+ */
+export const MusicCoverNode = Node.create({
+  name: 'musicCover',
+  atom: true,
+  selectable: false,
+  draggable: false,
+
+  addAttributes() {
+    return {
+      trackId: str('data-track-id', 'trackId'),
+      ...fileAttributes(),
+    };
+  },
+
+  parseHTML() {
+    return [{ tag: 'div[data-type="musicCover"]' }];
+  },
+
+  renderHTML({ HTMLAttributes }) {
+    return ['div', mergeAttributes({ 'data-type': 'musicCover' }, HTMLAttributes)];
+  },
+
+  renderText() {
+    return '';
+  },
+});
+
 export const MusicPlayer = Node.create<MusicPlayerOptions, MusicPlayerStorage>({
   name: 'musicPlayer',
   group: 'block',
-  content: 'musicTrack*',
+  content: '(musicTrack | musicCover)*',
   atom: true,
   selectable: true,
   draggable: true,
@@ -148,7 +186,7 @@ export const MusicPlayer = Node.create<MusicPlayerOptions, MusicPlayerStorage>({
   },
 
   addExtensions() {
-    return [MusicTrackNode];
+    return [MusicTrackNode, MusicCoverNode];
   },
 
   addAttributes() {
@@ -271,18 +309,32 @@ export function getMusicTracks(node: { content?: any; forEach?: any } | null | u
   return out;
 }
 
+/** Albumbilder eines Musik-Player-Knotens (Liste und einzelne Titel). */
+export function getMusicCovers(node: { forEach?: any } | null | undefined): MusicCover[] {
+  const out: MusicCover[] = [];
+  (node as any)?.forEach?.((child: any) => {
+    if (child.type?.name === 'musicCover') out.push(normalizeMusicCover(child.attrs));
+  });
+  return out;
+}
+
 /**
- * Ersetzt die Titel eines Musik-Players an Position `pos` (eine Transaktion,
- * geht über die gemeinsame Bearbeitung an alle). Funktioniert auch im
- * Lesemodus für Schreibberechtigte.
+ * Ersetzt Titel und Albumbilder eines Musik-Players an Position `pos` (eine
+ * Transaktion, geht über die gemeinsame Bearbeitung an alle). Funktioniert
+ * auch im Lesemodus für Schreibberechtigte. Ohne `covers` bleiben die
+ * vorhandenen Bilder; Bilder entfernter Titel fallen weg.
  */
-export function setMusicTracks(editor: Editor, pos: number, tracks: MusicTrack[]): boolean {
+export function setMusicTracks(editor: Editor, pos: number, tracks: MusicTrack[], covers?: MusicCover[]): boolean {
   const { state, view } = editor;
   const node = state.doc.nodeAt(pos);
   if (!node || node.type.name !== 'musicPlayer') return false;
-  const type = state.schema.nodes.musicTrack;
-  if (!type) return false;
-  const children = tracks.slice(0, MUSIC_MAX_TRACKS).map((t) => type.create(normalizeMusicTrack(t)));
+  const { musicTrack, musicCover } = state.schema.nodes;
+  if (!musicTrack || !musicCover) return false;
+  const kept = tracks.slice(0, MUSIC_MAX_TRACKS);
+  const children = [
+    ...kept.map((t) => musicTrack.create(normalizeMusicTrack(t))),
+    ...pruneMusicCovers(covers ?? getMusicCovers(node), kept).map((c) => musicCover.create(normalizeMusicCover(c))),
+  ];
   const tr = state.tr.replaceWith(pos + 1, pos + node.nodeSize - 1, Fragment.from(children));
   view.dispatch(tr);
   return true;

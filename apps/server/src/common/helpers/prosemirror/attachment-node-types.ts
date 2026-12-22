@@ -10,6 +10,8 @@ const ATTACHMENT_NODE_TYPES = [
   'whiteboard',
   // LT4: Titel im Musik-Player (Datei-Titel tragen attachmentId + src)
   'musicTrack',
+  // LT4: Albumbild im Musik-Player
+  'musicCover',
 ];
 
 export function isAttachmentNode(nodeType: string): boolean {
