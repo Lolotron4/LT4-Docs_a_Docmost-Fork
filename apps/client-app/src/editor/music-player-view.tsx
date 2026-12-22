@@ -5,9 +5,12 @@
 import { useCallback, useMemo } from "react";
 import type { NodeViewProps } from "@tiptap/react";
 import { notifications } from "@mantine/notifications";
-import type { MusicCover, MusicTrack } from "@docmost/editor-ext";
+import { isMusicFile, type MusicCover, type MusicTrack } from "@docmost/editor-ext";
 import MusicPlayerBlock, { type MusicUploadResult } from "../../../client/src/lt4/music/music-player-block";
+import type { MusicLibrary } from "../../../client/src/lt4/music/music-library-modal";
 import { attachmentUrl } from "./attachment-cache";
+import { base64ToBytes, files } from "../lib/native";
+import { localAttachmentSrc } from "../lib/lt4docs";
 import { useStore } from "../lib/store";
 import { WHITEBOARD_PAGE_KEY } from "./whiteboard-view";
 
@@ -36,6 +39,45 @@ export default function MusicPlayerView(props: NodeViewProps) {
     [editor, store],
   );
 
+  // Dateien gehören in der App zu einer Seite und verschwinden mit ihr, darum
+  // bekommt eine andere Seite eine eigene Kopie.
+  const library = useMemo<MusicLibrary<MusicUploadResult>>(
+    () => ({
+      list: async (query, offset) => {
+        const { attachments, pages, spaces } = store.state;
+        const q = query.toLowerCase();
+        const items = attachments
+          .filter((a) => isMusicFile({ name: a.fileName, type: a.mimeType }))
+          .flatMap((a) => {
+            const page = pages.find((p) => p.id === a.pageId);
+            if (!page) return [];
+            const spaceName = spaces.find((s) => s.id === page.spaceId)?.name;
+            return [{ id: a.id, fileName: a.fileName, size: a.size, mime: a.mimeType, pageTitle: page.title, spaceName }];
+          })
+          .filter((f) => !q || f.fileName.toLowerCase().includes(q) || (f.pageTitle ?? "").toLowerCase().includes(q))
+          .sort((a, b) => a.fileName.localeCompare(b.fileName));
+        return { items: items.slice(offset, offset + 50), total: items.length };
+      },
+      add: async (item) => {
+        const pageId = (editor.storage as any)?.[WHITEBOARD_PAGE_KEY] as string | undefined;
+        const own = store.state.attachments.find((a) => a.id === item.id && a.pageId === pageId);
+        if (own) {
+          return {
+            src: localAttachmentSrc(own.id, own.fileName),
+            attachmentId: own.id,
+            fileName: own.fileName,
+            size: own.size,
+            mime: own.mimeType,
+          };
+        }
+        const b64 = await files.read(item.id);
+        if (!b64) throw new Error("Datei nicht gefunden");
+        return upload(new File([base64ToBytes(b64) as BlobPart], item.fileName, { type: item.mime }));
+      },
+    }),
+    [editor, store, upload],
+  );
+
   return (
     <MusicPlayerBlock
       {...props}
@@ -43,6 +85,7 @@ export default function MusicPlayerView(props: NodeViewProps) {
       resolveUrl={resolveUrl}
       resolveCoverUrl={resolveCoverUrl}
       upload={upload}
+      library={library}
       onError={(message) => notifications.show({ color: "red", message })}
     />
   );

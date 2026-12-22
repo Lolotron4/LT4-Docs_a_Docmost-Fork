@@ -141,11 +141,6 @@
   width: 90px;
 }
 
-.list {
-  max-height: 420px;
-  overflow-y: auto;
-}
-
 .row {
   display: flex;
   align-items: center;

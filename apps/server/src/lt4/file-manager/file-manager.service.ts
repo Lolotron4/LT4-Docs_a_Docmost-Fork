@@ -84,6 +84,8 @@ export interface ListOptions {
   kind?: FileKind | 'all' | null;
   status?: FileStatus | 'all' | null;
   mine?: boolean;
+  /** Dateien aus dem Papierkorb weglassen */
+  hideTrash?: boolean;
   sort?: FileSort;
   order?: 'asc' | 'desc';
   limit?: number;
@@ -270,6 +272,7 @@ export class FileManagerService {
     if (opts.status && opts.status !== 'all') {
       filters.push(sql`status = ${opts.status}`);
     }
+    if (opts.hideTrash) filters.push(sql`status <> 'trash'`);
     if (opts.mine) filters.push(sql`creator_id = ${user.id}`);
 
     const where = filters.length ? sql`where ${sql.join(filters, sql` and `)}` : sql``;
@@ -514,7 +517,8 @@ export class FileManagerService {
   // ---------------------------------------------------------------------------
   // Löschen
 
-  private async loadVisible(user: User, workspaceId: string, ids: string[]) {
+  /** Die gewünschten Dateien, soweit die Person sie sehen darf. */
+  async loadVisible(user: User, workspaceId: string, ids: string[]) {
     const spaceIds = await this.spaceMemberRepo.getUserSpaceIds(user.id);
     if (spaceIds.length === 0 || ids.length === 0) return [];
     const { rows } = await sql<VisibleRow>`${this.visibleCte(

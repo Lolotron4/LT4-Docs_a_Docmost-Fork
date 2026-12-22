@@ -15,6 +15,7 @@ import {
   IconArrowUp,
   IconDotsVertical,
   IconDownload,
+  IconFolder,
   IconMusic,
   IconPencil,
   IconPhoto,
@@ -29,6 +30,7 @@ import {
 } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import {
+  createMusicId,
   formatMusicTime,
   getMusicCovers,
   getMusicTracks,
@@ -37,6 +39,7 @@ import {
   musicTotalSec,
   setMusicTracks,
   sharedExpected,
+  titleFromFileName,
   withMusicCover,
   type MusicCover,
   type MusicSharedState,
@@ -53,7 +56,8 @@ import {
 } from "./music-engine";
 import { MusicSettingsModal, MusicStreamModal, MusicTrackModal, type MusicStreamInspector } from "./music-dialogs";
 import { CoverArt, SeekBar, TransportButtons, VolumeControl } from "./music-controls";
-import { readMusicFileMeta } from "./music-file-meta";
+import { MusicLibraryModal, type MusicLibrary, type MusicLibraryItem } from "./music-library-modal";
+import { readMusicFileMeta, readMusicUrlMeta, type MusicFileMeta } from "./music-file-meta";
 import classes from "./music.module.css";
 
 const clsx = (...c: unknown[]) => c.filter(Boolean).join(" ");
@@ -75,6 +79,8 @@ export type MusicBlockProps = NodeViewProps & {
   downloadUrl?: (track: MusicTrack) => string | null;
   /** Lädt eine Datei als Anhang der Seite hoch (wirft bei Fehlern) */
   upload?: ((file: File) => Promise<MusicUploadResult>) | null;
+  /** Bereits gespeicherte Audiodateien (null = nicht anbieten) */
+  library?: MusicLibrary<MusicUploadResult> | null;
   inspect?: MusicStreamInspector | null;
   nowPlaying?: MusicNowPlayingFn | null;
   pageHref?: string | null;
@@ -83,10 +89,19 @@ export type MusicBlockProps = NodeViewProps & {
   now?: () => number;
 };
 
+/**
+ * So viele Titel zeigt der Block sofort, längere Listen klappen per Knopf auf.
+ * Die Liste scrollt bewusst nicht in sich: Beim Scrollen der Seite verschwanden
+ * sonst die ersten Titel scheinbar unter der Anzeige des laufenden Titels.
+ */
+const VISIBLE_TRACKS = 30;
+
+const titleOnly = (fileName: string): MusicFileMeta => ({ ...titleFromFileName(fileName), durationSec: 0 });
+
 type Pending = { id: string; name: string };
 
 export default function MusicPlayerBlock(props: MusicBlockProps) {
-  const { node, editor, getPos, updateAttributes, selected, canEdit, resolveUrl, resolveCoverUrl, downloadUrl, upload, inspect, nowPlaying, pageHref, onError } =
+  const { node, editor, getPos, updateAttributes, selected, canEdit, resolveUrl, resolveCoverUrl, downloadUrl, upload, library, inspect, nowPlaying, pageHref, onError } =
     props;
   const now = props.now ?? Date.now;
   const { t } = useTranslation();
@@ -106,6 +121,8 @@ export default function MusicPlayerBlock(props: MusicBlockProps) {
   const [pending, setPending] = useState<Pending[]>([]);
   const [dragOver, setDragOver] = useState(false);
   const [editTrack, setEditTrack] = useState<MusicTrack | null>(null);
+  const [showAll, setShowAll] = useState(false);
+  const [libraryOpen, setLibraryOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [streamOpen, setStreamOpen] = useState(() => {
     const s = (editor.storage as any)?.musicPlayer;
@@ -318,6 +335,39 @@ export default function MusicPlayerBlock(props: MusicBlockProps) {
     musicEngine.playSource(source(), start);
   };
 
+  const fileTrack = (res: MusicUploadResult, meta: MusicFileMeta): MusicTrack => ({
+    trackId: createMusicId(),
+    kind: "file",
+    src: res.src,
+    attachmentId: res.attachmentId,
+    name: meta.name,
+    artist: meta.artist,
+    fileName: res.fileName,
+    mime: res.mime,
+    size: res.size,
+    durationSec: meta.durationSec,
+  });
+
+  const addSaved = async (items: MusicLibraryItem[]) => {
+    if (!library) return;
+    setShowAll(true);
+    for (const item of items) {
+      const pid = createMusicId();
+      setPending((p) => [...p, { id: pid, name: item.fileName }]);
+      try {
+        const res = await library.add(item);
+        const track = fileTrack(res, titleOnly(res.fileName));
+        const url = await resolveUrl(track);
+        const meta = url ? await readMusicUrlMeta(url, res.fileName) : null;
+        mutate((l) => [...l, meta ? { ...track, ...meta } : track]);
+      } catch (e: any) {
+        onError?.(e?.message ? `${item.fileName}: ${e.message}` : t("{{name}} could not be added.", { name: item.fileName }));
+      } finally {
+        setPending((p) => p.filter((x) => x.id !== pid));
+      }
+    }
+  };
+
   const addFiles = async (list: FileList | File[] | null) => {
     if (!list || !upload) return;
     const files = Array.from(list).filter((f) => isMusicFile(f));
@@ -325,24 +375,17 @@ export default function MusicPlayerBlock(props: MusicBlockProps) {
       onError?.(t("Only audio files can be added to the music player."));
       return;
     }
+    setShowAll(true); // neue Titel stehen am Ende
     for (const file of files) {
       const pid = `${Date.now()}-${Math.random()}`;
       setPending((p) => [...p, { id: pid, name: file.name }]);
       try {
         const meta = await readMusicFileMeta(file);
         const res = await upload(file);
-        const track: MusicTrack = {
-          trackId: crypto?.randomUUID?.() ?? pid,
-          kind: "file",
-          src: res.src,
-          attachmentId: res.attachmentId,
-          name: meta.name,
-          artist: meta.artist,
-          fileName: res.fileName || file.name,
-          mime: res.mime || file.type,
-          size: res.size || file.size,
-          durationSec: meta.durationSec,
-        };
+        const track = fileTrack(
+          { ...res, fileName: res.fileName || file.name, mime: res.mime || file.type, size: res.size || file.size },
+          meta,
+        );
         mutate((l) => [...l, track]);
       } catch (e: any) {
         onError?.(e?.message ? `${file.name}: ${e.message}` : t("{{name}} could not be uploaded.", { name: file.name }));
@@ -455,6 +498,13 @@ export default function MusicPlayerBlock(props: MusicBlockProps) {
               <Tooltip label={t("Upload audio files")} withArrow>
                 <ActionIcon variant="subtle" color="gray" onClick={() => fileRef.current?.click()} aria-label={t("Upload audio files")}>
                   <IconUpload size={18} />
+                </ActionIcon>
+              </Tooltip>
+            )}
+            {library && (
+              <Tooltip label={t("Add saved music")} withArrow>
+                <ActionIcon variant="subtle" color="gray" onClick={() => setLibraryOpen(true)} aria-label={t("Add saved music")}>
+                  <IconFolder size={18} />
                 </ActionIcon>
               </Tooltip>
             )}
@@ -600,7 +650,7 @@ export default function MusicPlayerBlock(props: MusicBlockProps) {
         <div className={classes.empty}>
           <Text size="sm" c="dimmed">
             {canEdit
-              ? t("No tracks yet. Upload audio files (or drop them here) or add a web stream.")
+              ? t("No tracks yet. Upload audio files (or drop them here), choose saved music or add a web stream.")
               : t("This music player has no tracks yet.")}
           </Text>
           {canEdit && (
@@ -610,6 +660,11 @@ export default function MusicPlayerBlock(props: MusicBlockProps) {
                   {t("Upload audio files")}
                 </Button>
               )}
+              {library && (
+                <Button size="xs" variant="light" leftSection={<IconFolder size={14} />} onClick={() => setLibraryOpen(true)}>
+                  {t("Saved music")}
+                </Button>
+              )}
               <Button size="xs" variant="light" leftSection={<IconRadio size={14} />} onClick={() => setStreamOpen(true)}>
                 {t("Add web stream")}
               </Button>
@@ -617,8 +672,8 @@ export default function MusicPlayerBlock(props: MusicBlockProps) {
           )}
         </div>
       ) : (
-        <div className={classes.list}>
-          {tracks.map((tr, i) => {
+        <div>
+          {(showAll ? tracks : tracks.slice(0, VISIBLE_TRACKS)).map((tr, i) => {
             const active = current?.trackId === tr.trackId;
             const dl = tr.kind === "file" && attrs.allowDownload !== false ? downloadUrl?.(tr) : null;
             return (
@@ -715,6 +770,18 @@ export default function MusicPlayerBlock(props: MusicBlockProps) {
               </div>
             );
           })}
+          {tracks.length > VISIBLE_TRACKS && (
+            <Button
+              fullWidth
+              size="xs"
+              variant="subtle"
+              radius={0}
+              onClick={() => setShowAll((v) => !v)}
+              data-music-interactive
+            >
+              {showAll ? t("Show less") : t("Show all {{count}} tracks", { count: tracks.length })}
+            </Button>
+          )}
           {pending.map((p) => (
             <div key={p.id} className={classes.row}>
               <span className={classes.rowIndex}>
@@ -743,6 +810,11 @@ export default function MusicPlayerBlock(props: MusicBlockProps) {
                 {t("Files")}
               </Button>
             )}
+            {library && (
+              <Button size="compact-xs" variant="subtle" leftSection={<IconPlus size={12} />} onClick={() => setLibraryOpen(true)}>
+                {t("Saved music")}
+              </Button>
+            )}
             <Button size="compact-xs" variant="subtle" leftSection={<IconPlus size={12} />} onClick={() => setStreamOpen(true)}>
               {t("Stream")}
             </Button>
@@ -750,12 +822,24 @@ export default function MusicPlayerBlock(props: MusicBlockProps) {
         </Group>
       )}
 
+      {library && (
+        <MusicLibraryModal
+          opened={libraryOpen}
+          onClose={() => setLibraryOpen(false)}
+          list={library.list}
+          onAdd={(items) => {
+            setLibraryOpen(false);
+            void addSaved(items);
+          }}
+        />
+      )}
       <MusicStreamModal
         opened={streamOpen}
         onClose={() => setStreamOpen(false)}
         inspect={inspect}
         onAdd={(list) => {
           mutate((l) => [...l, ...list]);
+          setShowAll(true);
           setStreamOpen(false);
         }}
       />
