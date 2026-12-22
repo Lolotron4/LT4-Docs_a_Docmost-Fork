@@ -49,7 +49,10 @@ import {
   IconCloud,
   IconSparkles,
   IconTrash,
+  IconTransform,
 } from "@tabler/icons-react";
+import { openConvert } from "../convert/convert-store";
+import { sourceKind } from "../convert/convert-types";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { CustomAvatar } from "@/components/ui/custom-avatar";
@@ -803,6 +806,16 @@ function FileRow({
             <Menu.Item leftSection={<IconDownload size={14} />} onClick={() => downloadFile(f)}>
               {t("Download")}
             </Menu.Item>
+            {sourceKind(f.fileName, f.mimeType) !== "other" && (
+              <Menu.Item
+                leftSection={<IconTransform size={14} />}
+                onClick={() =>
+                  openConvert({ sources: [{ url: f.url, name: f.fileName, mime: f.mimeType ?? undefined }] })
+                }
+              >
+                {t("Convert")}
+              </Menu.Item>
+            )}
             <Menu.Item
               leftSection={<IconExternalLink size={14} />}
               component={Link}

@@ -77,6 +77,7 @@ import {
   Matching,
   Timer,
   MinecraftStatus,
+  MusicPlayer,
   Plot,
   Geometry,
   CodeRun,
@@ -87,6 +88,7 @@ import {
   Periodic,
   Mindmap,
   Circuit,
+  WordHunt,
   Network,
 } from '@docmost/editor-ext';
 import {
@@ -196,6 +198,7 @@ export const tiptapExtensions = [
   Matching,
   Timer,
   MinecraftStatus,
+  MusicPlayer,
   Plot,
   Geometry,
   CodeRun,
@@ -206,6 +209,7 @@ export const tiptapExtensions = [
   Periodic,
   Mindmap,
   Circuit,
+  WordHunt,
   Network,
 ] as any;
 

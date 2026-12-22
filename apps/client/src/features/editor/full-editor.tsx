@@ -29,6 +29,7 @@ import {
   usePageEditMode,
 } from "@/lt4/page-verification";
 import { ReadConfirmationBar } from "@/lt4/read-confirmation/read-confirmation";
+import { PageNotesLayer } from "@/lt4/page-notes/notes-layer.tsx";
 import { PagePolicyBar } from "@/lt4/page-policy/page-policy";
 import { useNavigate } from "react-router-dom";
 import { getSpaceUrl } from "@/lib/config.ts";
@@ -191,24 +192,26 @@ export function FullEditor({
         contributors={contributors}
         readOnly={!editable}
       />
-      <div
-        className={clsx(classes.documentBody, classes.documentReveal)}
-        onClick={handleImageLink}
-      >
-        <EditorSpaceContext.Provider value={spaceId}>
-          {lt4SolutionsHidden && !editable ? (
-            <ProtectedPageEditor pageId={pageId} slugId={slugId} content={content} />
-          ) : (
-            <MemoizedPageEditor
-              key={`${pageId}-${editTimeoutEpoch}`}
-              pageId={pageId}
-              editable={editable}
-              content={content}
-              canComment={canComment}
-            />
-          )}
-        </EditorSpaceContext.Provider>
-      </div>
+      <PageNotesLayer pageId={pageId}>
+        <div
+          className={clsx(classes.documentBody, classes.documentReveal)}
+          onClick={handleImageLink}
+        >
+          <EditorSpaceContext.Provider value={spaceId}>
+            {lt4SolutionsHidden && !editable ? (
+              <ProtectedPageEditor pageId={pageId} slugId={slugId} content={content} />
+            ) : (
+              <MemoizedPageEditor
+                key={`${pageId}-${editTimeoutEpoch}`}
+                pageId={pageId}
+                editable={editable}
+                content={content}
+                canComment={canComment}
+              />
+            )}
+          </EditorSpaceContext.Provider>
+        </div>
+      </PageNotesLayer>
       <EmptyPageGetStarted
         pageId={pageId}
         spaceId={spaceId}

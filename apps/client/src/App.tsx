@@ -12,6 +12,7 @@ import { useTranslation } from "react-i18next";
 import { useTrackOrigin } from "@/hooks/use-track-origin";
 import AnnouncementBanners from "@/lt4/announcement/components/announcement-banners.tsx";
 import { OfflineBanner } from "@/lt4/offline/offline-banner";
+import MusicMiniPlayerHost from "@/lt4/music/music-mini-player-host";
 
 
 const SetupWorkspace = lazyWithPrefetch(() => import("@/pages/auth/setup-workspace.tsx"));
@@ -47,6 +48,7 @@ const ChatSettingsPage = lazyWithPrefetch(() => import("@/lt4/friends/chat-setti
 const ScimSettings = lazyWithPrefetch(() => import("@/lt4/scim/scim-settings"));
 const ReviewsPage = lazyWithPrefetch(() => import("@/lt4/page-verification/pages/reviews-page"));
 const TasksPage = lazyWithPrefetch(() => import("@/lt4/tasks/tasks-page"));
+const ConvertPage = lazyWithPrefetch(() => import("@/lt4/convert/convert-page"));
 const StalePagesPage = lazyWithPrefetch(() => import("@/lt4/page-stats/stale-pages-page"));
 const AssignmentsPage = lazyWithPrefetch(() => import("@/lt4/assignment/assignments-page"));
 const GradesPage = lazyWithPrefetch(() => import("@/lt4/grades/grades-page"));
@@ -128,6 +130,8 @@ export default function App() {
   return (
     <Suspense fallback={null}>
       <OfflineBanner />
+      {/* LT4: Musik läuft beim Seitenwechsel im Mini-Player weiter */}
+      <MusicMiniPlayerHost />
       <Routes>
         <Route index element={<Navigate to="/home" />} />
 
@@ -194,6 +198,7 @@ export default function App() {
           <Route path={"/templates"} element={<TemplatesPage />} />
           <Route path={"/reviews"} element={<ReviewsPage />} />
           <Route path={"/tasks"} element={<TasksPage />} />
+          <Route path={"/convert"} element={<ConvertPage />} />
           <Route path={"/outdated-pages"} element={<StalePagesPage />} />
           <Route path={"/assignments"} element={<AssignmentsPage />} />
           <Route path={"/grades"} element={<GradesPage />} />

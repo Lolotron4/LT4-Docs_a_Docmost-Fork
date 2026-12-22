@@ -27,6 +27,9 @@ const PageDetailsAside = lazy(() =>
   ),
 );
 
+// LT4: Notizen auf der Seite
+const NotesPanel = lazy(() => import("@/lt4/page-notes/notes-panel.tsx"));
+
 export default function Aside() {
   const [{ tab, isAsideOpen }, setAsideState] = useAtom(asideStateAtom);
   const { t } = useTranslation();
@@ -57,6 +60,10 @@ export default function Aside() {
     case "chat":
       component = <AsideChatPanel />;
       title = "AI Chat";
+      break;
+    case "notes":
+      component = <NotesPanel />;
+      title = "Page notes";
       break;
     case "details":
       component = <PageDetailsAside />;

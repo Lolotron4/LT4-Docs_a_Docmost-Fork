@@ -1043,6 +1043,23 @@ export interface Lt4FriendNotes {
   updatedAt: Generated<Timestamp>;
 }
 
+// LT4-Fork: Notizen auf Seiten
+export interface Lt4PageNotes {
+  id: Generated<string>;
+  workspaceId: string;
+  pageId: string;
+  creatorId: string;
+  visibility: string;
+  color: string;
+  text: string;
+  anchorId: string | null;
+  posX: number | null;
+  posY: number | null;
+  posTop: number | null;
+  createdAt: Generated<Timestamp>;
+  updatedAt: Generated<Timestamp>;
+}
+
 // LT4-Fork: Push-Benachrichtigungen
 export interface Lt4PushVapid {
   id: number;
@@ -1077,6 +1094,20 @@ export interface Lt4CircuitChips {
   name: string;
   description: string | null;
   definition: Json;
+  createdAt: Generated<Timestamp>;
+  updatedAt: Generated<Timestamp>;
+}
+
+// LT4-Fork: Druckvorlagen
+export interface Lt4PrintTemplates {
+  id: Generated<string>;
+  workspaceId: string;
+  creatorId: string | null;
+  scope: string;
+  pageId: string | null;
+  attachmentId: string | null;
+  name: string;
+  config: Json;
   createdAt: Generated<Timestamp>;
   updatedAt: Generated<Timestamp>;
 }
@@ -1412,6 +1443,7 @@ export interface DB {
   lt4ClozeAnswers: Lt4ClozeAnswers;
   lt4PollVotes: Lt4PollVotes;
   lt4CircuitChips: Lt4CircuitChips;
+  lt4PrintTemplates: Lt4PrintTemplates;
   lt4Attendance: Lt4Attendance;
   lt4PushVapid: Lt4PushVapid;
   lt4PushDevices: Lt4PushDevices;
@@ -1423,6 +1455,7 @@ export interface DB {
   lt4ChatPollVotes: Lt4ChatPollVotes;
   lt4UserBlocks: Lt4UserBlocks;
   lt4FriendNotes: Lt4FriendNotes;
+  lt4PageNotes: Lt4PageNotes;
   lt4StorageTargets: Lt4StorageTargets;
   lt4ExternalFiles: Lt4ExternalFiles;
   lt4LearningPaths: Lt4LearningPaths;

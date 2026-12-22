@@ -1,0 +1,643 @@
+// LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
+/**
+ * Darstellung des Musik-Player-Blocks: Wiedergabeliste mit Dateien vom Server
+ * und Web-Streams. Abgespielt wird über den gemeinsamen Player
+ * (music-engine), damit die Musik beim Seitenwechsel im Mini-Player
+ * weiterläuft. Bearbeiten (Titel hinzufügen, sortieren, löschen) darf, wer die
+ * Seite bearbeiten darf. Web-Version und App nutzen diese Datei: nur relative
+ * Importe; Hochladen, Adressen und Stream-Infos kommen als Props.
+ */
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { NodeViewWrapper, type NodeViewProps } from "@tiptap/react";
+import { ActionIcon, Badge, Button, Group, Loader, Menu, Text, Tooltip } from "@mantine/core";
+import {
+  IconArrowDown,
+  IconArrowUp,
+  IconDotsVertical,
+  IconDownload,
+  IconMusic,
+  IconPencil,
+  IconPlayerPlayFilled,
+  IconPlus,
+  IconRadio,
+  IconSettings,
+  IconTrash,
+  IconUpload,
+  IconUsers,
+} from "@tabler/icons-react";
+import { useTranslation } from "react-i18next";
+import {
+  formatMusicTime,
+  getMusicTracks,
+  isMusicFile,
+  musicTotalSec,
+  setMusicTracks,
+  sharedExpected,
+  type MusicSharedState,
+  type MusicPlayerSettings,
+  type MusicTrack,
+} from "@docmost/editor-ext";
+import {
+  musicEngine,
+  useMusicState,
+  type MusicAction,
+  type MusicNowPlayingFn,
+  type MusicUrlResolver,
+} from "./music-engine";
+import { MusicSettingsModal, MusicStreamModal, MusicTrackModal, type MusicStreamInspector } from "./music-dialogs";
+import { SeekBar, TransportButtons, VolumeControl } from "./music-controls";
+import { readMusicFileMeta } from "./music-file-meta";
+import classes from "./music.module.css";
+
+const clsx = (...c: unknown[]) => c.filter(Boolean).join(" ");
+
+export interface MusicUploadResult {
+  src: string;
+  attachmentId: string;
+  fileName: string;
+  size: number;
+  mime: string;
+}
+
+export type MusicBlockProps = NodeViewProps & {
+  canEdit: boolean;
+  resolveUrl: MusicUrlResolver;
+  /** Link zum Herunterladen (null = kein Knopf) */
+  downloadUrl?: (track: MusicTrack) => string | null;
+  /** Lädt eine Datei als Anhang der Seite hoch (wirft bei Fehlern) */
+  upload?: ((file: File) => Promise<MusicUploadResult>) | null;
+  inspect?: MusicStreamInspector | null;
+  nowPlaying?: MusicNowPlayingFn | null;
+  pageHref?: string | null;
+  onError?: (message: string) => void;
+  /** Uhrzeit für die gemeinsame Wiedergabe (Web: Server-Zeit) */
+  now?: () => number;
+};
+
+type Pending = { id: string; name: string };
+
+export default function MusicPlayerBlock(props: MusicBlockProps) {
+  const { node, editor, getPos, updateAttributes, selected, canEdit, resolveUrl, downloadUrl, upload, inspect, nowPlaying, pageHref, onError } =
+    props;
+  const now = props.now ?? Date.now;
+  const { t } = useTranslation();
+  const attrs = node.attrs as MusicPlayerSettings;
+  const playerId = attrs.playerId || "";
+  const tracks = useMemo(() => getMusicTracks(node), [node]);
+  const state = useMusicState();
+  const isCurrent = !!playerId && state.source?.id === playerId;
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+  const fileRef = useRef<HTMLInputElement | null>(null);
+  const [pending, setPending] = useState<Pending[]>([]);
+  const [dragOver, setDragOver] = useState(false);
+  const [editTrack, setEditTrack] = useState<MusicTrack | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [streamOpen, setStreamOpen] = useState(() => {
+    const s = (editor.storage as any)?.musicPlayer;
+    if (s?.autoOpenId && s.autoOpenId === playerId && s.autoOpenMode === "stream") {
+      s.autoOpenId = null;
+      return true;
+    }
+    return false;
+  });
+
+  // Nach dem Einfügen per "/" gleich die Dateiauswahl öffnen.
+  useEffect(() => {
+    const s = (editor.storage as any)?.musicPlayer;
+    if (s?.autoOpenId && s.autoOpenId === playerId && s.autoOpenMode === "files") {
+      s.autoOpenId = null;
+      if (upload) window.setTimeout(() => fileRef.current?.click(), 50);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const source = useCallback(
+    () => ({
+      id: playerId,
+      title: attrs.title || t("Music"),
+      href: pageHref ?? null,
+      tracks,
+      shuffle: attrs.mode === "shared" ? false : !!attrs.shuffle,
+      repeat: attrs.repeat || "off",
+      autoNext: attrs.autoNext !== false,
+      resolveUrl,
+      nowPlaying,
+    }),
+    [playerId, attrs.title, attrs.shuffle, attrs.mode, attrs.repeat, attrs.autoNext, tracks, resolveUrl, nowPlaying, pageHref, t],
+  );
+
+  // Änderungen am Block an den laufenden Player weitergeben.
+  useEffect(() => {
+    if (musicEngine.isSource(playerId)) musicEngine.updateSource(source());
+  }, [source, playerId]);
+
+  // Sichtbarkeit melden: solange der Block zu sehen ist, braucht es keinen Mini-Player.
+  useEffect(() => {
+    const el = wrapRef.current;
+    if (!el || !playerId || typeof IntersectionObserver === "undefined") return;
+    let visible = false;
+    const obs = new IntersectionObserver(
+      (entries) => {
+        const v = entries.some((e) => e.isIntersecting);
+        if (v !== visible) {
+          visible = v;
+          musicEngine.setVisible(playerId, v);
+        }
+      },
+      { threshold: 0.25 },
+    );
+    obs.observe(el);
+    return () => {
+      obs.disconnect();
+      if (visible) musicEngine.setVisible(playerId, false);
+    };
+  }, [playerId]);
+
+  const mutate = useCallback(
+    (fn: (list: MusicTrack[]) => MusicTrack[]) => {
+      const pos = typeof getPos === "function" ? getPos() : undefined;
+      if (typeof pos !== "number") return;
+      const cur = editor.state.doc.nodeAt(pos);
+      if (!cur || cur.type.name !== "musicPlayer") return;
+      setMusicTracks(editor, pos, fn(getMusicTracks(cur)));
+    },
+    [editor, getPos],
+  );
+
+  /* ---------- Gemeinsame Wiedergabe ---------- */
+  const shared = attrs.mode === "shared";
+  const sharedState = node.attrs as unknown as MusicSharedState;
+  const latest = useRef({ attrs: node.attrs as any, tracks, updateAttributes, now });
+  latest.current = { attrs: node.attrs as any, tracks, updateAttributes, now };
+
+  const expectedNow = useCallback(() => {
+    const l = latest.current;
+    return sharedExpected(l.attrs, l.tracks, l.attrs.repeat || "off", l.attrs.autoNext !== false, l.now());
+  }, []);
+
+  const writeShared = useCallback((index: number, pos: number, playing: boolean) => {
+    const l = latest.current;
+    const tr = l.tracks[index];
+    if (!tr) return;
+    l.updateAttributes({
+      sharedTrackId: tr.trackId,
+      sharedStatus: playing ? "playing" : "paused",
+      sharedPos: Math.max(0, pos),
+      sharedAt: Math.round(l.now()),
+    });
+  }, []);
+
+  // Klicks (Block und Mini-Player) schreiben den gemeinsamen Stand.
+  const controller = useCallback(
+    (a: MusicAction) => {
+      const n = latest.current.tracks.length;
+      if (!n) return;
+      const cur = expectedNow();
+      const idx = cur?.index ?? 0;
+      switch (a.type) {
+        case "playIndex":
+          writeShared(a.index, 0, true);
+          break;
+        case "toggle":
+          writeShared(idx, cur?.pos ?? 0, !cur?.playing);
+          break;
+        case "next":
+          writeShared((idx + 1) % n, 0, true);
+          break;
+        case "prev":
+          if (cur && cur.pos > 3) writeShared(idx, 0, true);
+          else writeShared((idx - 1 + n) % n, 0, true);
+          break;
+        case "seek":
+          writeShared(idx, a.sec, cur?.playing ?? true);
+          break;
+      }
+    },
+    [expectedNow, writeShared],
+  );
+
+  useEffect(() => {
+    if (!isCurrent || !shared) return;
+    musicEngine.setController(canEdit ? controller : () => undefined, !canEdit);
+    return () => musicEngine.setController(null);
+  }, [isCurrent, shared, canEdit, controller]);
+
+  // Dem gemeinsamen Stand folgen (bei Änderungen und jede Sekunde nachstellen).
+  useEffect(() => {
+    if (!isCurrent || !shared) return;
+    const sync = () => {
+      const exp = expectedNow();
+      if (!exp) musicEngine.pause();
+      else musicEngine.syncTo(exp.index, exp.pos, exp.playing);
+    };
+    sync();
+    const id = window.setInterval(sync, 1000);
+    return () => window.clearInterval(id);
+  }, [
+    isCurrent,
+    shared,
+    expectedNow,
+    sharedState.sharedTrackId,
+    sharedState.sharedStatus,
+    sharedState.sharedAt,
+    sharedState.sharedPos,
+    tracks,
+  ]);
+
+  /** Gemeinsam: mithören bzw. (mit Schreibrecht) für alle starten. */
+  const joinShared = (index?: number) => {
+    const exp = expectedNow();
+    if (canEdit && (index !== undefined || !exp)) {
+      writeShared(index ?? 0, 0, true);
+      musicEngine.playSource(source(), index ?? 0);
+      return;
+    }
+    if (!exp) return;
+    musicEngine.playSource(source(), exp.index);
+  };
+
+  const playAt = (index: number) => {
+    if (shared && !isCurrent) {
+      joinShared(canEdit ? index : undefined);
+      return;
+    }
+    if (isCurrent && state.current?.trackId === tracks[index]?.trackId) {
+      musicEngine.toggle();
+      return;
+    }
+    if (isCurrent) {
+      musicEngine.updateSource(source());
+      musicEngine.playIndex(index);
+    } else {
+      musicEngine.playSource(source(), index);
+    }
+  };
+
+  const startAll = () => {
+    if (shared && !isCurrent) {
+      joinShared();
+      return;
+    }
+    if (isCurrent) {
+      musicEngine.toggle();
+      return;
+    }
+    if (!tracks.length) return;
+    const start = attrs.shuffle ? Math.floor(Math.random() * tracks.length) : 0;
+    musicEngine.playSource(source(), start);
+  };
+
+  const addFiles = async (list: FileList | File[] | null) => {
+    if (!list || !upload) return;
+    const files = Array.from(list).filter((f) => isMusicFile(f));
+    if (!files.length) {
+      onError?.(t("Only audio files can be added to the music player."));
+      return;
+    }
+    for (const file of files) {
+      const pid = `${Date.now()}-${Math.random()}`;
+      setPending((p) => [...p, { id: pid, name: file.name }]);
+      try {
+        const meta = await readMusicFileMeta(file);
+        const res = await upload(file);
+        const track: MusicTrack = {
+          trackId: crypto?.randomUUID?.() ?? pid,
+          kind: "file",
+          src: res.src,
+          attachmentId: res.attachmentId,
+          name: meta.name,
+          artist: meta.artist,
+          fileName: res.fileName || file.name,
+          mime: res.mime || file.type,
+          size: res.size || file.size,
+          durationSec: meta.durationSec,
+        };
+        mutate((l) => [...l, track]);
+      } catch (e: any) {
+        onError?.(e?.message ? `${file.name}: ${e.message}` : t("{{name}} could not be uploaded.", { name: file.name }));
+      } finally {
+        setPending((p) => p.filter((x) => x.id !== pid));
+      }
+    }
+  };
+
+  const move = (index: number, dir: -1 | 1) =>
+    mutate((l) => {
+      const j = index + dir;
+      if (j < 0 || j >= l.length) return l;
+      const next = [...l];
+      [next[index], next[j]] = [next[j], next[index]];
+      return next;
+    });
+
+  const remove = (index: number) => mutate((l) => l.filter((_, i) => i !== index));
+
+  const total = musicTotalSec(tracks);
+  const fileCount = tracks.filter((x) => x.kind === "file").length;
+  const streamCount = tracks.length - fileCount;
+  const current = isCurrent ? state.current : null;
+  const editable = canEdit && !!upload;
+
+  const onDrop = (e: React.DragEvent) => {
+    if (!editable || !e.dataTransfer?.files?.length) return;
+    e.preventDefault();
+    e.stopPropagation();
+    setDragOver(false);
+    void addFiles(e.dataTransfer.files);
+  };
+
+  return (
+    <NodeViewWrapper
+      ref={wrapRef}
+      className={clsx(classes.wrapper, selected && editor.isEditable && classes.selected, dragOver && classes.dropActive)}
+      contentEditable={false}
+      data-music-player={playerId}
+      onDragOver={(e: React.DragEvent) => {
+        if (!editable || !Array.from(e.dataTransfer?.types ?? []).includes("Files")) return;
+        e.preventDefault();
+        e.stopPropagation();
+        setDragOver(true);
+      }}
+      onDragLeave={() => setDragOver(false)}
+      onDrop={onDrop}
+    >
+      <Group justify="space-between" wrap="nowrap" className={classes.header}>
+        <Group gap={8} wrap="nowrap" style={{ minWidth: 0 }}>
+          <IconMusic size={18} className={classes.headerIcon} />
+          <Text fw={600} truncate="end">
+            {attrs.title || t("Music")}
+          </Text>
+          {shared && (
+            <Tooltip
+              label={canEdit ? t("Everyone on this page hears the same thing at the same time.") : t("Controlled by those who can edit the page.")}
+              withArrow
+            >
+              <Badge size="sm" variant="light" color="grape" leftSection={<IconUsers size={11} />}>
+                {t("Shared playback")}
+              </Badge>
+            </Tooltip>
+          )}
+        </Group>
+        {canEdit && (
+          <Group gap={4} wrap="nowrap" data-music-interactive>
+            {upload && (
+              <Tooltip label={t("Upload audio files")} withArrow>
+                <ActionIcon variant="subtle" color="gray" onClick={() => fileRef.current?.click()} aria-label={t("Upload audio files")}>
+                  <IconUpload size={18} />
+                </ActionIcon>
+              </Tooltip>
+            )}
+            <Tooltip label={t("Add web stream")} withArrow>
+              <ActionIcon variant="subtle" color="gray" onClick={() => setStreamOpen(true)} aria-label={t("Add web stream")}>
+                <IconRadio size={18} />
+              </ActionIcon>
+            </Tooltip>
+            <Tooltip label={t("Music player settings")} withArrow>
+              <ActionIcon variant="subtle" color="gray" onClick={() => setSettingsOpen(true)} aria-label={t("Music player settings")}>
+                <IconSettings size={18} />
+              </ActionIcon>
+            </Tooltip>
+          </Group>
+        )}
+        <input
+          ref={fileRef}
+          type="file"
+          accept="audio/*,.mp3,.m4a,.aac,.ogg,.oga,.opus,.wav,.flac,.webm"
+          multiple
+          hidden
+          onChange={(e) => {
+            void addFiles(e.currentTarget.files);
+            e.currentTarget.value = "";
+          }}
+        />
+      </Group>
+
+      {tracks.length > 0 && (
+        <div className={classes.now}>
+          <div className={classes.cover}>{current?.kind === "stream" ? <IconRadio size={28} /> : <IconMusic size={28} />}</div>
+          <div className={classes.nowBody}>
+            {current ? (
+              <>
+                <Text fw={600} className={classes.nowTitle}>
+                  {current.name || current.fileName}
+                </Text>
+                <Text size="sm" c="dimmed" className={classes.nowTitle}>
+                  {current.kind === "stream" ? current.artist || t("Web stream") : current.artist || "\u00a0"}
+                </Text>
+                <SeekBar state={state} />
+                {state.error && (
+                  <Text size="xs" c="red">
+                    {t(state.error)}
+                  </Text>
+                )}
+              </>
+            ) : (
+              <>
+                <Text fw={600}>{t("Ready to play")}</Text>
+                <Text size="sm" c="dimmed">
+                  {[
+                    fileCount ? t("{{count}} tracks", { count: fileCount }) : null,
+                    streamCount ? t("{{count}} streams", { count: streamCount }) : null,
+                    total ? formatMusicTime(total) : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </Text>
+              </>
+            )}
+          </div>
+          {isCurrent ? (
+            <div data-music-interactive style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 4 }}>
+              <TransportButtons state={state} />
+              <VolumeControl state={state} />
+            </div>
+          ) : (
+            <Button
+              leftSection={shared ? <IconUsers size={16} /> : <IconPlayerPlayFilled size={16} />}
+              radius="xl"
+              onClick={startAll}
+              data-music-interactive
+              disabled={shared && !canEdit && sharedState.sharedStatus === "stopped"}
+            >
+              {!shared
+                ? t("Play")
+                : sharedState.sharedStatus !== "stopped"
+                  ? t("Listen along")
+                  : canEdit
+                    ? t("Start for everyone")
+                    : t("Waiting for start")}
+            </Button>
+          )}
+        </div>
+      )}
+
+      {tracks.length === 0 && pending.length === 0 ? (
+        <div className={classes.empty}>
+          <Text size="sm" c="dimmed">
+            {canEdit
+              ? t("No tracks yet. Upload audio files (or drop them here) or add a web stream.")
+              : t("This music player has no tracks yet.")}
+          </Text>
+          {canEdit && (
+            <Group justify="center" gap="xs" mt="sm" data-music-interactive>
+              {upload && (
+                <Button size="xs" variant="light" leftSection={<IconUpload size={14} />} onClick={() => fileRef.current?.click()}>
+                  {t("Upload audio files")}
+                </Button>
+              )}
+              <Button size="xs" variant="light" leftSection={<IconRadio size={14} />} onClick={() => setStreamOpen(true)}>
+                {t("Add web stream")}
+              </Button>
+            </Group>
+          )}
+        </div>
+      ) : (
+        <div className={classes.list}>
+          {tracks.map((tr, i) => {
+            const active = current?.trackId === tr.trackId;
+            const dl = tr.kind === "file" && attrs.allowDownload !== false ? downloadUrl?.(tr) : null;
+            return (
+              <div
+                key={tr.trackId}
+                className={clsx(classes.row, active && classes.rowActive)}
+                onClick={() => playAt(i)}
+                data-music-interactive
+                role="button"
+                aria-label={t("Play {{name}}", { name: tr.name || tr.fileName })}
+              >
+                <span className={classes.rowIndex}>
+                  {active ? (
+                    <span className={clsx(classes.bars, !state.playing && classes.barsPaused)}>
+                      <span />
+                      <span />
+                      <span />
+                    </span>
+                  ) : (
+                    i + 1
+                  )}
+                </span>
+                <div className={classes.rowBody}>
+                  <div className={classes.rowTitle}>{tr.name || tr.fileName || t("Track")}</div>
+                  {(tr.artist || tr.kind === "stream") && (
+                    <Text component="div" size="xs" c="dimmed" className={classes.rowArtist}>
+                      {tr.artist || t("Web stream")}
+                    </Text>
+                  )}
+                </div>
+                {tr.kind === "stream" ? (
+                  <Badge size="xs" variant="light" color="red" leftSection={<IconRadio size={10} />}>
+                    {t("Live")}
+                  </Badge>
+                ) : (
+                  <Text size="xs" c="dimmed" className={classes.rowMeta}>
+                    {tr.durationSec ? formatMusicTime(tr.durationSec) : ""}
+                  </Text>
+                )}
+                {(canEdit || dl) && (
+                  <div onClick={(e) => e.stopPropagation()}>
+                    <Menu position="bottom-end" withinPortal shadow="md">
+                      <Menu.Target>
+                        <ActionIcon size={26} variant="subtle" color="gray" aria-label={t("Track options")}>
+                          <IconDotsVertical size={15} />
+                        </ActionIcon>
+                      </Menu.Target>
+                      <Menu.Dropdown>
+                        {dl && (
+                          <Menu.Item component="a" href={dl} download={tr.fileName || true} leftSection={<IconDownload size={15} />}>
+                            {t("Download")}
+                          </Menu.Item>
+                        )}
+                        {canEdit && (
+                          <>
+                            <Menu.Item leftSection={<IconPencil size={15} />} onClick={() => setEditTrack(tr)}>
+                              {t("Edit")}
+                            </Menu.Item>
+                            <Menu.Item leftSection={<IconArrowUp size={15} />} disabled={i === 0} onClick={() => move(i, -1)}>
+                              {t("Move up")}
+                            </Menu.Item>
+                            <Menu.Item
+                              leftSection={<IconArrowDown size={15} />}
+                              disabled={i === tracks.length - 1}
+                              onClick={() => move(i, 1)}
+                            >
+                              {t("Move down")}
+                            </Menu.Item>
+                            <Menu.Divider />
+                            <Menu.Item color="red" leftSection={<IconTrash size={15} />} onClick={() => remove(i)}>
+                              {t("Remove from list")}
+                            </Menu.Item>
+                          </>
+                        )}
+                      </Menu.Dropdown>
+                    </Menu>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+          {pending.map((p) => (
+            <div key={p.id} className={classes.row}>
+              <span className={classes.rowIndex}>
+                <Loader size={12} />
+              </span>
+              <div className={classes.rowBody}>
+                <div className={classes.rowTitle}>{p.name}</div>
+                <Text component="div" size="xs" c="dimmed">
+                  {t("Uploading…")}
+                </Text>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {canEdit && tracks.length > 0 && (
+        <Group className={classes.footer} justify="space-between" data-music-interactive>
+          <Text size="xs" c="dimmed">
+            {t("{{count}} entries", { count: tracks.length })}
+            {total ? ` · ${formatMusicTime(total)}` : ""}
+          </Text>
+          <Group gap={4}>
+            {upload && (
+              <Button size="compact-xs" variant="subtle" leftSection={<IconPlus size={12} />} onClick={() => fileRef.current?.click()}>
+                {t("Files")}
+              </Button>
+            )}
+            <Button size="compact-xs" variant="subtle" leftSection={<IconPlus size={12} />} onClick={() => setStreamOpen(true)}>
+              {t("Stream")}
+            </Button>
+          </Group>
+        </Group>
+      )}
+
+      <MusicStreamModal
+        opened={streamOpen}
+        onClose={() => setStreamOpen(false)}
+        inspect={inspect}
+        onAdd={(list) => {
+          mutate((l) => [...l, ...list]);
+          setStreamOpen(false);
+        }}
+      />
+      <MusicTrackModal
+        opened={!!editTrack}
+        track={editTrack}
+        onClose={() => setEditTrack(null)}
+        onSave={(tr) => {
+          mutate((l) => l.map((x) => (x.trackId === tr.trackId ? tr : x)));
+          setEditTrack(null);
+        }}
+      />
+      <MusicSettingsModal
+        opened={settingsOpen}
+        settings={attrs}
+        onClose={() => setSettingsOpen(false)}
+        onSave={(next) => {
+          updateAttributes(next);
+          setSettingsOpen(false);
+        }}
+      />
+    </NodeViewWrapper>
+  );
+}
+

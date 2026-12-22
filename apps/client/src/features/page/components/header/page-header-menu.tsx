@@ -19,7 +19,7 @@ import {
   IconTrash,
   IconWifiOff,
 } from "@tabler/icons-react";
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import type { Content } from "@tiptap/react";
 import { useAsideTriggerProps } from "@/hooks/use-toggle-aside.tsx";
 import { useAtom, useAtomValue } from "jotai";
@@ -77,6 +77,7 @@ import {
   useWatchPageMutation,
   useUnwatchPageMutation,
 } from "@/features/page/queries/watcher-query";
+import { NotesButton, NotesMenuItem } from "@/lt4/page-notes/notes-panel.tsx";
 import { useExportDisabled } from "@/lt4/security/hooks/use-export-disabled.ts";
 import { usePrintBlockReason } from "@/lt4/security/hooks/use-disable-print.ts";
 import {
@@ -85,6 +86,9 @@ import {
   PageProtectionModal,
   usePagePolicyInfo,
 } from "@/lt4/page-policy/page-policy";
+
+// LT4: Druckdialog mit Druckvorlagen
+const PrintDialog = lazy(() => import("@/lt4/print/print-dialog"));
 
 interface PageHeaderMenuProps {
   readOnly?: boolean;
@@ -151,6 +155,8 @@ export default function PageHeaderMenu({ readOnly }: PageHeaderMenuProps) {
           <IconMessage size={20} stroke={2} />
         </ActionIcon>
       </Tooltip>
+
+      <NotesButton pageId={page?.id} />
 
       {!page?.isBase && (
         <Tooltip label={t("Table of contents")} openDelay={250} withArrow>
@@ -253,7 +259,14 @@ function PageActionMenu({ readOnly }: PageActionMenuProps) {
     notifications.show({ message: t("Copied") });
   };
 
+  const [printOpened, { open: openPrintDialog, close: closePrintDialog }] =
+    useDisclosure(false);
   const handlePrint = () => {
+    // LT4: Datenbank-Seiten druckt weiterhin direkt der Browser
+    if (!page?.isBase) {
+      openPrintDialog();
+      return;
+    }
     setTimeout(() => {
       window.print();
     }, 250);
@@ -321,6 +334,8 @@ function PageActionMenu({ readOnly }: PageActionMenuProps) {
           >
             {t("Copy link")}
           </Menu.Item>
+
+          <NotesMenuItem pageId={page?.id} />
 
           {!page?.isBase && (
             <Tooltip
@@ -474,7 +489,7 @@ function PageActionMenu({ readOnly }: PageActionMenuProps) {
               data-disabled={printBlockReason ? true : undefined}
               aria-disabled={printBlockReason ? true : undefined}
             >
-              {t("Print PDF")}
+              {page?.isBase ? t("Print PDF") : t("Print / PDF…")}
             </Menu.Item>
           </Tooltip>
 
@@ -553,6 +568,24 @@ function PageActionMenu({ readOnly }: PageActionMenuProps) {
         onClose={closeMoveSpaceModal}
         open={movePageModalOpened}
       />
+
+      {printOpened && (
+        <Suspense fallback={null}>
+          <PrintDialog
+            page={page}
+            getSource={() =>
+              pageEditor && !pageEditor.isDestroyed
+                ? pageEditor.view.dom
+                : // geschützte Nur-Lese-Ansicht ohne gemeinsamen Editor
+                  document.querySelector<HTMLElement>(
+                    ".mantine-AppShell-main .ProseMirror:not(.page-title .ProseMirror)",
+                  )
+            }
+            opened
+            onClose={closePrintDialog}
+          />
+        </Suspense>
+      )}
 
       <PageVerificationModal
         pageId={page.id}

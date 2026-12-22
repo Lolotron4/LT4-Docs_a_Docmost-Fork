@@ -7,7 +7,8 @@
         <a href="docs/lt4"><strong>Anleitungen</strong></a> |
         <a href="https://github.com/Lolotron4/Docmost-LT4-Fork/releases/tag/client-latest"><strong>Client-App herunterladen</strong></a>
     </p>
-    <p><b>LT4-Docs v1.38.1</b> · basiert auf Docmost v0.98.0 · Client-App v0.24.0</p>
+    <p><b>LT4-Docs v1.39.0</b> · basiert auf Docmost v0.98.0 · Client-App v0.25.0</p>
+    <p><b>LT4-Docs v1.39.0</b> · basiert auf Docmost v0.98.0 · Client-App v0.24.0</p>
 </div>
 <br />
 
@@ -22,6 +23,14 @@ Dazu kommen eigene Funktionen, vor allem für den Einsatz in der Schule (Übunge
 für private Notizen und für kleine Teams wie ein Minecraft-Serverteam.
 
 Die Versionsnummer von LT4-Docs steht in den Einstellungen unter der Docmost-Version.
+
+## Neu in v1.39.0
+
+- **Musik-Player**: Block mit Wiedergabeliste aus Audiodateien vom Server (Titel/Interpret/Dauer aus der Datei) und Web-Streams (Internetradio, MP3/AAC/OGG, HLS), Wiedergabelisten .m3u/.pls werden aufgelöst, „Jetzt läuft“ bei Webradios. Zufall, Wiederholen, Lautstärke, Medientasten. Die Musik läuft beim Seitenwechsel im Mini-Player weiter. Dateien sind normale Anhänge (Freigaben, Export, Kopieren, externer Speicher) (Web + Client-App 0.25.0, [Anleitung](docs/lt4/musik-player.md))
+- **Wort-Detektiv**: neuer Aufgabenblock, in dem Lernende gesuchte Wörter im Text (z. B. Fach- oder Fremdwörter) anklicken und so markieren. Die Lehrkraft wählt die Wörter per Klick, auf Wunsch mit Erklärung; Prüfen, Ergebnisübersicht, Notenübersicht und Prüfungsmodus wie bei den anderen Aufgaben (Web + Client-App 0.25.0, [Anleitung](docs/lt4/wort-detektiv.md))
+- **Notizen auf Seiten**: Klebezettel in sechs Farben direkt neben dem Text oder in der Leiste „Notizen“, wahlweise privat, für den Bereich oder öffentlich (auch für Gäste geteilter Links, ohne Namen). Private Notizen gehen auch mit reinem Leserecht; Zettel lassen sich verschieben, wandern mit ihrem Absatz mit und erscheinen bei anderen sofort ([Anleitung](docs/lt4/notizen.md))
+- **Druckvorlagen, hell und dunkel**: „Drucken / PDF…“ im Seitenmenü öffnet einen Druckdialog mit Blattvorschau. Seite in A3, A4, A5, A6, Letter oder eigenem Format drucken, hell oder dunkel, mit Rändern, Kopf- und Fußzeile (Platzhalter für Titel, Datum, Seitenzahl …) und Feldern für Name, Klasse und Datum. Eigene Vorlagen speichern: nur für sich, für eine Seite oder für alle. Zu jeder Seite lassen sich außerdem fertige PDF-Druckdateien hinterlegen, z. B. je eine für A3, A4 und A5 ([Anleitung](docs/lt4/druckvorlagen.md))
+- **Dateien umwandeln**: PDF in Word (mit Tabellen, Textmarkern und Formatierung) oder in Bilder, Bilder und Word in PDF. Direkt im Browser über „Dateien umwandeln“ in der Seitenleiste, an Anhängen, im Datei-Manager oder im Editor; das Ergebnis lässt sich in die Seite einfügen. Optionaler Office-Dienst für originalgetreue PDFs aus Word, PowerPoint und Excel ([Anleitung](docs/lt4/dateien-umwandeln.md))
 
 ## Neu in v1.38.1
 
@@ -133,6 +142,7 @@ Diagramme (Draw.io, Excalidraw, Mermaid), Einbettungen und Übersetzungen.
 - **Konten ohne E-Mail**: Beitrittslinks mit Registrierungscode, Anmeldung mit Benutzername, automatische Gruppenzuordnung
 - **Eigene Rollen** mit Rangfolge und Einzelrechten, auch als Gruppen-Rollen ([Anleitung](docs/lt4/rollen.md))
 - **Sicherungen aus der Oberfläche** mit Zeitplan und Wiederherstellung ([Anleitung](docs/lt4/sicherungen.md))
+- **Notizen auf Seiten**: Klebezettel, privat, für den Bereich oder öffentlich ([Anleitung](docs/lt4/notizen.md))
 - **Datei-Manager** für alle Dateien und Bilder, mit Verwendung, Vorschau, ZIP und Aufräumen ([Anleitung](docs/lt4/datei-manager.md))
 - **Externer Speicher** (Nextcloud, Storage Box, S3, Dropbox, OneDrive, Google Drive, Server-Ordner) ([Anleitung](docs/lt4/externer-speicher.md))
 - **Webhooks** für Discord und eigene Dienste mit HMAC-Signatur ([Anleitung](docs/lt4/webhooks.md))
@@ -156,6 +166,7 @@ oder gar nicht gespeichert werden; Schreibberechtigte sehen eine Ergebnisübersi
 | Lückentext | Texte mit Lücken und Wortliste | [lueckentext.md](docs/lt4/lueckentext.md) |
 | Auswahlfragen | Single und Multiple Choice | [auswahlfragen.md](docs/lt4/auswahlfragen.md) |
 | Zuordnen | Paare und Reihenfolgen per Drag & Drop | [zuordnen.md](docs/lt4/zuordnen.md) |
+| Wort-Detektiv | Gesuchte Wörter (z. B. Fach- oder Fremdwörter) im Text anklicken und markieren | [wort-detektiv.md](docs/lt4/wort-detektiv.md) |
 | Freitext | Offene Antworten mit Feedback und Punkten | [freitext.md](docs/lt4/freitext.md) |
 | Sprachaufnahme | Mündliche Antworten (z. B. Aussprache, Vortrag) direkt im Browser aufnehmen und abgeben; Text zum Nachsprechen mit Vorlesen; Lehrkraft hört an, gibt Feedback und Punkte | [vorlesen-sprachaufnahme.md](docs/lt4/vorlesen-sprachaufnahme.md) |
 | Peer-Feedback | Lernende bewerten Freitext-Antworten gegenseitig nach Kriterien, auf Wunsch anonym; die Lehrkraft verteilt und sieht alles | [peer-feedback.md](docs/lt4/peer-feedback.md) |

@@ -18,6 +18,7 @@ import { getShareBlock } from "@/lt4/share-guard/share-guard-service.ts";
 import { ShareGate } from "@/lt4/share-guard/share-gate.tsx";
 import { SharePageInfo } from "@/lt4/share-guard/share-page-info.tsx";
 import { ShareReadAloudHost } from "@/lt4/read-aloud/share-read-aloud.tsx";
+import { GuestNotesLayer } from "@/lt4/page-notes/notes-layer.tsx";
 import { ShareProtectionHost } from "@/lt4/page-policy/share-protection.tsx";
 
 export default function SharedPage() {
@@ -89,24 +90,27 @@ export default function SharedPage() {
         coverAttribution={data.page.coverAttribution}
       />
 
-      <ReadonlyPageEditor
-        key={data.page.id}
-        title={data.page.title}
-        content={data.page.content}
-        pageId={data.page.id}
-        shareId={data.share.id}
-        byline={
-          // LT4: Seiteninfos, wenn beim Teilen eingeschaltet
-          data.lt4Display?.showPageInfo ? (
-            <SharePageInfo
-              createdAt={data.page.createdAt}
-              updatedAt={data.page.updatedAt}
-              content={data.page.content}
-            />
-          ) : undefined
-        }
-        trailingSpace={false}
-      />
+      {/* LT4: öffentliche Notizen */}
+      <GuestNotesLayer key={`notes-${data.page.id}`} pageId={data.page.id}>
+        <ReadonlyPageEditor
+          key={data.page.id}
+          title={data.page.title}
+          content={data.page.content}
+          pageId={data.page.id}
+          shareId={data.share.id}
+          byline={
+            // LT4: Seiteninfos, wenn beim Teilen eingeschaltet
+            data.lt4Display?.showPageInfo ? (
+              <SharePageInfo
+                createdAt={data.page.createdAt}
+                updatedAt={data.page.updatedAt}
+                content={data.page.content}
+              />
+            ) : undefined
+          }
+          trailingSpace={false}
+        />
+      </GuestNotesLayer>
 
       {/* LT4: Seitenschutz (Kopieren/Drucken) */}
       <ShareProtectionHost protection={data.lt4Protection} />

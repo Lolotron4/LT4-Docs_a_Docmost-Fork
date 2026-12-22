@@ -6,7 +6,10 @@ import {
   IconFileTypePdf,
   IconMusic,
   IconPaperclip,
+  IconTransform,
 } from "@tabler/icons-react";
+import { sourceKind } from "@/lt4/convert/convert-types";
+import { openConvertForNode } from "@/lt4/convert/editor-convert";
 import { useHover } from "@mantine/hooks";
 import { formatBytes } from "@/lib";
 import { useTranslation } from "react-i18next";
@@ -20,6 +23,8 @@ export default function AttachmentView(props: NodeViewProps) {
 
   const isPdf = mime === "application/pdf" || name?.toLowerCase().endsWith(".pdf");
   const isAudio = mime?.startsWith("audio/") || name?.toLowerCase().endsWith(".mp3");
+  // LT4: Dateien umwandeln (PDF, Word, Office, Bilder)
+  const canConvert = !!url && sourceKind(name ?? "", mime) !== "other";
 
   const handleEmbedAs = useCallback(
     (type: "pdf" | "audio") => {
@@ -86,6 +91,17 @@ export default function AttachmentView(props: NodeViewProps) {
                 <Tooltip label={t("Embed as audio")} position="top" withinPortal={false}>
                   <ActionIcon variant="default" aria-label={t("Embed as audio")} onClick={() => handleEmbedAs("audio")}>
                     <IconMusic size={18} />
+                  </ActionIcon>
+                </Tooltip>
+              )}
+              {canConvert && (
+                <Tooltip label={t("Convert")} position="top" withinPortal={false}>
+                  <ActionIcon
+                    variant="default"
+                    aria-label={t("Convert")}
+                    onClick={() => openConvertForNode(editor, getPos, { url, name, mime })}
+                  >
+                    <IconTransform size={18} />
                   </ActionIcon>
                 </Tooltip>
               )}

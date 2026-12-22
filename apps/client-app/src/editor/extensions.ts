@@ -27,6 +27,7 @@ import {
   Matching,
   Timer,
   MinecraftStatus,
+  MusicPlayer,
   Plot,
   Geometry,
   CodeRun,
@@ -37,6 +38,7 @@ import {
   Periodic,
   Mindmap,
   Circuit,
+  WordHunt,
   Network,
   LinkCard,
   LinkMention,
@@ -85,6 +87,7 @@ import VocabView from "./vocab-view";
 import MatchingView from "./matching-view";
 import TimerView from "./timer-view";
 import MinecraftStatusView from "./minecraft-status-view";
+import MusicPlayerView from "./music-player-view";
 import PlotView from "./plot-view";
 import GeometryView from "./geometry-view";
 import CodeRunView from "./code-run-view";
@@ -92,6 +95,7 @@ import MathTaskView from "./mathtask-view";
 import { ChemEqView, MoleculeView, PeriodicView, PhysCalcView } from "./science-views";
 import MindmapView from "./mindmap-view";
 import CircuitView from "./circuit-view";
+import WordHuntView from "./wordhunt-view";
 import NetworkView from "./network-view";
 import { LinkCardView, LinkMentionView } from "./link-preview-view";
 
@@ -153,6 +157,7 @@ export function buildExtensions(opts: { placeholder?: string } = {}) {
     Matching.configure({ view: MatchingView }),
     Timer.configure({ view: TimerView }),
     MinecraftStatus.configure({ view: MinecraftStatusView }),
+    MusicPlayer.configure({ view: MusicPlayerView }),
     Plot.configure({ view: PlotView }),
     Geometry.configure({ view: GeometryView }),
     CodeRun.configure({ view: CodeRunView }),
@@ -163,6 +168,7 @@ export function buildExtensions(opts: { placeholder?: string } = {}) {
     Periodic.configure({ view: PeriodicView }),
     Mindmap.configure({ view: MindmapView }),
     Circuit.configure({ view: CircuitView }),
+    WordHunt.configure({ view: WordHuntView }),
     Network.configure({ view: NetworkView }),
     LinkCard.configure({ view: LinkCardView }),
     LinkMention.configure({ view: LinkMentionView }),

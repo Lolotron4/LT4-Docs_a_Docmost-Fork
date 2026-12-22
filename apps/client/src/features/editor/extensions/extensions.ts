@@ -85,6 +85,7 @@ import {
   Matching,
   Timer,
   MinecraftStatus,
+  MusicPlayer,
   Plot,
   Geometry,
   CodeRun,
@@ -93,6 +94,7 @@ import {
   Molecule,
   PhysCalc,
   Circuit,
+  WordHunt,
   Network,
   Periodic,
   Mindmap,
@@ -139,6 +141,7 @@ import VocabView from "@/lt4/vocab/vocab-view";
 import MatchingView from "@/lt4/matching/matching-view";
 import TimerView from "@/lt4/timer/timer-view";
 import MinecraftStatusView from "@/lt4/minecraft-status/minecraft-status-view";
+import MusicPlayerView from "@/lt4/music/music-player-view";
 import PlotView from "@/lt4/plot/plot-view";
 import GeometryView from "@/lt4/geometry/geometry-view";
 import CodeRunView from "@/lt4/code-run/code-run-view";
@@ -147,6 +150,7 @@ import ChemEqView from "@/lt4/science/chemeq-view";
 import MoleculeView from "@/lt4/science/molecule-view";
 import PhysCalcView from "@/lt4/science/physcalc-view";
 import CircuitView from "@/lt4/circuit/circuit-view";
+import WordHuntView from "@/lt4/wordhunt/wordhunt-view";
 import NetworkView from "@/lt4/network/network-view";
 import PeriodicBlock from "@/lt4/science/periodic-block";
 import MindmapView from "@/lt4/mindmap/mindmap-view";
@@ -552,6 +556,10 @@ export const mainExtensions = [
   MinecraftStatus.configure({
     view: MinecraftStatusView,
   }),
+  // LT4: Musik-Player mit Wiedergabeliste (Dateien + Web-Streams)
+  MusicPlayer.configure({
+    view: MusicPlayerView,
+  }),
   // LT4: Funktionen zeichnen (Mathe) inkl. Aufgabenmodus
   Plot.configure({
     view: PlotView,
@@ -575,6 +583,7 @@ export const mainExtensions = [
   Periodic.configure({ view: PeriodicBlock }),
   // LT4: Schaltungssimulator (v1.32.0)
   Circuit.configure({ view: CircuitView }),
+  WordHunt.configure({ view: WordHuntView }),
   // LT4: Netzwerk-Simulator (v1.34.0)
   Network.configure({ view: NetworkView }),
   // LT4: Mindmap zum gemeinsamen Ideensammeln (live über das Seiten-Dokument)

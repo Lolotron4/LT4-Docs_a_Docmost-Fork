@@ -136,7 +136,7 @@ schaltet den Fingerabdruck mit aus; ein Wechsel zwischen Muster, PIN und Passwor
 | Daten | Ort | Schutz |
 |---|---|---|
 | Seiten, Datenbanken, Bilder/Anhänge, Server-Liste, Einstellungen | `vault/data`, `vault/files` | Tresor (XChaCha20-Poly1305) |
-| Antworten in Blöcken (Lückentext, Quiz, Zuordnen, Rechen-/Funktions-/Chemie-Aufgaben, Freitext, Umfragen, Lernkarten, Vokabeltrainer), **Anwesenheit im Sitzplan**, eigene Schaltungs-Bausteine | `vault/data/kv.bin` | Tresor – ab 0.22.0; vorher unverschlüsselt im Speicher der WebView. Alte Einträge werden beim ersten Entsperren übernommen und dort gelöscht. |
+| Antworten in Blöcken (Lückentext, Quiz, Zuordnen, Wort-Detektiv, Rechen-/Funktions-/Chemie-Aufgaben, Freitext, Umfragen, Lernkarten, Vokabeltrainer), **Anwesenheit im Sitzplan**, eigene Schaltungs-Bausteine | `vault/data/kv.bin` | Tresor – ab 0.22.0; vorher unverschlüsselt im Speicher der WebView. Alte Einträge werden beim ersten Entsperren übernommen und dort gelöscht. |
 | Tokens der Push-Kopplung | `push.json` | eigener Geräteschlüssel im Schlüsselbund (ab 0.22.0), damit Meldungen auch bei gesperrter App kommen. Ohne Schlüsselbund (Android, Linux ohne Secret Service) lesbar, aber im privaten App-Ordner. |
 | Exporte (.lt4docs, Word, PDF …) | wo du speicherst | **nicht** verschlüsselt (sollen ja woanders geöffnet werden) |
 

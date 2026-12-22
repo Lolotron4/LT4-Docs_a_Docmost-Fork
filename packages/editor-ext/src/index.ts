@@ -73,4 +73,7 @@ export * from "./lib/mathtask";
 export * from "./lib/science";
 export * from "./lib/circuit";
 export * from "./lib/network";
+export * from "./lib/wordhunt";
 export * from "./lib/mindmap";
+export * from "./lib/music-player";
+export * from "./lib/print-template";

@@ -29,11 +29,14 @@ import {
   IconCards,
   IconLanguage,
   IconSchool,
+  IconHighlight,
   IconPuzzle,
   IconLayoutColumns,
   IconArrowsSort,
   IconHourglassHigh,
   IconBrandMinecraft,
+  IconPlaylist,
+  IconRadio,
   IconTriangle,
   IconCircle,
   IconFlipVertical,
@@ -125,6 +128,8 @@ import { isIntegrationInstalled } from "@/features/integration/utils/installed-i
 import { requestMicrosoftPicker } from "@/features/microsoft/atoms/microsoft-atoms";
 import { isCloud } from "@/lib/config";
 import { isAiAssistantEnabled, openAiMenu } from "@/lt4/ai/ai-open";
+import { openConvertAtCursor } from "@/lt4/convert/editor-convert";
+import { IconTransform } from "@tabler/icons-react";
 
 const CommandGroups: SlashMenuGroupedItemsType = {
   basic: [
@@ -412,6 +417,15 @@ const CommandGroups: SlashMenuGroupedItemsType = {
         editor.chain().focus().deleteRange(range).insertMatching({ kind: "order" }).run(),
     },
     {
+      // LT4: Wort-Detektiv (gesuchte Wörter im Text anklicken)
+      title: "Word detective",
+      description: "Find words in a text, e.g. technical terms, and mark them.",
+      searchTerms: ["wort-detektiv", "wortdetektiv", "detektiv", "wörter", "suchen", "finden", "markieren", "anklicken", "textmarker", "fachwörter", "fremdwörter", "nomen", "verben", "word", "detective", "highlight", "text", "übung", "quiz", "aufgabe"],
+      icon: IconHighlight,
+      command: ({ editor, range }: CommandProps) =>
+        editor.chain().focus().deleteRange(range).insertWordHunt().run(),
+    },
+    {
       // LT4: Timer für Arbeitsphasen und Countdown bis Termin
       title: "Timer",
       description: "Countdown for work phases that everyone sees live.",
@@ -428,6 +442,24 @@ const CommandGroups: SlashMenuGroupedItemsType = {
       icon: IconBrandMinecraft,
       command: ({ editor, range }: CommandProps) =>
         editor.chain().focus().deleteRange(range).insertMinecraftStatus().run(),
+    },
+    {
+      // LT4: Musik-Player mit Wiedergabeliste (Dateien vom Server + Web-Streams)
+      title: "Music player",
+      description: "Playlist with audio files and web radio that keeps playing on other pages.",
+      searchTerms: ["musik", "music", "player", "playlist", "wiedergabeliste", "audio", "mp3", "lieder", "songs", "abspielen", "radio"],
+      icon: IconPlaylist,
+      command: ({ editor, range }: CommandProps) =>
+        editor.chain().focus().deleteRange(range).insertMusicPlayer({ open: "files" }).run(),
+    },
+    {
+      // LT4: Webradio = Musik-Player, der gleich mit "Stream hinzufügen" startet
+      title: "Web radio",
+      description: "Play an internet radio or another audio stream.",
+      searchTerms: ["webradio", "radio", "stream", "internetradio", "livestream", "icecast", "shoutcast", "m3u", "hls", "musik"],
+      icon: IconRadio,
+      command: ({ editor, range }: CommandProps) =>
+        editor.chain().focus().deleteRange(range).insertMusicPlayer({ open: "stream" }).run(),
     },
     {
       // LT4: Ausführbarer Code-Block (Python per Pyodide im Browser)
@@ -941,6 +973,17 @@ const CommandGroups: SlashMenuGroupedItemsType = {
           input.remove();
         };
         input.click();
+      },
+    },
+    {
+      // LT4: PDF <-> Word, PDF <-> Bilder umwandeln und einfügen
+      title: "Convert files",
+      description: "PDF to Word or images, Word or images to PDF.",
+      searchTerms: ["convert", "umwandeln", "pdf", "word", "docx", "images", "bilder", "konvertieren"],
+      icon: IconTransform,
+      command: ({ editor, range }) => {
+        editor.chain().focus().deleteRange(range).run();
+        openConvertAtCursor(editor);
       },
     },
     {

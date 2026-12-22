@@ -39,6 +39,9 @@
 #                  Sicherungen liegen in DATA_DIR/docmost/lt4-backups (Anleitung: docs/lt4/sicherungen.md)
 #   LT4_MINECRAFT_ALLOW_PRIVATE  true = Minecraft-Status-Block darf auch Server im eigenen
 #                  Netz abfragen (192.168.x.x, 10.x, Docker-Namen …). Standard false (docs/lt4/minecraft-status.md)
+#   ALLOWED_PRIVATE_NETWORKS  Private Netze, die der Server abfragen darf (Link-Vorschau,
+#                  Musik-Player "Stream prüfen"/"Jetzt läuft"), z. B. 192.168.1.0/24 oder all.
+#                  Standard: keine (docs/lt4/musik-player.md)
 #   LT4_PUSH_ENABLED  false schaltet Push-Benachrichtigungen ab (Standard true, docs/lt4/push.md)
 #   LT4_CHAT_RETENTION_DAYS  Standard-Speicherdauer der Chat-Nachrichten in Tagen (30). Admins
 #                  können sie unter Einstellungen > Freunde und Chat ändern (docs/lt4/freunde-chat.md)
@@ -49,6 +52,10 @@
 #                  bzw. je IP + Konto (Standard 10). LT4_LOGIN_LOCK_ATTEMPTS / _MINUTES: Kontosperre
 #                  nach so vielen falschen Passwörtern (Standard 20, 0 = aus) für so viele Minuten (15).
 #   LT4_TRUSTED_PROXIES  Welchen Proxys X-Forwarded-For geglaubt wird (Standard: alle privaten Netze).
+#   LT4_OFFICE_URL  Optionaler Office-Dienst für "Dateien umwandeln" (Word/ODT/PowerPoint/Excel -> PDF
+#                  wie im Original). Dazu COMPOSE_PROFILES=office und
+#                  LT4_OFFICE_URL=http://<CONTAINER_OFFICE_NAME>:3000 setzen (docs/lt4/dateien-umwandeln.md).
+#                  Leer = Word -> PDF läuft vereinfacht im Browser, alles andere geht trotzdem.
 #                  Anleitung: docs/lt4/login-drosselung.md
 #   MAIL_DRIVER    smtp (oder postmark), sonst landen Mails (Passwort vergessen, Einladungen) nur im
 #                  Container-Log. Dazu MAIL_FROM_ADDRESS, MAIL_FROM_NAME, SMTP_HOST, SMTP_PORT,
@@ -99,6 +106,7 @@ services:
       DISABLE_VERSION_CHECK: ${DISABLE_VERSION_CHECK:-false}
       DISABLE_LINK_PREVIEWS: ${DISABLE_LINK_PREVIEWS:-false}
       LT4_MINECRAFT_ALLOW_PRIVATE: ${LT4_MINECRAFT_ALLOW_PRIVATE:-false}
+      ALLOWED_PRIVATE_NETWORKS: ${ALLOWED_PRIVATE_NETWORKS:-none}
       LT4_PUSH_ENABLED: ${LT4_PUSH_ENABLED:-true}
       LT4_CHAT_RETENTION_DAYS: ${LT4_CHAT_RETENTION_DAYS:-30}
       LT4_VAPID_PUBLIC_KEY: ${LT4_VAPID_PUBLIC_KEY:-}
@@ -109,6 +117,7 @@ services:
       LT4_LOGIN_LOCK_ATTEMPTS: ${LT4_LOGIN_LOCK_ATTEMPTS:-20}
       LT4_LOGIN_LOCK_MINUTES: ${LT4_LOGIN_LOCK_MINUTES:-15}
       LT4_TRUSTED_PROXIES: ${LT4_TRUSTED_PROXIES:-}
+      LT4_OFFICE_URL: ${LT4_OFFICE_URL:-}
       # E-Mail (Passwort vergessen, Einladungen). Ohne MAIL_DRIVER=smtp werden Mails nur ins Log geschrieben.
       MAIL_DRIVER: ${MAIL_DRIVER:-log}
       MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-}
@@ -156,6 +165,22 @@ services:
     image: docmost-lt4:local
     command: ["true"]
     restart: "no"
+
+  # Optional (COMPOSE_PROFILES=office): LibreOffice über Gotenberg für "Dateien umwandeln".
+  # Nur im internen Netz erreichbar, kein Port nach außen. Image ca. 1,5 GB.
+  office:
+    profiles: ["office"]
+    image: ${LT4_OFFICE_IMAGE:-gotenberg/gotenberg:8}
+    container_name: ${CONTAINER_OFFICE_NAME:-docmost-lt4-test1-office}
+    command:
+      - gotenberg
+      - --chromium-disable-routes=true
+      - --webhook-disable=true
+      - --api-timeout=180s
+      - --libreoffice-auto-start=true
+    restart: unless-stopped
+    networks:
+      - lt4-internal
 
   db:
     image: ${POSTGRES_IMAGE:-postgres:18}
