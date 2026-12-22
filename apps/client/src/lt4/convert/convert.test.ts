@@ -7,7 +7,7 @@ import {
   possibleTargets,
   sourceKind,
 } from "./convert-types";
-import { buildParagraphs, PdfTextItem } from "./pdf-layout";
+import { buildBlocks, buildParagraphs, PdfTextItem } from "./pdf-layout";
 
 describe("Dateien umwandeln – Dateiarten", () => {
   it("erkennt Dateiarten an Endung und MIME-Typ", () => {
@@ -86,5 +86,35 @@ describe("Dateien umwandeln – PDF-Text zu Absätzen", () => {
   it("setzt Wörter einer Zeile mit Leerzeichen zusammen", () => {
     const paras = buildParagraphs([item("Hallo", 72, 100), item("Welt", 110, 100)], 595);
     expect(paras[0].runs.map((r) => r.text).join("")).toBe("Hallo Welt");
+  });
+
+  it("erkennt Tabellen an untereinander liegenden Spalten", () => {
+    const items = [
+      item("Messwerte:", 72, 100),
+      item("Spannung", 72, 130, 11, "Arial-BoldMT"),
+      item("Strom", 220, 130, 11, "Arial-BoldMT"),
+      item("Widerstand", 360, 130, 11, "Arial-BoldMT"),
+      item("12 V", 72, 145),
+      item("0,5 A", 220, 145),
+      item("24 Ohm", 360, 145),
+      item("230 V", 72, 160),
+      item("2 A", 220, 160),
+      item("115 Ohm", 360, 160),
+      item("Damit ist die Aufgabe gelöst.", 72, 190),
+    ];
+    const blocks = buildBlocks(items, 595);
+    expect(blocks.map((b) => b.kind)).toEqual(["p", "table", "p"]);
+    const table = blocks[1] as Extract<(typeof blocks)[number], { kind: "table" }>;
+    expect(table.header).toBe(true);
+    expect(table.rows).toHaveLength(3);
+    expect(table.rows[2].map((c) => c.map((r) => r.text).join(""))).toEqual(["230 V", "2 A", "115 Ohm"]);
+  });
+
+  it("macht aus normalem Fließtext keine Tabelle", () => {
+    const blocks = buildBlocks(
+      [item("Erste Zeile mit Text", 72, 100), item("zweite Zeile mit Text", 72, 113), item("dritte Zeile.", 72, 126)],
+      595,
+    );
+    expect(blocks.every((b) => b.kind === "p")).toBe(true);
   });
 });
