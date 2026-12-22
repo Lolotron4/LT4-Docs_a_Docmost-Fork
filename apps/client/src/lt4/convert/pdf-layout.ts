@@ -14,6 +14,9 @@ export interface PdfTextItem {
   /** interner Schriftname + echter Name (z. B. "Arial-BoldMT") */
   fontName: string;
   hasEOL?: boolean;
+  /** Hintergrundfarbe "#rrggbb" (Textmarker/Zellfarbe) */
+  highlight?: string;
+  underline?: boolean;
 }
 
 export interface TextRunOut {
@@ -21,6 +24,8 @@ export interface TextRunOut {
   bold: boolean;
   italic: boolean;
   fontSize: number;
+  highlight?: string;
+  underline?: boolean;
 }
 
 export interface ParagraphOut {
@@ -30,6 +35,8 @@ export interface ParagraphOut {
   bullet: boolean;
   /** Einzug gegenüber dem linken Textrand in pt */
   indent: number;
+  /** Abstand zum vorigen Absatz wie im PDF (pt, ohne Zeilenhöhe) */
+  spaceBefore?: number;
   fontSize: number;
 }
 
@@ -65,7 +72,7 @@ function isBulletOnly(runs: TextRunOut[]): boolean {
 
 function pushRun(runs: TextRunOut[], run: TextRunOut) {
   const last = runs[runs.length - 1];
-  if (last && last.bold === run.bold && last.italic === run.italic && Math.abs(last.fontSize - run.fontSize) < 0.6) {
+  if (last && last.bold === run.bold && last.italic === run.italic && last.highlight === run.highlight && !!last.underline === !!run.underline && Math.abs(last.fontSize - run.fontSize) < 0.6) {
     last.text += run.text;
   } else {
     runs.push({ ...run });
@@ -123,6 +130,7 @@ export function buildLines(items: PdfTextItem[]): Line[] {
     // Zellen: neue Zelle bei einer Lücke von mehr als ~1,2 Zeichenhöhen
     const cells: Cell[] = [];
     let cellEnd: number | null = null;
+    let cellPrevStr = "";
     for (const it of g) {
       if (!it.str.trim()) continue;
       const bold = BOLD_RE.test(it.fontName);
@@ -131,14 +139,16 @@ export function buildLines(items: PdfTextItem[]): Line[] {
       // Aufzählungszeichen allein ist keine eigene Zelle
       const prevIsBullet = cells.length > 0 && isBulletOnly(cells[cells.length - 1].runs);
       if (!cells.length || (!prevIsBullet && gap > Math.max(it.fontSize * 0.8, 5))) {
-        cells.push({ left: it.x, right: it.x + it.width, runs: [{ text: it.str.trim(), bold, italic, fontSize: it.fontSize }] });
+        cells.push({ left: it.x, right: it.x + it.width, runs: [{ text: it.str.trim(), bold, italic, fontSize: it.fontSize, highlight: it.highlight, underline: it.underline }] });
       } else {
         const c = cells[cells.length - 1];
-        const sep = gap > it.fontSize * 0.18 ? " " : "";
-        pushRun(c.runs, { text: sep + it.str.trim(), bold, italic, fontSize: it.fontSize });
+        const sep = gap > it.fontSize * 0.18 || /\s$/.test(cellPrevStr) || /^\s/.test(it.str) ? " " : "";
+        if (sep) pushRun(c.runs, { text: sep, bold, italic, fontSize: it.fontSize, highlight: it.highlight });
+        pushRun(c.runs, { text: it.str.trim(), bold, italic, fontSize: it.fontSize, highlight: it.highlight, underline: it.underline });
         c.right = Math.max(c.right, it.x + it.width);
       }
       cellEnd = it.x + it.width;
+      cellPrevStr = it.str;
     }
     for (const it of g) {
       if (!it.str.trim() && !it.str.length) continue;
@@ -150,7 +160,10 @@ export function buildLines(items: PdfTextItem[]): Line[] {
         const needsSpace = gap > it.fontSize * 0.18 && !/\s$/.test(prevStr) && !/^\s/.test(text);
         if (needsSpace) text = " " + text;
       }
-      pushRun(runs, { text, bold, italic, fontSize: it.fontSize });
+      const lead = text.match(/^\s+/)?.[0] ?? "";
+      if (lead) pushRun(runs, { text: lead, bold, italic, fontSize: it.fontSize, highlight: it.highlight });
+      const rest = text.slice(lead.length);
+      if (rest) pushRun(runs, { text: rest, bold, italic, fontSize: it.fontSize, highlight: it.highlight, underline: it.underline });
       prevEnd = it.x + it.width;
       prevStr = it.str;
       if (it.str.trim()) fontSize = Math.max(fontSize, it.fontSize);
@@ -205,9 +218,18 @@ export function buildBlocks(items: PdfTextItem[], pageWidth: number): BlockOut[]
   const ctx = pageCtx(lines, pageWidth);
   const out: BlockOut[] = [];
   let pending: Line[] = [];
+  // letzte Zeile der vorigen Tabelle (für den Abstand danach)
+  let afterTable: Line | null = null;
   const flush = () => {
-    if (pending.length) out.push(...paragraphsFromLines(pending, ctx).map((p) => ({ kind: "p" as const, ...p })));
+    if (pending.length) {
+      const paras = paragraphsFromLines(pending, ctx);
+      if (afterTable && paras.length) {
+        paras[0].spaceBefore = Math.max(0, Math.min(60, pending[0].y - afterTable.y - pending[0].fontSize * 1.6));
+      }
+      out.push(...paras.map((p) => ({ kind: "p" as const, ...p })));
+    }
     pending = [];
+    afterTable = null;
   };
   let i = 0;
   while (i < lines.length) {
@@ -216,6 +238,7 @@ export function buildBlocks(items: PdfTextItem[], pageWidth: number): BlockOut[]
       flush();
       out.push(table.block);
       i = table.end;
+      afterTable = lines[table.end - 1];
     } else {
       pending.push(lines[i]);
       i++;
@@ -239,9 +262,13 @@ function detectTable(lines: Line[], start: number): { block: BlockOut; end: numb
     }
     // einzelner Block: nur als Fortsetzung einer Zelle, wenn danach wieder Tabellenzeilen kommen
     // oder er nicht in der ersten Spalte beginnt
+    // (eine Beschriftungszeile in der ersten Spalte zwischen zwei Tabellen trennt sie)
     const next = lines[end + 1];
     const firstLeft = lines[start].cells[0].left;
-    if (cur.cells[0].left > firstLeft + cur.fontSize * 2 || (next && next.cells.length >= 2 && next.y - cur.y < lh * 2.6)) {
+    const firstRight = Math.max(...lines.slice(start, end).filter((l) => l.cells.length >= 2).map((l) => l.cells[0].right));
+    const wrapsFirstCell =
+      next && next.cells.length >= 2 && cur.y - prev.y < lh * 1.4 && next.y - cur.y < lh * 1.4 && cur.right <= firstRight + cur.fontSize;
+    if (cur.cells[0].left > firstLeft + cur.fontSize * 2 || wrapsFirstCell) {
       end++;
       continue;
     }
@@ -303,7 +330,13 @@ function detectTable(lines: Line[], start: number): { block: BlockOut; end: numb
   if (rows.length < 2) return null;
   const header = rows[0].every((cell) => !cell.length || cell.every((r) => r.bold || !r.text.trim()));
   return {
-    block: { kind: "table", rows, header, columns: cols.map(([a, b]) => b - a) },
+    // echte Spaltenbreiten: Anfang bis Anfang der nächsten Spalte
+    block: {
+      kind: "table",
+      rows,
+      header,
+      columns: cols.map(([a, b], k) => (k + 1 < cols.length ? cols[k + 1][0] - a : b - a + 6)),
+    },
     end,
   };
 }
@@ -324,7 +357,10 @@ function paragraphsFromLines(lines: Line[], ctx: PageCtx): ParagraphOut[] {
       const bigGap = gap > lineHeight * 1.45 || gap < 0;
       const bulletStart = BULLET_RE.test(lineText(line)) || /^\s*\d{1,2}[.)]\s/.test(lineText(line));
       // vorige Zeile endet deutlich vor dem rechten Rand -> Absatzende
-      const prevShort = prev.right < textLeft + textWidth * 0.75 && /[.:!?)"“”]$/.test(lineText(prev).trim());
+      // oder sehr kurz ist (Notizen, Stichpunkte ohne Satzzeichen)
+      const prevShort =
+        (prev.right < textLeft + textWidth * 0.75 && /[.:!?)"“”]$/.test(lineText(prev).trim())) ||
+        prev.right < textLeft + textWidth * 0.55;
       const indentJump = line.left - prev.left > body * 1.5 && !/[-‐]$/.test(lineText(prev));
       breakHere = bigGap || sizeChange || bulletStart || prevShort || indentJump;
     }
@@ -336,7 +372,9 @@ function paragraphsFromLines(lines: Line[], ctx: PageCtx): ParagraphOut[] {
   }
   if (cur.length) paragraphs.push({ lines: cur });
 
-  return paragraphs.map(({ lines: pl }) => {
+  return paragraphs.map(({ lines: pl }, pi) => {
+    const prevLast = pi > 0 ? paragraphs[pi - 1].lines[paragraphs[pi - 1].lines.length - 1] : null;
+    const spaceBefore = prevLast ? Math.max(0, Math.min(60, pl[0].y - prevLast.y - pl[0].fontSize * 1.25)) : 0;
     const runs: TextRunOut[] = [];
     pl.forEach((l, idx) => {
       l.runs.forEach((r, ri) => {
@@ -383,6 +421,6 @@ function paragraphsFromLines(lines: Line[], ctx: PageCtx): ParagraphOut[] {
     }
     const indent = align === "left" ? Math.max(0, Math.round(pl[0].left - textLeft)) : 0;
 
-    return { runs, heading, align, bullet, indent: indent > body ? indent : 0, fontSize };
+    return { runs, heading, align, bullet, indent: indent > body ? indent : 0, fontSize, spaceBefore };
   });
 }
