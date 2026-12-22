@@ -42,9 +42,13 @@ import {
 } from "./roles-service";
 import {
   BASIC_PERMISSIONS,
+  GROUP_LEVEL,
+  IMPLIED_BY,
   Lt4Permission,
+  MEMBER_LEVEL,
   PERMISSION_GROUPS,
   PERMISSION_LABELS,
+  PermissionLevel,
 } from "./role-permissions";
 import { useRoleLabels, useSetRolesData } from "./use-roles";
 
@@ -94,9 +98,57 @@ export default function RolesSettings() {
   const openNew = () => {
     setName("");
     setDescription("");
-    // LT4: Grundrechte (Hauptseiten erstellen, Seiten löschen) sind vorausgewählt
-    setPerms([...BASIC_PERMISSIONS]);
+    // LT4: Grundrechte sind vorausgewählt, soweit man sie selbst hat
+    const basics = BASIC_PERMISSIONS.filter(canGrant);
+    for (const level of [MEMBER_LEVEL, GROUP_LEVEL]) {
+      const widest = level.options.find(canGrant);
+      if (widest && !basics.includes(widest)) basics.push(widest);
+    }
+    setPerms(basics);
     setEditing({ mode: "new" });
+  };
+
+  /** Verwaltungsrecht, das dieses Recht schon enthält (dann nicht abwählbar). */
+  const impliedBy = (p: Lt4Permission) => {
+    const parent = IMPLIED_BY[p];
+    return parent && perms.includes(parent) ? parent : undefined;
+  };
+
+  const renderLevel = (level: PermissionLevel) => {
+    const implied = level.options.find((p) => impliedBy(p));
+    const value = implied ?? level.options.find((p) => perms.includes(p)) ?? "none";
+    // Eine Stufe, die man selbst nicht hat, darf man auch nicht wegnehmen
+    const locked = value !== "none" && !canGrant(value);
+    return (
+      <Select
+        key={level.id}
+        label={t(level.label)}
+        description={
+          implied
+            ? t("Included in the right “{{name}}”.", {
+                name: t(PERMISSION_LABELS[impliedBy(implied)].label),
+              })
+            : t(level.description)
+        }
+        data={[
+          ...level.options.map((p) => ({
+            value: p as string,
+            label: t(PERMISSION_LABELS[p].description),
+            disabled: !canGrant(p),
+          })),
+          { value: "none", label: t(level.noneLabel) },
+        ]}
+        value={value}
+        disabled={!!implied || locked}
+        allowDeselect={false}
+        onChange={(v) =>
+          setPerms((cur) => [
+            ...cur.filter((x) => !level.options.includes(x)),
+            ...(v && v !== "none" ? [v as Lt4Permission] : []),
+          ])
+        }
+      />
+    );
   };
 
   const openEdit = (role: ILt4Role) => {
@@ -312,17 +364,22 @@ export default function RolesSettings() {
                   <Text size="xs" fw={600} c="dimmed" tt="uppercase">
                     {t(group.label)}
                   </Text>
+                  {group.levels?.map(renderLevel)}
                   {group.items.map((p) => (
                     <Checkbox
                       key={p}
                       label={t(PERMISSION_LABELS[p].label)}
                       description={
-                        canGrant(p)
-                          ? t(PERMISSION_LABELS[p].description)
-                          : t("You can only grant rights you have yourself.")
+                        impliedBy(p)
+                          ? t("Included in the right “{{name}}”.", {
+                              name: t(PERMISSION_LABELS[impliedBy(p)].label),
+                            })
+                          : canGrant(p)
+                            ? t(PERMISSION_LABELS[p].description)
+                            : t("You can only grant rights you have yourself.")
                       }
-                      checked={perms.includes(p)}
-                      disabled={!canGrant(p)}
+                      checked={perms.includes(p) || !!impliedBy(p)}
+                      disabled={!canGrant(p) || !!impliedBy(p)}
                       onChange={(e) => {
                         const checked = e.currentTarget.checked;
                         setPerms((cur) =>
@@ -335,7 +392,7 @@ export default function RolesSettings() {
               ))}
               <Text size="xs" c="dimmed">
                 {t(
-                  "Everyone can always read pages and spaces they have access to, upload files and create their own API keys.",
+                  "Everyone can always read pages and spaces they have access to and upload files.",
                 )}
               </Text>
             </Stack>

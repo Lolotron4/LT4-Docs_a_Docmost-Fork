@@ -12,6 +12,9 @@ ZIP herunterladen und löschen.
   nach Bereich; ein Klick auf einen Bereich filtert die Liste.
 - **Ein Bereich:** Bereichsmenü (**⋯** neben dem Bereichsnamen) > **Dateien** (`/s/<bereich>/files`).
 
+Ab v1.38.1 braucht man dafür das Rollenrecht **Datei-Manager nutzen** (hat standardmäßig jede Rolle),
+siehe [rollen.md](rollen.md).
+
 ## Was sehe ich?
 
 Nur Dateien, die man auch herunterladen dürfte: aus Bereichen, in denen man Mitglied ist (auch über

@@ -94,6 +94,11 @@ export class NotificationService {
       .reduce((total, c) => total + c.count, 0);
   }
 
+  // LT4: ungelesene Benachrichtigungen im Reiter "Chat"
+  async getUnreadChatCount(userId: string) {
+    return this.notificationRepo.countUnreadChat(userId);
+  }
+
   async markAsRead(notificationId: string, userId: string) {
     return this.notificationRepo.markAsRead(notificationId, userId);
   }

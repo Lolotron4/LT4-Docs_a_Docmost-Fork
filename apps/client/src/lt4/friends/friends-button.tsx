@@ -1,6 +1,8 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 // Symbol "Freunde" in der Kopfzeile mit Zähler (ungelesene Nachrichten +
 // Freundschaftsanfragen). Öffnet das Freunde-Menü als Seitenleiste.
+import { useEffect } from "react";
+import { useSearchParams } from "react-router-dom";
 import { ActionIcon, Drawer, Group, Indicator, Text, Tooltip } from "@mantine/core";
 import { IconUsers } from "@tabler/icons-react";
 import { useAtom } from "jotai";
@@ -19,6 +21,7 @@ import { activeChatAtom, friendsDrawerAtom } from "./friends-atoms";
 import { useFriendsSocket } from "./use-friends-socket";
 import { ChatPerson, FriendsPanel } from "./friends-panel";
 import { ChatPanel } from "./chat-panel";
+import { useOpenChat } from "./use-open-chat";
 import classes from "./friends.module.css";
 
 const DEFAULT_FEATURES: IChatFeatures = {
@@ -42,6 +45,22 @@ export function FriendsButton() {
   const overview = useFriendsOverview(enabled && opened);
   const conversations = useConversations(enabled && opened);
   useFriendsSocket(enabled);
+
+  // Aus einer Push-Meldung: /home?lt4chat=<Unterhaltung> oder ?lt4chat=friends
+  const openChat = useOpenChat();
+  const [params, setParams] = useSearchParams();
+  const target = params.get("lt4chat");
+  useEffect(() => {
+    if (!target || !enabled) return;
+    setParams(
+      (prev) => {
+        prev.delete("lt4chat");
+        return prev;
+      },
+      { replace: true },
+    );
+    void openChat(target === "friends" ? null : target);
+  }, [target, enabled, setParams, openChat]);
 
   if (!enabled) return null;
 
@@ -105,6 +124,11 @@ export function FriendsButton() {
             <Text fw={600}>{t("Friends")}</Text>
           </Group>
         }
+        // Escape in einem Fenster über dem Menü (Notiz, Umfrage, Link) schließt nur dieses Fenster
+        closeOnEscape={false}
+        onKeyDown={(e) => {
+          if (e.key === "Escape" && e.currentTarget.contains(e.target as Node)) setOpened(false);
+        }}
         classNames={{ body: classes.body }}
         styles={{ content: { display: "flex", flexDirection: "column" } }}
       >
@@ -115,6 +139,7 @@ export function FriendsButton() {
             friend={friend}
             friends={overview.data?.friends ?? []}
             features={features}
+            note={(chat.otherUserId && overview.data?.notes[chat.otherUserId]) || ""}
             unread={unread}
             onBack={() => setChat(null)}
           />

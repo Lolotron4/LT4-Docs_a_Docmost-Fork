@@ -4,6 +4,7 @@ import {
   ForbiddenException,
   HttpCode,
   HttpStatus,
+  NotFoundException,
   Post,
   UseGuards,
 } from '@nestjs/common';
@@ -26,6 +27,9 @@ import { UserProfileService } from './user-profile.service';
 import { UserIdDto } from './dto/user-id.dto';
 import { ProfileViewer } from './user.types';
 import { permissionsOf } from '../../lt4/roles/role-store';
+import { canReachMember, hideEmails } from '../../lt4/roles/visibility';
+import { InjectKysely } from 'nestjs-kysely';
+import { KyselyDB } from '@docmost/db/types/kysely.types';
 
 @UseGuards(JwtAuthGuard)
 @Controller('users')
@@ -35,6 +39,7 @@ export class UserController {
     private readonly workspaceRepo: WorkspaceRepo,
     private readonly userProfileService: UserProfileService,
     private readonly workspaceAbility: WorkspaceAbilityFactory,
+    @InjectKysely() private readonly db: KyselyDB,
   ) {}
 
   @HttpCode(HttpStatus.OK)
@@ -81,8 +86,16 @@ export class UserController {
     @AuthUser() user: User,
     @AuthWorkspace() workspace: Workspace,
   ) {
-    const viewer = this.resolveProfileViewer(user, workspace);
-    return this.userProfileService.getProfile(dto.userId, viewer);
+    const viewer = await this.resolveProfileViewer(
+      user,
+      workspace,
+      dto.userId,
+    );
+    const profile = await this.userProfileService.getProfile(
+      dto.userId,
+      viewer,
+    );
+    return hideEmails(user, [profile])[0];
   }
 
   @ApiKeyScope('read')
@@ -94,7 +107,11 @@ export class UserController {
     @AuthUser() user: User,
     @AuthWorkspace() workspace: Workspace,
   ) {
-    const viewer = this.resolveProfileViewer(user, workspace);
+    const viewer = await this.resolveProfileViewer(
+      user,
+      workspace,
+      dto.userId,
+    );
     return this.userProfileService.getSpaces(dto.userId, viewer, pagination);
   }
 
@@ -107,7 +124,11 @@ export class UserController {
     @AuthUser() user: User,
     @AuthWorkspace() workspace: Workspace,
   ) {
-    const viewer = this.resolveProfileViewer(user, workspace);
+    const viewer = await this.resolveProfileViewer(
+      user,
+      workspace,
+      dto.userId,
+    );
     return this.userProfileService.getRecentPages(
       dto.userId,
       viewer,
@@ -115,10 +136,19 @@ export class UserController {
     );
   }
 
-  private resolveProfileViewer(user: User, workspace: Workspace) {
+  private async resolveProfileViewer(
+    user: User,
+    workspace: Workspace,
+    targetUserId: string,
+  ) {
     const ability = this.workspaceAbility.createForUser(user, workspace);
     if (ability.cannot(WorkspaceCaslAction.Read, WorkspaceCaslSubject.Member)) {
       throw new ForbiddenException();
+    }
+
+    // LT4-Fork: Sichtbarkeit nach Rolle
+    if (!(await canReachMember(this.db, user, targetUserId))) {
+      throw new NotFoundException('User not found');
     }
 
     const viewer: ProfileViewer = {

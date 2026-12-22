@@ -23,6 +23,7 @@ import {
 import { useDebouncedValue } from "@mantine/hooks";
 import {
   IconChartBar,
+  IconFileDescription,
   IconGif,
   IconMicrophone,
   IconMoodSmile,
@@ -46,6 +47,7 @@ import {
   useSendMessage,
   useUploadChatFile,
 } from "./friends-service";
+import { PageLinkPicker } from "./page-link-picker";
 import { formatSize } from "./chat-message";
 import classes from "./friends.module.css";
 
@@ -276,6 +278,7 @@ export function ChatComposer({
   const [file, setFile] = useState<File | null>(null);
   const [gifOpen, setGifOpen] = useState(false);
   const [pollOpen, setPollOpen] = useState(false);
+  const [pageOpen, setPageOpen] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const textRef = useRef<HTMLTextAreaElement>(null);
   const maxBytes = features.maxFileSizeMb * 1024 * 1024;
@@ -317,7 +320,7 @@ export function ChatComposer({
     send.mutate({ body }, { onSuccess: () => setText("") });
   };
 
-  const insertEmoji = (emoji: string) => {
+  const insertText = (emoji: string) => {
     const el = textRef.current;
     if (!el) {
       setText((cur) => cur + emoji);
@@ -370,8 +373,6 @@ export function ChatComposer({
     );
   }
 
-  const hasExtras = features.pollsEnabled;
-
   return (
     <Box className={classes.composer}>
       {file && (
@@ -388,7 +389,7 @@ export function ChatComposer({
       <Group gap={4} align="flex-end" wrap="nowrap">
         <Group gap={0} wrap="nowrap" pb={4}>
           <EmojiPicker
-            onEmojiSelect={(e) => insertEmoji(e.native)}
+            onEmojiSelect={(e) => insertText(e.native)}
             icon={<IconMoodSmile size={18} />}
             readOnly={false}
             actionIconProps={{ size: "md", variant: "subtle", c: "gray" }}
@@ -435,20 +436,23 @@ export function ChatComposer({
               />
             </>
           )}
-          {hasExtras && (
-            <Menu position="top-start" withinPortal zIndex={400}>
-              <Menu.Target>
-                <ActionIcon variant="subtle" color="gray" aria-label={t("More")}>
-                  <IconPlus size={18} />
-                </ActionIcon>
-              </Menu.Target>
-              <Menu.Dropdown>
+          <Menu position="top-start" withinPortal zIndex={400}>
+            <Menu.Target>
+              <ActionIcon variant="subtle" color="gray" aria-label={t("More")}>
+                <IconPlus size={18} />
+              </ActionIcon>
+            </Menu.Target>
+            <Menu.Dropdown>
+              <Menu.Item leftSection={<IconFileDescription size={16} />} onClick={() => setPageOpen(true)}>
+                {t("Link a page")}
+              </Menu.Item>
+              {features.pollsEnabled && (
                 <Menu.Item leftSection={<IconChartBar size={16} />} onClick={() => setPollOpen(true)}>
                   {t("Poll")}
                 </Menu.Item>
-              </Menu.Dropdown>
-            </Menu>
-          )}
+              )}
+            </Menu.Dropdown>
+          </Menu>
         </Group>
         <Textarea
           ref={textRef}
@@ -500,6 +504,14 @@ export function ChatComposer({
           features.fileRetentionDays < features.retentionDays &&
           " " + t("Files after {{days}} days.", { days: features.fileRetentionDays })}
       </Text>
+      <PageLinkPicker
+        opened={pageOpen}
+        onClose={() => setPageOpen(false)}
+        onPick={(url) => {
+          setPageOpen(false);
+          insertText(text && !/\s$/.test(text) ? ` ${url} ` : `${url} `);
+        }}
+      />
       <PollModal
         opened={pollOpen}
         onClose={() => setPollOpen(false)}

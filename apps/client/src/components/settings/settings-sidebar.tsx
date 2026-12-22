@@ -83,6 +83,7 @@ const groupedData: DataGroup[] = [
         label: "API keys",
         icon: IconKey,
         path: "/settings/account/api-keys",
+        permission: "api_use",
       },
     ],
   },
@@ -90,8 +91,19 @@ const groupedData: DataGroup[] = [
     heading: "Workspace",
     items: [
       { label: "General", icon: IconSettings, path: "/settings/workspace" },
-      { label: "Members", icon: IconUsers, path: "/settings/members" },
-      { label: "Groups", icon: IconUsersGroup, path: "/settings/groups" },
+      {
+        label: "Members",
+        icon: IconUsers,
+        path: "/settings/members",
+        // kleinste Stufe; weitere Stufen enthalten sie
+        permission: "members_same",
+      },
+      {
+        label: "Groups",
+        icon: IconUsersGroup,
+        path: "/settings/groups",
+        permission: "groups_own",
+      },
       {
         label: "Roles",
         icon: IconShieldCheck,

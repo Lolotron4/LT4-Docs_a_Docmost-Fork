@@ -4,6 +4,13 @@ import {
 } from '../../lt4/share-guard/guest-access';
 import { filterLearningPathLocked } from '../../lt4/learning-path/learning-path-gate';
 import { filterExamLocked } from '../../lt4/exam/exam-gate';
+import {
+  canSeeEmails,
+  hideEmails,
+  reachableGroupsWhere,
+  reachableMembersWhere,
+  Viewer,
+} from '../../lt4/roles/visibility';
 import { Injectable } from '@nestjs/common';
 import { SearchDTO, SearchSuggestionDTO } from './dto/search.dto';
 import { SearchResponseDto } from './dto/search-response.dto';
@@ -248,7 +255,12 @@ export class SearchService {
     suggestion: SearchSuggestionDTO,
     userId: string,
     workspaceId: string,
+    // LT4-Fork: Sichtbarkeit nach Rolle
+    viewer?: Viewer,
   ) {
+    const usersWhere = viewer && reachableMembersWhere(viewer);
+    const groupsWhere = viewer && reachableGroupsWhere(viewer);
+    const searchEmails = !viewer || canSeeEmails(viewer);
     let users = [];
     let groups = [];
     let pages = [];
@@ -272,12 +284,16 @@ export class SearchService {
               'like',
               sql`LOWER(f_unaccent(${`%${query}%`}))`,
             ),
-            eb(sql`users.email`, 'ilike', sql`f_unaccent(${`%${query}%`})`),
+            ...(searchEmails
+              ? [eb(sql`users.email`, 'ilike', sql`f_unaccent(${`%${query}%`})`)]
+              : []),
           ]),
         )
+        .$if(!!usersWhere, (qb) => qb.where(usersWhere))
         .limit(limit);
 
       users = await userQuery.execute();
+      if (viewer) users = hideEmails(viewer, users);
     }
 
     if (suggestion.includeGroups) {
@@ -292,6 +308,7 @@ export class SearchService {
           ),
         )
         .where('workspaceId', '=', workspaceId)
+        .$if(!!groupsWhere, (qb) => qb.where(groupsWhere))
         .limit(limit)
         .execute();
     }

@@ -16,6 +16,6 @@ export class MarkNotificationsReadDto {
 export class ListNotificationsDto extends PaginationOptions {
   @IsOptional()
   @IsString()
-  @IsIn(['direct', 'updates', 'all'])
-  type?: 'direct' | 'updates' | 'all' = 'all';
+  @IsIn(['direct', 'updates', 'chat', 'all'])
+  type?: 'direct' | 'updates' | 'chat' | 'all' = 'all';
 }

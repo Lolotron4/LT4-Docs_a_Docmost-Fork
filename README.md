@@ -7,7 +7,7 @@
         <a href="docs/lt4"><strong>Anleitungen</strong></a> |
         <a href="https://github.com/Lolotron4/Docmost-LT4-Fork/releases/tag/client-latest"><strong>Client-App herunterladen</strong></a>
     </p>
-    <p><b>LT4-Docs v1.38.0</b> · basiert auf Docmost v0.98.0 · Client-App v0.24.1</p>
+    <p><b>LT4-Docs v1.39.0</b> · basiert auf Docmost v0.98.0 · Client-App v0.25.0</p>
 </div>
 <br />
 
@@ -23,9 +23,18 @@ für private Notizen und für kleine Teams wie ein Minecraft-Serverteam.
 
 Die Versionsnummer von LT4-Docs steht in den Einstellungen unter der Docmost-Version.
 
+## Neu in v1.39.0
+
+- **Musik-Player**: Block mit Wiedergabeliste aus Audiodateien vom Server (Titel/Interpret/Dauer aus der Datei) und Web-Streams (Internetradio, MP3/AAC/OGG, HLS), Wiedergabelisten .m3u/.pls werden aufgelöst, „Jetzt läuft“ bei Webradios. Zufall, Wiederholen, Lautstärke, Medientasten. Die Musik läuft beim Seitenwechsel im Mini-Player weiter. Dateien sind normale Anhänge (Freigaben, Export, Kopieren, externer Speicher) (Web + Client-App 0.25.0, [Anleitung](docs/lt4/musik-player.md))
+
+## Neu in v1.38.1
+
+- **Update-Hinweis für LT4-Docs**: „Neues Update“ in den Einstellungen erscheint nicht mehr für Docmost, sondern neben der LT4-Docs-Version, sobald es eine neuere gibt. Ein Klick öffnet die Neuerungen. Der Server fragt höchstens einmal pro Stunde bei GitHub nach; abschalten mit `DISABLE_VERSION_CHECK=true` ([Details](docs/lt4/schnelles-deployment.md#update-hinweis))
+- **Neue Rollenrechte für Sichtbarkeit**: pro Rolle einstellen, wen man unter Einstellungen > Mitglieder sieht (alle, eigene und niedrigere Rollen, nur eigene Rollen, keine) und welche Gruppen (alle, nur eigene, keine). Dazu eigene Rechte für E-Mail-Adressen, ausstehende Einladungen, API-Schlüssel und den Datei-Manager. Vorhandene Rollen behalten beim Update alles wie bisher ([Anleitung](docs/lt4/rollen.md#sichtbarkeit))
+- **Freunde und Chat erweitert**: neuer Reiter „Chat“ in der Glocke für Nachrichten und Freundschaftsanfragen (auch als Push), klickbare Links mit abschaltbarer Sicherheitsabfrage, YouTube-Videos direkt im Chat, Links auf interne Seiten (Titel nur mit Zugriffsrecht), private Notizen über Freunde und ein Knopf für Freundschaftsanfragen unter „Alle“ und „Weitere Chats“ ([Anleitung](docs/lt4/freunde-chat.md))
+
 ## Neu in v1.38.0
 
-- **Musik-Player**: Block mit Wiedergabeliste aus Audiodateien vom Server (Titel/Interpret/Dauer aus der Datei) und Web-Streams (Internetradio, MP3/AAC/OGG, HLS), Wiedergabelisten .m3u/.pls werden aufgelöst, „Jetzt läuft“ bei Webradios. Zufall, Wiederholen, Lautstärke, Medientasten. Die Musik läuft beim Seitenwechsel im Mini-Player weiter. Dateien sind normale Anhänge (Freigaben, Export, Kopieren, externer Speicher) (Web + Client-App 0.24.1, [Anleitung](docs/lt4/musik-player.md))
 - **Datei-Manager**: alle Dateien und Bilder pro Bereich oder über alle Bereiche (linke Leiste „Dateien“ und Bereichsmenü). Suchen, nach Bereich, Art und Verwendung filtern, sehen, auf welchen Seiten eine Datei verwendet wird, Vorschau, mehrere als ZIP herunterladen und ungenutzte Dateien aufräumen. Spalte „Speicherort“ zeigt, ob eine Datei auf dem Server oder extern liegt. Neues Rollenrecht „Dateien verwalten“ ([Anleitung](docs/lt4/datei-manager.md))
 - **Externer Speicher**: Dateien auf Nextcloud/ownCloud, Hetzner Storage Box (WebDAV oder SFTP), S3, Dropbox, OneDrive, Google Drive oder einen Server-Ordner (z. B. rclone für Proton Drive) auslagern. Eigene Ordner pro Ziel, Regeln nach Dateiart und Größe, Chat-Dateien und Sicherungen auf ein Ziel, Dateiliste mit Bereichsfilter, Vorschau per Klick und Fortschrittsanzeige mit Richtung. Ist ein Ziel nicht erreichbar, zeigen Seiten Platzhalter in Originalgröße. Neues Rollenrecht „Externen Speicher verwalten“ (nur Owner) (Web + Client-App 0.24.0, [Anleitung](docs/lt4/externer-speicher.md))
 

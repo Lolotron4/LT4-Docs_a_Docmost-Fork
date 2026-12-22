@@ -26,6 +26,7 @@ import {
   LT4_PERMISSIONS,
   Lt4Permission,
   Lt4Role,
+  normalizeLevels,
   permissionsOf,
   roleKeysOf,
   sanitizePermissions,
@@ -41,6 +42,7 @@ import {
   SetGroupRoleDto,
   UpdateRoleDto,
 } from './role.dto';
+import { reachableGroupsWhere } from './visibility';
 
 const REFRESH_MS = 60_000;
 
@@ -155,11 +157,14 @@ export class RoleService implements OnModuleInit, OnModuleDestroy {
       .groupBy('role')
       .execute();
     const countOf = new Map(counts.map((c) => [c.role, Number(c.count)]));
+    const groupsWhere = reachableGroupsWhere(user);
     const groupRows = await this.db
       .selectFrom('lt4GroupRoles')
       .innerJoin('groups', 'groups.id', 'lt4GroupRoles.groupId')
       .select(['lt4GroupRoles.groupId', 'lt4GroupRoles.roleKey', 'groups.name'])
       .where('lt4GroupRoles.workspaceId', '=', user.workspaceId)
+      // Namen fremder Gruppen nur für Personen, die Gruppen sehen dürfen
+      .$if(!!groupsWhere, (qb) => qb.where(groupsWhere))
       .execute();
     const canManageRoles = hasPermission(user, 'roles');
     const canManageMembers = hasPermission(user, 'members');
@@ -227,8 +232,10 @@ export class RoleService implements OnModuleInit, OnModuleDestroy {
     const requested = sanitizePermissions(wanted);
     if (isOwner(user)) return requested;
     const mine = new Set(permissionsOf(user));
-    return LT4_PERMISSIONS.filter((p) =>
-      mine.has(p) ? requested.includes(p) : current.includes(p),
+    return normalizeLevels(
+      LT4_PERMISSIONS.filter((p) =>
+        mine.has(p) ? requested.includes(p) : current.includes(p),
+      ),
     );
   }
 
@@ -285,10 +292,10 @@ export class RoleService implements OnModuleInit, OnModuleDestroy {
       name,
       description: dto.description?.trim() || null,
       position: 0,
-      // Grundrechte (Hauptseiten erstellen, Seiten löschen) sind Standard
+      // Grundrechte sind Standard, aber nur die, die man selbst hat
       permissions: this.mergePermissions(
         user,
-        [...BASIC_PERMISSIONS],
+        [],
         dto.permissions ?? BASIC_PERMISSIONS,
       ),
       isSystem: false,

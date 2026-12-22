@@ -115,7 +115,7 @@ export class SpaceMemberRepo {
   async getSpaceMembersPaginated(
     spaceId: string,
     pagination: PaginationOptions,
-    opts?: { adminView?: boolean },
+    opts?: { adminView?: boolean; hideEmails?: boolean },
   ) {
     let baseQuery = this.db
       .selectFrom('spaceMembers')
@@ -155,7 +155,8 @@ export class SpaceMemberRepo {
           sql`f_unaccent(${'%' + pagination.query + '%'})`,
         )
           .or(
-            sql`users.email`,
+            // LT4-Fork: ohne Recht auf E-Mail-Adressen nicht danach suchen
+            opts?.hideEmails ? sql`users.name` : sql`users.email`,
             'ilike',
             sql`f_unaccent(${'%' + pagination.query + '%'})`,
           )

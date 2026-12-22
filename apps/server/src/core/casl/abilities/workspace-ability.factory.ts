@@ -42,7 +42,8 @@ function buildWorkspaceAbility(permissions: Lt4Permission[]) {
   can(WorkspaceCaslAction.Read, WorkspaceCaslSubject.Space);
   can(WorkspaceCaslAction.Read, WorkspaceCaslSubject.Group);
   can(WorkspaceCaslAction.Manage, WorkspaceCaslSubject.Attachment);
-  can(WorkspaceCaslAction.Create, WorkspaceCaslSubject.API);
+  // LT4-Fork: wen/welche Gruppen man sieht, regelt lt4/roles/visibility.ts
+  if (has('api_use')) can(WorkspaceCaslAction.Create, WorkspaceCaslSubject.API);
 
   if (has('settings')) can(WorkspaceCaslAction.Manage, WorkspaceCaslSubject.Settings);
   if (has('members')) can(WorkspaceCaslAction.Manage, WorkspaceCaslSubject.Member);

@@ -179,3 +179,98 @@
   border: 1px solid light-dark(var(--mantine-color-gray-3), var(--mantine-color-dark-4));
   border-radius: 14px;
 }
+
+/* Links, Seiten-Links und YouTube im Chat */
+.link {
+  color: inherit;
+  text-decoration: underline;
+  overflow-wrap: anywhere;
+}
+
+.bubbleTheirs .link {
+  color: var(--mantine-color-anchor);
+}
+
+.linkTarget {
+  padding: 8px 10px;
+  border-radius: var(--mantine-radius-sm);
+  background: light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-6));
+}
+
+.pageLink {
+  font-weight: 600;
+}
+
+.pageLink svg {
+  vertical-align: -2px;
+}
+
+.pageLinkLocked {
+  font-weight: 400;
+  font-style: italic;
+  opacity: 0.75;
+}
+
+.pagePick {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: var(--mantine-radius-sm);
+}
+
+.pagePick:hover,
+.pagePick:focus-visible {
+  background: light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-5));
+}
+
+.youtube {
+  width: 270px;
+  max-width: 100%;
+  margin-top: 6px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: light-dark(rgba(0, 0, 0, 0.06), rgba(255, 255, 255, 0.08));
+}
+
+.youtubeFrame {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  background: #000;
+}
+
+.youtubeFrame iframe,
+.youtubePlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.youtubePlay img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.youtubeIcon {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 52px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  color: #fff;
+  background: rgba(220, 0, 0, 0.9);
+}
+
+.note {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

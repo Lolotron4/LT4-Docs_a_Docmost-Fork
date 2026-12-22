@@ -87,7 +87,7 @@ export class SpaceMemberService {
     spaceId: string,
     workspaceId: string,
     pagination: PaginationOptions,
-    opts?: { adminView?: boolean },
+    opts?: { adminView?: boolean; hideEmails?: boolean },
   ): Promise<CursorPaginationResult<any>> {
     const space = await this.spaceRepo.findById(spaceId, workspaceId);
     if (!space) {

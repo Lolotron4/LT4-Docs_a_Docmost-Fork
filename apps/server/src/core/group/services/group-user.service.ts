@@ -48,7 +48,7 @@ export class GroupUserService {
     groupId: string,
     workspaceId: string,
     pagination: PaginationOptions,
-    opts?: { adminView?: boolean },
+    opts?: Parameters<GroupUserRepo['getGroupUsersPaginated']>[2],
   ) {
     await this.groupService.findAndValidateGroup(groupId, workspaceId);
 

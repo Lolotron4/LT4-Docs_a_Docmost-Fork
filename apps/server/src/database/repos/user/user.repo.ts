@@ -11,10 +11,18 @@ import {
 } from '@docmost/db/types/entity.types';
 import { PaginationOptions } from '../../pagination/pagination-options';
 import { executeWithCursorPagination } from '@docmost/db/pagination/cursor-pagination';
-import { ExpressionBuilder, sql } from 'kysely';
+import { ExpressionBuilder, RawBuilder, sql } from 'kysely';
 import { jsonObjectFrom } from 'kysely/helpers/postgres';
 import { NotificationSettingKey } from '../../../core/notification/notification.constants';
 import { WorkspaceUserListStatus } from '../../../core/workspace/workspace.constants';
+
+/** LT4-Fork: Sichtbarkeit nach Rolle, siehe lt4/roles/visibility.ts */
+export type MemberListOptions = {
+  /** Zusatzbedingung auf "users" */
+  visibleWhere?: RawBuilder<boolean>;
+  /** Suche nicht über E-Mail-Adressen */
+  hideEmails?: boolean;
+};
 
 @Injectable()
 export class UserRepo {
@@ -204,7 +212,7 @@ export class UserRepo {
   async getUsersPaginated(
     workspaceId: string,
     pagination: PaginationOptions,
-    opts?: { status?: WorkspaceUserListStatus; adminView?: boolean },
+    opts?: { status?: WorkspaceUserListStatus; adminView?: boolean } & MemberListOptions,
   ) {
     const status = opts?.status ?? 'active';
 
@@ -221,18 +229,23 @@ export class UserRepo {
       );
 
     if (pagination.query) {
-      query = query.where((eb) =>
-        eb(
+      query = query.where((eb) => {
+        const byName = eb(
           sql`f_unaccent(users.name)`,
           'ilike',
           sql`f_unaccent(${'%' + pagination.query + '%'})`,
-        ).or(
+        );
+        if (opts?.hideEmails) return byName;
+        return byName.or(
           sql`users.email`,
           'ilike',
           sql`f_unaccent(${'%' + pagination.query + '%'})`,
-        ),
-      );
+        );
+      });
     }
+
+    // LT4-Fork: Sichtbarkeit nach Rolle
+    if (opts?.visibleWhere) query = query.where(opts.visibleWhere);
 
     return executeWithCursorPagination(query, {
       perPage: pagination.limit,
