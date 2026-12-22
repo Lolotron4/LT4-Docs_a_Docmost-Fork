@@ -7,7 +7,7 @@
         <a href="docs/lt4"><strong>Anleitungen</strong></a> |
         <a href="https://github.com/Lolotron4/Docmost-LT4-Fork/releases/tag/client-latest"><strong>Client-App herunterladen</strong></a>
     </p>
-    <p><b>LT4-Docs v1.38.1</b> · basiert auf Docmost v0.98.0 · Client-App v0.24.0</p>
+    <p><b>LT4-Docs v1.39.0</b> · basiert auf Docmost v0.98.0 · Client-App v0.24.0</p>
 </div>
 <br />
 
@@ -22,6 +22,10 @@ Dazu kommen eigene Funktionen, vor allem für den Einsatz in der Schule (Übunge
 für private Notizen und für kleine Teams wie ein Minecraft-Serverteam.
 
 Die Versionsnummer von LT4-Docs steht in den Einstellungen unter der Docmost-Version.
+
+## Neu in v1.39.0
+
+- **Notizen auf Seiten**: Klebezettel in sechs Farben direkt neben dem Text oder in der Leiste „Notizen“, wahlweise privat, für den Bereich oder öffentlich (auch für Gäste geteilter Links, ohne Namen). Private Notizen gehen auch mit reinem Leserecht; Zettel lassen sich verschieben, wandern mit ihrem Absatz mit und erscheinen bei anderen sofort ([Anleitung](docs/lt4/notizen.md))
 
 ## Neu in v1.38.1
 
@@ -133,6 +137,7 @@ Diagramme (Draw.io, Excalidraw, Mermaid), Einbettungen und Übersetzungen.
 - **Konten ohne E-Mail**: Beitrittslinks mit Registrierungscode, Anmeldung mit Benutzername, automatische Gruppenzuordnung
 - **Eigene Rollen** mit Rangfolge und Einzelrechten, auch als Gruppen-Rollen ([Anleitung](docs/lt4/rollen.md))
 - **Sicherungen aus der Oberfläche** mit Zeitplan und Wiederherstellung ([Anleitung](docs/lt4/sicherungen.md))
+- **Notizen auf Seiten**: Klebezettel, privat, für den Bereich oder öffentlich ([Anleitung](docs/lt4/notizen.md))
 - **Datei-Manager** für alle Dateien und Bilder, mit Verwendung, Vorschau, ZIP und Aufräumen ([Anleitung](docs/lt4/datei-manager.md))
 - **Externer Speicher** (Nextcloud, Storage Box, S3, Dropbox, OneDrive, Google Drive, Server-Ordner) ([Anleitung](docs/lt4/externer-speicher.md))
 - **Webhooks** für Discord und eigene Dienste mit HMAC-Signatur ([Anleitung](docs/lt4/webhooks.md))

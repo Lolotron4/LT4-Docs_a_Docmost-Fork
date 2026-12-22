@@ -1043,6 +1043,23 @@ export interface Lt4FriendNotes {
   updatedAt: Generated<Timestamp>;
 }
 
+// LT4-Fork: Notizen auf Seiten
+export interface Lt4PageNotes {
+  id: Generated<string>;
+  workspaceId: string;
+  pageId: string;
+  creatorId: string;
+  visibility: string;
+  color: string;
+  text: string;
+  anchorId: string | null;
+  posX: number | null;
+  posY: number | null;
+  posTop: number | null;
+  createdAt: Generated<Timestamp>;
+  updatedAt: Generated<Timestamp>;
+}
+
 // LT4-Fork: Push-Benachrichtigungen
 export interface Lt4PushVapid {
   id: number;
@@ -1423,6 +1440,7 @@ export interface DB {
   lt4ChatPollVotes: Lt4ChatPollVotes;
   lt4UserBlocks: Lt4UserBlocks;
   lt4FriendNotes: Lt4FriendNotes;
+  lt4PageNotes: Lt4PageNotes;
   lt4StorageTargets: Lt4StorageTargets;
   lt4ExternalFiles: Lt4ExternalFiles;
   lt4LearningPaths: Lt4LearningPaths;

@@ -25,3 +25,11 @@
     padding-inline: 0 !important;
   }
 }
+
+/* LT4: sonst rutscht das Seitenmenü auf dem Handy aus dem Bild */
+.actions {
+  @media (max-width: $mantine-breakpoint-sm) {
+    gap: 2px;
+    padding-inline: 0 !important;
+  }
+}

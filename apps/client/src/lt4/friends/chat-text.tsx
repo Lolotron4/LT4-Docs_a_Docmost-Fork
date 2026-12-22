@@ -211,6 +211,35 @@ function YoutubeEmbed({ id, start }: { id: string; start: number }) {
   );
 }
 
+function LinkedParts({ parts }: { parts: ChatTextPart[] }) {
+  return (
+    <>
+      {parts.map((p, i) => {
+        switch (p.kind) {
+          case "external":
+            return <ExternalLink key={i} url={p.url} text={p.text} />;
+          case "page":
+            return <PageLink key={i} part={p} />;
+          case "internal":
+            return (
+              <InternalAnchor key={i} to={p.path}>
+                {p.text}
+              </InternalAnchor>
+            );
+          default:
+            return <span key={i}>{p.text}</span>;
+        }
+      })}
+    </>
+  );
+}
+
+/** Text mit klickbaren Links wie im Chat, ohne Videos (z. B. für Notizen auf Seiten). */
+export function LinkedText({ text }: { text: string }) {
+  const parts = useMemo(() => splitChatText(text, window.location.origin), [text]);
+  return <LinkedParts parts={parts} />;
+}
+
 export function ChatText({ text }: { text: string }) {
   const parts = useMemo(() => splitChatText(text, window.location.origin), [text]);
   const videos = useMemo(() => {
@@ -225,22 +254,7 @@ export function ChatText({ text }: { text: string }) {
   return (
     <>
       <Text size="sm" component="div" className={classes.bubbleText}>
-        {parts.map((p, i) => {
-          switch (p.kind) {
-            case "external":
-              return <ExternalLink key={i} url={p.url} text={p.text} />;
-            case "page":
-              return <PageLink key={i} part={p} />;
-            case "internal":
-              return (
-                <InternalAnchor key={i} to={p.path}>
-                  {p.text}
-                </InternalAnchor>
-              );
-            default:
-              return <span key={i}>{p.text}</span>;
-          }
-        })}
+        <LinkedParts parts={parts} />
       </Text>
       {videos.map((v) => (
         <YoutubeEmbed key={v.id} id={v.id} start={v.start} />
