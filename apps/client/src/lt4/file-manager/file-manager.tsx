@@ -47,6 +47,7 @@ import {
   IconSearch,
   IconServer,
   IconCloud,
+  IconCloudUpload,
   IconSparkles,
   IconTrash,
   IconTransform,
@@ -73,6 +74,7 @@ import {
   IManagedFile,
   listFiles,
 } from "./file-manager-service";
+import { MoveFileModal, MoveProgress, useFileMove } from "./move-file";
 import "./file-manager.css";
 
 const PAGE_SIZE = 50;
@@ -125,6 +127,7 @@ export default function FileManager({ spaceId: fixedSpaceId }: FileManagerProps)
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [preview, setPreview] = useState<IManagedFile | null>(null);
+  const [moving, setMoving] = useState<IManagedFile | null>(null);
   const [zipping, setZipping] = useState(false);
 
   const { data: spaces } = useGetSpacesQuery({ limit: 100 });
@@ -165,6 +168,8 @@ export default function FileManager({ spaceId: fixedSpaceId }: FileManagerProps)
     queryClient.invalidateQueries({ queryKey: ["lt4-files-stats"] });
     setSelected(new Set());
   };
+
+  const fileMove = useFileMove(refresh);
 
   const selectedItems = items.filter((i) => selected.has(i.id));
   const deletableSelected = selectedItems.filter((i) => i.canDelete);
@@ -263,6 +268,8 @@ export default function FileManager({ spaceId: fixedSpaceId }: FileManagerProps)
           onCleaned={refresh}
         />
       )}
+
+      {fileMove.job?.running && <MoveProgress job={fileMove.job} />}
 
       <Group gap="sm" align="flex-end" wrap="wrap">
         <TextInput
@@ -437,6 +444,8 @@ export default function FileManager({ spaceId: fixedSpaceId }: FileManagerProps)
                     selected={selected.has(f.id)}
                     onToggle={() => toggle(f.id)}
                     onPreview={() => setPreview(f)}
+                    onMove={fileMove.allowed ? () => setMoving(f) : undefined}
+                    moving={fileMove.pending.has(f.id)}
                     onDelete={() => confirmDelete([f])}
                   />
                 ))}
@@ -452,6 +461,9 @@ export default function FileManager({ spaceId: fixedSpaceId }: FileManagerProps)
       )}
 
       <FilePreviewModal file={preview} onClose={() => setPreview(null)} />
+      {moving && (
+        <MoveFileModal file={moving} onClose={() => setMoving(null)} onStarted={fileMove.started} />
+      )}
     </Stack>
   );
 }
@@ -694,6 +706,8 @@ function FileRow({
   selected,
   onToggle,
   onPreview,
+  onMove,
+  moving,
   onDelete,
 }: {
   file: IManagedFile;
@@ -701,6 +715,9 @@ function FileRow({
   selected: boolean;
   onToggle: () => void;
   onPreview: () => void;
+  /** Fehlt, wenn die Person den externen Speicher nicht verwalten darf. */
+  onMove?: () => void;
+  moving: boolean;
   onDelete: () => void;
 }) {
   const { t } = useTranslation();
@@ -780,7 +797,9 @@ function FileRow({
             variant="light"
             color={f.location === "internal" ? "gray" : "blue"}
             leftSection={
-              f.location === "internal" ? (
+              moving ? (
+                <Loader size={10} />
+              ) : f.location === "internal" ? (
                 <IconServer size={11} />
               ) : (
                 <IconCloud size={11} />
@@ -823,6 +842,17 @@ function FileRow({
             >
               {t("Open page")}
             </Menu.Item>
+            {onMove && (
+              <Menu.Item
+                leftSection={<IconCloudUpload size={14} />}
+                disabled={moving}
+                onClick={onMove}
+              >
+                {f.location === "internal"
+                  ? t("Move to external storage…")
+                  : t("Change storage location…")}
+              </Menu.Item>
+            )}
             {f.canDelete && (
               <>
                 <Menu.Divider />

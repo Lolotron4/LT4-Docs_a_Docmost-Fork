@@ -36,8 +36,10 @@ export interface IManagedFile {
   creator: { id: string; name: string | null; avatarUrl: string | null } | null;
   space: { id: string; name: string; slug: string };
   page: { id: string; title: string | null; slugId: string; deleted: boolean };
-  /** Speicherort – vorbereitet für externen Speicher. */
+  /** Speicherort: auf diesem Server oder auf einem externen Speicherziel. */
   location: "internal" | string;
+  /** ID des externen Speicherziels, wenn die Datei ausgelagert ist. */
+  locationId?: string | null;
   /** Name des externen Speicherziels, wenn die Datei ausgelagert ist. */
   locationName?: string | null;
   url: string;

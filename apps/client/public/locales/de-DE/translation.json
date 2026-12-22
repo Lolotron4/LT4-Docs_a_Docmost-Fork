@@ -6794,5 +6794,16 @@
   "This PDF contains no text (probably a scan). Convert the pages as pictures instead.": "Dieses PDF enthält keinen Text (wahrscheinlich ein Scan). Wandle die Seiten stattdessen als Bilder um.",
   "This PDF is password protected.": "Dieses PDF ist mit einem Passwort geschützt.",
   "Use pages as pictures": "Seiten als Bilder nehmen",
-  "Word to PDF": "Word in PDF"
+  "Word to PDF": "Word in PDF",
+  "Move to external storage…": "Auf externen Speicher verschieben …",
+  "Change storage location…": "Speicherort ändern …",
+  "Move file": "Datei verschieben",
+  "Currently stored on: {{name}}": "Liegt zurzeit auf: {{name}}",
+  "The file keeps working on all pages. Only the place where it is stored changes.": "Die Datei funktioniert auf allen Seiten weiter. Nur der Ort, an dem sie gespeichert ist, ändert sich.",
+  "No external storage has been set up yet.": "Es ist noch kein externer Speicher eingerichtet.",
+  "Set up external storage": "Externen Speicher einrichten",
+  "\"{{name}}\" has been moved": "„{{name}}“ wurde verschoben",
+  "{{count}} files have been moved": "{{count}} Dateien wurden verschoben",
+  "Moving failed": "Verschieben fehlgeschlagen",
+  "The file stays where it is until it has arrived completely.": "Die Datei bleibt, wo sie ist, bis sie vollständig angekommen ist."
 }

@@ -129,6 +129,10 @@ passenden verschieben“ – nach extern, zu einem anderen Ziel oder zurück auf
 Server. Das läuft im Hintergrund, der Fortschritt steht oben. Die Datei wird
 erst im Hauptspeicher gelöscht, wenn sie auf dem Ziel liegt.
 
+Einzelne Dateien lassen sich ab v1.39.1 auch im
+[Datei-Manager](datei-manager.md#externer-speicher) über das Dreipunkte-Menü
+verschieben.
+
 Ein Ziel lässt sich erst löschen, wenn es leer ist: vorher im Menü „Alle
 Dateien zurückholen“.
 

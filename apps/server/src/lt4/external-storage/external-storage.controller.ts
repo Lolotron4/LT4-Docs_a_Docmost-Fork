@@ -98,6 +98,15 @@ export class ExternalStorageController {
     return this.storage.listFiles(user, workspace, dto);
   }
 
+  /** Mögliche Ziele für "Auf externen Speicher verschieben" im Datei-Manager. */
+  @UseGuards(JwtAuthGuard)
+  @RequireSessionAuth()
+  @HttpCode(HttpStatus.OK)
+  @Post('destinations')
+  destinations(@AuthUser() user: User, @AuthWorkspace() workspace: Workspace) {
+    return this.storage.destinations(user, workspace);
+  }
+
   @UseGuards(JwtAuthGuard)
   @RequireSessionAuth()
   @HttpCode(HttpStatus.OK)

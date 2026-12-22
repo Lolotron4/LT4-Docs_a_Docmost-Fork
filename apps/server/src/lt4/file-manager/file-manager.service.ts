@@ -297,7 +297,11 @@ export class FileManagerService {
       items: rows.map((r) => ({
         ...this.toItem(r),
         ...(external.has(r.filePath)
-          ? { location: 'external', locationName: external.get(r.filePath) }
+          ? {
+              location: 'external',
+              locationId: external.get(r.filePath)!.id,
+              locationName: external.get(r.filePath)!.name,
+            }
           : {}),
         usedIn: usage.get(r.id)?.pages ?? [],
         hiddenUsages: usage.get(r.id)?.hidden ?? 0,
@@ -333,25 +337,26 @@ export class FileManagerService {
       },
       // Externer Speicher überschreibt das in list() (externalLocations).
       location: 'internal' as string,
+      locationId: null as string | null,
       locationName: null as string | null,
       url: `/api/files/${r.id}/${encodeURIComponent(r.fileName)}`,
     };
   }
 
   /**
-   * Speicherort aus dem externen Speicher (lt4_external_files): Pfad -> Name
-   * des Speicherziels. Fehlt ein Eintrag, liegt die Datei auf diesem Server.
+   * Speicherort aus dem externen Speicher (lt4_external_files): Pfad ->
+   * Speicherziel. Fehlt ein Eintrag, liegt die Datei auf diesem Server.
    */
   private async externalLocations(workspaceId: string, paths: string[]) {
-    const out = new Map<string, string>();
+    const out = new Map<string, { id: string; name: string }>();
     const list = paths.filter(Boolean);
     if (list.length === 0) return out;
-    const { rows } = await sql<{ filePath: string; name: string }>`
-      select f.file_path, t.name
+    const { rows } = await sql<{ filePath: string; id: string; name: string }>`
+      select f.file_path, t.id, t.name
       from lt4_external_files f
       join lt4_storage_targets t on t.id = f.target_id
       where f.workspace_id = ${workspaceId} and f.file_path in (${sql.join(list)})`.execute(this.db);
-    for (const r of rows) out.set(r.filePath, r.name);
+    for (const r of rows) out.set(r.filePath, { id: r.id, name: r.name });
     return out;
   }
 

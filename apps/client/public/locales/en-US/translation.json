@@ -4202,5 +4202,20 @@
   "This PDF contains no text (probably a scan). Convert the pages as pictures instead.": "This PDF contains no text (probably a scan). Convert the pages as pictures instead.",
   "This PDF is password protected.": "This PDF is password protected.",
   "Use pages as pictures": "Use pages as pictures",
-  "Word to PDF": "Word to PDF"
+  "Word to PDF": "Word to PDF",
+  "Move to external storage…": "Move to external storage…",
+  "Change storage location…": "Change storage location…",
+  "Move file": "Move file",
+  "Currently stored on: {{name}}": "Currently stored on: {{name}}",
+  "The file keeps working on all pages. Only the place where it is stored changes.": "The file keeps working on all pages. Only the place where it is stored changes.",
+  "No external storage has been set up yet.": "No external storage has been set up yet.",
+  "Set up external storage": "Set up external storage",
+  "\"{{name}}\" has been moved": "\"{{name}}\" has been moved",
+  "{{count}} files have been moved": "{{count}} files have been moved",
+  "Moving failed": "Moving failed",
+  "The file stays where it is until it has arrived completely.": "The file stays where it is until it has arrived completely.",
+  "This server": "This server",
+  "Moving files…": "Moving files…",
+  "Not reachable": "Not reachable",
+  "{{done}} of {{total}} files": "{{done}} of {{total}} files"
 }

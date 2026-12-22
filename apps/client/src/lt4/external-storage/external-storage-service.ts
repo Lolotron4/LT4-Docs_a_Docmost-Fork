@@ -103,6 +103,9 @@ export interface StorageFile {
   movedAt: string | null;
 }
 
+/** Mögliches Ziel beim Verschieben im Datei-Manager. */
+export type StorageDestination = Pick<StorageTarget, "id" | "name" | "type" | "status" | "lastError">;
+
 export interface FileFilter {
   q?: string;
   kinds?: FileKind[];
@@ -130,6 +133,7 @@ export const storageApi = {
     post<StorageSettings>("/lt4-storage/settings/update", body),
   files: (body: FileFilter & { limit?: number; offset?: number }) =>
     post<{ total: number; items: StorageFile[] }>("/lt4-storage/files", body),
+  destinations: () => post<{ targets: StorageDestination[] }>("/lt4-storage/destinations"),
   move: (attachmentIds: string[], to: string) =>
     post<MoveJob>("/lt4-storage/files/move", { attachmentIds, to }),
   moveBulk: (body: FileFilter & { area?: "pages" | "chat" | "all"; to: string }) =>

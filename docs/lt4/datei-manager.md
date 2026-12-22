@@ -21,7 +21,7 @@ Nur Dateien, die man auch herunterladen dürfte: aus Bereichen, in denen man Mit
 Gruppen), und von Seiten, die man öffnen darf. Seitenrechte (eingeschränkte Seiten) werden beachtet.
 
 Pro Datei: Vorschaubild bzw. Symbol, Name, Art, Größe, die Seite, zu der sie gehört, Verwendung,
-wer sie wann hochgeladen hat und den **Speicherort** (zurzeit immer *Intern*, siehe unten).
+wer sie wann hochgeladen hat und den **Speicherort** (siehe unten).
 
 Filter: Suche (Dateiname oder Seitentitel), Bereich, Art (Bilder, Videos, Audio, PDF, Dokumente,
 Archive, Sonstige), Verwendung, *Nur meine Uploads*; sortierbar nach Datum, Name oder Größe.
@@ -63,11 +63,22 @@ Migration dazu.
 Gelöschte Dateien sind endgültig weg (Datei und Datenbankeintrag). Jede Löschung steht im
 **Audit-Log** als *Anhang gelöscht* (mit Quelle `file-manager`).
 
-## Externer Speicher (vorbereitet)
+## Externer Speicher
 
-Die Spalte **Speicherort** und das Feld `location` der API sind für den externen Speicher aus v1.38.0
-vorgesehen (Dateien zwischen intern und extern verschieben). Solange es ihn nicht gibt, steht dort
-immer *Intern*.
+Die Spalte **Speicherort** zeigt, ob eine Datei auf diesem Server (*Intern*) oder auf einem
+[externen Speicher](externer-speicher.md) liegt (*Extern*, der Name des Ziels steht im Hinweis).
+
+Ab v1.39.1 lässt sich eine Datei direkt hier verschieben: **⋯ > Auf externen Speicher verschieben …**,
+Ziel wählen, **Verschieben**. Bei bereits ausgelagerten Dateien heißt der Eintrag **Speicherort ändern …**
+und bietet auch *Dieser Server* an, um die Datei zurückzuholen.
+
+- Nötig ist das Rollenrecht **Externen Speicher verwalten** (standardmäßig nur Owner). Ohne das Recht
+  fehlt der Menüpunkt.
+- Zur Wahl stehen alle eingeschalteten und verbundenen Ziele, nicht erreichbare sind ausgegraut.
+- Seiten verwenden die Datei danach unverändert weiter, Links bleiben gleich.
+- Verschoben wird im Hintergrund, der Fortschritt steht über der Liste. Weitere Dateien stellen sich
+  hinten an. Klappt es nicht, bleibt die Datei, wo sie ist, und eine Meldung nennt den Grund.
+- Viele Dateien auf einmal: Einstellungen > Externer Speicher.
 
 ## Nicht enthalten
 
