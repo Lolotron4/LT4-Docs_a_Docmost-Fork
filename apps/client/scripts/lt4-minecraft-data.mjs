@@ -1,7 +1,7 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 /**
  * Erzeugt die Befehls- und ID-Listen für den Commandblock-Editor
- * (src/lt4/command-block/data). Quelle sind die Berichte, die der offizielle
+ * (src/lt4/command-block/mc-json). Quelle sind die Berichte, die der offizielle
  * Minecraft-Server mit "--reports" selbst ausgibt (Befehlsbaum, Registries,
  * Blockzustände), aufbereitet abrufbar unter github.com/misode/mcmeta.
  * Übernommen werden nur Namen und Befehlsaufbau, keine Spielinhalte.
@@ -42,7 +42,7 @@ const REGISTRIES = [
 /** Zu viele und im Befehlsblock kaum gebraucht */
 const SKIP = { advancement: /^recipes\// };
 
-const OUT = path.join(path.dirname(fileURLToPath(import.meta.url)), "../src/lt4/command-block/data");
+const OUT = path.join(path.dirname(fileURLToPath(import.meta.url)), "../src/lt4/command-block/mc-json");
 const BASE = "https://raw.githubusercontent.com/misode/mcmeta";
 
 async function load(version, kind) {

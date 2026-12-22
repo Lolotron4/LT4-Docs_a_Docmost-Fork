@@ -103,17 +103,17 @@ export class McData {
 }
 
 const LOADERS: Record<McCommandVersion, () => Promise<{ default: unknown }>> = {
-  "26.4": () => import("./data/commands-26.4.json"),
-  "26.3": () => import("./data/commands-26.3.json"),
-  "26.2": () => import("./data/commands-26.2.json"),
-  "26.1": () => import("./data/commands-26.1.json"),
-  "1.21.11": () => import("./data/commands-1.21.11.json"),
-  "1.21.8": () => import("./data/commands-1.21.8.json"),
-  "1.21.4": () => import("./data/commands-1.21.4.json"),
-  "1.21.1": () => import("./data/commands-1.21.1.json"),
-  "1.20.6": () => import("./data/commands-1.20.6.json"),
-  "1.20.4": () => import("./data/commands-1.20.4.json"),
-  "1.20.1": () => import("./data/commands-1.20.1.json"),
+  "26.4": () => import("./mc-json/commands-26.4.json"),
+  "26.3": () => import("./mc-json/commands-26.3.json"),
+  "26.2": () => import("./mc-json/commands-26.2.json"),
+  "26.1": () => import("./mc-json/commands-26.1.json"),
+  "1.21.11": () => import("./mc-json/commands-1.21.11.json"),
+  "1.21.8": () => import("./mc-json/commands-1.21.8.json"),
+  "1.21.4": () => import("./mc-json/commands-1.21.4.json"),
+  "1.21.1": () => import("./mc-json/commands-1.21.1.json"),
+  "1.20.6": () => import("./mc-json/commands-1.20.6.json"),
+  "1.20.4": () => import("./mc-json/commands-1.20.4.json"),
+  "1.20.1": () => import("./mc-json/commands-1.20.1.json"),
 };
 
 const cache = new Map<McCommandVersion, Promise<McData>>();
@@ -121,7 +121,7 @@ const cache = new Map<McCommandVersion, Promise<McData>>();
 export function loadMcData(version: McCommandVersion): Promise<McData> {
   let p = cache.get(version);
   if (!p) {
-    p = Promise.all([LOADERS[version](), import("./data/ids.json")]).then(
+    p = Promise.all([LOADERS[version](), import("./mc-json/ids.json")]).then(
       ([tree, ids]) => new McData(version, tree.default as CmdNode, ids.default as unknown as IdFile),
     );
     // Fehlgeschlagenes Laden (offline) später erneut versuchen
