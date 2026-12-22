@@ -21,6 +21,11 @@ async function loadPdfjs() {
   return loader;
 }
 
+/** pdf.js-Modul (z. B. für OPS) */
+export function getPdfjs() {
+  return loadPdfjs();
+}
+
 function assetBase(): string | null {
   return typeof __LT4_PDFJS_ASSETS__ !== "undefined" ? __LT4_PDFJS_ASSETS__ : null;
 }

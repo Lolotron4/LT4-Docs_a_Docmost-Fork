@@ -8,6 +8,7 @@ import {
   sourceKind,
 } from "./convert-types";
 import { buildBlocks, buildParagraphs, PdfTextItem } from "./pdf-layout";
+import { extractRects, pageShapes, PdfRect, splitByStyle, styleForText } from "./pdf-shapes";
 
 describe("Dateien umwandeln – Dateiarten", () => {
   it("erkennt Dateiarten an Endung und MIME-Typ", () => {
@@ -116,5 +117,58 @@ describe("Dateien umwandeln – PDF-Text zu Absätzen", () => {
       595,
     );
     expect(blocks.every((b) => b.kind === "p")).toBe(true);
+  });
+});
+
+describe("Dateien umwandeln – Notizen-PDFs (z. B. OneNote)", () => {
+  it("trennt Tabellen an einer Beschriftungszeile und lässt kurze Zeilen einzeln", () => {
+    const row = (y: number, a: string[]) => a.map((s, k) => item(s, 72 + k * 42, y));
+    const items = [
+      item("NA: 192.168.1.128 /25", 72, 100),
+      item("BC: 192.168.1.255 /25", 72, 114),
+      ...row(140, ["B7", "B6", "B5"]),
+      ...row(158, ["128", "64", "32"]),
+      item("IP-> 4. Oktett binär", 72, 190),
+      ...row(208, ["B7", "B6", "B5"]),
+      ...row(226, ["1", "0", "1"]),
+    ];
+    // breiter Fließtext, damit die Seite eine normale Textbreite hat
+    items.push(item("Ein langer Satz, der fast über die ganze Seite reicht und damit die Textbreite vorgibt.", 72, 260));
+    const blocks = buildBlocks(items, 595);
+    const kinds = blocks.map((b) => b.kind);
+    expect(kinds.filter((k) => k === "table")).toHaveLength(2);
+    const paras = blocks.filter((b) => b.kind === "p") as any[];
+    expect(paras[0].runs.map((r: any) => r.text).join("")).toBe("NA: 192.168.1.128 /25");
+    expect(paras[1].runs.map((r: any) => r.text).join("")).toBe("BC: 192.168.1.255 /25");
+    const t = blocks.find((b) => b.kind === "table") as any;
+    // echte Spaltenbreite (Abstand der Spaltenanfänge), nicht über die ganze Seite gezogen
+    expect(t.columns[0]).toBeCloseTo(42, 0);
+  });
+
+  it("liest Textmarker und Unterstreichung aus gezeichneten Flächen", () => {
+    const rects: PdfRect[] = [
+      { x0: 100, y0: 90, x1: 160, y1: 103, color: "#ffff00", kind: "fill" },
+      { x0: 160, y0: 90, x1: 170, y1: 103, color: "#ff00ff", kind: "fill" },
+      { x0: 72, y0: 101, x1: 120, y1: 102, color: "#000000", kind: "fill" },
+    ];
+    const shapes = pageShapes(rects);
+    const parts = splitByStyle({ x: 70, y: 100, width: 100, fontSize: 11 }, "SNM: 255.255.255.?", shapes);
+    const hl = parts.filter((p) => p.highlight).map((p) => p.highlight);
+    expect(hl).toEqual(["#ffff00", "#ff00ff"]);
+    expect(styleForText({ x: 72, y: 100, width: 46, fontSize: 11 }, shapes).underline).toBe(true);
+    expect(styleForText({ x: 300, y: 100, width: 46, fontSize: 11 }, shapes)).toEqual({ highlight: undefined, underline: undefined });
+  });
+
+  it("rechnet Pfade mit der Transformationsmatrix in Seitenkoordinaten um", () => {
+    const OPS = { save: 10, restore: 11, transform: 12, fill: 22, setFillRGBColor: 59, constructPath: 91, stroke: 20 } as any;
+    const rects = extractRects(
+      {
+        fnArray: [10, 59, 12, 91, 11],
+        argsArray: [null, ["#ffff00"], [1, 0, 0, 1, 10, 0], [22, [], [0, 0, 20, 10]], null],
+      },
+      OPS,
+      [1, 0, 0, -1, 0, 800],
+    );
+    expect(rects).toEqual([{ x0: 10, y0: 790, x1: 30, y1: 800, color: "#ffff00", kind: "fill" }]);
   });
 });

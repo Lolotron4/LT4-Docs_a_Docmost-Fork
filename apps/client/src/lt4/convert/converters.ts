@@ -13,7 +13,8 @@ import {
   PaperSize,
   parsePageRange,
 } from "./convert-types";
-import { canvasToBlob, openPdf, releaseCanvas, renderPage } from "./pdfjs";
+import { canvasToBlob, getPdfjs, openPdf, releaseCanvas, renderPage } from "./pdfjs";
+import { extractRects, makeCharWidth, PageShapes, pageShapes, splitByStyle, StyledPart } from "./pdf-shapes";
 import { buildBlocks, PdfTextItem, TextRunOut } from "./pdf-layout";
 
 export type Progress = (done: number, total: number) => void;
@@ -222,6 +223,8 @@ export interface PdfToWordOptions {
 
 const PT_TO_TWIP = 20;
 
+let charWidthFn: ((ch: string) => number) | null | undefined;
+
 export async function pdfToWord(
   file: File,
   opts: PdfToWordOptions,
@@ -289,8 +292,14 @@ export async function pdfToWord(
       const styles = content.styles as Record<string, { fontFamily?: string }>;
       // Echte Schriftnamen (z. B. "Arial-BoldMT") für fett/kursiv: erst nach getOperatorList bekannt
       const realFont = new Map<string, string>();
+      let shapes: PageShapes = { fills: [], hlines: [] };
       try {
-        await page.getOperatorList();
+        const opList = await page.getOperatorList();
+        try {
+          shapes = pageShapes(extractRects(opList as any, (await getPdfjs()).OPS as any, vp.transform));
+        } catch {
+          // ohne Farben/Unterstreichung weiter
+        }
         for (const id of Object.keys(styles ?? {})) {
           const objs: any = (page as any).commonObjs;
           if (objs?.has?.(id)) {
@@ -301,33 +310,50 @@ export async function pdfToWord(
       } catch {
         // ohne Schriftinfos weiter (dann ohne fett/kursiv)
       }
+      charWidthFn ??= makeCharWidth() ?? null;
+      const charWidth = charWidthFn ?? undefined;
       const items: PdfTextItem[] = [];
       for (const it of content.items as any[]) {
         if (typeof it.str !== "string") continue;
-        const [a, b, , d, e, f] = it.transform as number[];
+        const [a, b, , d] = it.transform as number[];
         const size = Math.hypot(b, d) || Math.abs(a) || 10;
-        items.push({
-          str: it.str,
-          x: e,
-          // von oben gemessen
-          y: pageH - f,
-          width: it.width ?? 0,
-          height: it.height || size,
-          fontSize: size,
-          fontName: realFont.get(it.fontName) ?? "",
-          hasEOL: !!it.hasEOL,
-        });
+        // Seitenkoordinaten (oben links) wie bei den Flächen
+        const vt = vp.transform;
+        const e = vt[0] * it.transform[4] + vt[2] * it.transform[5] + vt[4];
+        const fTop = vt[1] * it.transform[4] + vt[3] * it.transform[5] + vt[5];
+        const parts = it.str.trim()
+          ? splitByStyle({ x: e, y: fTop, width: it.width ?? 0, fontSize: size }, it.str, shapes, charWidth)
+          : [{ text: it.str, dx: 0, width: it.width ?? 0 } as StyledPart];
+        for (const part of parts) {
+          items.push({
+            str: part.text,
+            x: e + part.dx,
+            // von oben gemessen
+            y: fTop,
+            highlight: part.highlight,
+            underline: part.underline,
+            width: part.width,
+            height: it.height || size,
+            fontSize: size,
+            fontName: realFont.get(it.fontName) ?? "",
+            hasEOL: it.hasEOL,
+          });
+        }
       }
       const blocks = buildBlocks(items, pageW);
       if (blocks.length) emptyText = false;
 
-      const toRuns = (list: TextRunOut[]) =>
+      const toRuns = (list: TextRunOut[], shaded = false) =>
         list.map(
           (r) =>
             new docx.TextRun({
               text: r.text,
               bold: r.bold || undefined,
               italics: r.italic || undefined,
+              underline: r.underline ? {} : undefined,
+              shading: r.highlight ? { type: docx.ShadingType.CLEAR, color: "auto", fill: r.highlight.slice(1) } : undefined,
+              // auf farbigem Grund sonst evtl. automatisch weiße Schrift
+              color: r.highlight || shaded ? "000000" : undefined,
               size: Math.max(12, Math.round(r.fontSize * 2)),
             }),
         );
@@ -337,31 +363,49 @@ export async function pdfToWord(
       const children: any[] = [];
       for (const block of blocks) {
         if (block.kind === "table") {
-          const total = block.columns.reduce((a, b) => a + Math.max(b, 20), 0) || 1;
-          const widths = block.columns.map((w) => Math.round((Math.max(w, 20) / total) * usable));
+          // zwei Tabellen direkt hintereinander verschmilzt Word sonst zu einer
+          if (children[children.length - 1] instanceof docx.Table) {
+            children.push(new docx.Paragraph({ spacing: { before: 0, after: 0 }, children: [] }));
+          }
+          // echte Breite wie im PDF, nur verkleinern, wenn sie nicht passt
+          const real = block.columns.map((w) => Math.max(w, 20) * PT_TO_TWIP + 160);
+          const total = real.reduce((a, b) => a + b, 0) || 1;
+          const scale = total > usable ? usable / total : 1;
+          const widths = real.map((w) => Math.round(w * scale));
+          const tableW = widths.reduce((a, b) => a + b, 0);
+          // gleiche Hintergrundfarbe im ganzen Text einer Zelle = Zellfarbe
+          const cellFill = (cell: TextRunOut[]) => {
+            const vis = cell.filter((r) => r.text.trim());
+            const f = vis[0]?.highlight;
+            return f && vis.every((r) => r.highlight === f) ? f : undefined;
+          };
           children.push(
             new docx.Table({
-              width: { size: usable, type: docx.WidthType.DXA },
+              width: { size: tableW, type: docx.WidthType.DXA },
+              layout: docx.TableLayoutType.FIXED,
               columnWidths: widths,
               rows: block.rows.map(
                 (row, ri) =>
                   new docx.TableRow({
                     tableHeader: ri === 0 && block.header ? true : undefined,
-                    children: row.map(
-                      (cell, ci) =>
-                        new docx.TableCell({
-                          width: { size: widths[ci], type: docx.WidthType.DXA },
-                          borders: { top: border, bottom: border, left: border, right: border },
-                          margins: { top: 40, bottom: 40, left: 80, right: 80 },
-                          children: [new docx.Paragraph({ children: toRuns(cell) })],
-                        }),
-                    ),
+                    children: row.map((cell, ci) => {
+                      const fill = cellFill(cell);
+                      return new docx.TableCell({
+                        width: { size: widths[ci], type: docx.WidthType.DXA },
+                        borders: { top: border, bottom: border, left: border, right: border },
+                        margins: { top: 20, bottom: 20, left: 80, right: 80 },
+                        shading: fill ? { type: docx.ShadingType.CLEAR, color: "auto", fill: fill.slice(1) } : undefined,
+                        children: [
+                          new docx.Paragraph({
+                            children: toRuns(fill ? cell.map((r) => ({ ...r, highlight: undefined })) : cell, !!fill),
+                          }),
+                        ],
+                      });
+                    }),
                   }),
               ),
             }),
           );
-          // Abstand nach der Tabelle
-          children.push(new docx.Paragraph({ spacing: { after: 60 }, children: [] }));
           continue;
         }
         const para = block;
@@ -378,7 +422,8 @@ export async function pdfToWord(
             alignment: para.align === "center" ? docx.AlignmentType.CENTER : para.align === "right" ? docx.AlignmentType.RIGHT : undefined,
             bullet: para.bullet ? { level: 0 } : undefined,
             indent: !para.bullet && para.indent > 0 ? { left: Math.round(para.indent * PT_TO_TWIP) } : undefined,
-            spacing: { after: 120 },
+            // Abstände wie im PDF (statt immer gleich)
+            spacing: { before: Math.round((para.spaceBefore ?? 0) * PT_TO_TWIP), after: 0, line: 252 },
             children: toRuns(para.runs),
           }),
         );
