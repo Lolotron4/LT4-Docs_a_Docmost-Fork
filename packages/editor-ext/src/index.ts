@@ -74,3 +74,4 @@ export * from "./lib/science";
 export * from "./lib/circuit";
 export * from "./lib/network";
 export * from "./lib/mindmap";
+export * from "./lib/print-template";

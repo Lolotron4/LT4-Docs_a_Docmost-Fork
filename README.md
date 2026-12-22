@@ -7,7 +7,7 @@
         <a href="docs/lt4"><strong>Anleitungen</strong></a> |
         <a href="https://github.com/Lolotron4/Docmost-LT4-Fork/releases/tag/client-latest"><strong>Client-App herunterladen</strong></a>
     </p>
-    <p><b>LT4-Docs v1.38.1</b> · basiert auf Docmost v0.98.0 · Client-App v0.24.0</p>
+    <p><b>LT4-Docs v1.39.0</b> · basiert auf Docmost v0.98.0 · Client-App v0.24.0</p>
 </div>
 <br />
 
@@ -22,6 +22,10 @@ Dazu kommen eigene Funktionen, vor allem für den Einsatz in der Schule (Übunge
 für private Notizen und für kleine Teams wie ein Minecraft-Serverteam.
 
 Die Versionsnummer von LT4-Docs steht in den Einstellungen unter der Docmost-Version.
+
+## Neu in v1.39.0
+
+- **Druckvorlagen, hell und dunkel**: „Drucken / PDF…“ im Seitenmenü öffnet einen Druckdialog mit Blattvorschau. Seite in A3, A4, A5, A6, Letter oder eigenem Format drucken, hell oder dunkel, mit Rändern, Kopf- und Fußzeile (Platzhalter für Titel, Datum, Seitenzahl …) und Feldern für Name, Klasse und Datum. Eigene Vorlagen speichern: nur für sich, für eine Seite oder für alle. Zu jeder Seite lassen sich außerdem fertige PDF-Druckdateien hinterlegen, z. B. je eine für A3, A4 und A5 ([Anleitung](docs/lt4/druckvorlagen.md))
 
 ## Neu in v1.38.1
 

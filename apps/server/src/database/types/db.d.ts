@@ -1081,6 +1081,20 @@ export interface Lt4CircuitChips {
   updatedAt: Generated<Timestamp>;
 }
 
+// LT4-Fork: Druckvorlagen
+export interface Lt4PrintTemplates {
+  id: Generated<string>;
+  workspaceId: string;
+  creatorId: string | null;
+  scope: string;
+  pageId: string | null;
+  attachmentId: string | null;
+  name: string;
+  config: Json;
+  createdAt: Generated<Timestamp>;
+  updatedAt: Generated<Timestamp>;
+}
+
 // LT4-Fork: Umfragen
 export interface Lt4PollVotes {
   id: Generated<string>;
@@ -1412,6 +1426,7 @@ export interface DB {
   lt4ClozeAnswers: Lt4ClozeAnswers;
   lt4PollVotes: Lt4PollVotes;
   lt4CircuitChips: Lt4CircuitChips;
+  lt4PrintTemplates: Lt4PrintTemplates;
   lt4Attendance: Lt4Attendance;
   lt4PushVapid: Lt4PushVapid;
   lt4PushDevices: Lt4PushDevices;

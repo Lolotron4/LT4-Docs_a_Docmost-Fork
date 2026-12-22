@@ -168,6 +168,12 @@ export class FileManagerService {
         ${UUID_RE}, 'g'
       ) as m
       where p.workspace_id = ${workspaceId}
+      union
+      -- hinterlegte Druckdateien (PDF) einer Seite
+      select pt.attachment_id, p.id, (p.deleted_at is not null)
+      from lt4_print_templates pt
+      join pages p on p.id = pt.page_id
+      where pt.workspace_id = ${workspaceId} and pt.attachment_id is not null
     ),
     usage as (
       select att_id, bool_or(not trashed) as live, bool_or(trashed) as in_trash
@@ -365,6 +371,11 @@ export class FileManagerService {
     const patterns = ids.map((id) => `%${id}%`);
     const memberSpaces = await this.spaceMemberRepo.getUserSpaceIds(user.id);
 
+    // hinterlegte Druckdateien (PDF) der Seite
+    const printFiles = sql`coalesce((
+      select string_agg(pt.attachment_id::text, ' ') from lt4_print_templates pt
+      where pt.page_id = pages.id), '')`;
+
     const { rows } = await sql<{
       attId: string;
       pageId: string;
@@ -383,11 +394,11 @@ export class FileManagerService {
       from pages
       join spaces s on s.id = pages.space_id
       cross join lateral regexp_matches(
-        coalesce(pages.content::text, '') || ' ' || coalesce(pages.cover_photo, ''),
+        coalesce(pages.content::text, '') || ' ' || coalesce(pages.cover_photo, '') || ' ' || ${printFiles},
         ${UUID_RE}, 'g'
       ) as m
       where pages.workspace_id = ${workspaceId}
-        and (coalesce(pages.content::text, '') || ' ' || coalesce(pages.cover_photo, '')) like any(${patterns}::text[])
+        and (coalesce(pages.content::text, '') || ' ' || coalesce(pages.cover_photo, '') || ' ' || ${printFiles}) like any(${patterns}::text[])
         and m[1] = any(${ids}::text[])
       order by trashed, pages.title
     `.execute(this.db);
