@@ -49,6 +49,23 @@ export interface INoteInput {
   position?: INotePosition | null;
 }
 
+/**
+ * Beim Öffnen der Seite, beim Zurückkehren ins Fenster und nach einer
+ * Verbindungspause immer frisch laden (die App-Vorgabe wäre: nie).
+ */
+const LIVE = {
+  staleTime: 0,
+  refetchOnMount: "always",
+  refetchOnWindowFocus: "always",
+  refetchOnReconnect: "always",
+  retry: false,
+} as const;
+
+/** Normal meldet der Server Änderungen sofort; das hier fängt verpasste Meldungen auf. */
+const FALLBACK_REFRESH_MS = 30_000;
+/** Gäste haben keine Live-Verbindung. Läuft nur, solange der Tab sichtbar ist. */
+const GUEST_REFRESH_MS = 10_000;
+
 /** Muss zum "invalidate"-Ereignis des Servers passen (page-notes.service.ts). */
 export const pageNotesKey = (pageId: string) => ["lt4-page-notes", pageId];
 
@@ -57,7 +74,8 @@ export function usePageNotes(pageId: string | undefined) {
     queryKey: pageNotesKey(pageId ?? ""),
     queryFn: async () => (await api.post<IPageNotes>("/page-notes", { pageId })).data,
     enabled: !!pageId,
-    retry: false,
+    ...LIVE,
+    refetchInterval: FALLBACK_REFRESH_MS,
   });
 }
 
@@ -66,7 +84,8 @@ export function useGuestNotes(pageId: string, spaceSlug?: string) {
     queryKey: ["lt4-guest-notes", pageId, spaceSlug],
     queryFn: async () =>
       (await api.post<{ items: IGuestNote[] }>("/page-notes/guest", { pageId, spaceSlug })).data,
-    retry: false,
+    ...LIVE,
+    refetchInterval: GUEST_REFRESH_MS,
   });
 }
 
