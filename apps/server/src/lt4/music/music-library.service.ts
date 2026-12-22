@@ -20,6 +20,13 @@ import { AuditEvent, AuditResource } from '../../common/events/audit-events';
 import { FileManagerService } from '../file-manager/file-manager.service';
 import { hasPermission } from '../roles/role-store';
 
+export const LIBRARY_KINDS = ['audio', 'image'] as const;
+export type LibraryKind = (typeof LIBRARY_KINDS)[number];
+
+/** Bilder, die jeder Browser anzeigt; wie beim Hochladen eines Albumbilds kein SVG. */
+const COVER_EXTS = ['.png', '.jpg', '.jpeg', '.webp', '.gif', '.avif'];
+const extsOf = (kind: LibraryKind) => (kind === 'image' ? COVER_EXTS : undefined);
+
 @Injectable()
 export class MusicLibraryService {
   private readonly logger = new Logger(MusicLibraryService.name);
@@ -38,17 +45,20 @@ export class MusicLibraryService {
     return !hasPermission(user, 'files_use');
   }
 
-  async list(user: User, workspace: Workspace, opts: { query?: string; spaceId?: string | null; limit?: number; offset?: number }) {
+  async list(user: User, workspace: Workspace, opts: { kind?: LibraryKind; query?: string; spaceId?: string | null; limit?: number; offset?: number }) {
+    const kind = opts.kind ?? 'audio';
     const res = await this.files.list(user, workspace, {
       query: opts.query,
       spaceId: opts.spaceId,
       limit: opts.limit,
       offset: opts.offset,
-      kind: 'audio',
+      kind,
+      exts: extsOf(kind),
       hideTrash: true,
       mine: this.onlyOwn(user),
-      sort: 'name',
-      order: 'asc',
+      // Bilder heißen oft „image.png“, da hilft die Reihenfolge nach Datum mehr
+      sort: kind === 'image' ? 'date' : 'name',
+      order: kind === 'image' ? 'desc' : 'asc',
     });
     return {
       total: res.total,
@@ -63,9 +73,9 @@ export class MusicLibraryService {
     };
   }
 
-  /** Bereiche für den Filter, nur solche mit Audiodateien. */
-  spaces(user: User, workspace: Workspace) {
-    return this.files.spacesWithKind(user, workspace, 'audio', this.onlyOwn(user));
+  /** Bereiche für den Filter, nur solche mit passenden Dateien. */
+  spaces(user: User, workspace: Workspace, kind: LibraryKind = 'audio') {
+    return this.files.spacesWithKind(user, workspace, kind, this.onlyOwn(user), extsOf(kind));
   }
 
   /** Datei für die Seite bereitstellen: dieselbe, wenn sie schon dort liegt, sonst eine Kopie. */
@@ -75,10 +85,11 @@ export class MusicLibraryService {
     await this.pageAccessService.validateCanEdit(page, user);
 
     const [row] = await this.files.loadVisible(user, workspace.id, [attachmentId]);
-    if (!row || row.kind !== 'audio' || row.status === 'trash' || (this.onlyOwn(user) && row.creatorId !== user.id)) {
+    if (!row || !usable(row) || row.status === 'trash' || (this.onlyOwn(user) && row.creatorId !== user.id)) {
       throw new NotFoundException('File not found');
     }
-    if (row.pageId === page.id) return this.toResult(row);
+    // Ein Seiten-Titelbild wird beim Wechsel gelöscht, darum davon immer eine Kopie
+    if (row.pageId === page.id && row.type === AttachmentType.File) return this.toResult(row);
 
     const newId = uuid7();
     const newPath = row.filePath.replace(row.id, newId);
@@ -123,4 +134,8 @@ export class MusicLibraryService {
       mime: f.mimeType ?? '',
     };
   }
+}
+
+function usable(row: { kind: string; fileExt: string }) {
+  return row.kind === 'audio' || (row.kind === 'image' && COVER_EXTS.includes(row.fileExt.toLowerCase()));
 }

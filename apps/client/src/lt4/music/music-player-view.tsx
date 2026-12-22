@@ -94,12 +94,12 @@ export default function MusicPlayerView(props: NodeViewProps) {
     };
   }, [editor, shared]);
 
-  const library = useMemo<MusicLibrary<MusicUploadResult> | null>(() => {
+  const libraries = useMemo(() => {
     if (!upload) return null;
-    return {
-      spaces: async () => ((await api.post("/music/library/spaces")) as any).data,
+    const library = (kind: "audio" | "image"): MusicLibrary<MusicUploadResult> => ({
+      spaces: async () => ((await api.post("/music/library/spaces", { kind })) as any).data,
       list: async (query, offset, spaceId) => {
-        const res: any = await api.post("/music/library", { query, offset, spaceId, limit: 50 });
+        const res: any = await api.post("/music/library", { kind, query, offset, spaceId, limit: 50 });
         return res.data as { items: MusicLibraryItem[]; total: number };
       },
       add: async (item) => {
@@ -116,6 +116,13 @@ export default function MusicPlayerView(props: NodeViewProps) {
         const res = await fetch(getFileUrl(`/api/files/${item.id}/${encodeURIComponent(item.fileName)}`), { credentials: "include" });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         return upload(new File([await res.blob()], item.fileName, { type: item.mime }));
+      },
+    });
+    return {
+      audio: library("audio"),
+      image: {
+        ...library("image"),
+        imageUrl: async (item: MusicLibraryItem) => getFileUrl(`/api/files/${item.id}/${encodeURIComponent(item.fileName)}`),
       },
     };
   }, [editor, upload]);
@@ -135,7 +142,8 @@ export default function MusicPlayerView(props: NodeViewProps) {
       resolveCoverUrl={resolveCoverUrl}
       downloadUrl={downloadUrl}
       upload={upload}
-      library={library}
+      library={libraries?.audio}
+      imageLibrary={libraries?.image}
       inspect={shared ? null : inspectStream}
       nowPlaying={shared ? null : streamNowPlaying}
       pageHref={pageHref}

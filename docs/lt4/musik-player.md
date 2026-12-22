@@ -60,9 +60,14 @@ Tasten am Gerät (Medientasten, Sperrbildschirm am Handy) steuern den Player üb
 
 Ab v1.39.1. Wer die Seite bearbeiten darf, klickt auf das Bild links im Player:
 
-- **Albumbild hochladen / ändern**: gilt für die ganze Liste.
+- **Albumbild hochladen**: gilt für die ganze Liste.
 - **Titelbild hochladen**: nur für den gerade laufenden Titel. Für jeden anderen Titel geht das über ⋮ am Titel.
   Ein Titelbild hat Vorrang vor dem Albumbild und steht klein vor dem Titel in der Liste.
+- **Gespeichertes Bild wählen**: nimmt ein Bild, das schon auf einer Seite liegt, statt es noch einmal hochzuladen.
+  Geht für Album- und Titelbild, mit Suche und Bereichsfilter, die neuesten zuerst. Liegt das Bild auf einer anderen
+  Seite, bekommt diese Seite eine eigene Kopie (wie bei [gespeicherter Musik](#gespeicherte-musik)).
+- **Albumbild als Titelbild setzen**: übernimmt das aktuelle Albumbild fest für diesen Titel. Es bleibt auch, wenn
+  das Albumbild später geändert wird.
 - **Entfernen**: Danach erscheint wieder das Notensymbol.
 
 Ein einzelnes Bild lässt sich auch auf den Block ziehen, es wird dann zum Albumbild. Erlaubt sind PNG, JPG,
