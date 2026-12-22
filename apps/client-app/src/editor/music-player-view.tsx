@@ -5,9 +5,9 @@
 import { useCallback, useMemo } from "react";
 import type { NodeViewProps } from "@tiptap/react";
 import { notifications } from "@mantine/notifications";
-import { isMusicFile, type MusicCover, type MusicTrack } from "@docmost/editor-ext";
+import { isMusicCoverFile, isMusicFile, type MusicCover, type MusicTrack } from "@docmost/editor-ext";
 import MusicPlayerBlock, { type MusicUploadResult } from "../../../client/src/lt4/music/music-player-block";
-import type { MusicLibrary } from "../../../client/src/lt4/music/music-library-modal";
+import type { MusicLibrary, MusicLibraryItem } from "../../../client/src/lt4/music/music-library-modal";
 import { attachmentUrl } from "./attachment-cache";
 import { base64ToBytes, files } from "../lib/native";
 import { localAttachmentSrc } from "../lib/lt4docs";
@@ -15,10 +15,12 @@ import { useStore } from "../lib/store";
 import type { NotebookState } from "../lib/types";
 import { WHITEBOARD_PAGE_KEY } from "./whiteboard-view";
 
-/** Alle Audiodateien des Notizbuchs mit Seite und Bereich. */
-function savedAudio({ attachments, pages, spaces }: NotebookState) {
+type FileTest = (file: { name: string; type: string }) => boolean;
+
+/** Alle passenden Dateien des Notizbuchs mit Seite und Bereich. */
+function savedFiles({ attachments, pages, spaces }: NotebookState, matches: FileTest) {
   return attachments
-    .filter((a) => isMusicFile({ name: a.fileName, type: a.mimeType }))
+    .filter((a) => matches({ name: a.fileName, type: a.mimeType }))
     .flatMap((a) => {
       const page = pages.find((p) => p.id === a.pageId);
       if (!page) return [];
@@ -54,18 +56,18 @@ export default function MusicPlayerView(props: NodeViewProps) {
 
   // Dateien gehören in der App zu einer Seite und verschwinden mit ihr, darum
   // bekommt eine andere Seite eine eigene Kopie.
-  const library = useMemo<MusicLibrary<MusicUploadResult>>(
-    () => ({
+  const libraries = useMemo(() => {
+    const library = (matches: FileTest): MusicLibrary<MusicUploadResult> => ({
       spaces: async () => {
         const count = new Map<string, number>();
-        for (const f of savedAudio(store.state)) count.set(f.spaceId, (count.get(f.spaceId) ?? 0) + 1);
+        for (const f of savedFiles(store.state, matches)) count.set(f.spaceId, (count.get(f.spaceId) ?? 0) + 1);
         return store.state.spaces
           .filter((s) => count.has(s.id))
           .map((s) => ({ id: s.id, name: s.name, count: count.get(s.id)! }));
       },
       list: async (query, offset, spaceId) => {
         const q = query.toLowerCase();
-        const items = savedAudio(store.state)
+        const items = savedFiles(store.state, matches)
           .filter((f) => !spaceId || f.spaceId === spaceId)
           .filter((f) => !q || f.fileName.toLowerCase().includes(q) || f.pageTitle.toLowerCase().includes(q))
           .sort((a, b) => a.fileName.localeCompare(b.fileName));
@@ -87,9 +89,12 @@ export default function MusicPlayerView(props: NodeViewProps) {
         if (!b64) throw new Error("Datei nicht gefunden");
         return upload(new File([base64ToBytes(b64) as BlobPart], item.fileName, { type: item.mime }));
       },
-    }),
-    [editor, store, upload],
-  );
+    });
+    return {
+      audio: library(isMusicFile),
+      image: { ...library(isMusicCoverFile), imageUrl: (item: MusicLibraryItem) => attachmentUrl(item.id, item.mime) },
+    };
+  }, [editor, store, upload]);
 
   return (
     <MusicPlayerBlock
@@ -98,7 +103,8 @@ export default function MusicPlayerView(props: NodeViewProps) {
       resolveUrl={resolveUrl}
       resolveCoverUrl={resolveCoverUrl}
       upload={upload}
-      library={library}
+      library={libraries.audio}
+      imageLibrary={libraries.image}
       onError={(message) => notifications.show({ color: "red", message })}
     />
   );

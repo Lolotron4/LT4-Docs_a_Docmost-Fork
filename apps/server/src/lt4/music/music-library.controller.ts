@@ -1,13 +1,20 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 import { Body, Controller, HttpCode, HttpStatus, Post, UseGuards } from '@nestjs/common';
-import { IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
+import { IsIn, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { AuthUser } from '../../common/decorators/auth-user.decorator';
 import { AuthWorkspace } from '../../common/decorators/auth-workspace.decorator';
 import { User, Workspace } from '@docmost/db/types/entity.types';
-import { MusicLibraryService } from './music-library.service';
+import { LIBRARY_KINDS, LibraryKind, MusicLibraryService } from './music-library.service';
 
-class LibraryListDto {
+class LibraryKindDto {
+  /** "image" für Albumbilder, sonst Audiodateien */
+  @IsOptional()
+  @IsIn(LIBRARY_KINDS)
+  kind?: LibraryKind;
+}
+
+class LibraryListDto extends LibraryKindDto {
   @IsOptional()
   @IsString()
   @MaxLength(200)
@@ -50,8 +57,8 @@ export class MusicLibraryController {
 
   @HttpCode(HttpStatus.OK)
   @Post('spaces')
-  spaces(@AuthUser() user: User, @AuthWorkspace() workspace: Workspace) {
-    return this.library.spaces(user, workspace);
+  spaces(@Body() dto: LibraryKindDto, @AuthUser() user: User, @AuthWorkspace() workspace: Workspace) {
+    return this.library.spaces(user, workspace, dto?.kind);
   }
 
   @HttpCode(HttpStatus.OK)

@@ -21,6 +21,8 @@ import {
   IconPencil,
   IconPhoto,
   IconPhotoOff,
+  IconPhotoSearch,
+  IconPhotoStar,
   IconPlayerPlayFilled,
   IconPlus,
   IconRadio,
@@ -83,6 +85,8 @@ export type MusicBlockProps = NodeViewProps & {
   upload?: ((file: File) => Promise<MusicUploadResult>) | null;
   /** Bereits gespeicherte Audiodateien (null = nicht anbieten) */
   library?: MusicLibrary<MusicUploadResult> | null;
+  /** Bereits gespeicherte Bilder für Album- und Titelbilder */
+  imageLibrary?: MusicLibrary<MusicUploadResult> | null;
   inspect?: MusicStreamInspector | null;
   nowPlaying?: MusicNowPlayingFn | null;
   pageHref?: string | null;
@@ -103,7 +107,7 @@ const titleOnly = (fileName: string): MusicFileMeta => ({ ...titleFromFileName(f
 type Pending = { id: string; name: string };
 
 export default function MusicPlayerBlock(props: MusicBlockProps) {
-  const { node, editor, getPos, updateAttributes, selected, canEdit, resolveUrl, resolveCoverUrl, downloadUrl, upload, library, inspect, nowPlaying, pageHref, onError } =
+  const { node, editor, getPos, updateAttributes, selected, canEdit, resolveUrl, resolveCoverUrl, downloadUrl, upload, library, imageLibrary, inspect, nowPlaying, pageHref, onError } =
     props;
   const now = props.now ?? Date.now;
   const { t } = useTranslation();
@@ -127,6 +131,7 @@ export default function MusicPlayerBlock(props: MusicBlockProps) {
   /** Dialog "Komprimieren": für einen Titel (trackId) oder die ganze Liste (null) */
   const [compress, setCompress] = useState<{ trackId: string | null } | null>(null);
   const [libraryOpen, setLibraryOpen] = useState(false);
+  const [imagesOpen, setImagesOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [streamOpen, setStreamOpen] = useState(() => {
     const s = (editor.storage as any)?.musicPlayer;
@@ -411,6 +416,24 @@ export default function MusicPlayerBlock(props: MusicBlockProps) {
     coverFileRef.current?.click();
   };
 
+  const pickSavedCover = (trackId: string) => {
+    coverTarget.current = trackId;
+    setImagesOpen(true);
+  };
+
+  const addSavedCover = async (item: MusicLibraryItem | undefined, trackId: string) => {
+    if (!item || !imageLibrary) return;
+    setCoverBusy(true);
+    try {
+      const res = await imageLibrary.add(item);
+      saveCover(trackId, { src: res.src, attachmentId: res.attachmentId });
+    } catch (e: any) {
+      onError?.(e?.message ? `${item.fileName}: ${e.message}` : t("{{name}} could not be added.", { name: item.fileName }));
+    } finally {
+      setCoverBusy(false);
+    }
+  };
+
   const uploadCover = async (file: File | undefined, trackId: string) => {
     if (!file || !upload) return;
     if (!isMusicCoverFile(file)) {
@@ -456,7 +479,38 @@ export default function MusicPlayerBlock(props: MusicBlockProps) {
     else void addFiles(files);
   };
 
-  const hasCover = (trackId: string) => covers.some((c) => c.trackId === trackId);
+  const coverOf = (trackId: string) => covers.find((c) => c.trackId === trackId);
+  const albumCover = coverOf("");
+
+  /** Menüpunkte für das Albumbild (trackId leer) oder das Bild eines Titels. */
+  const coverItems = (trackId: string) => {
+    const own = coverOf(trackId);
+    return (
+      <>
+        <Menu.Item leftSection={<IconPhoto size={15} />} onClick={() => pickCover(trackId)}>
+          {trackId ? t("Upload track image") : t("Upload album image")}
+        </Menu.Item>
+        {imageLibrary && (
+          <Menu.Item leftSection={<IconPhotoSearch size={15} />} onClick={() => pickSavedCover(trackId)}>
+            {t("Choose saved image")}
+          </Menu.Item>
+        )}
+        {trackId && albumCover && albumCover.src !== own?.src && (
+          <Menu.Item
+            leftSection={<IconPhotoStar size={15} />}
+            onClick={() => saveCover(trackId, { src: albumCover.src, attachmentId: albumCover.attachmentId })}
+          >
+            {t("Use album image as track image")}
+          </Menu.Item>
+        )}
+        {own && (
+          <Menu.Item color="red" leftSection={<IconPhotoOff size={15} />} onClick={() => saveCover(trackId, null)}>
+            {trackId ? t("Remove track image") : t("Remove album image")}
+          </Menu.Item>
+        )}
+      </>
+    );
+  };
   const coverArt = (
     <CoverArt
       url={musicCoverUrl(coverUrls, current?.trackId)}
@@ -567,26 +621,12 @@ export default function MusicPlayerBlock(props: MusicBlockProps) {
                 </button>
               </Menu.Target>
               <Menu.Dropdown>
-                <Menu.Item leftSection={<IconPhoto size={15} />} onClick={() => pickCover("")}>
-                  {hasCover("") ? t("Change album image") : t("Upload album image")}
-                </Menu.Item>
-                {hasCover("") && (
-                  <Menu.Item color="red" leftSection={<IconPhotoOff size={15} />} onClick={() => saveCover("", null)}>
-                    {t("Remove album image")}
-                  </Menu.Item>
-                )}
+                {coverItems("")}
                 {current && (
                   <>
                     <Menu.Divider />
                     <Menu.Label>{t("Only for “{{name}}”", { name: current.name || current.fileName })}</Menu.Label>
-                    <Menu.Item leftSection={<IconPhoto size={15} />} onClick={() => pickCover(current.trackId)}>
-                      {hasCover(current.trackId) ? t("Change track image") : t("Upload track image")}
-                    </Menu.Item>
-                    {hasCover(current.trackId) && (
-                      <Menu.Item color="red" leftSection={<IconPhotoOff size={15} />} onClick={() => saveCover(current.trackId, null)}>
-                        {t("Remove track image")}
-                      </Menu.Item>
-                    )}
+                    {coverItems(current.trackId)}
                   </>
                 )}
               </Menu.Dropdown>
@@ -747,14 +787,11 @@ export default function MusicPlayerBlock(props: MusicBlockProps) {
                               </Menu.Item>
                             )}
                             {editable && (
-                              <Menu.Item leftSection={<IconPhoto size={15} />} onClick={() => pickCover(tr.trackId)}>
-                                {hasCover(tr.trackId) ? t("Change track image") : t("Upload track image")}
-                              </Menu.Item>
-                            )}
-                            {hasCover(tr.trackId) && (
-                              <Menu.Item leftSection={<IconPhotoOff size={15} />} onClick={() => saveCover(tr.trackId, null)}>
-                                {t("Remove track image")}
-                              </Menu.Item>
+                              <>
+                                <Menu.Divider />
+                                {coverItems(tr.trackId)}
+                                <Menu.Divider />
+                              </>
                             )}
                             <Menu.Item leftSection={<IconArrowUp size={15} />} disabled={i === 0} onClick={() => move(i, -1)}>
                               {t("Move up")}
@@ -844,6 +881,17 @@ export default function MusicPlayerBlock(props: MusicBlockProps) {
           onAdd={(items) => {
             setLibraryOpen(false);
             void addSaved(items);
+          }}
+        />
+      )}
+      {imageLibrary && (
+        <MusicLibraryModal
+          opened={imagesOpen}
+          onClose={() => setImagesOpen(false)}
+          library={imageLibrary}
+          onAdd={(items) => {
+            setImagesOpen(false);
+            void addSavedCover(items[0], coverTarget.current);
           }}
         />
       )}

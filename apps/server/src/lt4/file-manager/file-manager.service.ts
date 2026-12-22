@@ -96,6 +96,8 @@ export interface ListOptions {
   mine?: boolean;
   /** Dateien aus dem Papierkorb weglassen */
   hideTrash?: boolean;
+  /** Nur diese Dateiendungen (klein, mit Punkt) */
+  exts?: string[];
   sort?: FileSort;
   order?: 'asc' | 'desc';
   limit?: number;
@@ -295,6 +297,7 @@ export class FileManagerService {
     if (opts.status && opts.status !== 'all') {
       filters.push(sql`status = ${opts.status}`);
     }
+    if (opts.exts) filters.push(sql`lower(file_ext) = any(${opts.exts}::text[])`);
     if (opts.hideTrash) filters.push(sql`status <> 'trash'`);
     if (opts.mine) filters.push(sql`creator_id = ${user.id}`);
 
@@ -338,13 +341,13 @@ export class FileManagerService {
   }
 
   /** Bereiche mit sichtbaren Dateien einer Art (ohne Papierkorb) und deren Anzahl. */
-  async spacesWithKind(user: User, workspace: Workspace, kind: FileKind, mine: boolean) {
+  async spacesWithKind(user: User, workspace: Workspace, kind: FileKind, mine: boolean, exts?: string[]) {
     const spaceIds = await this.visibleSpaceIds(user);
     if (spaceIds.length === 0) return [];
     const { rows } = await sql<{ spaceId: string; spaceName: string; count: string }>`
       ${this.visibleCte(user, workspace.id, spaceIds, mine ? sql`and a.creator_id = ${user.id}` : undefined)}
       select space_id, space_name, count(*) as count from vis
-      where kind = ${kind} and status <> 'trash'
+      where kind = ${kind} and status <> 'trash' ${exts ? sql`and lower(file_ext) = any(${exts}::text[])` : sql``}
       group by space_id, space_name
       order by lower(space_name)`.execute(this.db);
     return rows.map((r) => ({ id: r.spaceId, name: r.spaceName, count: Number(r.count) }));

@@ -12,6 +12,7 @@ const row = {
   fileSize: '1234',
   mimeType: 'audio/mpeg',
   kind: 'audio',
+  type: 'file',
   status: 'used',
   creatorId: 'u2',
   pageId: 'quelle',
@@ -89,6 +90,22 @@ describe('Gespeicherte Musik', () => {
     await service.list(user, workspace, { spaceId: 's2' });
     expect(files.list.mock.calls[0][2]).toMatchObject({ spaceId: 's2', mine: true });
     await service.spaces(user, workspace);
-    expect(files.spacesWithKind).toHaveBeenCalledWith(user, workspace, 'audio', true);
+    expect(files.spacesWithKind).toHaveBeenCalledWith(user, workspace, 'audio', true, undefined);
+  });
+
+  it('bietet für Albumbilder nur Bildformate ohne SVG an', async () => {
+    const { service, files } = setup();
+    await service.list(user, workspace, { kind: 'image' });
+    expect(files.list.mock.calls[0][2]).toMatchObject({ kind: 'image', sort: 'date', exts: expect.arrayContaining(['.png']) });
+    expect(files.list.mock.calls[0][2].exts).not.toContain('.svg');
+    const png = { kind: 'image', fileExt: '.PNG', fileName: 'cover.png' };
+    await expect(setup({ row: png }).service.add(user, workspace, row.id, 'ziel')).resolves.toBeTruthy();
+    await expect(setup({ row: { ...png, fileExt: '.svg' } }).service.add(user, workspace, row.id, 'ziel')).rejects.toThrow();
+  });
+
+  it('kopiert das Titelbild der eigenen Seite, weil es beim Wechsel gelöscht wird', async () => {
+    const { service, storage } = setup({ row: { kind: 'image', fileExt: '.png', type: 'page-cover', pageId: 'ziel' } });
+    expect((await service.add(user, workspace, row.id, 'ziel')).attachmentId).not.toBe(row.id);
+    expect(storage.copy).toHaveBeenCalled();
   });
 });
