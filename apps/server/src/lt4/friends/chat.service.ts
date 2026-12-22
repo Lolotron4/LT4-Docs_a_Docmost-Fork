@@ -2,7 +2,7 @@
 //
 // Chat: Einzelchats zwischen Freunden und Gruppenchats.
 //
-// - Nachrichtenarten: text, gif, poll, file, voice, system (Gruppen-Ereignisse).
+// - Nachrichtenarten: text, gif, poll, file, voice, game (lt4/games), system (Gruppen-Ereignisse).
 // - Nachrichten sind "temporär": sie werden nach der Speicherdauer des
 //   Arbeitsbereichs (Einstellung, Standard 30 Tage) automatisch gelöscht,
 //   Dateien/Sprachnachrichten nach ihrer eigenen (kürzeren) Speicherdauer.
@@ -28,6 +28,7 @@ import { StorageService } from '../../integrations/storage/storage.service';
 import { FriendsService } from './friends.service';
 import { chatSettingsFromWorkspace, defaultRetentionDays } from './chat-settings';
 import { isAllowedGifUrl } from './gif.service';
+import { gameSummaries } from '../games/game-summary';
 import { ChatNotificationService } from './chat-notification.service';
 
 export const CHAT_WS_EVENT = 'lt4:chat';
@@ -40,7 +41,7 @@ const RATE_LIMIT = 15;
 const RATE_WINDOW_MS = 10_000;
 const CLEANUP_INTERVAL_MS = 60 * 60_000;
 
-export type MessageKind = 'text' | 'gif' | 'poll' | 'file' | 'voice' | 'system';
+export type MessageKind = 'text' | 'gif' | 'poll' | 'file' | 'voice' | 'game' | 'system';
 
 export interface PollData {
   question: string;
@@ -690,9 +691,14 @@ export class ChatService implements OnModuleInit, OnModuleDestroy {
       .reverse()
       .map((r) => this.toDto(r));
     const polls = await this.pollResults(items.filter((m) => m.kind === 'poll').map((m) => m.id));
+    const games = await gameSummaries(this.db, items.filter((m) => m.kind === 'game').map((m) => m.id));
     return {
       items: items.map((m) =>
-        m.kind === 'poll' ? { ...m, poll: polls.get(m.id) ?? { votes: {} } } : m,
+        m.kind === 'poll'
+          ? { ...m, poll: polls.get(m.id) ?? { votes: {} } }
+          : m.kind === 'game'
+            ? { ...m, game: games.get(m.id) ?? null }
+            : m,
       ),
       hasMore,
       members: before ? undefined : await this.memberRows(conversationId),
@@ -803,6 +809,12 @@ export class ChatService implements OnModuleInit, OnModuleDestroy {
     if (!msg) throw new NotFoundException();
     if (msg.senderId !== user.id || msg.kind === 'system') {
       throw new ForbiddenException('You can only delete your own messages');
+    }
+    if (msg.kind === 'game') {
+      const game = (await gameSummaries(this.db, [id])).get(id);
+      if (game?.status === 'running' && game.seats.some((s) => s.userId && s.userId !== user.id && !s.left)) {
+        throw new BadRequestException('Give up the game before deleting it');
+      }
     }
     const files = await this.db
       .selectFrom('lt4ChatFiles')

@@ -207,6 +207,17 @@ class ChatSettingsDto {
 
   @IsOptional()
   @IsBoolean()
+  gamesEnabled?: boolean;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(100)
+  @IsString({ each: true })
+  @MaxLength(30, { each: true })
+  disabledGames?: string[];
+
+  @IsOptional()
+  @IsBoolean()
   groupsEnabled?: boolean;
 
   @IsOptional()

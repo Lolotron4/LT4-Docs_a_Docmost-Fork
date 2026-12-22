@@ -23,6 +23,7 @@ import {
 import { useDebouncedValue } from "@mantine/hooks";
 import {
   IconChartBar,
+  IconDeviceGamepad2,
   IconFileDescription,
   IconGif,
   IconMicrophone,
@@ -47,6 +48,7 @@ import {
   useSendMessage,
   useUploadChatFile,
 } from "./friends-service";
+import { GamePicker } from "../games/game-picker";
 import { PageLinkPicker } from "./page-link-picker";
 import { formatSize } from "./chat-message";
 import classes from "./friends.module.css";
@@ -278,6 +280,7 @@ export function ChatComposer({
   const [file, setFile] = useState<File | null>(null);
   const [gifOpen, setGifOpen] = useState(false);
   const [pollOpen, setPollOpen] = useState(false);
+  const [gameOpen, setGameOpen] = useState(false);
   const [pageOpen, setPageOpen] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const textRef = useRef<HTMLTextAreaElement>(null);
@@ -451,6 +454,11 @@ export function ChatComposer({
                   {t("Poll")}
                 </Menu.Item>
               )}
+              {features.gamesEnabled && (
+                <Menu.Item leftSection={<IconDeviceGamepad2 size={16} />} onClick={() => setGameOpen(true)}>
+                  {t("Play a game")}
+                </Menu.Item>
+              )}
             </Menu.Dropdown>
           </Menu>
         </Group>
@@ -511,6 +519,13 @@ export function ChatComposer({
           setPageOpen(false);
           insertText(text && !/\s$/.test(text) ? ` ${url} ` : `${url} `);
         }}
+      />
+      <GamePicker
+        opened={gameOpen}
+        onClose={() => setGameOpen(false)}
+        conversationId={conversationId}
+        disabledGames={features.disabledGames}
+        onCreated={onSent}
       />
       <PollModal
         opened={pollOpen}

@@ -38,6 +38,7 @@ import {
   useVote,
 } from "./friends-service";
 import { ChatText } from "./chat-text";
+import { GameMessage } from "../games/game-message";
 import classes from "./friends.module.css";
 
 export function timeLabel(iso: string) {
@@ -307,7 +308,7 @@ export function ChatMessage({
   const bubbleClass =
     m.kind === "gif"
       ? classes.bubbleGif
-      : m.kind === "poll"
+      : m.kind === "poll" || m.kind === "game"
         ? `${classes.bubbleTheirs} ${classes.bubblePoll}`
         : mine
         ? classes.bubbleMine
@@ -333,6 +334,8 @@ export function ChatMessage({
     content = <VoiceContent m={m} />;
   } else if (m.kind === "poll") {
     content = <PollContent m={m} meId={meId} members={members} />;
+  } else if (m.kind === "game") {
+    content = <GameMessage game={m.game} gameId={m.body} meId={meId} />;
   } else {
     content = <ChatText text={m.body} />;
   }

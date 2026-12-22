@@ -21,6 +21,7 @@ import { activeChatAtom, friendsDrawerAtom } from "./friends-atoms";
 import { useFriendsSocket } from "./use-friends-socket";
 import type { ChatPerson } from "./friends-panel";
 import { useOpenChat } from "./use-open-chat";
+import { GameHost } from "../games/game-host";
 import classes from "./friends.module.css";
 import { lazyWithPrefetch } from "@/lib/lazy-prefetch.ts";
 
@@ -39,6 +40,8 @@ const DEFAULT_FEATURES: IChatFeatures = {
   callsEnabled: false,
   callMaxParticipants: 8,
   gifEnabled: false,
+  gamesEnabled: false,
+  disabledGames: [],
 };
 
 export function FriendsButton() {
@@ -174,6 +177,7 @@ export function FriendsButton() {
           )}
         </Suspense>
       </Drawer>
+      <GameHost />
     </>
   );
 }

@@ -1,0 +1,260 @@
+/* LT4-Fork: Mini-Games im Chat */
+.layout {
+  display: flex;
+  gap: var(--mantine-spacing-md);
+  align-items: flex-start;
+}
+.board {
+  flex: 1;
+  min-width: 0;
+}
+.side {
+  width: 260px;
+  flex-shrink: 0;
+}
+@media (max-width: 800px) {
+  .layout {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .side {
+    width: 100%;
+  }
+}
+.svg {
+  display: block;
+  margin: 0 auto;
+  width: 100%;
+  max-height: calc(100dvh - 250px);
+  touch-action: manipulation;
+  user-select: none;
+}
+.hit {
+  cursor: pointer;
+}
+.hit:hover {
+  filter: brightness(1.12);
+}
+.hit:focus-visible {
+  outline: 3px solid var(--mantine-primary-color-filled);
+}
+.pulse {
+  animation: lt4GamePulse 1.2s ease-in-out infinite;
+}
+@keyframes lt4GamePulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pulse {
+    animation: none;
+  }
+}
+.seatDot {
+  display: inline-block;
+  border-radius: 50%;
+  color: #fff;
+  text-align: center;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+.playerRow {
+  padding: 4px 8px;
+  border-radius: var(--mantine-radius-md);
+  border: 1px solid transparent;
+}
+.playerTurn,
+.chipTurn {
+  border-color: var(--mantine-primary-color-filled);
+  background: var(--mantine-primary-color-light);
+}
+.log {
+  max-height: 220px;
+  overflow-y: auto;
+}
+.tile {
+  border: 1px solid light-dark(var(--mantine-color-gray-3), var(--mantine-color-dark-4));
+  border-radius: var(--mantine-radius-md);
+  padding: 10px;
+  height: 100%;
+}
+.tile:hover,
+.tile:focus-visible {
+  background: light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-5));
+}
+.message {
+  width: 250px;
+}
+
+.table {
+  background: radial-gradient(circle at 50% 30%, #2f7d5b, #1d5a40);
+  color: #fff;
+  border-radius: var(--mantine-radius-md);
+  padding: 14px;
+}
+.hand {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  justify-content: center;
+}
+.card {
+  position: relative;
+  width: 54px;
+  height: 78px;
+  border-radius: 7px;
+  border: 2px solid #868e96;
+  background: #fff;
+  color: #212529;
+  padding: 0;
+  flex-shrink: 0;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 30%);
+  font-family: inherit;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.cardSmall {
+  width: 40px;
+  height: 58px;
+  zoom: 0.95;
+}
+.cardClickable {
+  cursor: pointer;
+  transition: transform 0.12s;
+}
+.cardClickable:hover {
+  transform: translateY(-5px);
+}
+.cardClickable:focus-visible {
+  outline: 3px solid var(--mantine-primary-color-filled);
+}
+.cardSelected {
+  outline: 3px solid #fab005;
+  transform: translateY(-8px);
+}
+.cardDim {
+  opacity: 0.55;
+}
+.cardCorner {
+  position: absolute;
+  top: 3px;
+  left: 5px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+}
+.cardBig {
+  font-size: 28px;
+}
+.cardFace {
+  font-weight: 800;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 60%);
+}
+.slotText {
+  font-size: 20px;
+  opacity: 0.6;
+  color: var(--mantine-color-text);
+}
+.table .slotText {
+  color: #fff;
+}
+/* Plätze auf dem grünen Tisch: eigene, deckende Fläche statt der Tischfarbe */
+.seatCard {
+  color: var(--mantine-color-text);
+  background: var(--mantine-color-body);
+}
+.seatCard[data-turn] {
+  outline: 3px solid #fab005;
+}
+.fan {
+  position: relative;
+}
+.fan > * {
+  position: absolute;
+  left: 0;
+}
+.pairCard {
+  aspect-ratio: 1;
+  border-radius: 10px;
+  border: 2px solid light-dark(var(--mantine-color-gray-4), var(--mantine-color-dark-3));
+  font-size: clamp(18px, 4vw, 34px);
+  background: light-dark(#fff, var(--mantine-color-dark-6));
+  cursor: pointer;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.pairBack {
+  background: repeating-linear-gradient(45deg, #5f3dc4 0 8px, #7950f2 8px 16px);
+}
+.pairGone {
+  opacity: 0.35;
+  cursor: default;
+}
+.key {
+  min-width: 34px;
+  height: 38px;
+}
+.mask {
+  font-size: clamp(20px, 5vw, 36px);
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-align: center;
+  font-family: var(--mantine-font-family-monospace);
+  overflow-wrap: anywhere;
+}
+.sudoku {
+  display: grid;
+  grid-template-columns: repeat(9, 1fr);
+  width: min(100%, 520px, calc(100dvh - 290px));
+  min-width: 280px;
+  margin: 0 auto;
+  border: 3px solid var(--mantine-color-text);
+}
+.sudokuCell {
+  aspect-ratio: 1;
+  border: 1px solid light-dark(var(--mantine-color-gray-5), var(--mantine-color-dark-3));
+  background: var(--mantine-color-body);
+  color: var(--mantine-primary-color-filled);
+  font-size: clamp(14px, 3vw, 24px);
+  font-weight: 600;
+  padding: 0;
+  cursor: pointer;
+  position: relative;
+}
+.sudokuCell[data-right] {
+  border-right: 3px solid var(--mantine-color-text);
+}
+.sudokuCell[data-bottom] {
+  border-bottom: 3px solid var(--mantine-color-text);
+}
+.sudokuCell[data-given] {
+  color: var(--mantine-color-text);
+}
+.sudokuCell[data-near] {
+  background: light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-5));
+}
+.sudokuCell[data-same] {
+  background: var(--mantine-primary-color-light);
+}
+.sudokuCell[data-selected] {
+  outline: 3px solid var(--mantine-primary-color-filled);
+  z-index: 1;
+}
+.sudokuCell[data-wrong] {
+  color: var(--mantine-color-red-6);
+  text-decoration: underline;
+}
+.notes {
+  position: absolute;
+  inset: 1px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  font-size: clamp(7px, 1.3vw, 11px);
+  font-weight: 400;
+  line-height: 1.2;
+  color: var(--mantine-color-dimmed);
+}

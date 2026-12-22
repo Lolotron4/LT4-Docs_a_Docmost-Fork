@@ -984,6 +984,24 @@ export interface Lt4ChatMembers {
   lastReadAt: Timestamp | null;
 }
 
+export interface Lt4ChatGames {
+  id: Generated<string>;
+  workspaceId: string;
+  conversationId: string;
+  messageId: string | null;
+  game: string;
+  options: Json;
+  status: Generated<string>;
+  seats: Json;
+  state: Json | null;
+  seq: Generated<number>;
+  turnMinutes: Generated<number>;
+  result: Json | null;
+  createdBy: string | null;
+  createdAt: Generated<Timestamp>;
+  turnAt: Generated<Timestamp>;
+}
+
 export interface Lt4ChatFiles {
   id: Generated<string>;
   workspaceId: string;
@@ -1515,6 +1533,7 @@ export interface DB {
   lt4ChatConversations: Lt4ChatConversations;
   lt4ChatMembers: Lt4ChatMembers;
   lt4ChatFiles: Lt4ChatFiles;
+  lt4ChatGames: Lt4ChatGames;
   lt4ChatPollVotes: Lt4ChatPollVotes;
   lt4UserBlocks: Lt4UserBlocks;
   lt4FriendNotes: Lt4FriendNotes;

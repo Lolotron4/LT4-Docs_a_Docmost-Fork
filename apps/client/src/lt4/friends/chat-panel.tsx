@@ -96,6 +96,8 @@ export function ChatPanel({
       .catch(() => undefined);
   }, [chat.conversationId, hasUnseen, unread, last?.id, queryClient]);
 
+  // Spielkarten wachsen, wenn sich der Stand ändert (Beitritt, Ergebnis)
+  const gameState = messages.map((m) => (m.kind === "game" ? (m.game?.status ?? "-") : "")).join("");
   // Nach unten scrollen bei neuen Nachrichten; beim Nachladen älterer Position halten
   useLayoutEffect(() => {
     const el = viewport.current;
@@ -106,7 +108,7 @@ export function ChatPanel({
       el.scrollTop += el.scrollHeight - prevHeight.current;
     }
     prevHeight.current = el.scrollHeight;
-  }, [messages.length]);
+  }, [messages.length, gameState]);
 
   // Bilder/GIFs laden nach: unten bleiben
   const onMediaLoad = () => {

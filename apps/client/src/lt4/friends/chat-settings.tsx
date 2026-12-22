@@ -27,6 +27,7 @@ import { DocumentTitle } from "@/components/ui/document-title.tsx";
 import useUserRole from "@/hooks/use-user-role.tsx";
 import api from "@/lib/api-client";
 import { CallSettings, CallSettingsForm, CallSettingsInfo } from "./call-settings";
+import { GAMES } from "../games/catalog";
 import { errorText, FRIENDS_OVERVIEW_KEY } from "./friends-service";
 import { useRoleLabels, useRolesQuery } from "@/lt4/roles/use-roles";
 
@@ -43,6 +44,8 @@ interface ChatSettings extends CallSettingsForm, Omit<CallSettingsInfo, "limits"
   voiceEnabled: boolean;
   pollsEnabled: boolean;
   groupsEnabled: boolean;
+  gamesEnabled: boolean;
+  disabledGames: string[];
   gifProvider: GifProvider;
   gifRating: GifRating;
   blockExemptRoles: string[];
@@ -69,6 +72,8 @@ const FORM_KEYS: (keyof Form)[] = [
   "voiceEnabled",
   "pollsEnabled",
   "groupsEnabled",
+  "gamesEnabled",
+  "disabledGames",
   "gifProvider",
   "gifRating",
   "blockExemptRoles",
@@ -383,6 +388,29 @@ export default function ChatSettingsPage() {
           onChange={(patch) => setForm((f) => (f ? { ...f, ...patch } : f))}
           onSecret={setTurnSecret}
         />
+
+        <Divider />
+
+        <Stack gap="xs">
+          <Text fw={600}>{t("Mini-games")}</Text>
+          <Switch
+            label={t("Allow mini-games in chats")}
+            description={t("Running games are kept when you turn this off, but no new ones can be started.")}
+            checked={form.gamesEnabled}
+            onChange={(e) => set("gamesEnabled", e.currentTarget.checked)}
+          />
+          <MultiSelect
+            label={t("Games that are turned off")}
+            maw={460}
+            clearable
+            searchable
+            disabled={!form.gamesEnabled}
+            value={form.disabledGames}
+            onChange={(v) => set("disabledGames", v)}
+            data={GAMES.map((g) => ({ value: g.id, label: t(g.name) }))}
+            placeholder={form.disabledGames.length ? undefined : t("None, all games are allowed")}
+          />
+        </Stack>
 
         <Divider />
 
