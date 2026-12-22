@@ -31,6 +31,15 @@ export interface MusicSource {
   nowPlaying?: MusicNowPlayingFn | null;
 }
 
+/** Bedienung im gemeinsamen Modus: geht an den Block statt an den Player. */
+export type MusicAction =
+  | { type: "toggle" }
+  | { type: "next" }
+  | { type: "prev" }
+  | { type: "seek"; sec: number }
+  | { type: "playIndex"; index: number };
+export type MusicController = (action: MusicAction) => void;
+
 export interface MusicState {
   source: Omit<MusicSource, "resolveUrl" | "nowPlaying"> | null;
   /** Abspielreihenfolge (Indizes in source.tracks) */
@@ -51,6 +60,10 @@ export interface MusicState {
   visibleSources: string[];
   /** Mini-Player eingeklappt */
   collapsed: boolean;
+  /** Gemeinsame Wiedergabe: Ablauf kommt vom Block */
+  shared: boolean;
+  /** Bedienung gesperrt (gemeinsame Wiedergabe, ohne Schreibrecht) */
+  locked: boolean;
 }
 
 const VOLUME_KEY = "lt4-music-volume";
@@ -92,6 +105,8 @@ class MusicEngine {
   private errorsInRow = 0;
   private currentUrl: string | null = null;
   private visible = new Map<string, number>();
+  private controller: MusicController | null = null;
+  private pendingSeek: number | null = null;
 
   state: MusicState = {
     source: null,
@@ -108,6 +123,8 @@ class MusicEngine {
     streamTitle: null,
     visibleSources: [],
     collapsed: readFlag(COLLAPSED_KEY),
+    shared: false,
+    locked: false,
   };
 
   subscribe = (fn: () => void) => {
@@ -139,7 +156,17 @@ class MusicEngine {
     a.addEventListener("canplay", () => this.set({ loading: false }));
     a.addEventListener("timeupdate", () => this.set({ currentTime: a.currentTime }));
     a.addEventListener("durationchange", () => this.set({ duration: a.duration }));
-    a.addEventListener("loadedmetadata", () => this.set({ duration: a.duration }));
+    a.addEventListener("loadedmetadata", () => {
+      if (this.pendingSeek !== null && this.state.current?.kind === "file") {
+        try {
+          a.currentTime = this.pendingSeek;
+        } catch {
+          /* egal */
+        }
+      }
+      this.pendingSeek = null;
+      this.set({ duration: a.duration });
+    });
     a.addEventListener("ended", () => this.onEnded());
     a.addEventListener("error", () => {
       if (!a.getAttribute("src")) return;
@@ -315,6 +342,11 @@ class MusicEngine {
   private onEnded() {
     const s = this.state;
     if (!s.source) return;
+    if (this.controller) {
+      // gemeinsame Wiedergabe: der Block rechnet aus, was als Nächstes läuft
+      this.set({ playing: false });
+      return;
+    }
     if (s.current?.kind === "stream") {
       // Stream abgerissen: neu verbinden
       void this.loadCurrent(true);
@@ -362,6 +394,10 @@ class MusicEngine {
   }
 
   toggle() {
+    if (this.controller) {
+      this.controller({ type: "toggle" });
+      return;
+    }
     if (this.state.playing) this.pause();
     else if (this.state.current?.kind === "stream") void this.loadCurrent(true);
     else this.play();
@@ -369,6 +405,10 @@ class MusicEngine {
 
   /** Titel per Index in der Liste des Blocks abspielen. */
   playIndex(index: number) {
+    if (this.controller) {
+      this.controller({ type: "playIndex", index });
+      return;
+    }
     const pos = this.state.order.indexOf(index);
     if (pos < 0) return;
     this.errorsInRow = 0;
@@ -377,6 +417,10 @@ class MusicEngine {
   }
 
   next() {
+    if (this.controller) {
+      this.controller({ type: "next" });
+      return;
+    }
     const s = this.state;
     if (!s.source) return;
     const n = nextPosition(s.pos, s.order.length, s.source.repeat === "off" ? "all" : s.source.repeat, true);
@@ -387,6 +431,10 @@ class MusicEngine {
   }
 
   prev() {
+    if (this.controller) {
+      this.controller({ type: "prev" });
+      return;
+    }
     const s = this.state;
     if (!s.source) return;
     // nach 3 Sekunden springt "zurück" an den Anfang des Titels
@@ -402,6 +450,10 @@ class MusicEngine {
   }
 
   seek(sec: number) {
+    if (this.controller) {
+      this.controller({ type: "seek", sec });
+      return;
+    }
     if (!this.audio || this.state.current?.kind !== "file") return;
     this.audio.currentTime = Math.max(0, sec);
     this.set({ currentTime: this.audio.currentTime });
@@ -425,7 +477,7 @@ class MusicEngine {
 
   setShuffle(shuffle: boolean) {
     const s = this.state;
-    if (!s.source) return;
+    if (!s.source || s.shared) return;
     const n = s.source.tracks.length;
     const curIndex = s.order[s.pos] ?? 0;
     const order = shuffle ? shuffledOrder(n, curIndex) : Array.from({ length: n }, (_, i) => i);
@@ -443,8 +495,48 @@ class MusicEngine {
     this.set({ collapsed });
   }
 
+  /**
+   * Gemeinsame Wiedergabe ein-/ausschalten. Mit Controller gehen Klicks
+   * (auch im Mini-Player) an den Block; `locked` sperrt sie ganz.
+   */
+  setController(controller: MusicController | null, locked = false) {
+    this.controller = controller;
+    this.set({ shared: !!controller, locked: !!controller && locked });
+  }
+
+  /** Auf den gemeinsamen Stand bringen: Titel (Index in tracks), Stelle, läuft/pausiert. */
+  syncTo(index: number, pos: number, playing: boolean) {
+    const s = this.state;
+    if (!s.source) return;
+    const track = s.source.tracks[index];
+    if (!track) return;
+    const a = this.el();
+    if (s.current?.trackId !== track.trackId || (!a.getAttribute("src") && !this.hls)) {
+      const p = s.order.indexOf(index);
+      this.set({ pos: p >= 0 ? p : index });
+      this.pendingSeek = track.kind === "file" ? pos : null;
+      void this.loadCurrent(playing);
+      return;
+    }
+    if (track.kind === "file" && Number.isFinite(a.duration) && Math.abs(a.currentTime - pos) > 2) {
+      try {
+        a.currentTime = Math.min(pos, Math.max(0, a.duration - 0.25));
+      } catch {
+        /* egal */
+      }
+    }
+    if (playing && a.paused && !this.state.error) a.play().catch(() => undefined);
+    if (!playing && !a.paused) a.pause();
+  }
+
+  /** Aktuelle Abspielstelle in Sekunden. */
+  position() {
+    return this.audio?.currentTime ?? 0;
+  }
+
   /** Alles anhalten und den Mini-Player schließen. */
   stop() {
+    this.controller = null;
     this.loadToken++;
     this.stopNowPlaying();
     this.destroyHls();
@@ -465,6 +557,8 @@ class MusicEngine {
       duration: 0,
       error: null,
       streamTitle: null,
+      shared: false,
+      locked: false,
     });
     if (typeof navigator !== "undefined" && (navigator as any).mediaSession) {
       try {

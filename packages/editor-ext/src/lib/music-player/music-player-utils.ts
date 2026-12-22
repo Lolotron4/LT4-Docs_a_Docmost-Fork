@@ -29,6 +29,7 @@ export interface MusicPlayerSettings {
   repeat: MusicRepeat;
   autoNext: boolean;
   allowDownload: boolean;
+  mode?: 'personal' | 'shared';
 }
 
 export const MUSIC_MAX_TRACKS = 500;
@@ -235,4 +236,69 @@ export function musicPlayerToPlainText(title: string, tracks: MusicTrack[]): str
       return `${i + 1}. ${musicTrackLabel(t)}${dur}${tag}`;
     }),
   ].join('\n');
+}
+
+/* ---------- Gemeinsame Wiedergabe ("shared") ---------- */
+
+export type MusicPlaybackMode = 'personal' | 'shared';
+export type MusicSharedStatus = 'stopped' | 'playing' | 'paused';
+
+/**
+ * Zustand der gemeinsamen Wiedergabe in den Knoten-Attributen: welcher Titel,
+ * ob er läuft und an welcher Stelle (`sharedPos` Sekunden zum Zeitpunkt
+ * `sharedAt`, Server-Zeit in ms). Alle Geräte rechnen daraus selbst aus, was
+ * gerade laufen muss – auch über das Titelende hinaus.
+ */
+export interface MusicSharedState {
+  sharedTrackId: string;
+  sharedStatus: MusicSharedStatus;
+  sharedAt: number;
+  sharedPos: number;
+}
+
+export interface MusicSharedTarget {
+  index: number;
+  pos: number;
+  playing: boolean;
+}
+
+const trackLen = (t: MusicTrack | undefined) =>
+  t && t.kind === 'file' && Number(t.durationSec) > 0 ? Number(t.durationSec) : 0;
+
+/** Was jetzt laufen muss (oder null, wenn gestoppt / Titel nicht mehr da). */
+export function sharedExpected(
+  s: MusicSharedState,
+  tracks: MusicTrack[],
+  repeat: MusicRepeat,
+  autoNext: boolean,
+  now: number,
+): MusicSharedTarget | null {
+  if (!s || s.sharedStatus === 'stopped' || !tracks.length) return null;
+  let index = tracks.findIndex((t) => t.trackId === s.sharedTrackId);
+  if (index < 0) return null;
+  let pos = Math.max(0, Number(s.sharedPos) || 0);
+  if (s.sharedStatus === 'paused') return { index, pos, playing: false };
+  pos += Math.max(0, now - (Number(s.sharedAt) || now)) / 1000;
+
+  const len = trackLen(tracks[index]);
+  if (!len || pos < len) return { index, pos, playing: true };
+  if (repeat === 'one') return { index, pos: pos % len, playing: true };
+  if (!autoNext) return { index, pos: len, playing: false };
+
+  // ganze Runden überspringen, wenn alle Längen bekannt sind
+  if (repeat === 'all' && tracks.every((t) => trackLen(t) > 0)) {
+    const total = tracks.reduce((a, t) => a + trackLen(t), 0);
+    const before = tracks.slice(0, index).reduce((a, t) => a + trackLen(t), 0);
+    pos = (before + pos) % total;
+    index = 0;
+  }
+  for (let guard = 0; guard < tracks.length * 2 + 2; guard++) {
+    const l = trackLen(tracks[index]);
+    if (!l || pos < l) return { index, pos, playing: true };
+    pos -= l;
+    if (index + 1 < tracks.length) index++;
+    else if (repeat === 'all') index = 0;
+    else return { index, pos: l, playing: false };
+  }
+  return { index, pos: 0, playing: true };
 }

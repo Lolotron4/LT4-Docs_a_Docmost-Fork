@@ -31,6 +31,7 @@ export function PlayButton({ state, size = 40, onStart }: { state: MusicState; s
       radius="xl"
       variant="filled"
       data-music-interactive
+      disabled={state.locked && !onStart}
       aria-label={state.playing ? t("Pause") : t("Play")}
       onClick={() => (onStart ? onStart() : musicEngine.toggle())}
     >
@@ -55,9 +56,10 @@ export function TransportButtons({ state, compact }: { state: MusicState; compac
   const repeatLabel =
     repeat === "all" ? t("Repeat: whole list") : repeat === "one" ? t("Repeat: one track") : t("Repeat: off");
   const sz = compact ? 28 : 32;
+  const locked = state.locked;
   return (
     <div className={classes.controls} data-music-interactive>
-      {!compact && (
+      {!compact && !state.shared && (
         <Tooltip label={src?.shuffle ? t("Shuffle: on") : t("Shuffle: off")} withArrow>
           <ActionIcon
             size={sz}
@@ -71,11 +73,11 @@ export function TransportButtons({ state, compact }: { state: MusicState; compac
           </ActionIcon>
         </Tooltip>
       )}
-      <ActionIcon size={sz} variant="subtle" color="gray" onClick={() => musicEngine.prev()} aria-label={t("Previous track")}>
+      <ActionIcon size={sz} variant="subtle" color="gray" onClick={() => musicEngine.prev()} disabled={locked} aria-label={t("Previous track")}>
         <IconPlayerSkipBackFilled size={16} />
       </ActionIcon>
       <PlayButton state={state} size={compact ? 32 : 36} />
-      <ActionIcon size={sz} variant="subtle" color="gray" onClick={() => musicEngine.next()} disabled={!many} aria-label={t("Next track")}>
+      <ActionIcon size={sz} variant="subtle" color="gray" onClick={() => musicEngine.next()} disabled={!many || locked} aria-label={t("Next track")}>
         <IconPlayerSkipForwardFilled size={16} />
       </ActionIcon>
       {!compact && (
@@ -85,6 +87,7 @@ export function TransportButtons({ state, compact }: { state: MusicState; compac
             variant={repeat !== "off" ? "light" : "subtle"}
             color={repeat !== "off" ? undefined : "gray"}
             onClick={() => musicEngine.setRepeat(nextRepeat[repeat])}
+            disabled={state.shared}
             aria-label={repeatLabel}
           >
             {repeat === "one" ? <IconRepeatOnce size={16} /> : repeat === "all" ? <IconRepeat size={16} /> : <IconRepeatOff size={16} />}
@@ -133,7 +136,7 @@ export function SeekBar({ state, hideStreamTitle }: { state: MusicState; hideStr
           setDrag(null);
         }}
         label={formatMusicTime}
-        disabled={!hasDuration}
+        disabled={!hasDuration || state.locked}
         thumbLabel={t("Seek")}
       />
       <Text component="span" size="xs" c="dimmed" className={classes.time}>

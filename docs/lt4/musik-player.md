@@ -85,3 +85,12 @@ HLS-Streams (`.m3u8`) gehen in der App nur dort, wo das System sie selbst abspie
 - Höchstens 500 Titel pro Block.
 - Kein Überblenden/Equalizer; Cover-Bilder aus den Dateien werden nicht angezeigt.
 - Im Prüfungsmodus wird der Player nicht gesperrt.
+
+## Gemeinsame Wiedergabe (ab v1.39.0)
+
+In den Einstellungen des Blocks gibt es den Umschalter **Wiedergabe: Pro Person / Gemeinsame Wiedergabe**.
+
+- **Pro Person** (Standard): Jede Person hört für sich, wie bisher.
+- **Gemeinsame Wiedergabe**: Alle auf der Seite hören synchron denselben Titel an derselben Stelle. Wer Schreibrecht hat, steuert (Für alle starten, Pause, Titel wählen, Spulen). Lesende klicken auf **Mithören** und folgen; ihre Steuerknöpfe sind gesperrt, nur die Lautstärke bleibt frei.
+- Zustand (Titel, Start-Zeitpunkt nach Server-Uhr, Position) steht im Block und läuft über die Live-Zusammenarbeit; jedes Gerät gleicht etwa jede Sekunde nach. Zufallswiedergabe ist dabei aus.
+- Browser erlauben Ton erst nach einem Klick, darum braucht es einmal „Mithören“.

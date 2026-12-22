@@ -6625,5 +6625,14 @@
   "{{n}} new messages in <bold>{{group}}</bold>": "{{n}} neue Nachrichten in <bold>{{group}}</bold>",
   "<bold>{{name}}</bold> wrote in <bold>{{group}}</bold>": "<bold>{{name}}</bold> hat in <bold>{{group}}</bold> geschrieben",
   "<bold>{{name}}</bold> sent you {{n}} messages": "<bold>{{name}}</bold> hat dir {{n}} Nachrichten geschickt",
-  "<bold>{{name}}</bold> sent you a message": "<bold>{{name}}</bold> hat dir eine Nachricht geschickt"
+  "<bold>{{name}}</bold> sent you a message": "<bold>{{name}}</bold> hat dir eine Nachricht geschickt",
+  "Everyone on this page hears the same thing at the same time.": "Alle auf dieser Seite hören gleichzeitig dasselbe.",
+  "Controlled by those who can edit the page.": "Steuern können alle, die die Seite bearbeiten dürfen.",
+  "Shared playback": "Gemeinsame Wiedergabe",
+  "Listen along": "Mithören",
+  "Start for everyone": "Für alle starten",
+  "Waiting for start": "Wartet auf den Start",
+  "Playback": "Wiedergabe",
+  "Everyone who listens along hears the same track at the same position. Only people who can edit the page control it.": "Alle, die mithören, hören denselben Titel an derselben Stelle. Steuern können nur Personen, die die Seite bearbeiten dürfen.",
+  "Everyone plays the list for themselves.": "Jede Person spielt die Liste für sich ab."
 }

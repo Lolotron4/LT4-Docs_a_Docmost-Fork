@@ -5,7 +5,7 @@
  * Export und ein externer Speicher automatisch). Bearbeiten darf, wer die
  * Seite bearbeiten darf – auch im Lesemodus.
  */
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 import { type NodeViewProps, useEditorState } from "@tiptap/react";
 import { notifications } from "@mantine/notifications";
 import type { MusicTrack } from "@docmost/editor-ext";
@@ -17,6 +17,7 @@ import { getEditorUploadTarget } from "@/features/editor/utils/upload-target";
 import i18n from "@/i18n.ts";
 import MusicPlayerBlock, { type MusicUploadResult } from "./music-player-block";
 import type { MusicStreamInfo } from "./music-dialogs";
+import { serverNow, syncServerClock } from "../timer/server-clock";
 
 async function inspectStream(url: string): Promise<MusicStreamInfo> {
   try {
@@ -90,6 +91,11 @@ export default function MusicPlayerView(props: NodeViewProps) {
     };
   }, [editor, shared]);
 
+  // gemeinsame Wiedergabe rechnet mit Server-Zeit
+  useEffect(() => {
+    void syncServerClock();
+  }, []);
+
   const pageHref = typeof window !== "undefined" ? window.location.pathname + window.location.search : null;
 
   return (
@@ -102,6 +108,7 @@ export default function MusicPlayerView(props: NodeViewProps) {
       inspect={shared ? null : inspectStream}
       nowPlaying={shared ? null : streamNowPlaying}
       pageHref={pageHref}
+      now={serverNow}
       onError={(message) => notifications.show({ color: "red", message })}
     />
   );

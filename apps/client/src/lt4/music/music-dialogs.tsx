@@ -319,6 +319,7 @@ export function MusicSettingsModal({ opened, settings, onClose, onSave }: Settin
   const [repeat, setRepeat] = useState<MusicRepeat>(settings.repeat);
   const [autoNext, setAutoNext] = useState(settings.autoNext);
   const [allowDownload, setAllowDownload] = useState(settings.allowDownload);
+  const [mode, setMode] = useState<"personal" | "shared">(settings.mode === "shared" ? "shared" : "personal");
 
   useEffect(() => {
     if (!opened) return;
@@ -327,12 +328,32 @@ export function MusicSettingsModal({ opened, settings, onClose, onSave }: Settin
     setRepeat(settings.repeat);
     setAutoNext(settings.autoNext);
     setAllowDownload(settings.allowDownload);
+    setMode(settings.mode === "shared" ? "shared" : "personal");
   }, [opened, settings]);
 
   return (
     <Modal opened={opened} onClose={onClose} title={t("Music player settings")} size="md">
       <Stack gap="md">
         <TextInput label={t("Title")} value={title} onChange={(e) => setTitle(e.currentTarget.value)} maxLength={200} data-autofocus />
+        <div>
+          <Text size="sm" fw={500} mb={4}>
+            {t("Playback")}
+          </Text>
+          <SegmentedControl
+            fullWidth
+            value={mode}
+            onChange={(v) => setMode(v as "personal" | "shared")}
+            data={[
+              { value: "personal", label: t("Per person") },
+              { value: "shared", label: t("Shared playback") },
+            ]}
+          />
+          <Text size="xs" c="dimmed" mt={4}>
+            {mode === "shared"
+              ? t("Everyone who listens along hears the same track at the same position. Only people who can edit the page control it.")
+              : t("Everyone plays the list for themselves.")}
+          </Text>
+        </div>
         <div>
           <Text size="sm" fw={500} mb={4}>
             {t("Repeat")}
@@ -348,7 +369,7 @@ export function MusicSettingsModal({ opened, settings, onClose, onSave }: Settin
             ]}
           />
         </div>
-        <Switch checked={shuffle} onChange={(e) => setShuffle(e.currentTarget.checked)} label={t("Shuffle")} description={t("Plays the tracks in random order.")} />
+        <Switch disabled={mode === "shared"} checked={shuffle && mode !== "shared"} onChange={(e) => setShuffle(e.currentTarget.checked)} label={t("Shuffle")} description={t("Plays the tracks in random order.")} />
         <Switch
           checked={autoNext}
           onChange={(e) => setAutoNext(e.currentTarget.checked)}
@@ -368,7 +389,17 @@ export function MusicSettingsModal({ opened, settings, onClose, onSave }: Settin
           <Button variant="default" onClick={onClose}>
             {t("Cancel")}
           </Button>
-          <Button onClick={() => onSave({ title: title.trim(), shuffle, repeat, autoNext, allowDownload })}>{t("Save")}</Button>
+          <Button onClick={() =>
+              onSave({
+                title: title.trim(),
+                shuffle,
+                repeat,
+                autoNext,
+                allowDownload,
+                mode,
+                ...(mode !== settings.mode ? { sharedStatus: "stopped", sharedTrackId: "", sharedPos: 0, sharedAt: 0 } : {}),
+              } as any)
+            }>{t("Save")}</Button>
         </Group>
       </Stack>
     </Modal>

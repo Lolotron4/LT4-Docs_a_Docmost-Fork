@@ -170,6 +170,29 @@ export const MusicPlayer = Node.create<MusicPlayerOptions, MusicPlayerStorage>({
       },
       autoNext: bool('data-auto-next', 'autoNext', true),
       allowDownload: bool('data-allow-download', 'allowDownload', true),
+      // Pro Person (jede*r hört für sich) oder gemeinsam (alle synchron)
+      mode: {
+        default: 'personal',
+        parseHTML: (el: HTMLElement) => (el.getAttribute('data-mode') === 'shared' ? 'shared' : 'personal'),
+        renderHTML: (attrs: Record<string, any>) => ({ 'data-mode': attrs.mode === 'shared' ? 'shared' : 'personal' }),
+      },
+      sharedTrackId: str('data-shared-track', 'sharedTrackId'),
+      sharedStatus: {
+        default: 'stopped',
+        parseHTML: (el: HTMLElement) => {
+          const v = el.getAttribute('data-shared-status');
+          return v === 'playing' || v === 'paused' ? v : 'stopped';
+        },
+        renderHTML: (attrs: Record<string, any>) =>
+          attrs.sharedStatus && attrs.sharedStatus !== 'stopped' ? { 'data-shared-status': attrs.sharedStatus } : {},
+      },
+      sharedAt: num('data-shared-at', 'sharedAt'),
+      sharedPos: {
+        default: 0,
+        parseHTML: (el: HTMLElement) => Math.max(0, Number(el.getAttribute('data-shared-pos')) || 0),
+        renderHTML: (attrs: Record<string, any>) =>
+          Number(attrs.sharedPos) > 0 ? { 'data-shared-pos': String(Number(attrs.sharedPos)) } : {},
+      },
     };
   },
 

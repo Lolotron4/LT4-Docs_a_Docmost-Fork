@@ -12,6 +12,7 @@ import {
   titleFromFileName,
   musicPlayerToPlainText,
   normalizeMusicTrack,
+  sharedExpected,
 } from '@docmost/editor-ext';
 import { htmlToJson, jsonToHtml, jsonToNode } from '../../collaboration/collaboration.util';
 import { getAttachmentIds } from '../../common/helpers/prosemirror/utils';
@@ -205,5 +206,28 @@ describe('Musik-Player: Stream-Prüfung über HTTP', () => {
 
   it('liest den laufenden Titel', async () => {
     expect(await service.nowPlaying(`${base}/live`, 'u:test')).toEqual({ title: 'Künstler - Titel' });
+  });
+});
+
+describe('Musik-Player: gemeinsame Wiedergabe', () => {
+  const tr = (id: string, d: number, kind: 'file' | 'stream' = 'file') => normalizeMusicTrack({ trackId: id, kind, durationSec: d });
+  const T0 = 1_000_000;
+  const list = [tr('a', 60), tr('b', 30), tr('c', 90)];
+  const st = (id: string, status: any, pos: number, at: number) => ({ sharedTrackId: id, sharedStatus: status, sharedPos: pos, sharedAt: at + T0 });
+
+  it('rechnet Stelle und Titelwechsel aus', () => {
+    expect(sharedExpected(st('a', 'playing', 10, 0), list, 'off', true, T0 + 20_000)).toEqual({ index: 0, pos: 30, playing: true });
+    expect(sharedExpected(st('a', 'playing', 0, 0), list, 'off', true, T0 + 75_000)).toEqual({ index: 1, pos: 15, playing: true });
+    expect(sharedExpected(st('a', 'playing', 0, 0), list, 'off', true, T0 + 500_000)).toEqual({ index: 2, pos: 90, playing: false });
+    expect(sharedExpected(st('a', 'playing', 0, 0), list, 'all', true, T0 + 185_000)).toEqual({ index: 0, pos: 5, playing: true });
+    expect(sharedExpected(st('b', 'playing', 0, 0), list, 'one', true, T0 + 35_000)).toEqual({ index: 1, pos: 5, playing: true });
+    expect(sharedExpected(st('a', 'playing', 0, 0), list, 'off', false, T0 + 70_000)).toEqual({ index: 0, pos: 60, playing: false });
+  });
+
+  it('Pause, Stopp, gelöschte Titel, Streams', () => {
+    expect(sharedExpected(st('b', 'paused', 12, 0), list, 'off', true, T0 + 99_000)).toEqual({ index: 1, pos: 12, playing: false });
+    expect(sharedExpected(st('b', 'stopped', 0, 0), list, 'off', true, T0 + 1)).toBeNull();
+    expect(sharedExpected(st('weg', 'playing', 0, 0), list, 'off', true, T0 + 1)).toBeNull();
+    expect(sharedExpected(st('s', 'playing', 0, 0), [tr('s', 0, 'stream')], 'off', true, T0 + 9e9)?.index).toBe(0);
   });
 });

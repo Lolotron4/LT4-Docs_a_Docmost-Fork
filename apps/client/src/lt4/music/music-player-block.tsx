@@ -23,6 +23,7 @@ import {
   IconSettings,
   IconTrash,
   IconUpload,
+  IconUsers,
 } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import {
@@ -31,10 +32,18 @@ import {
   isMusicFile,
   musicTotalSec,
   setMusicTracks,
+  sharedExpected,
+  type MusicSharedState,
   type MusicPlayerSettings,
   type MusicTrack,
 } from "@docmost/editor-ext";
-import { musicEngine, useMusicState, type MusicNowPlayingFn, type MusicUrlResolver } from "./music-engine";
+import {
+  musicEngine,
+  useMusicState,
+  type MusicAction,
+  type MusicNowPlayingFn,
+  type MusicUrlResolver,
+} from "./music-engine";
 import { MusicSettingsModal, MusicStreamModal, MusicTrackModal, type MusicStreamInspector } from "./music-dialogs";
 import { SeekBar, TransportButtons, VolumeControl } from "./music-controls";
 import { readMusicFileMeta } from "./music-file-meta";
@@ -61,6 +70,8 @@ export type MusicBlockProps = NodeViewProps & {
   nowPlaying?: MusicNowPlayingFn | null;
   pageHref?: string | null;
   onError?: (message: string) => void;
+  /** Uhrzeit für die gemeinsame Wiedergabe (Web: Server-Zeit) */
+  now?: () => number;
 };
 
 type Pending = { id: string; name: string };
@@ -68,6 +79,7 @@ type Pending = { id: string; name: string };
 export default function MusicPlayerBlock(props: MusicBlockProps) {
   const { node, editor, getPos, updateAttributes, selected, canEdit, resolveUrl, downloadUrl, upload, inspect, nowPlaying, pageHref, onError } =
     props;
+  const now = props.now ?? Date.now;
   const { t } = useTranslation();
   const attrs = node.attrs as MusicPlayerSettings;
   const playerId = attrs.playerId || "";
@@ -105,13 +117,13 @@ export default function MusicPlayerBlock(props: MusicBlockProps) {
       title: attrs.title || t("Music"),
       href: pageHref ?? null,
       tracks,
-      shuffle: !!attrs.shuffle,
+      shuffle: attrs.mode === "shared" ? false : !!attrs.shuffle,
       repeat: attrs.repeat || "off",
       autoNext: attrs.autoNext !== false,
       resolveUrl,
       nowPlaying,
     }),
-    [playerId, attrs.title, attrs.shuffle, attrs.repeat, attrs.autoNext, tracks, resolveUrl, nowPlaying, pageHref, t],
+    [playerId, attrs.title, attrs.shuffle, attrs.mode, attrs.repeat, attrs.autoNext, tracks, resolveUrl, nowPlaying, pageHref, t],
   );
 
   // Änderungen am Block an den laufenden Player weitergeben.
@@ -152,7 +164,103 @@ export default function MusicPlayerBlock(props: MusicBlockProps) {
     [editor, getPos],
   );
 
+  /* ---------- Gemeinsame Wiedergabe ---------- */
+  const shared = attrs.mode === "shared";
+  const sharedState = node.attrs as unknown as MusicSharedState;
+  const latest = useRef({ attrs: node.attrs as any, tracks, updateAttributes, now });
+  latest.current = { attrs: node.attrs as any, tracks, updateAttributes, now };
+
+  const expectedNow = useCallback(() => {
+    const l = latest.current;
+    return sharedExpected(l.attrs, l.tracks, l.attrs.repeat || "off", l.attrs.autoNext !== false, l.now());
+  }, []);
+
+  const writeShared = useCallback((index: number, pos: number, playing: boolean) => {
+    const l = latest.current;
+    const tr = l.tracks[index];
+    if (!tr) return;
+    l.updateAttributes({
+      sharedTrackId: tr.trackId,
+      sharedStatus: playing ? "playing" : "paused",
+      sharedPos: Math.max(0, pos),
+      sharedAt: Math.round(l.now()),
+    });
+  }, []);
+
+  // Klicks (Block und Mini-Player) schreiben den gemeinsamen Stand.
+  const controller = useCallback(
+    (a: MusicAction) => {
+      const n = latest.current.tracks.length;
+      if (!n) return;
+      const cur = expectedNow();
+      const idx = cur?.index ?? 0;
+      switch (a.type) {
+        case "playIndex":
+          writeShared(a.index, 0, true);
+          break;
+        case "toggle":
+          writeShared(idx, cur?.pos ?? 0, !cur?.playing);
+          break;
+        case "next":
+          writeShared((idx + 1) % n, 0, true);
+          break;
+        case "prev":
+          if (cur && cur.pos > 3) writeShared(idx, 0, true);
+          else writeShared((idx - 1 + n) % n, 0, true);
+          break;
+        case "seek":
+          writeShared(idx, a.sec, cur?.playing ?? true);
+          break;
+      }
+    },
+    [expectedNow, writeShared],
+  );
+
+  useEffect(() => {
+    if (!isCurrent || !shared) return;
+    musicEngine.setController(canEdit ? controller : () => undefined, !canEdit);
+    return () => musicEngine.setController(null);
+  }, [isCurrent, shared, canEdit, controller]);
+
+  // Dem gemeinsamen Stand folgen (bei Änderungen und jede Sekunde nachstellen).
+  useEffect(() => {
+    if (!isCurrent || !shared) return;
+    const sync = () => {
+      const exp = expectedNow();
+      if (!exp) musicEngine.pause();
+      else musicEngine.syncTo(exp.index, exp.pos, exp.playing);
+    };
+    sync();
+    const id = window.setInterval(sync, 1000);
+    return () => window.clearInterval(id);
+  }, [
+    isCurrent,
+    shared,
+    expectedNow,
+    sharedState.sharedTrackId,
+    sharedState.sharedStatus,
+    sharedState.sharedAt,
+    sharedState.sharedPos,
+    tracks,
+  ]);
+
+  /** Gemeinsam: mithören bzw. (mit Schreibrecht) für alle starten. */
+  const joinShared = (index?: number) => {
+    const exp = expectedNow();
+    if (canEdit && (index !== undefined || !exp)) {
+      writeShared(index ?? 0, 0, true);
+      musicEngine.playSource(source(), index ?? 0);
+      return;
+    }
+    if (!exp) return;
+    musicEngine.playSource(source(), exp.index);
+  };
+
   const playAt = (index: number) => {
+    if (shared && !isCurrent) {
+      joinShared(canEdit ? index : undefined);
+      return;
+    }
     if (isCurrent && state.current?.trackId === tracks[index]?.trackId) {
       musicEngine.toggle();
       return;
@@ -166,6 +274,10 @@ export default function MusicPlayerBlock(props: MusicBlockProps) {
   };
 
   const startAll = () => {
+    if (shared && !isCurrent) {
+      joinShared();
+      return;
+    }
     if (isCurrent) {
       musicEngine.toggle();
       return;
@@ -255,6 +367,16 @@ export default function MusicPlayerBlock(props: MusicBlockProps) {
           <Text fw={600} truncate="end">
             {attrs.title || t("Music")}
           </Text>
+          {shared && (
+            <Tooltip
+              label={canEdit ? t("Everyone on this page hears the same thing at the same time.") : t("Controlled by those who can edit the page.")}
+              withArrow
+            >
+              <Badge size="sm" variant="light" color="grape" leftSection={<IconUsers size={11} />}>
+                {t("Shared playback")}
+              </Badge>
+            </Tooltip>
+          )}
         </Group>
         {canEdit && (
           <Group gap={4} wrap="nowrap" data-music-interactive>
@@ -330,8 +452,20 @@ export default function MusicPlayerBlock(props: MusicBlockProps) {
               <VolumeControl state={state} />
             </div>
           ) : (
-            <Button leftSection={<IconPlayerPlayFilled size={16} />} radius="xl" onClick={startAll} data-music-interactive>
-              {t("Play")}
+            <Button
+              leftSection={shared ? <IconUsers size={16} /> : <IconPlayerPlayFilled size={16} />}
+              radius="xl"
+              onClick={startAll}
+              data-music-interactive
+              disabled={shared && !canEdit && sharedState.sharedStatus === "stopped"}
+            >
+              {!shared
+                ? t("Play")
+                : sharedState.sharedStatus !== "stopped"
+                  ? t("Listen along")
+                  : canEdit
+                    ? t("Start for everyone")
+                    : t("Waiting for start")}
             </Button>
           )}
         </div>
