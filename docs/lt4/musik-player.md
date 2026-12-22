@@ -18,7 +18,8 @@ Hochladen aus der Datei gelesen (ID3-Tags bei MP3, sonst aus dem Dateinamen wie 
 ### Gespeicherte Musik
 
 Ab v1.39.1: Über **Gespeicherte Musik** (Ordner-Symbol) lassen sich Audiodateien auswählen, die schon auf
-einer Seite liegen, auch mehrere auf einmal. Die Suche findet Dateinamen und Seitentitel.
+einer Seite liegen, auch mehrere auf einmal. Die Suche findet Dateinamen und Seitentitel, der Bereichsfilter
+zeigt nur Dateien aus einem Bereich.
 
 - Angezeigt werden nur Dateien von Seiten, die man selbst öffnen darf. Ohne das Rollenrecht
   „Datei-Manager nutzen“ sind es nur die selbst hochgeladenen. Chat-Dateien und Seiten im Papierkorb fehlen.
@@ -26,6 +27,16 @@ einer Seite liegen, auch mehrere auf einmal. Die Suche findet Dateinamen und Sei
   Lesenden (auch Gäste) sie abspielen, und sie bleibt erhalten, wenn die andere Seite gelöscht wird. Die Kopie
   belegt noch einmal Speicherplatz.
 - Liegt sie schon auf derselben Seite, wird sie ohne Kopie verwendet.
+
+### Komprimieren
+
+Ab v1.39.1: **Komprimieren** unten am Block (oder ⋮ am Titel) wandelt große Dateien, z. B. WAV, in MP3 oder OGG um
+und tauscht sie in der Liste aus. Titel, Interpret, Titelbild und Reihenfolge bleiben. Unkomprimierte Dateien
+sind schon ausgewählt. Wird eine Datei dadurch nicht kleiner, bleibt sie, wie sie ist.
+
+Die Umwandlung läuft auf dem eigenen Gerät, der Tab muss dafür offen bleiben. Die Originale bleiben gespeichert und
+gelten im Datei-Manager als ungenutzt, dort lassen sie sich über **Aufräumen** löschen (frühestens 24 Stunden nach
+dem Hochladen).
 
 ## Bedienung
 

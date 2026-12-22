@@ -38,9 +38,10 @@ export class MusicLibraryService {
     return !hasPermission(user, 'files_use');
   }
 
-  async list(user: User, workspace: Workspace, opts: { query?: string; limit?: number; offset?: number }) {
+  async list(user: User, workspace: Workspace, opts: { query?: string; spaceId?: string | null; limit?: number; offset?: number }) {
     const res = await this.files.list(user, workspace, {
       query: opts.query,
+      spaceId: opts.spaceId,
       limit: opts.limit,
       offset: opts.offset,
       kind: 'audio',
@@ -60,6 +61,11 @@ export class MusicLibraryService {
         spaceName: f.space.name,
       })),
     };
+  }
+
+  /** Bereiche für den Filter, nur solche mit Audiodateien. */
+  spaces(user: User, workspace: Workspace) {
+    return this.files.spacesWithKind(user, workspace, 'audio', this.onlyOwn(user));
   }
 
   /** Datei für die Seite bereitstellen: dieselbe, wenn sie schon dort liegt, sonst eine Kopie. */

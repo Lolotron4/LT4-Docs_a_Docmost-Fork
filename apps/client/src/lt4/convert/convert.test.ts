@@ -19,12 +19,16 @@ describe("Dateien umwandeln – Dateiarten", () => {
     expect(sourceKind("scan", "image/webp")).toBe("image");
     expect(sourceKind("alt.doc")).toBe("office");
     expect(sourceKind("folien.pptx")).toBe("office");
+    expect(sourceKind("lied.wav")).toBe("audio");
+    expect(sourceKind("aufnahme", "audio/webm")).toBe("audio");
     expect(sourceKind("archiv.zip")).toBe("other");
   });
 
   it("bietet nur passende Ziele an", () => {
     expect(possibleTargets(["pdf"], false)).toEqual(["pdf-to-word", "pdf-to-images"]);
     expect(possibleTargets(["image", "image"], false)).toEqual(["images-to-pdf"]);
+    expect(possibleTargets(["audio", "audio"], false)).toEqual(["audio-convert"]);
+    expect(possibleTargets(["audio", "pdf"], false)).toEqual([]);
     expect(possibleTargets(["word"], false)).toEqual(["word-to-pdf"]);
     expect(possibleTargets(["office"], false)).toEqual([]);
     expect(possibleTargets(["office", "word"], true)).toEqual(["word-to-pdf"]);

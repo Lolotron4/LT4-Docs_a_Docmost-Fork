@@ -21,6 +21,7 @@ function setup(over: { row?: any; canEdit?: boolean; filesUse?: boolean; insertF
   jest.spyOn(roleStore, 'hasPermission').mockReturnValue(over.filesUse ?? true);
   const files = {
     list: jest.fn(async (..._args: any[]) => ({ total: 0, items: [] })),
+    spacesWithKind: jest.fn(async (..._args: any[]) => []),
     loadVisible: jest.fn(async () => (over.row === null ? [] : [{ ...row, ...over.row }])),
   };
   const attachments = {
@@ -81,5 +82,13 @@ describe('Gespeicherte Musik', () => {
     const { service, files } = setup({ filesUse: false });
     await service.list(user, workspace, {});
     expect(files.list.mock.calls[0][2]).toMatchObject({ kind: 'audio', hideTrash: true, mine: true });
+  });
+
+  it('gibt den Bereichsfilter weiter und beschränkt auch die Bereichsliste auf eigene Dateien', async () => {
+    const { service, files } = setup({ filesUse: false });
+    await service.list(user, workspace, { spaceId: 's2' });
+    expect(files.list.mock.calls[0][2]).toMatchObject({ spaceId: 's2', mine: true });
+    await service.spaces(user, workspace);
+    expect(files.spacesWithKind).toHaveBeenCalledWith(user, workspace, 'audio', true);
   });
 });

@@ -313,6 +313,19 @@ export class FileManagerService {
     };
   }
 
+  /** Bereiche mit sichtbaren Dateien einer Art (ohne Papierkorb) und deren Anzahl. */
+  async spacesWithKind(user: User, workspace: Workspace, kind: FileKind, mine: boolean) {
+    const spaceIds = await this.visibleSpaceIds(user);
+    if (spaceIds.length === 0) return [];
+    const { rows } = await sql<{ spaceId: string; spaceName: string; count: string }>`
+      ${this.visibleCte(user, workspace.id, spaceIds, mine ? sql`and a.creator_id = ${user.id}` : undefined)}
+      select space_id, space_name, count(*) as count from vis
+      where kind = ${kind} and status <> 'trash'
+      group by space_id, space_name
+      order by lower(space_name)`.execute(this.db);
+    return rows.map((r) => ({ id: r.spaceId, name: r.spaceName, count: Number(r.count) }));
+  }
+
   private toItem(r: VisibleRow) {
     return {
       id: r.id,

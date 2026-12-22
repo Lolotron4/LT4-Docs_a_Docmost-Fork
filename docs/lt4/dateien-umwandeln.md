@@ -1,6 +1,6 @@
 # Dateien umwandeln (LT4 v1.39.0)
 
-PDF in Word, Word in PDF, PDF in Bilder und Bilder in PDF – direkt in LT4-Docs.
+PDF in Word, Word in PDF, PDF in Bilder, Bilder in PDF und Audiodateien – direkt in LT4-Docs.
 
 ## Wo?
 
@@ -22,11 +22,13 @@ PDF in Word, Word in PDF, PDF in Bilder und Bilder in PDF – direkt in LT4-Docs
 | Bilder → PDF | A4/A5/Letter/wie Bild, Hoch/Quer/automatisch, Rand, Dateiname | Reihenfolge per Pfeilen, EXIF-Drehung von Handyfotos wird beachtet. JPG/PNG, WebP, GIF, BMP, SVG, AVIF (HEIC nur, wenn der Browser es kann, z. B. Safari). |
 | Word → PDF | Im Browser oder Office-Dienst | Im Browser: Text, Überschriften, Listen, Tabellen, Bilder (Layout vereinfacht). Mit Office-Dienst: fast wie in Word, außerdem .doc, .odt, .rtf, .pptx, .xlsx, .odp, .ods, .csv. |
 
+| Audio → MP3, OGG, WAV (ab v1.39.1) | Qualität: ca. 256, 192, 128 kbit/s oder Sprache (64 kbit/s, mono) | Liest, was der Browser abspielen kann (WAV, MP3, FLAC, OGG, meist auch M4A/AAC). Mehrere Dateien auf einmal. Titel und Interpret aus MP3-Dateien bleiben bei MP3 erhalten, eingebettete Cover nicht. Ausgabe mit 44,1 kHz, höchstens Stereo. |
+
 Passwortgeschützte PDFs fragen nach dem Passwort.
 
 ## Datenschutz
 
-Alles läuft **im Browser** (pdf.js, pdf-lib, docx, mammoth, pdfmake). Die Dateien verlassen das Gerät nicht –
+Alles läuft **im Browser** (pdf.js, pdf-lib, docx, mammoth, pdfmake, für Audio LAME und libvorbis als WebAssembly). Die Dateien verlassen das Gerät nicht –
 außer bei „Word → PDF mit Office-Dienst“: dann geht die Datei an den eigenen Server und von dort an den
 Office-Container im internen Netz. Nichts wird gespeichert, bis man „In Seite einfügen“ wählt.
 
@@ -53,6 +55,7 @@ Grenzen des Servers: Dateigröße wie `FILE_UPLOAD_SIZE_LIMIT`, höchstens 2 Umw
 - Client: `apps/client/src/lt4/convert/` (`converters.ts` = Umwandlungen, `pdf-layout.ts` = PDF-Text zu Absätzen,
   `convert-panel.tsx` = Oberfläche, `convert-store.ts` = `openConvert()` für andere Stellen wie Datei-Manager oder Chat,
   `editor-convert.ts` = Einfügen im Editor).
+- Audio: `apps/client/src/lt4/audio-convert/` (Paket `wasm-media-encoders`, MIT; enthält LAME, LGPL, und libvorbis, BSD).
 - pdf.js-Zusatzdaten (Zeichensätze, Standardschriften, WASM) legt `apps/client/lt4-pdfjs-plugin.ts` unter
   `/lt4/pdfjs/<version>/` in den Build (kein CDN).
 - Server: `apps/server/src/lt4/convert/` – `POST /api/lt4-convert/info`, `POST /api/lt4-convert/office-to-pdf` (multipart `file`).

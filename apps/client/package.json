@@ -80,6 +80,7 @@
     "semver": "7.7.4",
     "smiles-drawer": "2.4.2",
     "socket.io-client": "4.8.3",
+    "wasm-media-encoders": "0.7.0",
     "y-protocols": "1.0.6",
     "yet-another-react-lightbox": "^3.32.2",
     "zod": "4.6.7"
