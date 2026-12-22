@@ -77,6 +77,7 @@ import {
   useWatchPageMutation,
   useUnwatchPageMutation,
 } from "@/features/page/queries/watcher-query";
+import { NotesButton, NotesMenuItem } from "@/lt4/page-notes/notes-panel.tsx";
 import { useExportDisabled } from "@/lt4/security/hooks/use-export-disabled.ts";
 import { usePrintBlockReason } from "@/lt4/security/hooks/use-disable-print.ts";
 import {
@@ -151,6 +152,8 @@ export default function PageHeaderMenu({ readOnly }: PageHeaderMenuProps) {
           <IconMessage size={20} stroke={2} />
         </ActionIcon>
       </Tooltip>
+
+      <NotesButton pageId={page?.id} />
 
       {!page?.isBase && (
         <Tooltip label={t("Table of contents")} openDelay={250} withArrow>
@@ -321,6 +324,8 @@ function PageActionMenu({ readOnly }: PageActionMenuProps) {
           >
             {t("Copy link")}
           </Menu.Item>
+
+          <NotesMenuItem pageId={page?.id} />
 
           {!page?.isBase && (
             <Tooltip

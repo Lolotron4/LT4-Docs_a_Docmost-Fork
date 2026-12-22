@@ -193,7 +193,9 @@ export default function GlobalAppShell({
                   ? t("AI Chat")
                   : asideTab === "details"
                     ? t("Details")
-                    : undefined
+                    : asideTab === "notes"
+                      ? t("Page notes")
+                      : undefined
           }
         >
           {!sessionPending && <Aside />}
