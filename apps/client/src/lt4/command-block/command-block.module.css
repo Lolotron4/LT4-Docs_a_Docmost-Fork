@@ -1,0 +1,376 @@
+/* LT4-Fork: Befehlsblock-Editor */
+.wrapper {
+  margin: 1rem 0;
+  padding: 12px 16px 14px;
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: var(--mantine-radius-md);
+  background: var(--mantine-color-body);
+}
+
+.selected {
+  outline: 2px solid var(--mantine-primary-color-filled);
+  outline-offset: 1px;
+}
+
+.wrapper p {
+  margin: 0;
+}
+
+.header {
+  padding-bottom: 8px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--mantine-color-default-border);
+}
+
+.titleBox {
+  flex: 1;
+  min-width: 0;
+}
+
+.headerIcon {
+  color: var(--mantine-primary-color-filled);
+  flex-shrink: 0;
+}
+
+.titleInput {
+  flex: 1;
+  min-width: 0;
+}
+
+.titleInput input {
+  height: 28px;
+  min-height: 28px;
+  font-size: var(--mantine-font-size-md);
+  font-weight: 600;
+}
+
+.loadError {
+  margin-bottom: 10px;
+  padding: 6px 10px;
+  border-radius: var(--mantine-radius-sm);
+  background: var(--mantine-color-yellow-light);
+}
+
+/* ------------------------------------------------------- Kette */
+
+.impulse { --mc-kind: #c77e4f; }
+.chain { --mc-kind: #4f9c86; }
+.repeat { --mc-kind: #7a62c9; }
+
+.entry {
+  display: flex;
+  gap: 12px;
+}
+
+.rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex-shrink: 0;
+  width: 28px;
+}
+
+.cube {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 4px;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  background: var(--mc-kind);
+  box-shadow: inset 0 0 0 3px rgba(0, 0, 0, 0.18);
+}
+
+.cubeConditional {
+  box-shadow: none;
+  outline: 2px dashed var(--mc-kind);
+  outline-offset: 2px;
+}
+
+.line {
+  flex: 1;
+  width: 2px;
+  min-height: 12px;
+  margin: 4px 0;
+  background: var(--mantine-color-default-border);
+}
+
+.body {
+  flex: 1;
+  min-width: 0;
+  padding-bottom: 12px;
+}
+
+.entryHead {
+  min-height: 28px;
+  margin-bottom: 4px;
+}
+
+.chip {
+  padding: 1px 9px;
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--mantine-color-dimmed);
+  font: inherit;
+  font-size: 12px;
+  line-height: 18px;
+}
+
+button.chip {
+  cursor: pointer;
+}
+
+button.chip:hover {
+  background: var(--mantine-color-default-hover);
+}
+
+button.chip:focus-visible {
+  outline: 2px solid var(--mantine-primary-color-filled);
+  outline-offset: 1px;
+}
+
+.chipOn {
+  color: var(--mantine-color-text);
+  border-color: var(--mantine-color-dimmed);
+}
+
+.kindChip,
+button.kindChip:hover {
+  color: #fff;
+  font-weight: 600;
+  border-color: transparent;
+  background: var(--mc-kind);
+}
+
+.kindDot {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  background: var(--mc-kind);
+}
+
+.noteInput input {
+  height: 24px;
+  min-height: 24px;
+  color: var(--mantine-color-dimmed);
+}
+
+.noteText {
+  white-space: pre-wrap;
+}
+
+.addButton {
+  margin-top: 2px;
+}
+
+/* ------------------------------------------------------- Befehlsfeld */
+
+.stack {
+  display: grid;
+  position: relative;
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: var(--mantine-radius-sm);
+  background: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-8));
+}
+
+.stack:focus-within {
+  border-color: var(--mantine-primary-color-filled);
+}
+
+.wrapper .stack .code,
+.wrapper .stack .textarea {
+  grid-area: 1 / 1;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 0;
+  font-family: "JetBrainsMono", var(--mantine-font-family-monospace);
+  font-size: 14px;
+  line-height: 1.55;
+  letter-spacing: normal;
+  font-variant-ligatures: none;
+  tab-size: 2;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+
+.wrapper .stack .code {
+  background: none;
+  color: var(--mantine-color-text);
+}
+
+.wrapper .stack .textarea {
+  display: block;
+  height: 100%;
+  resize: none;
+  overflow: hidden;
+  outline: none;
+  background: transparent;
+  color: transparent;
+  caret-color: var(--mantine-color-text);
+}
+
+.textarea::placeholder {
+  color: var(--mantine-color-placeholder);
+}
+
+.wrapper .stack .textarea::selection {
+  background: light-dark(rgba(34, 139, 230, 0.25), rgba(77, 171, 247, 0.35));
+  color: transparent;
+}
+
+.t_command { color: light-dark(#1864ab, #74c0fc); font-weight: 400; }
+.t_literal { color: light-dark(#0b7285, #66d9e8); }
+.t_selector { color: light-dark(#c2255c, #faa2c1); }
+.t_id { color: light-dark(#2b8a3e, #8ce99a); }
+.t_number { color: light-dark(#b85c00, #ffc078); }
+.t_bool { color: light-dark(#b85c00, #ffc078); }
+.t_string { color: light-dark(#5c6f00, #d8f5a2); }
+.t_key { color: light-dark(#5f3dc4, #b197fc); }
+.t_name { color: light-dark(#a61e4d, #fcc2d7); }
+.t_text { color: var(--mantine-color-text); }
+.t_op,
+.t_comma { color: var(--mantine-color-dimmed); }
+
+/* Klammern je Tiefe, damit Paare in verschachteltem NBT auffallen */
+.b0 { color: light-dark(#d9480f, #ffd43b); }
+.b1 { color: light-dark(#9c36b5, #e599f7); }
+.b2 { color: light-dark(#1971c2, #4dabf7); }
+.b3 { color: light-dark(#2f9e44, #69db7c); }
+
+.markError,
+.markWarn {
+  text-decoration: underline wavy 1.5px;
+  text-underline-offset: 3px;
+  text-decoration-skip-ink: none;
+}
+
+.markError { text-decoration-color: var(--mantine-color-red-6); }
+.markWarn { text-decoration-color: var(--mantine-color-yellow-6); }
+
+/* ------------------------------------------------------- Vorschläge */
+
+.suggestions {
+  position: absolute;
+  z-index: 20;
+  width: 300px;
+  max-width: 100%;
+  max-height: 232px;
+  overflow-y: auto;
+  padding: 4px;
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: var(--mantine-radius-sm);
+  background: var(--mantine-color-body);
+  box-shadow: var(--mantine-shadow-md);
+  font-family: "JetBrainsMono", var(--mantine-font-family-monospace);
+  font-size: 13px;
+}
+
+.suggestion {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.suggestion:hover {
+  background: var(--mantine-color-default-hover);
+}
+
+.suggestionActive,
+.suggestionActive:hover {
+  background: var(--mantine-primary-color-light);
+}
+
+.sugText {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sugDot {
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--mantine-color-gray-5);
+}
+
+.sug_literal { background: var(--mantine-color-cyan-6); }
+.sug_id { background: var(--mantine-color-green-6); }
+.sug_selector { background: var(--mantine-color-pink-6); }
+.sug_key { background: var(--mantine-color-violet-6); }
+.sug_value { background: var(--mantine-color-orange-6); }
+
+/* ------------------------------------------------------- Prüfung */
+
+.status {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 22px;
+  padding-top: 4px;
+  font-size: 13px;
+}
+
+.hints {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  color: var(--mantine-color-dimmed);
+}
+
+.hint b {
+  font-family: "JetBrainsMono", var(--mantine-font-family-monospace);
+  font-weight: 500;
+  color: var(--mantine-color-text);
+}
+
+.issue {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.issue svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.issueError { color: var(--mantine-color-red-text); }
+.issueWarn { color: light-dark(#a35200, var(--mantine-color-yellow-4)); }
+.issueOk { color: var(--mantine-color-green-text); }
+.issueSoft { color: var(--mantine-color-dimmed); }
+
+.result {
+  flex: 1;
+  min-width: 0;
+  padding: 3px 8px;
+  border-radius: 4px;
+  background: var(--mantine-color-default-hover);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.mono {
+  font-family: "JetBrainsMono", var(--mantine-font-family-monospace);
+  font-size: 13px;
+}
+
+@media print {
+  .wrapper button:not(.chip),
+  .status {
+    display: none;
+  }
+}

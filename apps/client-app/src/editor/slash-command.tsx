@@ -9,6 +9,7 @@ import { Group, Paper, ScrollArea, Text, ThemeIcon, UnstyledButton } from "@mant
 import {
   IconBlockquote,
   IconBrandMinecraft,
+  IconTerminal2,
   IconPlaylist,
   IconRadio,
   IconFlask,
@@ -308,6 +309,8 @@ export const SLASH_ITEMS: SlashItem[] = [
     run: (e, r) => (e.chain().focus().deleteRange(r) as any).insertMusicPlayer({ open: "stream" }).run() },
   { title: "Minecraft-Server-Status", description: "Zeigt live, ob ein Minecraft-Server läuft und wer spielt", keywords: ["minecraft", "server", "status", "spieler", "online", "mc", "bedrock", "java", "motd"], icon: IconBrandMinecraft,
     run: (e, r) => (e.chain().focus().deleteRange(r) as any).insertMinecraftStatus().run() },
+  { title: "Befehlsblöcke", description: "Minecraft-Befehle mit Farben, Vorschlägen und Prüfung", keywords: ["befehlsblock", "befehl", "commandblock", "command", "minecraft", "mc", "mcfunction", "datapack"], icon: IconTerminal2,
+    run: (e, r) => (e.chain().focus().deleteRange(r) as any).insertCommandBlock().run() },
   { title: "Status", description: "Farbiges Status-Label", keywords: ["status", "label", "badge"], icon: IconStatusChange,
     run: (e, r) => (e.chain().focus().deleteRange(r) as any).setStatus().run() },
   { title: "Datum", description: "Datum einfügen", keywords: ["date", "datum", "heute", "kalender"], icon: IconCalendarEvent,

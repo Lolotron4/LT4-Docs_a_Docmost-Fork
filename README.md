@@ -31,6 +31,7 @@ Die Versionsnummer von LT4-Docs steht in den Einstellungen unter der Docmost-Ver
 - **Hausaufgaben-Kalender**: Hausaufgaben, Klassenarbeiten und Termine in Monats-, Wochen- und Listenansicht, für sich selbst, einen Bereich oder eine Gruppe. Jede Person hakt für sich ab, Lehrkräfte sehen, wer fertig ist. Verschieben per Ziehen, Fächer mit Farben, verknüpfte Seiten, Erinnerungen in der Glocke und per Push. Fristen aus „Abgaben“ und „Meine Aufgaben“ erscheinen mit. Neues Rollenrecht „Hausaufgaben-Kalender verwalten“ ([Anleitung](docs/lt4/hausaufgaben-kalender.md))
 - **Kompetenzraster und Selbsteinschätzung**: neuer Block mit Kompetenzen und 2 bis 6 Stufen (`/kompetenzraster`, `/selbsteinschätzung`). Lernende schätzen sich selbst ein und sehen ihren Verlauf, Lehrkräfte sehen die ganze Klasse, geben eine eigene Einschätzung mit Rückmeldung dazu und exportieren als CSV. Tabellen aus Excel oder Word lassen sich einfügen (Web + Client-App 0.26.0, [Anleitung](docs/lt4/kompetenzraster.md))
 - **Notenblock-Musik**: neuer Block zum Komponieren mit den 20 Instrumenten der Minecraft-Notenblöcke (auch die Kupfer-Trompeten aus 26.1). Noten im Raster setzen, kopieren und verschieben, sofort anhören, als Reihe von Notenblöcken mit Klickzahl, Verstärkern und Materialliste zum Nachbauen ansehen. Import und Export von `.nbs` (Note Block Studio), Export als WAV. Klänge und Grafiken sind selbst erzeugt (Web + Client-App 0.26.0, [Anleitung](docs/lt4/notenblock-musik.md))
+- **Befehlsblöcke für Minecraft** als Block: Befehle mit Farben, Vorschlägen und Fehlerprüfung für 11 Java-Versionen (1.20.1 bis 26.4) schreiben, als Kette aus Impuls, Kette und Wiederholen anordnen, lesbar umbrechen und als `/give`, `/setblock` oder `.mcfunction` ins Spiel übertragen (Web + Client-App 0.26.0, [Anleitung](docs/lt4/befehlsblock.md))
 
 ## Neu in v1.39.1
 
@@ -174,6 +175,7 @@ Diagramme (Draw.io, Excalidraw, Mermaid), Einbettungen und Übersetzungen.
 - **Präsentationsmodus live**: Seite als Folien zeigen, Umfragen und Timer laufen mit, Lehrkraft präsentiert und alle folgen auf ihren Geräten, inkl. Laserpointer ([Anleitung](docs/lt4/praesentation.md))
 - **Vorlesen**: ganze Seite oder markierten Text von der Sprachausgabe des Browsers vorlesen lassen, mit Mitlese-Markierung, Geschwindigkeit und Stimmenwahl ([Anleitung](docs/lt4/vorlesen-sprachaufnahme.md))
 - **Minecraft-Server-Status** als Block: zeigt live, ob ein Java- oder Bedrock-Server läuft, wer spielt, MOTD und Version, auch auf öffentlichen Links ([Anleitung](docs/lt4/minecraft-status.md))
+- **Befehlsblöcke**: Minecraft-Befehle mit Vorschlägen und Prüfung schreiben und als Kette dokumentieren ([Anleitung](docs/lt4/befehlsblock.md))
 
 ### Lern- und Übungsblöcke für den Unterricht
 Alle Blöcke lassen sich über das `/`-Menü einfügen. Antworten können pro Person, pro Gruppe, gemeinsam

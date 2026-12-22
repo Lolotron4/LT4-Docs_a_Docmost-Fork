@@ -43,6 +43,7 @@ import { normalizeVocabEntries, vocabUsableEntries } from '../vocab/vocab-utils'
 import { matchingTask, matchingToPlainLines } from '../matching/matching-utils';
 import { timerToPlainText } from '../timer/timer-utils';
 import { mcStatusToPlainText } from '../minecraft-status/minecraft-status-utils';
+import { mcCommandLines, normalizeMcEntries } from '../command-block/command-block-utils';
 import { plotToPlainText } from '../plot/plot-utils';
 import { geometryToPlainText } from '../geometry/geometry-utils';
 import { CODE_RUN_LANGUAGE_LABEL, codeRunBlocksSummary, normalizeCodeRunLanguage } from '../code-run/code-run-utils';
@@ -605,6 +606,18 @@ export const defaultAsyncNodes: NodeSerializerAsync = {
   minecraftStatus(state, node) {
     state.text(mcStatusToPlainText(node.attrs as any), { bold: true });
     state.closeBlock(node);
+  },
+  // LT4: Minecraft-Befehle: Titel, dann je Befehlsblock Art/Notiz und der Befehl
+  commandBlock(state, node) {
+    const a = node.attrs as any;
+    state.text(`${a.title || 'Befehlsblöcke'} (Java ${a.version})`, { bold: true });
+    state.closeBlock(node);
+    for (const l of mcCommandLines(normalizeMcEntries(a.entries))) {
+      state.text(l.label, { italics: true });
+      state.closeBlock(node);
+      if (l.command) state.text(l.command, { font: { name: 'Courier New' } } as any);
+      state.closeBlock(node);
+    }
   },
   pageBreak(state, node) {
     state.closeBlock(node, { pageBreakBefore: true });

@@ -86,6 +86,7 @@ import {
   Matching,
   Timer,
   MinecraftStatus,
+  CommandBlock,
   MusicPlayer,
   Plot,
   Geometry,
@@ -208,6 +209,7 @@ const WordHuntView = lazyBlockView(() => import("@/lt4/wordhunt/wordhunt-view"))
 const NetworkView = lazyBlockView(() => import("@/lt4/network/network-view"));
 const PeriodicBlock = lazyBlockView(() => import("@/lt4/science/periodic-block"));
 const MindmapView = lazyBlockView(() => import("@/lt4/mindmap/mindmap-view"));
+const CommandBlockView = lazyBlockView(() => import("@/lt4/command-block/command-block-view"));
 const NoteblockBlock = lazyBlockView(() => import("@/lt4/noteblock/noteblock-block"));
 const CompetenceView = lazyBlockView(() => import("@/lt4/competence/competence-view"));
 
@@ -565,6 +567,10 @@ export const mainExtensions = [
   // LT4: Minecraft-Server-Status (live, Abfrage über den LT4-Server)
   MinecraftStatus.configure({
     view: MinecraftStatusView,
+  }),
+  // LT4: Minecraft-Befehle mit Vorschlägen und Prüfung (Kette von Befehlsblöcken)
+  CommandBlock.configure({
+    view: CommandBlockView,
   }),
   // LT4: Musik-Player mit Wiedergabeliste (Dateien + Web-Streams)
   MusicPlayer.configure({
