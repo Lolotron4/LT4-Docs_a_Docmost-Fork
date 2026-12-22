@@ -101,6 +101,7 @@ import {
   Periodic,
   Mindmap,
   Noteblock,
+  Redstone,
   DateNode,
   TransclusionSource,
   TransclusionReference,
@@ -209,6 +210,7 @@ const WordHuntView = lazyBlockView(() => import("@/lt4/wordhunt/wordhunt-view"))
 const NetworkView = lazyBlockView(() => import("@/lt4/network/network-view"));
 const PeriodicBlock = lazyBlockView(() => import("@/lt4/science/periodic-block"));
 const MindmapView = lazyBlockView(() => import("@/lt4/mindmap/mindmap-view"));
+const RedstoneBlock = lazyBlockView(() => import("@/lt4/redstone/redstone-block"));
 const CommandBlockView = lazyBlockView(() => import("@/lt4/command-block/command-block-view"));
 const NoteblockBlock = lazyBlockView(() => import("@/lt4/noteblock/noteblock-block"));
 const CompetenceView = lazyBlockView(() => import("@/lt4/competence/competence-view"));
@@ -602,6 +604,8 @@ export const mainExtensions = [
   WordHunt.configure({ view: WordHuntView }),
   // LT4: Netzwerk-Simulator (v1.34.0)
   Network.configure({ view: NetworkView }),
+  // LT4: Redstone-Simulator (2D/3D)
+  Redstone.configure({ view: RedstoneBlock }),
   // LT4: Mindmap zum gemeinsamen Ideensammeln (live über das Seiten-Dokument)
   Mindmap.configure({
     view: MindmapView,

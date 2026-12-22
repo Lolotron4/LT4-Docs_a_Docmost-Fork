@@ -78,5 +78,6 @@ export * from "./lib/network";
 export * from "./lib/wordhunt";
 export * from "./lib/mindmap";
 export * from "./lib/noteblock";
+export * from "./lib/redstone";
 export * from "./lib/music-player";
 export * from "./lib/print-template";

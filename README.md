@@ -32,6 +32,7 @@ Die Versionsnummer von LT4-Docs steht in den Einstellungen unter der Docmost-Ver
 - **Kompetenzraster und Selbsteinschätzung**: neuer Block mit Kompetenzen und 2 bis 6 Stufen (`/kompetenzraster`, `/selbsteinschätzung`). Lernende schätzen sich selbst ein und sehen ihren Verlauf, Lehrkräfte sehen die ganze Klasse, geben eine eigene Einschätzung mit Rückmeldung dazu und exportieren als CSV. Tabellen aus Excel oder Word lassen sich einfügen (Web + Client-App 0.26.0, [Anleitung](docs/lt4/kompetenzraster.md))
 - **Notenblock-Musik**: neuer Block zum Komponieren mit den 20 Instrumenten der Minecraft-Notenblöcke (auch die Kupfer-Trompeten aus 26.1). Noten im Raster setzen, kopieren und verschieben, sofort anhören, als Reihe von Notenblöcken mit Klickzahl, Verstärkern und Materialliste zum Nachbauen ansehen. Import und Export von `.nbs` (Note Block Studio), Export als WAV. Klänge und Grafiken sind selbst erzeugt (Web + Client-App 0.26.0, [Anleitung](docs/lt4/notenblock-musik.md))
 - **Befehlsblöcke für Minecraft** als Block: Befehle mit Farben, Vorschlägen und Fehlerprüfung für 11 Java-Versionen (1.20.1 bis 26.4) schreiben, als Kette aus Impuls, Kette und Wiederholen anordnen, lesbar umbrechen und als `/give`, `/setblock` oder `.mcfunction` ins Spiel übertragen (Web + Client-App 0.26.0, [Anleitung](docs/lt4/befehlsblock.md))
+- **Redstone-Simulator**: neuer Block, in dem du Redstone-Schaltungen in 2D (Ebene für Ebene) und in 3D baust und direkt laufen lässt. Staub, Fackeln, Verstärker, Komparatoren, Kolben, Beobachter, Schleim- und Honigblöcke, Lampen, Türen, Notenblöcke und mehr, mit Pause, Einzelschritten, Kopieren/Einfügen, Materialliste und 14 Beispielen von der UND-Schaltung bis zur Flugmaschine. Lesende können schalten und an einer eigenen Kopie weiterbauen (Web + Client-App 0.26.0, [Anleitung](docs/lt4/redstone-simulator.md))
 
 ## Neu in v1.39.1
 
@@ -209,6 +210,7 @@ oder gar nicht gespeichert werden; Schreibberechtigte sehen eine Ergebnisübersi
 | Sitzplan & Anwesenheit | Sitzplan zum Ziehen, Anwesenheit pro Tag mit Auswertung und CSV, Zufallsgruppen und „zufällige Person“ | [sitzplan-anwesenheit.md](docs/lt4/sitzplan-anwesenheit.md) |
 | Notenblock-Musik | Musik mit Minecraft-Notenblöcken komponieren, abspielen und als Bauplan mit Verstärkern ansehen, `.nbs`-Import/-Export, WAV-Export | [notenblock-musik.md](docs/lt4/notenblock-musik.md) |
 | Whiteboard | Gemeinsames Live-Zeichnen | [whiteboard.md](docs/lt4/whiteboard.md) |
+| Redstone-Simulator | Redstone-Schaltungen in 2D und 3D bauen und simulieren, mit Einzelschritten, Beispielen und Materialliste | [redstone-simulator.md](docs/lt4/redstone-simulator.md) |
 | Mindmap | Gemeinsam live Ideen sammeln: Punkte per Tastatur oder Ziehen anlegen und ordnen, Farben, Einklappen, drei Anordnungen, Gliederung einfügen, Export als PNG/SVG | [mindmap.md](docs/lt4/mindmap.md) |
 
 **Lernpfade** schalten die Unterseiten einer Seite nacheinander frei: der nächste Schritt öffnet sich erst,
