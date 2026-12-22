@@ -26,6 +26,9 @@ export interface IGuestNote {
   color: NoteColor;
   text: string;
   position: INotePosition | null;
+  /** Nur mit erweitertem Zugriff (lt4/guest-write) */
+  isOwn?: boolean;
+  guestName?: string | null;
 }
 
 export interface IPageNote extends IGuestNote {
@@ -34,7 +37,9 @@ export interface IPageNote extends IGuestNote {
   updatedAt: string;
   isOwn: boolean;
   canDelete: boolean;
-  creator: { id: string; name: string | null; avatarUrl: string | null };
+  /** Von einem Gast mit erweitertem Zugriff geschrieben, ohne Konto */
+  isGuest: boolean;
+  creator: { id: string | null; name: string | null; avatarUrl: string | null };
 }
 
 export interface IPageNotes {

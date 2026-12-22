@@ -26,6 +26,8 @@ dürfen auch Personen mit reinem Leserecht eigene Notizen machen.
   schreiben und mit „Kommentare auch sperren“ auch keine Bereichs-Notizen.
 - Im [Prüfungsmodus](pruefungsmodus.md) sind Notizen für Teilnehmende während der Prüfung nicht erreichbar.
 - Passwort und Ablauf von [Gastlinks](gastlinks.md) gelten auch für öffentliche Notizen.
+- Ab v1.39.1 können auch Gäste öffentliche Notizen schreiben, wenn beim Teilen der
+  [erweiterte Zugriff](gastlinks.md#erweiterter-zugriff) eingeschaltet ist. Löschen darf sie, wer die Seite bearbeiten darf.
 
 ## Zettel auf der Seite
 

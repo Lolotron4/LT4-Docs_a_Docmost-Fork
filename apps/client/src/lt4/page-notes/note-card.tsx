@@ -277,7 +277,12 @@ export function NoteBody({ pageId, note, allowed, canPin, leading, trailing }: N
       )}
 
       <div className={classes.foot}>
-        {note.isOwn ? t("My note") : note.creator.name} · {timeAgo(new Date(note.updatedAt))}
+        {note.isOwn
+          ? t("My note")
+          : note.isGuest
+            ? t("{{name}} (guest)", { name: note.creator.name })
+            : note.creator.name}{" "}
+        · {timeAgo(new Date(note.updatedAt))}
       </div>
     </>
   );

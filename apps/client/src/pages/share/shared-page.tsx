@@ -19,6 +19,8 @@ import { ShareGate } from "@/lt4/share-guard/share-gate.tsx";
 import { SharePageInfo } from "@/lt4/share-guard/share-page-info.tsx";
 import { ShareReadAloudHost } from "@/lt4/read-aloud/share-read-aloud.tsx";
 import { GuestNotesLayer } from "@/lt4/page-notes/notes-layer.tsx";
+import { GuestWriteBar } from "@/lt4/guest-write/guest-write-bar.tsx";
+import { GuestComments } from "@/lt4/guest-write/guest-comments.tsx";
 import { ShareProtectionHost } from "@/lt4/page-policy/share-protection.tsx";
 
 export default function SharedPage() {
@@ -90,6 +92,9 @@ export default function SharedPage() {
         coverAttribution={data.page.coverAttribution}
       />
 
+      {/* LT4: erweiterter Zugriff (Kommentare und Notizen mit Passwort) */}
+      <GuestWriteBar key={`write-${data.page.id}`} pageId={data.page.id} />
+
       {/* LT4: öffentliche Notizen */}
       <GuestNotesLayer key={`notes-${data.page.id}`} pageId={data.page.id}>
         <ReadonlyPageEditor
@@ -111,6 +116,8 @@ export default function SharedPage() {
           trailingSpace={false}
         />
       </GuestNotesLayer>
+
+      <GuestComments key={`comments-${data.page.id}`} pageId={data.page.id} />
 
       {/* LT4: Seitenschutz (Kopieren/Drucken) */}
       <ShareProtectionHost protection={data.lt4Protection} />
