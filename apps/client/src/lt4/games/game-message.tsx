@@ -51,7 +51,7 @@ export function GameMessage({ game, gameId, meId }: { game: IGame | null | undef
           <Group gap={6} grow>
             {canJoin && (
               <Button size="xs" loading={action.isPending} onClick={() => action.mutate({ action: "join" }, { onSuccess: () => open(game.id) })}>
-                {t("Join")}
+                {t("Join game")}
               </Button>
             )}
             {game.status !== "cancelled" && (

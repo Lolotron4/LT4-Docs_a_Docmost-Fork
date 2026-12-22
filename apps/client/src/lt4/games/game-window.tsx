@@ -185,7 +185,7 @@ function Lobby({ game, seat, meId }: { game: IGame; seat: number | null; meId?: 
             : mine ? t("You can start now or wait for more people.") : t("Waiting for the start.")}
         </Text>
         <Group>
-          {seat === null && game.seats.length < game.max && <Button loading={action.isPending} onClick={() => action.mutate({ action: "join" })}>{t("Join")}</Button>}
+          {seat === null && game.seats.length < game.max && <Button loading={action.isPending} onClick={() => action.mutate({ action: "join" })}>{t("Join game")}</Button>}
           {mine && <Button disabled={missing > 0} loading={action.isPending} onClick={() => action.mutate({ action: "start" })}>{t("Start game")}</Button>}
           {seat !== null && (
             <Button variant="default" loading={action.isPending} onClick={() => action.mutate({ action: "leave" })}>{mine ? t("Withdraw invitation") : t("Leave")}</Button>

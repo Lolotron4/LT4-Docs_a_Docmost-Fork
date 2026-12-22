@@ -4796,6 +4796,7 @@
   "Incoming call": "Incoming call",
   "Invalid STUN or TURN address": "Invalid STUN or TURN address",
   "Join": "Join",
+  "Join game": "Join",
   "Join voice chat": "Join voice chat",
   "Microphone": "Microphone",
   "Missed call from <bold>{{name}}</bold>": "Missed call from <bold>{{name}}</bold>",
