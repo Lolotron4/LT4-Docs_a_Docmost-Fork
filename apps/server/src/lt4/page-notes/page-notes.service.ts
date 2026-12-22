@@ -15,6 +15,7 @@ import { FastifyRequest } from 'fastify';
 import { KyselyDB } from '@docmost/db/types/kysely.types';
 import { Page, User, Workspace } from '@docmost/db/types/entity.types';
 import { PageRepo } from '@docmost/db/repos/page/page.repo';
+import { PagePermissionRepo } from '@docmost/db/repos/page/page-permission.repo';
 import SpaceAbilityFactory from '../../core/casl/abilities/space-ability.factory';
 import {
   SpaceCaslAction,
@@ -71,6 +72,7 @@ export class PageNotesService {
   constructor(
     @InjectKysely() private readonly db: KyselyDB,
     private readonly pageRepo: PageRepo,
+    private readonly pagePermissionRepo: PagePermissionRepo,
     private readonly pageAccess: PageAccessService,
     private readonly spaceAbility: SpaceAbilityFactory,
     private readonly shareService: ShareService,
@@ -299,17 +301,40 @@ export class PageNotesService {
     return page.id;
   }
 
-  /** Offene Seiten neu laden lassen. Es wird nur "neu laden" gesendet, nie der Text. */
+  /**
+   * Offene Seiten neu laden lassen. Es wird nur "neu laden" gesendet, nie der Text.
+   * Geht an die Personen statt an den Bereich: Den Raum eines Bereichs betritt ein
+   * Browser nur beim Verbinden, wer später dazukam, würde sonst nichts mitbekommen.
+   */
   private async notify(page: Page, user: User, visibilities: string[]) {
-    const event = {
+    const recipients = visibilities.some((v) => v !== 'private')
+      ? await this.viewerIds(page)
+      : [];
+    await this.wsService.emitToUsers([...new Set([...recipients, user.id])], {
       operation: 'invalidate',
       spaceId: page.spaceId,
       entity: ['lt4-page-notes', page.id],
-    };
-    if (visibilities.some((v) => v !== 'private')) {
-      await this.wsService.emitCommentEvent(page.spaceId, page.id, event);
-    } else {
-      await this.wsService.emitToUsers([user.id], event);
-    }
+    });
+  }
+
+  /** Mitglieder des Bereichs (direkt oder über Gruppen), die die Seite öffnen dürfen. */
+  private async viewerIds(page: Page): Promise<string[]> {
+    const rows = await this.db
+      .selectFrom('spaceMembers')
+      .select('userId')
+      .where('spaceId', '=', page.spaceId)
+      .where('userId', 'is not', null)
+      .union(
+        this.db
+          .selectFrom('spaceMembers')
+          .innerJoin('groupUsers', 'groupUsers.groupId', 'spaceMembers.groupId')
+          .select('groupUsers.userId')
+          .where('spaceMembers.spaceId', '=', page.spaceId),
+      )
+      .execute();
+    return this.pagePermissionRepo.getUserIdsWithPageAccess(
+      page.id,
+      rows.map((r) => r.userId),
+    );
   }
 }

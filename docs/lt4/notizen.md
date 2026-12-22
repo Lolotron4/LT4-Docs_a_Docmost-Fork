@@ -34,6 +34,7 @@ dürfen auch Personen mit reinem Leserecht eigene Notizen machen.
 - **–** klappt den Zettel zu einem Symbol ein (gilt nur für dich in diesem Browser).
 - Ist neben dem Text kein Platz (Handy, schmales Fenster, volle Breite), erscheint automatisch nur das Symbol.
 - In der Leiste: alle Zettel ausblenden, nach Sichtbarkeit filtern, mit dem Standort-Symbol zum Zettel springen.
+- Neue und geänderte Notizen erscheinen bei anderen sofort, bei Gästen nach spätestens 10 Sekunden.
 - Gäste sehen nicht angeheftete öffentliche Notizen unter dem Seiteninhalt.
 
 ## Grenzen
