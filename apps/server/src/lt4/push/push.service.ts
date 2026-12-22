@@ -556,6 +556,7 @@ export class PushService {
     });
     let url = '/home';
     if (row.type.startsWith('siem_destination.')) url = '/settings/audit/siem';
+    else if (row.type === 'lt4.game_turn') url = `/home?lt4game=${(row.data as any)?.gameId ?? ''}`;
     else if (row.type === 'lt4.chat_message') {
       url = `/home?lt4chat=${(row.data as any)?.conversationId ?? 'friends'}`;
     } else if (row.type.startsWith('lt4.friend_')) url = '/home?lt4chat=friends';

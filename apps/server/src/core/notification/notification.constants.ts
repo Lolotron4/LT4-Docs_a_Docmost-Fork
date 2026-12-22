@@ -45,6 +45,7 @@ export const LT4_CHAT_NOTIFICATION_TYPES: string[] = [
   'lt4.chat_message',
   'lt4.friend_request',
   'lt4.friend_accepted',
+  'lt4.game_turn',
 ];
 
 export const DIRECT_NOTIFICATION_TYPES: NotificationType[] = [

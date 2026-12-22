@@ -8,6 +8,9 @@ import { INotification } from "@/features/notification/types/notification.types"
 import { useMarkReadMutation } from "@/features/notification/queries/notification-query";
 import { formatRelativeTime } from "@/features/notification/notification.utils";
 import notificationClasses from "@/features/notification/notification.module.css";
+import { useSetAtom } from "jotai";
+import { gameInfo } from "../games/catalog";
+import { openGameAtom } from "../games/games-service";
 import { useConversations } from "./friends-service";
 import { previewText } from "./friends-panel";
 import { useOpenChat } from "./use-open-chat";
@@ -15,6 +18,7 @@ import { useOpenChat } from "./use-open-chat";
 export function isChatNotification(n: INotification) {
   return (
     n.type === "lt4.chat_message" ||
+    n.type === "lt4.game_turn" ||
     n.type === "lt4.friend_request" ||
     n.type === "lt4.friend_accepted"
   );
@@ -36,6 +40,8 @@ export function ChatNotificationItem({
   const { t } = useTranslation();
   const markRead = useMarkReadMutation();
   const openChat = useOpenChat();
+  const openGame = useSetAtom(openGameAtom);
+  const isGame = n.type === "lt4.game_turn";
   const isMessage = n.type === "lt4.chat_message";
   const { data: conversations } = useConversations(isMessage);
   const isUnread = !n.readAt;
@@ -47,8 +53,9 @@ export function ChatNotificationItem({
   const last = isUnread ? conversation?.lastMessage : null;
   const name = n.actor?.name ?? t("Former member");
 
-  const messageKey =
-    n.type === "lt4.friend_request"
+  const messageKey = isGame
+    ? "It is your turn in <bold>{{game}}</bold>"
+    : n.type === "lt4.friend_request"
       ? "<bold>{{name}}</bold> wants to be your friend"
       : n.type === "lt4.friend_accepted"
         ? "<bold>{{name}}</bold> accepted your friend request"
@@ -63,13 +70,18 @@ export function ChatNotificationItem({
   const open = () => {
     if (isUnread) markRead.mutate([n.id]);
     onNavigate();
+    if (isGame) return openGame(String(n.data?.gameId));
     void openChat(isMessage ? conversationId : null);
   };
 
   return (
     <UnstyledButton onClick={open} w="100%" className={notificationClasses.notificationItem}>
       <Group wrap="nowrap" align="flex-start" gap="sm">
-        {isGroup ? (
+        {isGame ? (
+          <Avatar size="sm" radius="xl">
+            {gameInfo(String(n.data?.game))?.icon ?? "🎮"}
+          </Avatar>
+        ) : isGroup ? (
           <Avatar size="sm" color="blue" radius="xl">
             <IconUsersGroup size={14} />
           </Avatar>
@@ -83,6 +95,7 @@ export function ChatNotificationItem({
               values={{
                 name,
                 n: count,
+                game: t(gameInfo(String(n.data?.game))?.name ?? "Game"),
                 group: conversation?.name ?? n.data?.conversationName ?? t("Group"),
               }}
               components={{ bold: <Text span fw={600} /> }}

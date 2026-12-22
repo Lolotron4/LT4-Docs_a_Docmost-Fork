@@ -53,6 +53,8 @@ import {
 } from "./friends-service";
 import { FriendPickerModal } from "./chat-group";
 import { splitChatText } from "./chat-links";
+import { gameInfo } from "../games/catalog";
+import { MyGames } from "../games/my-games";
 import { FriendNoteModal } from "./friend-note";
 
 export type ChatPerson = {
@@ -195,6 +197,8 @@ function FriendsList({
       {debounced.trim().length >= 2 && (
         <SearchResults query={debounced} onOpenChat={onOpenChat} />
       )}
+
+      {overview.chat.gamesEnabled && <MyGames />}
 
       {overview.incoming.length > 0 && (
         <Section title={t("Friend requests")} count={overview.incoming.length}>
@@ -876,6 +880,8 @@ export function previewText(
       return "📎 " + body;
     case "poll":
       return "📊 " + body;
+    case "game":
+      return "🎮 " + t(gameInfo(body)?.name ?? "Game");
     case "system":
       return "…";
     default:

@@ -1,0 +1,422 @@
+// LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
+//
+// Mini-Games im Chat: einladen, beitreten, ziehen, aufgeben, Computer-Mitspieler.
+//
+// - Jeder Zug läuft in einer Transaktion mit gesperrter Zeile, der Server prüft die Regeln.
+// - Nach jeder Änderung geht "lt4:chat" / type "game" an alle Mitglieder des Chats, nur mit
+//   der Kurzfassung. Den Spielstand holt sich jede Person selbst (nur ihre eigene Sicht).
+// - Computer-Züge und Zeitlimits laufen über einen Timer pro Spiel. Nach einem Neustart
+//   werden sie für laufende Spiele neu gestellt.
+import {
+  BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit,
+} from '@nestjs/common';
+import { randomInt } from 'node:crypto';
+import { InjectKysely } from 'nestjs-kysely';
+import { sql } from 'kysely';
+import { KyselyDB } from '@docmost/db/types/kysely.types';
+import { User } from '@docmost/db/types/entity.types';
+import { NotificationService } from '../../core/notification/notification.service';
+import { WsGateway } from '../../ws/ws.gateway';
+import { ChatService } from '../friends/chat.service';
+import { FriendsService } from '../friends/friends.service';
+import { cleanOptions, engineOf } from './registry';
+import { GameEngine, GameError, GameResult, Rng } from './types';
+import { GameRow, gamesOf, Seat, summarize } from './game-summary';
+
+export const GAME_TURN_TYPE = 'lt4.game_turn';
+export const TURN_MINUTES = [5, 60, 1440];
+const MAX_GAMES_PER_CHAT = 20;
+const BOT_DELAY_MS = 900;
+/** Zeit für letzte Eingaben, die beim Ablauf noch unterwegs sind */
+const DEADLINE_GRACE_MS = 1500;
+/** So lange nach dem Zug erscheint "Du bist dran" in der Glocke, wenn niemand hinschaut. */
+const NOTIFY_DELAY_MS = 20_000;
+
+const rng: Rng = { int: (n) => randomInt(n) };
+const json = (v: unknown) => sql`${JSON.stringify(v)}::text::jsonb` as any;
+const auto = (s: Seat) => !!(s.bot || s.left || s.away);
+const human = (s: Seat) => !s.bot && !s.left;
+/** Spiele, in denen jede Person für sich spielt (Solitär, Sudoku): aufgeben beendet nur das eigene. */
+const solo = (e: GameEngine) => e.min === 1 && !e.bots;
+
+@Injectable()
+export class GamesService implements OnModuleInit, OnModuleDestroy {
+  private readonly logger = new Logger(GamesService.name);
+  private timers = new Map<string, NodeJS.Timeout>();
+  private notifyTimers = new Map<string, NodeJS.Timeout>();
+  /** zuletzt angesehen: "Person:Spiel" -> Zeit */
+  private seen = new Map<string, number>();
+
+  constructor(
+    @InjectKysely() private readonly db: KyselyDB,
+    private readonly chat: ChatService,
+    private readonly friends: FriendsService,
+    private readonly notifications: NotificationService,
+    private readonly ws: WsGateway,
+  ) {}
+
+  onModuleInit() {
+    setTimeout(() => void this.resume(), 5000).unref?.();
+  }
+
+  onModuleDestroy() {
+    for (const t of [...this.timers.values(), ...this.notifyTimers.values()]) clearTimeout(t);
+    this.timers.clear();
+    this.notifyTimers.clear();
+  }
+
+  private async resume() {
+    try {
+      const rows = await this.db.selectFrom('lt4ChatGames').selectAll().where('status', '=', 'running').execute();
+      for (const r of rows) this.schedule(r as unknown as GameRow);
+    } catch (err) {
+      this.logger.warn(`Could not resume games: ${(err as Error).message}`);
+    }
+  }
+
+  // ---------------------------------------------------------------- Helfer
+
+  private async load(user: User, id: string): Promise<GameRow> {
+    this.friends.assertCanUse(user);
+    const row = await this.db
+      .selectFrom('lt4ChatGames')
+      .selectAll()
+      .where('id', '=', id)
+      .where('workspaceId', '=', user.workspaceId)
+      .executeTakeFirst();
+    if (!row) throw new NotFoundException('Game not found');
+    await this.chat.access(user, row.conversationId);
+    return row as unknown as GameRow;
+  }
+
+  private async assertEnabled(user: User, game: string) {
+    const st = await this.friends.chatSettings(user.workspaceId);
+    if (!st.gamesEnabled || st.disabledGames.includes(game)) throw new ForbiddenException('This game is turned off');
+  }
+
+  /** Ändert ein Spiel unter Zeilensperre. fn gibt false zurück, wenn nichts zu tun ist. */
+  private async change(id: string, fn: (g: GameRow, e: GameEngine) => boolean | void, quiet = false): Promise<GameRow | null> {
+    let before: number[] = [];
+    const next = await this.db.transaction().execute(async (trx) => {
+      const g = (await trx.selectFrom('lt4ChatGames').selectAll().where('id', '=', id).forUpdate().executeTakeFirst()) as unknown as GameRow;
+      if (!g) return null;
+      const e = engineOf(g.game);
+      before = g.status === 'running' ? e.active(g.state) : [];
+      try {
+        if (fn(g, e) === false) return null;
+      } catch (err) {
+        if (err instanceof GameError) throw new BadRequestException(err.message);
+        throw err;
+      }
+      if (g.status === 'running' && !g.result) {
+        const result = e.result(g.state);
+        if (result) this.finish(g, result);
+      }
+      g.turnAt = new Date();
+      g.seq++;
+      await trx
+        .updateTable('lt4ChatGames')
+        .set({
+          status: g.status, seats: json(g.seats), state: g.state === null ? null : json(g.state), seq: g.seq,
+          result: g.result === null ? null : json(g.result), turnAt: g.turnAt as any,
+        })
+        .where('id', '=', id)
+        .execute();
+      return g;
+    });
+    if (!next) return null;
+    this.schedule(next);
+    if (!quiet) await this.emit(next);
+    this.scheduleNotify(next, before);
+    return next;
+  }
+
+  private finish(g: GameRow, result: GameResult) {
+    g.status = 'finished';
+    g.result = result;
+  }
+
+  private async emit(g: GameRow) {
+    const [game] = await summarize(this.db, [g]);
+    await this.chat.emit(g.conversationId, { type: 'game', id: g.messageId, game });
+  }
+
+  /** Nächster Computer-Zug oder Ablauf eines Zeitlimits. */
+  private schedule(g: GameRow) {
+    const old = this.timers.get(g.id);
+    if (old) clearTimeout(old);
+    this.timers.delete(g.id);
+    if (g.status !== 'running') return;
+    const e = engineOf(g.game);
+    const present = g.seats.some((s) => human(s) && !s.away);
+    const bot = present && e.active(g.state).some((i) => auto(g.seats[i]));
+    const deadline = e.deadline?.(g.state) ?? null;
+    const waits = [
+      ...(bot ? [e.botDelay?.(g.state) ?? BOT_DELAY_MS] : []),
+      ...(deadline !== null ? [Math.max(0, deadline + DEADLINE_GRACE_MS - Date.now())] : []),
+    ];
+    if (!waits.length) return;
+    const timer = setTimeout(() => {
+      this.timers.delete(g.id);
+      this.step(g.id).catch((err) => this.logger.warn(`Game ${g.id} (${g.game}): ${(err as Error).message}`));
+    }, Math.min(...waits));
+    timer.unref?.();
+    this.timers.set(g.id, timer);
+  }
+
+  private async step(id: string) {
+    await this.change(id, (g, e) => {
+      if (g.status !== 'running') return false;
+      const now = Date.now();
+      const due = e.deadline?.(g.state);
+      if (due && now >= due + DEADLINE_GRACE_MS && e.tick?.(g.state, now, rng)) return;
+      const seat = e.active(g.state).find((i) => auto(g.seats[i]));
+      if (seat === undefined) {
+        this.schedule(g);
+        return false;
+      }
+      e.move(g.state, seat, e.auto(g.state, seat, rng), rng, now);
+    });
+  }
+
+  // ------------------------------------------------- "Du bist dran"-Hinweis
+
+  private scheduleNotify(g: GameRow, before: number[]) {
+    const e = engineOf(g.game);
+    const active = g.status === 'running' ? e.active(g.state) : [];
+    if (active.length === 1 && before.length === 1 && active[0] === before[0]) return;
+    const old = this.notifyTimers.get(g.id);
+    if (old) clearTimeout(old);
+    this.notifyTimers.delete(g.id);
+    if (active.length !== 1 || auto(g.seats[active[0]]) || e.deadline?.(g.state)) return;
+    const seat = active[0];
+    const userId = g.seats[seat].u!;
+    const since = Date.now();
+    const timer = setTimeout(() => {
+      this.notifyTimers.delete(g.id);
+      this.notifyTurn(g.id, seat, userId, since).catch((err) => this.logger.warn(`Game notification failed: ${(err as Error).message}`));
+    }, NOTIFY_DELAY_MS);
+    timer.unref?.();
+    this.notifyTimers.set(g.id, timer);
+  }
+
+  private async notifyTurn(id: string, seat: number, userId: string, since: number) {
+    if ((this.seen.get(`${userId}:${id}`) ?? 0) >= since) return;
+    const g = (await this.db.selectFrom('lt4ChatGames').selectAll().where('id', '=', id).executeTakeFirst()) as unknown as GameRow;
+    if (!g || g.status !== 'running' || engineOf(g.game).active(g.state)[0] !== seat) return;
+    const member = await this.db
+      .selectFrom('lt4ChatMembers')
+      .select('userId')
+      .where('conversationId', '=', g.conversationId)
+      .where('userId', '=', userId)
+      .executeTakeFirst();
+    if (!member) return;
+    const open = await this.db
+      .selectFrom('notifications')
+      .select('id')
+      .where('userId', '=', userId)
+      .where('type', '=', GAME_TURN_TYPE)
+      .where('readAt', 'is', null)
+      .where(sql<string>`data->>'gameId'`, '=', id)
+      .executeTakeFirst();
+    if (open) return;
+    const prev = [...g.seats].find((s) => s.u && s.u !== userId)?.u ?? null;
+    await this.notifications.create({
+      userId, workspaceId: g.workspaceId, type: GAME_TURN_TYPE, actorId: prev,
+      data: { gameId: id, game: g.game, conversationId: g.conversationId } as any,
+    });
+  }
+
+  private async markSeen(userId: string, id: string) {
+    const now = Date.now();
+    if (this.seen.size > 5000) {
+      for (const [k, t] of this.seen) if (now - t > 60 * 60_000) this.seen.delete(k);
+    }
+    this.seen.set(`${userId}:${id}`, now);
+    const res = await this.db
+      .updateTable('notifications')
+      .set({ readAt: new Date() })
+      .where('userId', '=', userId)
+      .where('type', '=', GAME_TURN_TYPE)
+      .where('readAt', 'is', null)
+      .where(sql<string>`data->>'gameId'`, '=', id)
+      .executeTakeFirst();
+    if (Number(res.numUpdatedRows)) this.ws.server?.to(`user-${userId}`).emit('notification', { type: GAME_TURN_TYPE });
+  }
+
+  // --------------------------------------------------------------- Aktionen
+
+  async create(user: User, input: { conversationId: string; game: string; options?: unknown; bots?: number; turnMinutes?: number }) {
+    const conv = await this.chat.access(user, input.conversationId);
+    let e: GameEngine;
+    try {
+      e = engineOf(input.game);
+    } catch {
+      throw new BadRequestException('Unknown game');
+    }
+    await this.assertEnabled(user, e.id);
+    this.chat.rateCheck(user.id);
+    const { n } = await this.db
+      .selectFrom('lt4ChatGames')
+      .select(sql<string>`count(*)`.as('n'))
+      .where('conversationId', '=', conv.id)
+      .where('status', 'in', ['open', 'running'])
+      .executeTakeFirstOrThrow();
+    if (Number(n) >= MAX_GAMES_PER_CHAT) throw new BadRequestException('Too many open games in this chat');
+    const bots = e.bots ? Math.min(Math.max(0, input.bots ?? 0), e.max - 1) : 0;
+    const seats: Seat[] = [{ u: user.id }, ...Array.from({ length: bots }, () => ({ u: null, bot: true }))];
+    const row = await this.db
+      .insertInto('lt4ChatGames')
+      .values({
+        workspaceId: user.workspaceId, conversationId: conv.id, game: e.id, options: json(cleanOptions(e, input.options)),
+        seats: json(seats), createdBy: user.id, turnMinutes: TURN_MINUTES.includes(input.turnMinutes!) ? input.turnMinutes! : 1440,
+      })
+      .returning(['id'])
+      .executeTakeFirstOrThrow();
+    try {
+      const message = await this.chat.insertMessage(user, conv.id, user.workspaceId, 'game', e.id, { gameId: row.id, game: e.id });
+      await this.db.updateTable('lt4ChatGames').set({ messageId: message.id }).where('id', '=', row.id).execute();
+    } catch (err) {
+      await this.db.deleteFrom('lt4ChatGames').where('id', '=', row.id).execute();
+      throw err;
+    }
+    // Voll besetzt (nur mit Computern): gleich starten
+    const g = await this.change(row.id, (x, eng) => {
+      if (x.seats.length === eng.max) this.begin(x, eng);
+    });
+    return { id: row.id, status: g?.status };
+  }
+
+  private begin(g: GameRow, e: GameEngine) {
+    if (g.seats.length < e.min) throw new GameError('More players are needed');
+    g.state = e.setup(g.seats.length, g.options, rng, Date.now());
+    g.status = 'running';
+  }
+
+  async join(user: User, id: string) {
+    const row = await this.load(user, id);
+    await this.assertEnabled(user, row.game);
+    const direct = (await this.chat.access(user, row.conversationId)).kind === 'direct';
+    await this.change(id, (g, e) => {
+      if (g.status !== 'open') throw new GameError('The game has already started');
+      if (g.seats.some((s) => s.u === user.id)) return false;
+      if (g.seats.length >= e.max) throw new GameError('The game is full');
+      g.seats.push({ u: user.id });
+      // Voll, oder im Einzelchat sind beide da: los geht's
+      if (g.seats.length === e.max || (direct && g.seats.length >= e.min)) this.begin(g, e);
+    });
+    return { ok: true };
+  }
+
+  async start(user: User, id: string) {
+    await this.load(user, id);
+    await this.change(id, (g, e) => {
+      if (g.status !== 'open') throw new GameError('The game has already started');
+      if (g.createdBy !== user.id) throw new GameError('Only the creator can start the game');
+      this.begin(g, e);
+    });
+    return { ok: true };
+  }
+
+  /** Vor dem Start: Platz freigeben oder Einladung zurückziehen. Danach: aufgeben. */
+  async leave(user: User, id: string) {
+    await this.load(user, id);
+    await this.change(id, (g, e) => {
+      const seat = g.seats.findIndex((s) => s.u === user.id && !s.left);
+      if (g.status === 'open') {
+        if (g.createdBy === user.id) g.status = 'cancelled';
+        else if (seat >= 0) g.seats.splice(seat, 1);
+        else return false;
+        return;
+      }
+      if (g.status !== 'running' || seat < 0) return false;
+      if (solo(e)) {
+        if (!e.active(g.state).includes(seat)) return false;
+        e.move(g.state, seat, e.auto(g.state, seat, rng), rng, Date.now());
+        return;
+      }
+      g.seats[seat].left = true;
+      const rest = g.seats.map((s, i) => ({ s, i })).filter((x) => human(x.s));
+      if (g.seats.length === 2) this.finish(g, { winners: [1 - seat], reason: 'The other side gave up' });
+      else if (!rest.length) g.status = 'cancelled';
+      else if (rest.length === 1 && !g.seats.some((s) => s.bot)) {
+        this.finish(g, { winners: [rest[0].i], reason: 'All others gave up' });
+      }
+    });
+    return { ok: true };
+  }
+
+  /** Abwesende Person vertreten lassen, sobald die Bedenkzeit um ist oder sie nicht mehr im Chat ist. */
+  async replace(user: User, id: string, seat: number) {
+    const row = await this.load(user, id);
+    const members = await this.db.selectFrom('lt4ChatMembers').select('userId').where('conversationId', '=', row.conversationId).execute();
+    await this.change(id, (g, e) => {
+      const s = g.seats[seat];
+      if (g.status !== 'running' || !s || auto(s) || !g.seats.some((x) => x.u === user.id && human(x)) || s.u === user.id) {
+        throw new GameError('This is not possible right now');
+      }
+      if (!e.active(g.state).includes(seat)) throw new GameError('This person does not have to move');
+      const gone = !members.some((m) => m.userId === s.u);
+      if (!gone && Date.now() - new Date(g.turnAt).getTime() < g.turnMinutes * 60_000) {
+        throw new GameError('This person still has time to move');
+      }
+      if (solo(e)) e.move(g.state, seat, e.auto(g.state, seat, rng), rng, Date.now());
+      else s.away = true;
+    });
+    return { ok: true };
+  }
+
+  async comeBack(user: User, id: string) {
+    await this.load(user, id);
+    await this.change(id, (g) => {
+      const s = g.seats.find((x) => x.u === user.id);
+      if (g.status !== 'running' || !s?.away) return false;
+      s.away = false;
+    });
+    return { ok: true };
+  }
+
+  async move(user: User, id: string, m: unknown) {
+    const row = await this.load(user, id);
+    const quiet = engineOf(row.game).quiet?.(m) ?? false;
+    await this.change(
+      id,
+      (g, e) => {
+        if (g.status !== 'running') throw new GameError('The game is over');
+        const seat = g.seats.findIndex((s) => s.u === user.id && !s.left);
+        if (seat < 0) throw new GameError('You are not playing in this game');
+        if (!e.active(g.state).includes(seat)) throw new GameError('It is not your turn');
+        g.seats[seat].away = false;
+        e.move(g.state, seat, m, rng, Date.now());
+      },
+      quiet,
+    );
+    return quiet ? { ok: true } : this.get(user, id);
+  }
+
+  async get(user: User, id: string) {
+    const g = await this.load(user, id);
+    await this.markSeen(user.id, id);
+    const [game] = await summarize(this.db, [g]);
+    const at = g.seats.findIndex((s) => s.u === user.id);
+    const seat = at < 0 ? null : at;
+    return {
+      game,
+      seat,
+      now: Date.now(),
+      view: g.state === null ? null : engineOf(g.game).view(g.state, seat),
+    };
+  }
+
+  /** Offene und laufende Spiele der Person, zuerst die, in denen sie am Zug ist. */
+  async mine(user: User) {
+    this.friends.assertCanUse(user);
+    const settings = await this.friends.chatSettings(user.workspaceId);
+    if (!settings.gamesEnabled) return { items: [] };
+    const all = await summarize(this.db, await gamesOf(this.db, user.id, user.workspaceId));
+    const items = all
+      .filter((g) => g.seats.some((s) => s.userId === user.id && !s.left))
+      .map((g) => ({ ...g, myTurn: g.active.some((i) => g.seats[i].userId === user.id) }));
+    return { items: [...items.filter((g) => g.myTurn), ...items.filter((g) => !g.myTurn)] };
+  }
+}

@@ -100,6 +100,10 @@ Links neben dem Textfeld:
 
 - **+ > Seite verlinken**: Seite suchen und als Link einfügen.
 
+### Mini-Games
+
+Über **+ > Spiel spielen** lassen sich 21 Spiele im Chat starten, siehe [Mini-Games im Chat](mini-games.md).
+
 ### Links
 
 - **Externe Links** (`https://…`, `www.…`) sind klickbar. Vor dem Öffnen zeigt eine

@@ -26,6 +26,7 @@ import SettingsTitle from "@/components/settings/settings-title.tsx";
 import { DocumentTitle } from "@/components/ui/document-title.tsx";
 import useUserRole from "@/hooks/use-user-role.tsx";
 import api from "@/lib/api-client";
+import { GAMES } from "../games/catalog";
 import { errorText, FRIENDS_OVERVIEW_KEY } from "./friends-service";
 import { useRoleLabels, useRolesQuery } from "@/lt4/roles/use-roles";
 
@@ -42,6 +43,8 @@ interface ChatSettings {
   voiceEnabled: boolean;
   pollsEnabled: boolean;
   groupsEnabled: boolean;
+  gamesEnabled: boolean;
+  disabledGames: string[];
   gifProvider: GifProvider;
   gifRating: GifRating;
   blockExemptRoles: string[];
@@ -65,6 +68,8 @@ const FORM_KEYS: (keyof Form)[] = [
   "voiceEnabled",
   "pollsEnabled",
   "groupsEnabled",
+  "gamesEnabled",
+  "disabledGames",
   "gifProvider",
   "gifRating",
   "blockExemptRoles",
@@ -351,6 +356,29 @@ export default function ChatSettingsPage() {
             description={t("Members can only add their friends to a group.")}
             checked={form.groupsEnabled}
             onChange={(e) => set("groupsEnabled", e.currentTarget.checked)}
+          />
+        </Stack>
+
+        <Divider />
+
+        <Stack gap="xs">
+          <Text fw={600}>{t("Mini-games")}</Text>
+          <Switch
+            label={t("Allow mini-games in chats")}
+            description={t("Running games are kept when you turn this off, but no new ones can be started.")}
+            checked={form.gamesEnabled}
+            onChange={(e) => set("gamesEnabled", e.currentTarget.checked)}
+          />
+          <MultiSelect
+            label={t("Games that are turned off")}
+            maw={460}
+            clearable
+            searchable
+            disabled={!form.gamesEnabled}
+            value={form.disabledGames}
+            onChange={(v) => set("disabledGames", v)}
+            data={GAMES.map((g) => ({ value: g.id, label: t(g.name) }))}
+            placeholder={form.disabledGames.length ? undefined : t("None, all games are allowed")}
           />
         </Stack>
 

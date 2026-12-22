@@ -10,6 +10,7 @@ import {
 } from "@tanstack/react-query";
 import { notifications } from "@mantine/notifications";
 import { useTranslation } from "react-i18next";
+import type { IGame } from "../games/games-service";
 import useUserRole from "@/hooks/use-user-role.tsx";
 
 export interface IFriend {
@@ -40,6 +41,9 @@ export interface IChatFeatures {
   pollsEnabled: boolean;
   groupsEnabled: boolean;
   gifEnabled: boolean;
+  gamesEnabled: boolean;
+  /** abgeschaltete Mini-Games */
+  disabledGames: string[];
 }
 
 export interface IFriendsOverview {
@@ -81,7 +85,7 @@ export interface IMonitorPerson {
   isSelf: boolean;
 }
 
-export type MessageKind = "text" | "gif" | "poll" | "file" | "voice" | "system";
+export type MessageKind = "text" | "gif" | "poll" | "file" | "voice" | "game" | "system";
 
 export interface IPollData {
   question: string;
@@ -100,6 +104,8 @@ export interface IChatMessage {
   createdAt: string;
   /** nur bei Umfragen: Stimmen pro Option (Personen-IDs) */
   poll?: { votes: Record<string, string[]> };
+  /** nur bei Mini-Games: Kurzfassung des Spiels */
+  game?: IGame | null;
 }
 
 export interface IChatMember {
@@ -391,6 +397,13 @@ export function updatePollInCache(
   updateChat(queryClient, conversationId, (p) => ({
     ...p,
     items: p.items.map((m) => (m.id === id ? { ...m, poll, data: data ?? m.data } : m)),
+  }));
+}
+
+export function updateGameInCache(queryClient: QC, conversationId: string, id: string, game: IGame) {
+  updateChat(queryClient, conversationId, (p) => ({
+    ...p,
+    items: p.items.map((m) => (m.id === id && !(m.game && m.game.seq > game.seq) ? { ...m, game } : m)),
   }));
 }
 

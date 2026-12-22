@@ -73,6 +73,7 @@ export function pushCategoryOf(type: string): PushCategory {
     case 'lt4.chat_message':
     case 'lt4.friend_request':
     case 'lt4.friend_accepted':
+    case 'lt4.game_turn':
       return 'chat';
     case 'comment.created':
     case 'comment.resolved':
@@ -169,6 +170,7 @@ const T: Record<Lang, Record<string, string>> = {
     'lt4.chat_message.group': '{name} hat in „{group}“ geschrieben',
     'lt4.friend_request': '{name} möchte mit dir befreundet sein',
     'lt4.friend_accepted': '{name} hat deine Freundschaftsanfrage angenommen',
+    'lt4.game_turn': 'Du bist in einem Spiel am Zug',
     'lt4.task_assigned': '{name} hat dir eine Aufgabe zugewiesen',
     'lt4.task_assigned.noactor': 'Dir wurde eine Aufgabe zugewiesen',
     'lt4.task_due.overdue': 'Eine Aufgabe ist überfällig',
@@ -212,6 +214,7 @@ const T: Record<Lang, Record<string, string>> = {
     'lt4.chat_message.group': '{name} wrote in “{group}”',
     'lt4.friend_request': '{name} wants to be your friend',
     'lt4.friend_accepted': '{name} accepted your friend request',
+    'lt4.game_turn': 'It is your turn in a game',
     'lt4.task_assigned': '{name} assigned a task to you',
     'lt4.task_assigned.noactor': 'A task was assigned to you',
     'lt4.task_due.overdue': 'A task is overdue',

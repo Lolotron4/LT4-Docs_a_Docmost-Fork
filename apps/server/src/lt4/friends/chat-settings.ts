@@ -1,6 +1,8 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 // Einstellungen des Chats pro Arbeitsbereich (workspaces.settings.lt4Chat).
 
+import { GAME_IDS } from '../games/registry';
+
 export const MIN_RETENTION_DAYS = 1;
 /** Höchstens 3 Jahre. */
 export const MAX_RETENTION_DAYS = 1095;
@@ -43,6 +45,9 @@ export interface ChatSettings {
   maxFileSizeMb: number;
   voiceEnabled: boolean;
   pollsEnabled: boolean;
+  gamesEnabled: boolean;
+  /** Einzelne abgeschaltete Mini-Games (IDs aus lt4/games/registry.ts) */
+  disabledGames: string[];
   groupsEnabled: boolean;
   gifProvider: GifProvider;
   gifApiKey: string;
@@ -93,6 +98,8 @@ export function normalizeChatSettings(raw: unknown): ChatSettings {
     fileSizeUnit: s.fileSizeUnit === 'GB' ? 'GB' : 'MB',
     voiceEnabled: s.voiceEnabled !== false,
     pollsEnabled: s.pollsEnabled !== false,
+    gamesEnabled: s.gamesEnabled !== false,
+    disabledGames: Array.isArray(s.disabledGames) ? GAME_IDS.filter((id) => (s.disabledGames as unknown[]).includes(id)) : [],
     groupsEnabled: s.groupsEnabled !== false,
     gifProvider: provider,
     gifApiKey: typeof s.gifApiKey === 'string' ? s.gifApiKey.slice(0, 200) : '',
@@ -122,6 +129,8 @@ export function publicChatSettings(s: ChatSettings) {
     maxFileSizeMb: s.maxFileSizeMb,
     voiceEnabled: s.voiceEnabled,
     pollsEnabled: s.pollsEnabled,
+    gamesEnabled: s.gamesEnabled,
+    disabledGames: s.disabledGames,
     groupsEnabled: s.groupsEnabled,
     gifEnabled: s.gifProvider !== 'none' && !!s.gifApiKey,
   };

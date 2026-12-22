@@ -22,6 +22,7 @@ import { useFriendsSocket } from "./use-friends-socket";
 import { ChatPerson, FriendsPanel } from "./friends-panel";
 import { ChatPanel } from "./chat-panel";
 import { useOpenChat } from "./use-open-chat";
+import { GameHost } from "../games/game-host";
 import classes from "./friends.module.css";
 
 const DEFAULT_FEATURES: IChatFeatures = {
@@ -33,6 +34,8 @@ const DEFAULT_FEATURES: IChatFeatures = {
   pollsEnabled: false,
   groupsEnabled: false,
   gifEnabled: false,
+  gamesEnabled: false,
+  disabledGames: [],
 };
 
 export function FriendsButton() {
@@ -160,6 +163,7 @@ export function FriendsButton() {
           />
         )}
       </Drawer>
+      <GameHost />
     </>
   );
 }
