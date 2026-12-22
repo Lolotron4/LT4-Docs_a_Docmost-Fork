@@ -25,6 +25,8 @@ Die Versionsnummer von LT4-Docs steht in den Einstellungen unter der Docmost-Ver
 
 ## Neu in v1.39.1
 
+- **Fehler behoben**: Im Musik-Player konnten die ersten Titel beim Scrollen scheinbar unter der Anzeige des laufenden Titels verschwinden. Die Liste scrollt nicht mehr in sich; ab 31 Titeln gibt es „Alle Titel anzeigen“
+- **Gespeicherte Musik im Musik-Player**: Audiodateien, die schon auf einer Seite liegen, per Suche auswählen statt sie noch einmal hochzuladen (Web + Client-App 0.25.1, [Anleitung](docs/lt4/musik-player.md#gespeicherte-musik))
 - **Albumbild im Musik-Player**: Klick auf das Bild links im Player lädt ein eigenes Albumbild hoch, für die ganze Liste oder nur für einen Titel. Es erscheint auch im Mini-Player und auf dem Sperrbildschirm (Web + Client-App 0.25.1, [Anleitung](docs/lt4/musik-player.md#albumbild))
 
 ## Neu in v1.39.0

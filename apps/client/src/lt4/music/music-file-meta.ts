@@ -58,20 +58,14 @@ export function parseId3(buf: Uint8Array): { title: string; artist: string } {
   return out;
 }
 
-function readDuration(file: File): Promise<number> {
+const HEAD_BYTES = 256 * 1024;
+
+function readUrlDuration(url: string): Promise<number> {
   return new Promise((resolve) => {
-    let url = "";
-    try {
-      url = URL.createObjectURL(file);
-    } catch {
-      resolve(0);
-      return;
-    }
     const a = new Audio();
     const done = (v: number) => {
       window.clearTimeout(timer);
       a.removeAttribute("src");
-      URL.revokeObjectURL(url);
       resolve(Number.isFinite(v) && v > 0 ? Math.round(v) : 0);
     };
     const timer = window.setTimeout(() => done(0), 8000);
@@ -82,19 +76,49 @@ function readDuration(file: File): Promise<number> {
   });
 }
 
-export async function readMusicFileMeta(file: File): Promise<MusicFileMeta> {
-  const fallback = titleFromFileName(file.name);
-  let tags = { title: "", artist: "" };
+async function readDuration(file: File): Promise<number> {
+  let url = "";
   try {
-    const head = new Uint8Array(await file.slice(0, 256 * 1024).arrayBuffer());
-    tags = parseId3(head);
+    url = URL.createObjectURL(file);
   } catch {
-    /* keine Tags */
+    return 0;
   }
-  const durationSec = await readDuration(file);
+  const sec = await readUrlDuration(url);
+  URL.revokeObjectURL(url);
+  return sec;
+}
+
+function buildMeta(head: Uint8Array | null, fileName: string, durationSec: number): MusicFileMeta {
+  const fallback = titleFromFileName(fileName);
+  const tags = head ? parseId3(head) : { title: "", artist: "" };
   return {
     name: tags.title || fallback.name,
     artist: tags.title ? tags.artist : tags.artist || fallback.artist,
     durationSec,
   };
+}
+
+/** Wie readMusicFileMeta, für eine schon gespeicherte Datei: lädt nur den Anfang. */
+export async function readMusicUrlMeta(url: string, fileName: string): Promise<MusicFileMeta> {
+  const head = async () => {
+    const res = await fetch(url, { headers: { Range: `bytes=0-${HEAD_BYTES - 1}` }, credentials: "include" });
+    // ohne Teilabruf käme die ganze Datei; dann reicht der Dateiname
+    if (res.status !== 206 && !url.startsWith("blob:")) {
+      await res.body?.cancel();
+      return null;
+    }
+    return new Uint8Array(await res.arrayBuffer());
+  };
+  const [bytes, durationSec] = await Promise.all([head().catch(() => null), readUrlDuration(url)]);
+  return buildMeta(bytes, fileName, durationSec);
+}
+
+export async function readMusicFileMeta(file: File): Promise<MusicFileMeta> {
+  let head: Uint8Array | null = null;
+  try {
+    head = new Uint8Array(await file.slice(0, HEAD_BYTES).arrayBuffer());
+  } catch {
+    /* keine Tags */
+  }
+  return buildMeta(head, file.name, await readDuration(file));
 }

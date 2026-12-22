@@ -16,6 +16,7 @@ import { uploadFile } from "@/features/page/services/page-service.ts";
 import { getEditorUploadTarget } from "@/features/editor/utils/upload-target";
 import i18n from "@/i18n.ts";
 import MusicPlayerBlock, { type MusicUploadResult } from "./music-player-block";
+import type { MusicLibrary, MusicLibraryItem } from "./music-library-modal";
 import type { MusicStreamInfo } from "./music-dialogs";
 import { serverNow, syncServerClock } from "../timer/server-clock";
 
@@ -93,6 +94,31 @@ export default function MusicPlayerView(props: NodeViewProps) {
     };
   }, [editor, shared]);
 
+  const library = useMemo<MusicLibrary<MusicUploadResult> | null>(() => {
+    if (!upload) return null;
+    return {
+      list: async (query, offset) => {
+        const res: any = await api.post("/music/library", { query, offset, limit: 50 });
+        return res.data as { items: MusicLibraryItem[]; total: number };
+      },
+      add: async (item) => {
+        const target = getEditorUploadTarget(editor);
+        if (target && "pageId" in target && target.pageId) {
+          try {
+            const res: any = await api.post("/music/library/add", { attachmentId: item.id, pageId: target.pageId });
+            return res.data as MusicUploadResult;
+          } catch (e: any) {
+            throw new Error(e?.response?.data?.message || e?.message);
+          }
+        }
+        // Vorlagen: Kopie über den normalen Upload
+        const res = await fetch(getFileUrl(`/api/files/${item.id}/${encodeURIComponent(item.fileName)}`), { credentials: "include" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return upload(new File([await res.blob()], item.fileName, { type: item.mime }));
+      },
+    };
+  }, [editor, upload]);
+
   // gemeinsame Wiedergabe rechnet mit Server-Zeit
   useEffect(() => {
     void syncServerClock();
@@ -108,6 +134,7 @@ export default function MusicPlayerView(props: NodeViewProps) {
       resolveCoverUrl={resolveCoverUrl}
       downloadUrl={downloadUrl}
       upload={upload}
+      library={library}
       inspect={shared ? null : inspectStream}
       nowPlaying={shared ? null : streamNowPlaying}
       pageHref={pageHref}

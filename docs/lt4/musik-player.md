@@ -15,6 +15,18 @@ Die Musik läuft beim Wechsel auf andere Seiten im **Mini-Player** unten rechts 
 Dateien lassen sich auch einfach **auf den Block ziehen**. Titel, Interpret und Dauer werden beim
 Hochladen aus der Datei gelesen (ID3-Tags bei MP3, sonst aus dem Dateinamen wie `Interpret - Titel.mp3`).
 
+### Gespeicherte Musik
+
+Ab v1.39.1: Über **Gespeicherte Musik** (Ordner-Symbol) lassen sich Audiodateien auswählen, die schon auf
+einer Seite liegen, auch mehrere auf einmal. Die Suche findet Dateinamen und Seitentitel.
+
+- Angezeigt werden nur Dateien von Seiten, die man selbst öffnen darf. Ohne das Rollenrecht
+  „Datei-Manager nutzen“ sind es nur die selbst hochgeladenen. Chat-Dateien und Seiten im Papierkorb fehlen.
+- Liegt die Datei auf einer anderen Seite, legt der Server für diese Seite eine **Kopie** an. So können alle
+  Lesenden (auch Gäste) sie abspielen, und sie bleibt erhalten, wenn die andere Seite gelöscht wird. Die Kopie
+  belegt noch einmal Speicherplatz.
+- Liegt sie schon auf derselben Seite, wird sie ohne Kopie verwendet.
+
 ## Bedienung
 
 | Was | Wie |
@@ -25,6 +37,8 @@ Hochladen aus der Datei gelesen (ID3-Tags bei MP3, sonst aus dem Dateinamen wie 
 | Lautstärke | Regler; wird pro Gerät gemerkt |
 | Titel bearbeiten, verschieben, entfernen, herunterladen | ⋮ am Titel |
 | Einstellungen | Zahnrad: Titel des Blocks, Vorgaben für Zufall/Wiederholen, automatisch weiter, Herunterladen erlauben |
+
+Der Block zeigt bis zu 30 Titel; bei längeren Listen klappt **Alle Titel anzeigen** den Rest auf.
 
 Bearbeiten darf, wer die Seite bearbeiten darf (auch im Lesemodus). Alle anderen können nur hören.
 Zufall und Wiederholen kann jede Person beim Hören für sich umschalten; die Einstellungen sind nur die Vorgabe.
