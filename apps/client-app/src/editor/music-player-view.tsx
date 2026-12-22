@@ -5,7 +5,7 @@
 import { useCallback, useMemo } from "react";
 import type { NodeViewProps } from "@tiptap/react";
 import { notifications } from "@mantine/notifications";
-import type { MusicTrack } from "@docmost/editor-ext";
+import type { MusicCover, MusicTrack } from "@docmost/editor-ext";
 import MusicPlayerBlock, { type MusicUploadResult } from "../../../client/src/lt4/music/music-player-block";
 import { attachmentUrl } from "./attachment-cache";
 import { useStore } from "../lib/store";
@@ -19,6 +19,11 @@ export default function MusicPlayerView(props: NodeViewProps) {
     if (t.kind === "stream") return t.src || null;
     if (t.attachmentId) return attachmentUrl(t.attachmentId, t.mime || "audio/mpeg");
     return /^(https?:|blob:|data:)/.test(t.src) ? t.src : null;
+  }, []);
+
+  const resolveCoverUrl = useCallback(async (c: MusicCover) => {
+    if (c.attachmentId) return attachmentUrl(c.attachmentId);
+    return /^(https?:|blob:|data:)/.test(c.src) ? c.src : null;
   }, []);
 
   const upload = useMemo(
@@ -36,6 +41,7 @@ export default function MusicPlayerView(props: NodeViewProps) {
       {...props}
       canEdit={props.editor.isEditable}
       resolveUrl={resolveUrl}
+      resolveCoverUrl={resolveCoverUrl}
       upload={upload}
       onError={(message) => notifications.show({ color: "red", message })}
     />

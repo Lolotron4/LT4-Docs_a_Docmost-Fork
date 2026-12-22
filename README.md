@@ -7,7 +7,7 @@
         <a href="docs/lt4"><strong>Anleitungen</strong></a> |
         <a href="https://github.com/Lolotron4/Docmost-LT4-Fork/releases/tag/client-latest"><strong>Client-App herunterladen</strong></a>
     </p>
-    <p><b>LT4-Docs v1.39.1</b> · basiert auf Docmost v0.98.0 · Client-App v0.25.0</p>
+    <p><b>LT4-Docs v1.39.1</b> · basiert auf Docmost v0.98.0 · Client-App v0.25.1</p>
 </div>
 <br />
 
@@ -26,6 +26,7 @@ Die Versionsnummer von LT4-Docs steht in den Einstellungen unter der Docmost-Ver
 ## Neu in v1.39.1
 
 - **Dateien im Datei-Manager auf externen Speicher verschieben**: im Dreipunkte-Menü einer Datei das Ziel wählen (eingerichteter externer Speicher oder zurück auf den Server). Seiten zeigen die Datei danach unverändert. Braucht das Rollenrecht „Externen Speicher verwalten“ ([Anleitung](docs/lt4/datei-manager.md#externer-speicher))
+- **Albumbild im Musik-Player**: Klick auf das Bild links im Player lädt ein eigenes Albumbild hoch, für die ganze Liste oder nur für einen Titel. Es erscheint auch im Mini-Player und auf dem Sperrbildschirm (Web + Client-App 0.25.1, [Anleitung](docs/lt4/musik-player.md#albumbild))
 
 ## Neu in v1.39.0
 

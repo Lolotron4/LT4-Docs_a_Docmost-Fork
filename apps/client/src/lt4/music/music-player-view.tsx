@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useMemo } from "react";
 import { type NodeViewProps, useEditorState } from "@tiptap/react";
 import { notifications } from "@mantine/notifications";
-import type { MusicTrack } from "@docmost/editor-ext";
+import type { MusicCover, MusicTrack } from "@docmost/editor-ext";
 import api from "@/lib/api-client";
 import { formatBytes } from "@/lib";
 import { getFileUploadSizeLimit, getFileUrl } from "@/lib/config.ts";
@@ -64,6 +64,8 @@ export default function MusicPlayerView(props: NodeViewProps) {
     return t.kind === "stream" ? t.src : getFileUrl(t.src);
   }, []);
 
+  const resolveCoverUrl = useCallback(async (c: MusicCover) => (c.src ? getFileUrl(c.src) : null), []);
+
   const downloadUrl = useCallback((t: MusicTrack) => (t.src ? getFileUrl(t.src) : null), []);
 
   const upload = useMemo(() => {
@@ -103,6 +105,7 @@ export default function MusicPlayerView(props: NodeViewProps) {
       {...props}
       canEdit={!!canEdit && !shared}
       resolveUrl={resolveUrl}
+      resolveCoverUrl={resolveCoverUrl}
       downloadUrl={downloadUrl}
       upload={upload}
       inspect={shared ? null : inspectStream}
