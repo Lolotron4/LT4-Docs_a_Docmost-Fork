@@ -1,4 +1,4 @@
-# Dateien umwandeln (LT4 v1.38.0)
+# Dateien umwandeln (LT4 v1.39.0)
 
 PDF in Word, Word in PDF, PDF in Bilder und Bilder in PDF – direkt in LT4-Docs.
 
