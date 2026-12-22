@@ -1,4 +1,5 @@
 // LT4-Fork: Tests für "Gespeicherte Musik" (Rechte und Kopie auf die Zielseite).
+jest.mock('ssh2-sftp-client', () => class {});
 import { MusicLibraryService } from './music-library.service';
 import * as roleStore from '../roles/role-store';
 

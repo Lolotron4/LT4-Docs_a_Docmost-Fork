@@ -63,6 +63,23 @@ Migration dazu.
 Gelöschte Dateien sind endgültig weg (Datei und Datenbankeintrag). Jede Löschung steht im
 **Audit-Log** als *Anhang gelöscht* (mit Quelle `file-manager`).
 
+## Audiodateien umwandeln
+
+Ab v1.39.1. **⋯ > Umwandeln und komprimieren …** in der Zeile, oder mehrere Audiodateien ankreuzen >
+**Audio umwandeln**. Format (MP3, OGG, WAV) und Qualität wählen, dann:
+
+- **Gespeicherte Datei ersetzen:** Die Datei wird durch die neue Fassung ersetzt, das Original ist danach
+  **endgültig weg**. Alle Seiten, Musik-Player und Freigaben nutzen automatisch die neue Datei, Titelnamen
+  im Musik-Player bleiben. Bei gleichem Format wird nur ersetzt, wenn die Datei kleiner wird, und der Name
+  bekommt eine Nummer (`lied-2.mp3`).
+  Liegt die Datei auf einem externen Speicher, kommt auch die neue Fassung dorthin; ist er gerade nicht
+  erreichbar, bleibt sie auf dem Server.
+- **Nur herunterladen:** Die gespeicherte Datei bleibt, wie sie ist. Mehrere Ergebnisse kommen als ZIP.
+
+Ersetzen dürfen Bereichs-Admins, Personen mit dem Rollenrecht *Dateien verwalten* und alle mit Schreibrecht
+im Bereich für ihre eigenen Uploads. Dateien von Seiten im Papierkorb lassen sich nicht ersetzen. Die
+Umwandlung läuft im Browser, das Fenster muss dabei offen bleiben. Das Audit-Log vermerkt den Austausch.
+
 ## Externer Speicher
 
 Die Spalte **Speicherort** zeigt, ob eine Datei auf diesem Server (*Intern*) oder auf einem
@@ -95,4 +112,5 @@ Alle Endpunkte `POST`, nur angemeldet:
 | `/api/lt4-files/stats` | `spaceId?` – Größe, Anzahl, ungenutzt, nach Art und Bereich |
 | `/api/lt4-files/delete` | `ids[]` – nicht erlaubte IDs kommen unter `skipped` zurück |
 | `/api/lt4-files/delete-unused` | `spaceId?, includeTrash?, dryRun?` |
+| `/api/lt4-files/replace-audio/<id>` | multipart, Feld `file` (MP3, OGG, WAV) – ersetzt die Audiodatei |
 | `/api/lt4-files/zip` | `ids[]` – ZIP-Datei |
