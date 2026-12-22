@@ -98,6 +98,7 @@ import {
   Network,
   Periodic,
   Mindmap,
+  Noteblock,
   DateNode,
   TransclusionSource,
   TransclusionReference,
@@ -154,6 +155,7 @@ import WordHuntView from "@/lt4/wordhunt/wordhunt-view";
 import NetworkView from "@/lt4/network/network-view";
 import PeriodicBlock from "@/lt4/science/periodic-block";
 import MindmapView from "@/lt4/mindmap/mindmap-view";
+import NoteblockBlock from "@/lt4/noteblock/noteblock-block";
 import DateView from "@/features/editor/components/date/date-view";
 import { Lt4TaskHighlight } from "@/lt4/tasks/task-highlight";
 import VideoView from "@/features/editor/components/video/video-view.tsx";
@@ -590,6 +592,8 @@ export const mainExtensions = [
   Mindmap.configure({
     view: MindmapView,
   }),
+  // LT4: Notenblock-Musik (v1.40.0)
+  Noteblock.configure({ view: NoteblockBlock }),
   TemplatePlaceholder,
   Lt4TaskHighlight,
   DateNode.configure({ locale: () => i18n.resolvedLanguage || "en-US" }).extend({

@@ -37,6 +37,7 @@ import {
   PhysCalc,
   Periodic,
   Mindmap,
+  Noteblock,
   Circuit,
   WordHunt,
   Network,
@@ -94,6 +95,7 @@ import CodeRunView from "./code-run-view";
 import MathTaskView from "./mathtask-view";
 import { ChemEqView, MoleculeView, PeriodicView, PhysCalcView } from "./science-views";
 import MindmapView from "./mindmap-view";
+import NoteblockView from "./noteblock-view";
 import CircuitView from "./circuit-view";
 import WordHuntView from "./wordhunt-view";
 import NetworkView from "./network-view";
@@ -167,6 +169,7 @@ export function buildExtensions(opts: { placeholder?: string } = {}) {
     PhysCalc.configure({ view: PhysCalcView }),
     Periodic.configure({ view: PeriodicView }),
     Mindmap.configure({ view: MindmapView }),
+    Noteblock.configure({ view: NoteblockView }),
     Circuit.configure({ view: CircuitView }),
     WordHunt.configure({ view: WordHuntView }),
     Network.configure({ view: NetworkView }),

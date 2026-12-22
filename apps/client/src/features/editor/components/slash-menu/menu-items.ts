@@ -18,6 +18,7 @@ import {
   IconForms,
   IconChalkboard,
   IconAffiliate,
+  IconMusicPlus,
   IconCircleDot,
   IconSquareCheck,
   IconChartBar,
@@ -1216,6 +1217,15 @@ const CommandGroups: SlashMenuGroupedItemsType = {
       icon: IconAffiliate,
       command: ({ editor, range }: CommandProps) =>
         editor.chain().focus().deleteRange(range).insertMindmap().run(),
+    },
+    {
+      // LT4: Musik mit Minecraft-Notenblöcken komponieren
+      title: "Note block music",
+      description: "Compose and play music with Minecraft note blocks.",
+      searchTerms: ["notenblock", "noteblock", "note block", "musik", "music", "minecraft", "komponieren", "melodie", "nbs", "redstone", "simulator"],
+      icon: IconMusicPlus,
+      command: ({ editor, range }: CommandProps) =>
+        editor.chain().focus().deleteRange(range).insertNoteblock().run(),
     },
     {
       title: "Excalidraw (Whiteboard)",
