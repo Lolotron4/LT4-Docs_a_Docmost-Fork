@@ -138,6 +138,10 @@ Freundschaftsanfragen**, standardmäßig an): einmal pro Chat, bis er gelesen wu
   Verlässt das letzte Mitglied die Gruppe, wird sie samt Nachrichten und Dateien gelöscht.
 - Ereignisse (erstellt, hinzugefügt, entfernt, verlassen, umbenannt) stehen grau im Chat.
 
+### Voice-Chat
+
+Anrufe und Voice-Chats in Gruppen: siehe [Voice-Chat](voice-chat.md).
+
 ### Temporäre Nachrichten
 
 Nachrichten werden standardmäßig nach **30 Tagen automatisch gelöscht** (Prüfung stündlich).

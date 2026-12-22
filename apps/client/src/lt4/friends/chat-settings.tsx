@@ -26,13 +26,14 @@ import SettingsTitle from "@/components/settings/settings-title.tsx";
 import { DocumentTitle } from "@/components/ui/document-title.tsx";
 import useUserRole from "@/hooks/use-user-role.tsx";
 import api from "@/lib/api-client";
+import { CallSettings, CallSettingsForm, CallSettingsInfo } from "./call-settings";
 import { errorText, FRIENDS_OVERVIEW_KEY } from "./friends-service";
 import { useRoleLabels, useRolesQuery } from "@/lt4/roles/use-roles";
 
 type GifProvider = "none" | "giphy" | "klipy";
 type GifRating = "g" | "pg" | "pg-13";
 
-interface ChatSettings {
+interface ChatSettings extends CallSettingsForm, Omit<CallSettingsInfo, "limits"> {
   retentionDays: number;
   fileRetentionDays: number;
   filesEnabled: boolean;
@@ -48,10 +49,13 @@ interface ChatSettings {
   hasGifApiKey: boolean;
   gifApiKeyHint: string;
   defaultRetentionDays: number;
-  limits: { minDays: number; maxDays: number; minFileMb: number; maxFileMb: number; maxRules: number };
+  limits: { minDays: number; maxDays: number; minFileMb: number; maxFileMb: number; maxRules: number } & CallSettingsInfo["limits"];
 }
 
-type Form = Omit<ChatSettings, "hasGifApiKey" | "gifApiKeyHint" | "defaultRetentionDays" | "limits">;
+type Form = Omit<
+  ChatSettings,
+  "hasGifApiKey" | "gifApiKeyHint" | "defaultRetentionDays" | keyof CallSettingsInfo
+>;
 
 const KEY = ["lt4-chat-settings"];
 const PRESETS = [1, 7, 30, 90, 365, 1095];
@@ -68,6 +72,11 @@ const FORM_KEYS: (keyof Form)[] = [
   "gifProvider",
   "gifRating",
   "blockExemptRoles",
+  "callsEnabled",
+  "callMaxParticipants",
+  "callStunUrls",
+  "callTurnUrls",
+  "callRelayOnly",
 ];
 
 const toNum = (v: string | number) => (typeof v === "number" ? v : Number(v));
@@ -86,6 +95,8 @@ export default function ChatSettingsPage() {
   const [form, setForm] = useState<Form | null>(null);
   // undefined = Schlüssel unverändert, "" = löschen, sonst neuer Schlüssel
   const [apiKey, setApiKey] = useState<string | undefined>(undefined);
+  // wie apiKey: undefined = unverändert, "" = löschen
+  const [turnSecret, setTurnSecret] = useState<string | undefined>(undefined);
   const [saving, setSaving] = useState(false);
   const roles = useRolesQuery();
   const { nameOf } = useRoleLabels();
@@ -94,6 +105,7 @@ export default function ChatSettingsPage() {
     if (data) {
       setForm(Object.fromEntries(FORM_KEYS.map((k) => [k, data[k]])) as unknown as Form);
       setApiKey(undefined);
+      setTurnSecret(undefined);
     }
   }, [data]);
 
@@ -117,7 +129,10 @@ export default function ChatSettingsPage() {
       r.days >= limits.minDays &&
       r.days <= limits.maxDays,
   );
-  const valid = daysValid && fileDaysValid && mbValid && rulesValid;
+  const people = form.callMaxParticipants;
+  const peopleValid =
+    Number.isInteger(people) && people >= limits.minCallPeople && people <= limits.maxCallPeople;
+  const valid = daysValid && fileDaysValid && mbValid && rulesValid && peopleValid;
   const unitFactor = form.fileSizeUnit === "GB" ? 1024 : 1;
   const toUnit = (mb: number) => Math.round((mb / unitFactor) * 100) / 100;
   const fromUnit = (v: string | number) => Math.round(toNum(v as any) * unitFactor * 100) / 100;
@@ -127,7 +142,10 @@ export default function ChatSettingsPage() {
       form.fileRetentionRules.map((r, j) => (j === i ? { ...r, ...patch } : r)),
     );
   const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-  const changed = FORM_KEYS.some((k) => !same(form[k], data[k])) || apiKey !== undefined;
+  const changed =
+    FORM_KEYS.some((k) => !same(form[k], data[k])) ||
+    apiKey !== undefined ||
+    turnSecret !== undefined;
   const shorter = daysValid && days < data.retentionDays;
   const effectiveFileDays = Math.min(form.fileRetentionDays, days);
   const fileShorter = fileDaysValid && effectiveFileDays < Math.min(data.fileRetentionDays, data.retentionDays);
@@ -150,6 +168,7 @@ export default function ChatSettingsPage() {
         ...form,
         fileRetentionDays: Math.min(form.fileRetentionDays, form.retentionDays),
         ...(apiKey !== undefined ? { gifApiKey: apiKey } : {}),
+        ...(turnSecret !== undefined ? { callTurnSecret: turnSecret } : {}),
       });
       queryClient.setQueryData(KEY, res.data);
       queryClient.invalidateQueries({ queryKey: [FRIENDS_OVERVIEW_KEY] });
@@ -353,6 +372,17 @@ export default function ChatSettingsPage() {
             onChange={(e) => set("groupsEnabled", e.currentTarget.checked)}
           />
         </Stack>
+
+        <Divider />
+
+        <CallSettings
+          form={form}
+          info={data}
+          dirty={changed}
+          secret={turnSecret}
+          onChange={(patch) => setForm((f) => (f ? { ...f, ...patch } : f))}
+          onSecret={setTurnSecret}
+        />
 
         <Divider />
 

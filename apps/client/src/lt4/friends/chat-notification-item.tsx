@@ -15,6 +15,7 @@ import { useOpenChat } from "./use-open-chat";
 export function isChatNotification(n: INotification) {
   return (
     n.type === "lt4.chat_message" ||
+    n.type === "lt4.call" ||
     n.type === "lt4.friend_request" ||
     n.type === "lt4.friend_accepted"
   );
@@ -37,6 +38,7 @@ export function ChatNotificationItem({
   const markRead = useMarkReadMutation();
   const openChat = useOpenChat();
   const isMessage = n.type === "lt4.chat_message";
+  const isCall = n.type === "lt4.call";
   const { data: conversations } = useConversations(isMessage);
   const isUnread = !n.readAt;
   const conversationId =
@@ -47,7 +49,11 @@ export function ChatNotificationItem({
   const last = isUnread ? conversation?.lastMessage : null;
   const name = n.actor?.name ?? t("Former member");
 
-  const messageKey =
+  const messageKey = isCall
+    ? n.data?.missed || Date.now() - new Date(n.createdAt).getTime() > 60_000
+      ? "Missed call from <bold>{{name}}</bold>"
+      : "<bold>{{name}}</bold> is calling you"
+    :
     n.type === "lt4.friend_request"
       ? "<bold>{{name}}</bold> wants to be your friend"
       : n.type === "lt4.friend_accepted"
@@ -63,7 +69,7 @@ export function ChatNotificationItem({
   const open = () => {
     if (isUnread) markRead.mutate([n.id]);
     onNavigate();
-    void openChat(isMessage ? conversationId : null);
+    void openChat(isMessage || isCall ? conversationId : null);
   };
 
   return (

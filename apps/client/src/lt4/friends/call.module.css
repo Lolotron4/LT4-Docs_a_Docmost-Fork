@@ -1,0 +1,88 @@
+/* LT4-Fork: Voice-Chat */
+.bar {
+  position: fixed;
+  left: 16px;
+  /* über "Einstellungen" unten in der Seitenleiste */
+  bottom: 68px;
+  z-index: 350;
+  width: 272px;
+  padding: 10px 12px;
+  user-select: none;
+}
+
+.barTitle {
+  flex: 1;
+  min-width: 0;
+  border-radius: var(--mantine-radius-sm);
+}
+
+.time {
+  font-variant-numeric: tabular-nums;
+}
+
+.people {
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.person {
+  padding: 3px 4px;
+  border-radius: var(--mantine-radius-sm);
+}
+
+.avatar {
+  border-radius: 50%;
+  outline: 2px solid transparent;
+  outline-offset: 1px;
+  transition: outline-color 120ms;
+}
+
+.person[data-speaking] .avatar {
+  outline-color: var(--mantine-color-green-6);
+}
+
+.incoming {
+  position: fixed;
+  top: 60px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 450;
+  width: min(400px, calc(100vw - 24px));
+}
+
+.ringing {
+  border-radius: 50%;
+  animation: lt4CallRing 1.4s infinite;
+}
+
+@keyframes lt4CallRing {
+  0% {
+    box-shadow: 0 0 0 0 rgba(64, 192, 87, 0.6);
+  }
+  100% {
+    box-shadow: 0 0 0 14px rgba(64, 192, 87, 0);
+  }
+}
+
+.strip {
+  padding: 6px var(--mantine-spacing-md);
+  border-bottom: 1px solid light-dark(var(--mantine-color-gray-3), var(--mantine-color-dark-4));
+  background: light-dark(var(--mantine-color-green-0), rgba(64, 192, 87, 0.12));
+}
+
+/* Handy: oben, damit die Eingabezeile des Chats frei bleibt */
+@media (max-width: 48em) {
+  .bar {
+    top: 104px;
+    right: 12px;
+    bottom: auto;
+    left: auto;
+    width: min(272px, calc(100vw - 24px));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ringing {
+    animation: none;
+  }
+}

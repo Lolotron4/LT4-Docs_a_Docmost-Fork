@@ -39,6 +39,8 @@ export interface IChatFeatures {
   voiceEnabled: boolean;
   pollsEnabled: boolean;
   groupsEnabled: boolean;
+  callsEnabled: boolean;
+  callMaxParticipants: number;
   gifEnabled: boolean;
 }
 
@@ -56,6 +58,7 @@ export interface IFriendsOverview {
 
 export type Relation = "none" | "friend" | "incoming" | "outgoing" | "blocked";
 export type MessagePolicy = "everyone" | "fof" | "friends";
+export type CallPolicy = "contacts" | "friends" | "nobody";
 
 export interface IPersonResult {
   userId: string;
@@ -233,6 +236,7 @@ export const PRIVACY_KEY = "lt4-friends-privacy";
 
 export interface IPrivacy {
   messagePolicy: MessagePolicy;
+  callPolicy: CallPolicy;
   confirmLinks: boolean;
   blocked: { userId: string; name: string | null; avatarUrl: string | null; createdAt: string }[];
 }
@@ -252,6 +256,17 @@ export function useSetMessagePolicy() {
   return useMutation({
     mutationFn: (messagePolicy: MessagePolicy) =>
       post<{ messagePolicy: MessagePolicy }>("privacy/policy", { messagePolicy }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: [PRIVACY_KEY] }),
+    onError,
+  });
+}
+
+export function useSetCallPolicy() {
+  const queryClient = useQueryClient();
+  const onError = useErrorToast();
+  return useMutation({
+    mutationFn: (callPolicy: CallPolicy) =>
+      post<{ callPolicy: CallPolicy }>("privacy/calls", { callPolicy }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: [PRIVACY_KEY] }),
     onError,
   });

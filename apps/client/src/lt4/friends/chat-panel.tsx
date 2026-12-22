@@ -35,6 +35,7 @@ import { PresenceAvatar, presenceText } from "./presence-avatar";
 import { ChatMessage } from "./chat-message";
 import { ChatComposer } from "./chat-composer";
 import { GroupMenu } from "./chat-group";
+import { CallButton, CallStrip } from "./call-ui";
 import { FriendNoteModal } from "./friend-note";
 import { useConfirmBlock } from "./friends-panel";
 import classes from "./friends.module.css";
@@ -164,6 +165,7 @@ export function ChatPanel({
             )
           )}
         </Box>
+        {features.callsEnabled && !history.isError && <CallButton target={{ ...chat, name: title }} />}
         {!isGroup && chat.otherUserId && (canBlock || hasNote) && (
           <Menu position="bottom-end" withinPortal zIndex={400}>
             <Menu.Target>
@@ -203,6 +205,7 @@ export function ChatPanel({
           />
         )}
       </Group>
+      {!history.isError && <CallStrip target={{ ...chat, name: title }} />}
       {!isGroup && chat.otherUserId && (
         <FriendNoteModal
           person={{ userId: chat.otherUserId, name: chat.name }}

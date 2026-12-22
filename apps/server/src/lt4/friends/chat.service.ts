@@ -204,7 +204,7 @@ export class ChatService implements OnModuleInit, OnModuleDestroy {
 
   // ------------------------------------------------------------- Helfer
 
-  private async memberIds(conversationId: string): Promise<string[]> {
+  async memberIds(conversationId: string): Promise<string[]> {
     const rows = await this.db
       .selectFrom('lt4ChatMembers')
       .select(['userId'])
@@ -593,6 +593,7 @@ export class ChatService implements OnModuleInit, OnModuleDestroy {
       .where('userId', '=', memberId)
       .executeTakeFirst();
     if (!Number(res.numDeletedRows)) throw new NotFoundException();
+    this.friends.accessChanged(user.workspaceId);
     await this.notifications.dropConversation(conversationId, [memberId]);
     const names = await this.names([memberId]);
     await this.insertMessage(
@@ -616,6 +617,7 @@ export class ChatService implements OnModuleInit, OnModuleDestroy {
       .where('conversationId', '=', conversationId)
       .where('userId', '=', user.id)
       .execute();
+    this.friends.accessChanged(user.workspaceId);
     await this.notifications.dropConversation(conversationId, [user.id]);
     const rest = await this.db
       .selectFrom('lt4ChatMembers')

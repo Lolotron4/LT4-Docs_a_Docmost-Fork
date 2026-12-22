@@ -5,9 +5,11 @@ import { useTranslation } from "react-i18next";
 import useUserRole from "@/hooks/use-user-role.tsx";
 import { CustomAvatar } from "@/components/ui/custom-avatar.tsx";
 import {
+  CallPolicy,
   MessagePolicy,
   useBlockAction,
   usePrivacy,
+  useSetCallPolicy,
   useSetConfirmLinks,
   useSetMessagePolicy,
 } from "./friends-service";
@@ -18,6 +20,7 @@ export default function Lt4ChatPrivacySettings() {
   const enabled = can("friends");
   const { data } = usePrivacy(enabled);
   const setPolicy = useSetMessagePolicy();
+  const setCallPolicy = useSetCallPolicy();
   const setConfirmLinks = useSetConfirmLinks();
   const unblock = useBlockAction("unblock");
   if (!enabled || !data) return null;
@@ -47,6 +50,29 @@ export default function Lt4ChatPrivacySettings() {
               { value: "friends", label: t("Only friends") },
             ]}
             aria-label={t("Who can message me")}
+          />
+        </Group>
+        <Group justify="space-between" wrap="nowrap" align="flex-start">
+          <div>
+            <Text size="md">{t("Who can call me")}</Text>
+            <Text size="sm" c="dimmed">
+              {t(
+                "With “Nobody” you are also not notified when a voice chat starts in one of your groups. You can still join.",
+              )}
+            </Text>
+          </div>
+          <Select
+            w={220}
+            allowDeselect={false}
+            value={data.callPolicy}
+            disabled={setCallPolicy.isPending}
+            onChange={(v) => v && setCallPolicy.mutate(v as CallPolicy)}
+            data={[
+              { value: "contacts", label: t("Everyone who can message me") },
+              { value: "friends", label: t("Only friends") },
+              { value: "nobody", label: t("Nobody") },
+            ]}
+            aria-label={t("Who can call me")}
           />
         </Group>
         <Group justify="space-between" wrap="nowrap" align="flex-start">

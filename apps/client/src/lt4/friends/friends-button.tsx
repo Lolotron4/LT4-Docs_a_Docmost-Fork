@@ -36,6 +36,8 @@ const DEFAULT_FEATURES: IChatFeatures = {
   voiceEnabled: false,
   pollsEnabled: false,
   groupsEnabled: false,
+  callsEnabled: false,
+  callMaxParticipants: 8,
   gifEnabled: false,
 };
 
