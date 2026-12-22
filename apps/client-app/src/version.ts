@@ -1,5 +1,5 @@
 // LT4-Fork: Versionsnummer des LT4-Docs Clients (unabhängig vom Server).
-export const APP_VERSION = "0.25.1";
+export const APP_VERSION = "0.26.0";
 
 /**
  * Tatsächlich installierte Version (aus der App selbst, bei Test-Builds z. B. 0.22.46).

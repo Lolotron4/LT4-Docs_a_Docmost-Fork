@@ -27,6 +27,7 @@ import {
   Matching,
   Timer,
   MinecraftStatus,
+  CommandBlock,
   MusicPlayer,
   Plot,
   Geometry,
@@ -87,6 +88,7 @@ import VocabView from "./vocab-view";
 import MatchingView from "./matching-view";
 import TimerView from "./timer-view";
 import MinecraftStatusView from "./minecraft-status-view";
+import CommandBlockView from "../../../client/src/lt4/command-block/command-block-view";
 import MusicPlayerView from "./music-player-view";
 import PlotView from "./plot-view";
 import GeometryView from "./geometry-view";
@@ -157,6 +159,7 @@ export function buildExtensions(opts: { placeholder?: string } = {}) {
     Matching.configure({ view: MatchingView }),
     Timer.configure({ view: TimerView }),
     MinecraftStatus.configure({ view: MinecraftStatusView }),
+    CommandBlock.configure({ view: CommandBlockView }),
     MusicPlayer.configure({ view: MusicPlayerView }),
     Plot.configure({ view: PlotView }),
     Geometry.configure({ view: GeometryView }),

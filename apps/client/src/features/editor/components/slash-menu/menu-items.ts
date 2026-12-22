@@ -35,6 +35,7 @@ import {
   IconArrowsSort,
   IconHourglassHigh,
   IconBrandMinecraft,
+  IconTerminal2,
   IconPlaylist,
   IconRadio,
   IconTriangle,
@@ -442,6 +443,15 @@ const CommandGroups: SlashMenuGroupedItemsType = {
       icon: IconBrandMinecraft,
       command: ({ editor, range }: CommandProps) =>
         editor.chain().focus().deleteRange(range).insertMinecraftStatus().run(),
+    },
+    {
+      // LT4: Befehlsblock-Editor (Vorschläge, Prüfung, Kette)
+      title: "Command blocks",
+      description: "Minecraft commands with colors, suggestions and checking.",
+      searchTerms: ["befehlsblock", "befehlsblöcke", "befehl", "commandblock", "command", "minecraft", "mc", "mcfunction", "datapack", "datenpaket", "nbt", "execute"],
+      icon: IconTerminal2,
+      command: ({ editor, range }: CommandProps) =>
+        editor.chain().focus().deleteRange(range).insertCommandBlock().run(),
     },
     {
       // LT4: Musik-Player mit Wiedergabeliste (Dateien vom Server + Web-Streams)
