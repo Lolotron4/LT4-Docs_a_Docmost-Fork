@@ -26,6 +26,7 @@ Die Versionsnummer von LT4-Docs steht in den Einstellungen unter der Docmost-Ver
 ## Neu in v1.39.0
 
 - **Musik-Player**: Block mit Wiedergabeliste aus Audiodateien vom Server (Titel/Interpret/Dauer aus der Datei) und Web-Streams (Internetradio, MP3/AAC/OGG, HLS), Wiedergabelisten .m3u/.pls werden aufgelöst, „Jetzt läuft“ bei Webradios. Zufall, Wiederholen, Lautstärke, Medientasten. Die Musik läuft beim Seitenwechsel im Mini-Player weiter. Dateien sind normale Anhänge (Freigaben, Export, Kopieren, externer Speicher) (Web + Client-App 0.25.0, [Anleitung](docs/lt4/musik-player.md))
+- **Wort-Detektiv**: neuer Aufgabenblock, in dem Lernende gesuchte Wörter im Text (z. B. Fach- oder Fremdwörter) anklicken und so markieren. Die Lehrkraft wählt die Wörter per Klick, auf Wunsch mit Erklärung; Prüfen, Ergebnisübersicht, Notenübersicht und Prüfungsmodus wie bei den anderen Aufgaben (Web + Client-App 0.25.0, [Anleitung](docs/lt4/wort-detektiv.md))
 
 ## Neu in v1.38.1
 
@@ -160,6 +161,7 @@ oder gar nicht gespeichert werden; Schreibberechtigte sehen eine Ergebnisübersi
 | Lückentext | Texte mit Lücken und Wortliste | [lueckentext.md](docs/lt4/lueckentext.md) |
 | Auswahlfragen | Single und Multiple Choice | [auswahlfragen.md](docs/lt4/auswahlfragen.md) |
 | Zuordnen | Paare und Reihenfolgen per Drag & Drop | [zuordnen.md](docs/lt4/zuordnen.md) |
+| Wort-Detektiv | Gesuchte Wörter (z. B. Fach- oder Fremdwörter) im Text anklicken und markieren | [wort-detektiv.md](docs/lt4/wort-detektiv.md) |
 | Freitext | Offene Antworten mit Feedback und Punkten | [freitext.md](docs/lt4/freitext.md) |
 | Sprachaufnahme | Mündliche Antworten (z. B. Aussprache, Vortrag) direkt im Browser aufnehmen und abgeben; Text zum Nachsprechen mit Vorlesen; Lehrkraft hört an, gibt Feedback und Punkte | [vorlesen-sprachaufnahme.md](docs/lt4/vorlesen-sprachaufnahme.md) |
 | Peer-Feedback | Lernende bewerten Freitext-Antworten gegenseitig nach Kriterien, auf Wunsch anonym; die Lehrkraft verteilt und sieht alles | [peer-feedback.md](docs/lt4/peer-feedback.md) |

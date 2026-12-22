@@ -1,0 +1,107 @@
+/* LT4-Fork: Wort-Detektiv */
+.text {
+  margin-top: 12px;
+  line-height: 1.9;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+
+.word {
+  padding: 2px 3px;
+  margin: 0 -3px;
+  border-radius: 4px;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.clickable .word {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.clickable .word:hover {
+  background: light-dark(var(--mantine-color-gray-2), var(--mantine-color-dark-4));
+}
+
+.word:focus-visible {
+  outline: 2px solid var(--mantine-primary-color-filled);
+}
+
+/* Markiert, wie mit dem Textmarker */
+.marked,
+.clickable .marked:hover {
+  background: light-dark(var(--mantine-color-yellow-3), rgba(250, 176, 5, 0.42));
+}
+
+.ok,
+.clickable .ok:hover {
+  background: light-dark(var(--mantine-color-green-2), rgba(64, 192, 87, 0.35));
+}
+
+.bad,
+.clickable .bad:hover {
+  background: light-dark(var(--mantine-color-red-2), rgba(250, 82, 82, 0.35));
+  text-decoration: line-through;
+}
+
+/* Lösung: noch nicht gefundenes Wort */
+.missed {
+  outline: 2px dashed var(--mantine-color-green-6);
+  outline-offset: -1px;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: 10px;
+  font-size: var(--mantine-font-size-xs);
+  color: var(--mantine-color-dimmed);
+}
+
+.legend .word {
+  margin: 0 4px 0 0;
+  padding: 1px 6px;
+}
+
+.notes {
+  margin-top: 12px;
+  padding: 8px 14px;
+  border-radius: var(--mantine-radius-sm);
+  background: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-6));
+  font-size: var(--mantine-font-size-sm);
+}
+
+/* Bearbeiten-Dialog */
+.preview {
+  max-height: 300px;
+  overflow: auto;
+  padding: 8px 14px;
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: var(--mantine-radius-md);
+  line-height: 1.9;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.targetRow {
+  display: grid;
+  grid-template-columns: minmax(90px, 1fr) minmax(0, 2fr) 28px;
+  align-items: center;
+  gap: 8px;
+}
+
+.statRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 140px 64px;
+  align-items: center;
+  gap: 10px;
+}
+
+@media (max-width: 600px) {
+  .statRow {
+    grid-template-columns: minmax(0, 1fr) 80px 56px;
+  }
+}

@@ -12,6 +12,7 @@ import {
   parseEquation,
   blankNetDevice,
   normalizeNetDevices,
+  stripWordHuntSolution,
 } from '@docmost/editor-ext';
 
 type Json = Record<string, any>;
@@ -115,6 +116,8 @@ export function sanitizeAttrs(type: string, attrs: Json, random: () => number): 
       a.allowSolution = false;
       return a;
     }
+    case 'wordhunt':
+      return stripWordHuntSolution(a);
     case 'freetext': {
       a.sampleSolution = '';
       return a;

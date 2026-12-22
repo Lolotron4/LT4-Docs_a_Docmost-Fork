@@ -94,6 +94,7 @@ import {
   Molecule,
   PhysCalc,
   Circuit,
+  WordHunt,
   Network,
   Periodic,
   Mindmap,
@@ -149,6 +150,7 @@ import ChemEqView from "@/lt4/science/chemeq-view";
 import MoleculeView from "@/lt4/science/molecule-view";
 import PhysCalcView from "@/lt4/science/physcalc-view";
 import CircuitView from "@/lt4/circuit/circuit-view";
+import WordHuntView from "@/lt4/wordhunt/wordhunt-view";
 import NetworkView from "@/lt4/network/network-view";
 import PeriodicBlock from "@/lt4/science/periodic-block";
 import MindmapView from "@/lt4/mindmap/mindmap-view";
@@ -581,6 +583,7 @@ export const mainExtensions = [
   Periodic.configure({ view: PeriodicBlock }),
   // LT4: Schaltungssimulator (v1.32.0)
   Circuit.configure({ view: CircuitView }),
+  WordHunt.configure({ view: WordHuntView }),
   // LT4: Netzwerk-Simulator (v1.34.0)
   Network.configure({ view: NetworkView }),
   // LT4: Mindmap zum gemeinsamen Ideensammeln (live über das Seiten-Dokument)

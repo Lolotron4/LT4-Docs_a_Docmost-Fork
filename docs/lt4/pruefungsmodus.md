@@ -1,6 +1,6 @@
 # Prüfungsmodus
 
-Der Prüfungsmodus schaltet eine Seite für eine feste Zeit frei – zum Beispiel für eine Klassenarbeit, einen Test oder eine Lernzielkontrolle. Er baut auf den vorhandenen Aufgabenblöcken auf (Lückentext, Auswahlfragen, Zuordnen, Rechenaufgaben, Funktionen-Aufgabe, Freitext) und wertet sie wie die Notenübersicht.
+Der Prüfungsmodus schaltet eine Seite für eine feste Zeit frei – zum Beispiel für eine Klassenarbeit, einen Test oder eine Lernzielkontrolle. Er baut auf den vorhandenen Aufgabenblöcken auf (Lückentext, Auswahlfragen, Zuordnen, Wort-Detektiv, Rechenaufgaben, Funktionen-Aufgabe, Freitext) und wertet sie wie die Notenübersicht.
 
 ## Einrichten (Lehrkraft)
 

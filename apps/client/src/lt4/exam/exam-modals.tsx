@@ -93,6 +93,7 @@ const TYPE_LABELS: Record<string, string> = {
   cloze: "Cloze text",
   quiz: "Multiple choice",
   matching: "Matching",
+  wordhunt: "Word detective",
   plot: "Function task",
   mathtask: "Math tasks",
   freetext: "Free text",

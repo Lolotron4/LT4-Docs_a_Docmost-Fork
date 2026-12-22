@@ -25,6 +25,8 @@ export interface IClozeResultRow {
   total: number;
   filled: number;
   results: boolean[];
+  /** Wort-Detektiv: falsch markierte Wörter */
+  wrong?: string[];
   checkCount: number;
   lastCheckedAt: string | null;
   updatedAt: string;
@@ -54,11 +56,18 @@ export interface IMatchingStats {
   }[];
 }
 
+export interface IWordHuntStats {
+  answered: number;
+  items: { text: string; note: string; found: number }[];
+  wrong: { text: string; count: number }[];
+}
+
 export interface IClozeResults {
   found: boolean;
   /** "cloze" (Lückentext), "quiz" (Auswahlfragen) oder "matching"; null = Block nicht gefunden */
-  blockType: "cloze" | "quiz" | "matching" | "plot" | "mathtask" | "chemeq" | "physcalc" | "molecule" | "circuit" | "network" | null;
+  blockType: "cloze" | "quiz" | "matching" | "plot" | "mathtask" | "chemeq" | "physcalc" | "molecule" | "circuit" | "network" | "wordhunt" | null;
   matching?: IMatchingStats | null;
+  wordhunt?: IWordHuntStats | null;
   mode: string;
   title: string;
   gaps: string[][];

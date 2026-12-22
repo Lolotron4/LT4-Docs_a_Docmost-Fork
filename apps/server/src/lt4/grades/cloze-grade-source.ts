@@ -3,7 +3,8 @@
 // ("quiz", 1 Punkt je Frage) sowie Zuordnen/Reihenfolge ("matching", 1 Punkt
 // je Karte), Funktionen-Aufgaben ("plot", 1 Punkt je gesuchtem Term) und
 // Rechenaufgaben ("mathtask", 1 Punkt je Aufgabe), Chemie/Physik ("chemeq",
-// "physcalc", "molecule"). Alle speichern in lt4_cloze_answers und werden
+// "physcalc", "molecule"), Wort-Detektiv ("wordhunt", 1 Punkt je
+// gesuchtem Wort). Alle speichern in lt4_cloze_answers und werden
 // gegen den aktuellen Seiteninhalt ausgewertet, damit spätere Korrekturen an
 // den Lösungen zählen.
 import { Injectable, OnModuleInit } from '@nestjs/common';
@@ -41,7 +42,7 @@ function answersOf(value: unknown): string[] {
 @Injectable()
 export class ClozeGradeSource implements Lt4GradeSource, OnModuleInit {
   readonly id = 'cloze';
-  readonly nodeTypes = ['cloze', 'quiz', 'matching', 'plot', 'mathtask', 'chemeq', 'physcalc', 'molecule', 'circuit', 'network'];
+  readonly nodeTypes = ['cloze', 'quiz', 'matching', 'plot', 'mathtask', 'chemeq', 'physcalc', 'molecule', 'circuit', 'network', 'wordhunt'];
 
   constructor(
     @InjectKysely() private readonly db: KyselyDB,
