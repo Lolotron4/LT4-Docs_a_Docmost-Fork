@@ -55,6 +55,7 @@ import { circuitToPlainText } from '../circuit/circuit-model';
 import { networkToPlainText } from '../network/network-model';
 import { periodicToPlainText } from '../science/periodic';
 import { mindmapToLines } from '../mindmap/mindmap-utils';
+import { noteblockToPlainText } from '../noteblock/noteblock-utils';
 import { musicPlayerToPlainText, normalizeMusicTrack } from '../music-player/music-player-utils';
 
 export type DocxImageResolver = OptionsAsync['getImageBuffer'];
@@ -505,6 +506,11 @@ export const defaultAsyncNodes: NodeSerializerAsync = {
       state.text(`${'    '.repeat(depth)}${i === 0 ? '' : '• '}${text}`, i === 0 ? { bold: true } : undefined);
       state.closeBlock(node);
     });
+  },
+  // LT4: Notenblock-Musik als Zeile mit Titel, Tempo und Instrumenten
+  noteblock(state, node) {
+    state.text(noteblockToPlainText(node.attrs as any), { bold: true });
+    state.closeBlock(node);
   },
   // LT4: Geometrie-Block als Zeile mit den Objekten
   geometry(state, node) {

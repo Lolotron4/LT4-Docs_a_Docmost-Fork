@@ -1,0 +1,149 @@
+/* LT4-Fork: Notenblock-Musik */
+.wrapper {
+  --lt4-nb-bg: light-dark(#ffffff, var(--mantine-color-dark-7));
+  --lt4-nb-alt: light-dark(#f1f3f5, var(--mantine-color-dark-6));
+  --lt4-nb-line: light-dark(#e3e6ea, var(--mantine-color-dark-5));
+  --lt4-nb-strong: light-dark(#9aa3ac, var(--mantine-color-dark-2));
+  --lt4-nb-text: var(--mantine-color-text);
+  --lt4-nb-dim: var(--mantine-color-dimmed);
+  --lt4-nb-primary: var(--mantine-primary-color-filled);
+  margin: 1rem 0;
+  padding: 12px 16px 14px;
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: var(--mantine-radius-md);
+  background: var(--mantine-color-body);
+  user-select: none;
+  outline: none;
+}
+
+.wrapper p {
+  margin: 0;
+}
+
+.selected {
+  outline: 2px solid var(--mantine-primary-color-filled);
+  outline-offset: 1px;
+}
+
+.full {
+  border-radius: 0;
+  height: 100vh;
+  overflow: auto;
+}
+
+.header {
+  padding-bottom: 8px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid var(--mantine-color-default-border);
+}
+
+.headerIcon {
+  color: var(--mantine-primary-color-filled);
+  flex-shrink: 0;
+}
+
+.body {
+  outline: none;
+}
+
+.body:focus-visible .scroll {
+  border-color: var(--mantine-primary-color-filled);
+}
+
+.time {
+  min-width: 84px;
+  font-variant-numeric: tabular-nums;
+}
+
+.palette {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px 3px 4px;
+  font-size: 12px;
+  line-height: 1.3;
+  color: var(--mantine-color-text);
+  background: transparent;
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: var(--mantine-radius-sm);
+  cursor: pointer;
+}
+
+.chip:hover {
+  background: var(--mantine-color-default-hover);
+}
+
+.chip:focus-visible {
+  outline: 2px solid var(--mantine-primary-color-filled);
+  outline-offset: 1px;
+}
+
+.chipActive {
+  border-color: var(--nb-chip);
+  box-shadow: inset 0 0 0 1px var(--nb-chip);
+  font-weight: 600;
+}
+
+.chipMuted {
+  opacity: 0.45;
+  text-decoration: line-through;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--nb-chip);
+}
+
+.count {
+  color: var(--mantine-color-dimmed);
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+}
+
+.bar {
+  padding: 6px 10px;
+  margin: 8px 0;
+  background: var(--lt4-nb-alt);
+  border-radius: var(--mantine-radius-sm);
+}
+
+.scroll {
+  overflow-x: auto;
+  overflow-y: hidden;
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: var(--mantine-radius-sm);
+}
+
+.canvas {
+  display: block;
+  position: sticky;
+  left: 0;
+}
+
+.empty {
+  padding: 26px 12px;
+  text-align: center;
+}
+
+.materials {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-top: 10px;
+  font-size: 13px;
+}
+
+.materials span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}

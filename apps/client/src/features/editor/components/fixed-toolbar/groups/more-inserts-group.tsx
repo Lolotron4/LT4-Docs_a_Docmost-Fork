@@ -7,6 +7,7 @@ import {
   IconCalendarMonth,
   IconChalkboard,
   IconAffiliate,
+  IconMusicPlus,
   IconCaretRightFilled,
   IconChevronDown,
   IconClockHour3,
@@ -255,6 +256,9 @@ export const MoreInsertsGroup: FC<Props> = ({ editor, templateMode }) => {
           onClick={() => editor.chain().focus().insertMindmap().run()}
         >
           {t("Mind map")}
+        </Menu.Item>
+        <Menu.Item leftSection={<IconMusicPlus size={16} />} onClick={() => editor.chain().focus().insertNoteblock().run()}>
+          {t("Note block music")}
         </Menu.Item>
         <Menu.Item
           leftSection={<IconMathFunction size={16} />}

@@ -99,6 +99,7 @@ import {
   Network,
   Periodic,
   Mindmap,
+  Noteblock,
   DateNode,
   TransclusionSource,
   TransclusionReference,
@@ -207,6 +208,7 @@ const WordHuntView = lazyBlockView(() => import("@/lt4/wordhunt/wordhunt-view"))
 const NetworkView = lazyBlockView(() => import("@/lt4/network/network-view"));
 const PeriodicBlock = lazyBlockView(() => import("@/lt4/science/periodic-block"));
 const MindmapView = lazyBlockView(() => import("@/lt4/mindmap/mindmap-view"));
+const NoteblockBlock = lazyBlockView(() => import("@/lt4/noteblock/noteblock-block"));
 const CompetenceView = lazyBlockView(() => import("@/lt4/competence/competence-view"));
 
 const lowlight = createLowlight(common);
@@ -598,6 +600,8 @@ export const mainExtensions = [
   Mindmap.configure({
     view: MindmapView,
   }),
+  // LT4: Notenblock-Musik (v1.40.0)
+  Noteblock.configure({ view: NoteblockBlock }),
   TemplatePlaceholder,
   Lt4TaskHighlight,
   DateNode.configure({ locale: () => i18n.resolvedLanguage || "en-US" }).extend({
