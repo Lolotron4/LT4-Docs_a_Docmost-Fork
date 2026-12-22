@@ -21,7 +21,7 @@ Nur Dateien, die man auch herunterladen dürfte: aus Bereichen, in denen man Mit
 Gruppen), und von Seiten, die man öffnen darf. Seitenrechte (eingeschränkte Seiten) werden beachtet.
 
 Pro Datei: Vorschaubild bzw. Symbol, Name, Art, Größe, die Seite, zu der sie gehört, Verwendung,
-wer sie wann hochgeladen hat und den **Speicherort** (zurzeit immer *Intern*, siehe unten).
+wer sie wann hochgeladen hat und den **Speicherort** (siehe unten).
 
 Filter: Suche (Dateiname oder Seitentitel), Bereich, Art (Bilder, Videos, Audio, PDF, Dokumente,
 Archive, Sonstige), Verwendung, *Nur meine Uploads*; sortierbar nach Datum, Name oder Größe.
@@ -63,11 +63,39 @@ Migration dazu.
 Gelöschte Dateien sind endgültig weg (Datei und Datenbankeintrag). Jede Löschung steht im
 **Audit-Log** als *Anhang gelöscht* (mit Quelle `file-manager`).
 
-## Externer Speicher (vorbereitet)
+## Audiodateien umwandeln
 
-Die Spalte **Speicherort** und das Feld `location` der API sind für den externen Speicher aus v1.38.0
-vorgesehen (Dateien zwischen intern und extern verschieben). Solange es ihn nicht gibt, steht dort
-immer *Intern*.
+Ab v1.39.1. **⋯ > Umwandeln und komprimieren …** in der Zeile, oder mehrere Audiodateien ankreuzen >
+**Audio umwandeln**. Format (MP3, OGG, WAV) und Qualität wählen, dann:
+
+- **Gespeicherte Datei ersetzen:** Die Datei wird durch die neue Fassung ersetzt, das Original ist danach
+  **endgültig weg**. Alle Seiten, Musik-Player und Freigaben nutzen automatisch die neue Datei, Titelnamen
+  im Musik-Player bleiben. Bei gleichem Format wird nur ersetzt, wenn die Datei kleiner wird, und der Name
+  bekommt eine Nummer (`lied-2.mp3`).
+  Liegt die Datei auf einem externen Speicher, kommt auch die neue Fassung dorthin; ist er gerade nicht
+  erreichbar, bleibt sie auf dem Server.
+- **Nur herunterladen:** Die gespeicherte Datei bleibt, wie sie ist. Mehrere Ergebnisse kommen als ZIP.
+
+Ersetzen dürfen Bereichs-Admins, Personen mit dem Rollenrecht *Dateien verwalten* und alle mit Schreibrecht
+im Bereich für ihre eigenen Uploads. Dateien von Seiten im Papierkorb lassen sich nicht ersetzen. Die
+Umwandlung läuft im Browser, das Fenster muss dabei offen bleiben. Das Audit-Log vermerkt den Austausch.
+
+## Externer Speicher
+
+Die Spalte **Speicherort** zeigt, ob eine Datei auf diesem Server (*Intern*) oder auf einem
+[externen Speicher](externer-speicher.md) liegt (*Extern*, der Name des Ziels steht im Hinweis).
+
+Ab v1.39.1 lässt sich eine Datei direkt hier verschieben: **⋯ > Auf externen Speicher verschieben …**,
+Ziel wählen, **Verschieben**. Bei bereits ausgelagerten Dateien heißt der Eintrag **Speicherort ändern …**
+und bietet auch *Dieser Server* an, um die Datei zurückzuholen.
+
+- Nötig ist das Rollenrecht **Externen Speicher verwalten** (standardmäßig nur Owner). Ohne das Recht
+  fehlt der Menüpunkt.
+- Zur Wahl stehen alle eingeschalteten und verbundenen Ziele, nicht erreichbare sind ausgegraut.
+- Seiten verwenden die Datei danach unverändert weiter, Links bleiben gleich.
+- Verschoben wird im Hintergrund, der Fortschritt steht über der Liste. Weitere Dateien stellen sich
+  hinten an. Klappt es nicht, bleibt die Datei, wo sie ist, und eine Meldung nennt den Grund.
+- Viele Dateien auf einmal: Einstellungen > Externer Speicher.
 
 ## Nicht enthalten
 
@@ -84,4 +112,5 @@ Alle Endpunkte `POST`, nur angemeldet:
 | `/api/lt4-files/stats` | `spaceId?` – Größe, Anzahl, ungenutzt, nach Art und Bereich |
 | `/api/lt4-files/delete` | `ids[]` – nicht erlaubte IDs kommen unter `skipped` zurück |
 | `/api/lt4-files/delete-unused` | `spaceId?, includeTrash?, dryRun?` |
+| `/api/lt4-files/replace-audio/<id>` | multipart, Feld `file` (MP3, OGG, WAV) – ersetzt die Audiodatei |
 | `/api/lt4-files/zip` | `ids[]` – ZIP-Datei |

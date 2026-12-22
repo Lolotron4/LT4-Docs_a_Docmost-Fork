@@ -139,7 +139,11 @@ export class WebhookDispatcherService implements OnModuleDestroy {
     if (await this.isRestricted(page.id)) return;
     const space = await this.space(page.spaceId);
     if (!space) return;
-    const actor = actorId ? { id: actorId, name: (await this.userName(actorId)) ?? '' } : null;
+    const actor = actorId
+      ? { id: actorId, name: (await this.userName(actorId)) ?? '' }
+      : typeof meta.guestName === 'string'
+        ? { id: null, name: `${meta.guestName} (Gast)` }
+        : null;
     const pageUrl = this.pageUrl(space, page);
     const base = (lang: WebhookLanguage) => ({
       event,

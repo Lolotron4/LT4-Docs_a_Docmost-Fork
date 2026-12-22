@@ -39,7 +39,9 @@ export interface ICommentNotificationJob {
   pageId: string;
   spaceId: string;
   workspaceId: string;
-  actorId: string;
+  /** null bei Gästen (LT4), dann steht der Name in guestName */
+  actorId: string | null;
+  guestName?: string;
   mentionedUserIds: string[];
   notifyWatchers: boolean;
 }

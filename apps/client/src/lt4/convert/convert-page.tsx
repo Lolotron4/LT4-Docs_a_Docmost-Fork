@@ -14,7 +14,7 @@ export default function ConvertPage() {
         <div>
           <Title order={2}>{t("Convert files")}</Title>
           <Text size="sm" c="dimmed">
-            {t("PDF to Word, PDF to images, Word to PDF and images to PDF. The conversion runs in your browser. Only Word to PDF with the office service sends the file to this server.")}
+            {t("PDF to Word, PDF to images, Word to PDF, images to PDF, and converting or compressing audio files. The conversion runs in your browser. Only Word to PDF with the office service sends the file to this server.")}
           </Text>
         </div>
         <ConvertPanel request={{}} />

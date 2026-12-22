@@ -978,8 +978,8 @@ const CommandGroups: SlashMenuGroupedItemsType = {
     {
       // LT4: PDF <-> Word, PDF <-> Bilder umwandeln und einfügen
       title: "Convert files",
-      description: "PDF to Word or images, Word or images to PDF.",
-      searchTerms: ["convert", "umwandeln", "pdf", "word", "docx", "images", "bilder", "konvertieren"],
+      description: "PDF, Word, images and audio files.",
+      searchTerms: ["convert", "umwandeln", "pdf", "word", "docx", "images", "bilder", "konvertieren", "audio", "mp3", "wav", "komprimieren"],
       icon: IconTransform,
       command: ({ editor, range }) => {
         editor.chain().focus().deleteRange(range).run();

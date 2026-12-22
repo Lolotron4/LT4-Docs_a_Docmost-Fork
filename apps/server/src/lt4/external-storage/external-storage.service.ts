@@ -71,6 +71,8 @@ export interface MoveJob {
   errors: string[];
   running: boolean;
   cancel: boolean;
+  /** Noch nicht begonnene Dateien (wird nicht mitgeschickt) */
+  queue?: { path: string; to: string }[];
   startedAt: string;
   finishedAt: string | null;
   /** Datei, die gerade verschoben wird (from/to: 'internal' oder Ziel-ID) */
@@ -225,7 +227,7 @@ export class ExternalStorageService {
       redirectUri: this.redirectUri(),
       mountRoot: mountRoot(),
       mainDriver: this.env.getStorageDriver(),
-      job: this.jobs.get(workspace.id) ?? null,
+      job: this.publicJob(this.jobs.get(workspace.id)),
     };
   }
 
@@ -564,6 +566,26 @@ export class ExternalStorageService {
     return sql.join(parts, sql` AND `);
   }
 
+  /**
+   * Kurze Zielliste für den Datei-Manager: nur Name, Art und Zustand, keine
+   * Zugangsdaten. Ausgeschaltete und noch nicht verbundene Ziele fehlen.
+   */
+  async destinations(user: User, workspace: Workspace) {
+    this.assertAllowed(user);
+    const rows = (await this.db
+      .selectFrom('lt4StorageTargets')
+      .selectAll()
+      .where('workspaceId', '=', workspace.id)
+      .where('enabled', '=', true)
+      .orderBy('createdAt', 'asc')
+      .execute()) as TargetRow[];
+    return {
+      targets: rows
+        .filter((r) => this.isConnected(r))
+        .map((r) => ({ id: r.id, name: r.name, type: r.type, status: r.status, lastError: r.lastError })),
+    };
+  }
+
   async move(user: User, workspace: Workspace, dto: MoveFilesDto) {
     this.assertAllowed(user);
     await this.checkDestination(workspace.id, dto.to);
@@ -573,7 +595,16 @@ export class ExternalStorageService {
       .where('workspaceId', '=', workspace.id)
       .where('id', 'in', dto.attachmentIds)
       .where('filePath', 'like', `${workspace.id}/files/%`)
+      .where('deletedAt', 'is', null)
       .execute();
+    if (rows.length === 0) throw new NotFoundException('File not found');
+    // Läuft schon ein Auftrag, werden einzeln gewählte Dateien hinten angestellt
+    const running = this.jobs.get(workspace.id);
+    if (running?.running && !running.cancel) {
+      running.queue!.push(...rows.map((r) => ({ path: r.filePath, to: dto.to })));
+      running.total += rows.length;
+      return this.publicJob(running);
+    }
     return this.startJob(workspace.id, rows.map((r) => r.filePath), dto.to, `${rows.length}`);
   }
 
@@ -606,9 +637,17 @@ export class ExternalStorageService {
     if (to === 'internal') return;
     const row = await this.findTarget(workspaceId, to);
     if (!row.enabled) throw new BadRequestException('Target is disabled');
-    if (OAUTH_TYPES.includes(row.type as StorageType) && !this.router.decryptConfig(row).refreshToken) {
-      throw new BadRequestException('Target is not connected yet');
-    }
+    if (!this.isConnected(row)) throw new BadRequestException('Target is not connected yet');
+  }
+
+  private isConnected(row: TargetRow) {
+    return !OAUTH_TYPES.includes(row.type as StorageType) || !!this.router.decryptConfig(row).refreshToken;
+  }
+
+  private publicJob(job: MoveJob | undefined): MoveJob | null {
+    if (!job) return null;
+    const { queue: _queue, ...rest } = job;
+    return rest;
   }
 
   /** Name, Größe und aktueller Ort einer Datei für die Fortschrittsanzeige. */
@@ -634,7 +673,9 @@ export class ExternalStorageService {
   private startJob(workspaceId: string, paths: string[], to: string, label: string) {
     const running = this.jobs.get(workspaceId);
     if (running?.running) throw new BadRequestException('A move is already running');
+    const queue = paths.map((path) => ({ path, to }));
     const job: MoveJob = {
+      queue,
       id: randomBytes(8).toString('hex'),
       label,
       to,
@@ -653,8 +694,9 @@ export class ExternalStorageService {
     };
     this.jobs.set(workspaceId, job);
     void (async () => {
-      for (const p of paths) {
-        if (job.cancel) break;
+      while (queue.length > 0 && !job.cancel) {
+        const { path: p, to } = queue.shift()!;
+        job.to = to;
         const info = await this.describeFile(p).catch(() => null);
         const cur: MoveJobFile = {
           name: info?.name ?? p.split('/').pop() ?? p,
@@ -687,18 +729,18 @@ export class ExternalStorageService {
       job.running = false;
       job.finishedAt = new Date().toISOString();
     })();
-    return job;
+    return this.publicJob(job);
   }
 
   job(user: User, workspace: Workspace) {
     this.assertAllowed(user);
-    return this.jobs.get(workspace.id) ?? null;
+    return this.publicJob(this.jobs.get(workspace.id));
   }
 
   cancelJob(user: User, workspace: Workspace) {
     this.assertAllowed(user);
     const job = this.jobs.get(workspace.id);
     if (job?.running) job.cancel = true;
-    return job ?? null;
+    return this.publicJob(job);
   }
 }

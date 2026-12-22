@@ -47,12 +47,14 @@ import {
   IconSearch,
   IconServer,
   IconCloud,
+  IconCloudUpload,
   IconSparkles,
   IconTrash,
   IconTransform,
 } from "@tabler/icons-react";
 import { openConvert } from "../convert/convert-store";
 import { sourceKind } from "../convert/convert-types";
+import { AudioFilesModal } from "./audio-files-modal";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { CustomAvatar } from "@/components/ui/custom-avatar";
@@ -73,6 +75,7 @@ import {
   IManagedFile,
   listFiles,
 } from "./file-manager-service";
+import { MoveFileModal, MoveProgress, useFileMove } from "./move-file";
 import "./file-manager.css";
 
 const PAGE_SIZE = 50;
@@ -124,7 +127,9 @@ export default function FileManager({ spaceId: fixedSpaceId }: FileManagerProps)
   const [order, setOrder] = useState<"asc" | "desc">("desc");
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [audioFiles, setAudioFiles] = useState<IManagedFile[] | null>(null);
   const [preview, setPreview] = useState<IManagedFile | null>(null);
+  const [moving, setMoving] = useState<IManagedFile | null>(null);
   const [zipping, setZipping] = useState(false);
 
   const { data: spaces } = useGetSpacesQuery({ limit: 100 });
@@ -166,7 +171,10 @@ export default function FileManager({ spaceId: fixedSpaceId }: FileManagerProps)
     setSelected(new Set());
   };
 
+  const fileMove = useFileMove(refresh);
+
   const selectedItems = items.filter((i) => selected.has(i.id));
+  const audioSelected = selectedItems.filter((i) => i.kind === "audio" && !fileMove.pending.has(i.id));
   const deletableSelected = selectedItems.filter((i) => i.canDelete);
   const allOnPageSelected = items.length > 0 && items.every((i) => selected.has(i.id));
 
@@ -263,6 +271,8 @@ export default function FileManager({ spaceId: fixedSpaceId }: FileManagerProps)
           onCleaned={refresh}
         />
       )}
+
+      {fileMove.job?.running && <MoveProgress job={fileMove.job} />}
 
       <Group gap="sm" align="flex-end" wrap="wrap">
         <TextInput
@@ -361,6 +371,16 @@ export default function FileManager({ spaceId: fixedSpaceId }: FileManagerProps)
               >
                 {t("Download as ZIP")}
               </Button>
+              {audioSelected.length > 0 && (
+                <Button
+                  size="xs"
+                  variant="default"
+                  leftSection={<IconTransform size={14} />}
+                  onClick={() => setAudioFiles(audioSelected)}
+                >
+                  {t("Convert audio ({{count}})", { count: audioSelected.length })}
+                </Button>
+              )}
               <Button
                 size="xs"
                 color="red"
@@ -437,6 +457,9 @@ export default function FileManager({ spaceId: fixedSpaceId }: FileManagerProps)
                     selected={selected.has(f.id)}
                     onToggle={() => toggle(f.id)}
                     onPreview={() => setPreview(f)}
+                    onMove={fileMove.allowed ? () => setMoving(f) : undefined}
+                    moving={fileMove.pending.has(f.id)}
+                    onConvertAudio={() => setAudioFiles([f])}
                     onDelete={() => confirmDelete([f])}
                   />
                 ))}
@@ -451,7 +474,13 @@ export default function FileManager({ spaceId: fixedSpaceId }: FileManagerProps)
         </>
       )}
 
+      {audioFiles && (
+        <AudioFilesModal files={audioFiles} onClose={() => setAudioFiles(null)} onReplaced={refresh} />
+      )}
       <FilePreviewModal file={preview} onClose={() => setPreview(null)} />
+      {moving && (
+        <MoveFileModal file={moving} onClose={() => setMoving(null)} onStarted={fileMove.started} />
+      )}
     </Stack>
   );
 }
@@ -694,6 +723,9 @@ function FileRow({
   selected,
   onToggle,
   onPreview,
+  onMove,
+  moving,
+  onConvertAudio,
   onDelete,
 }: {
   file: IManagedFile;
@@ -701,6 +733,10 @@ function FileRow({
   selected: boolean;
   onToggle: () => void;
   onPreview: () => void;
+  /** Fehlt, wenn die Person den externen Speicher nicht verwalten darf. */
+  onMove?: () => void;
+  moving: boolean;
+  onConvertAudio: () => void;
   onDelete: () => void;
 }) {
   const { t } = useTranslation();
@@ -780,7 +816,9 @@ function FileRow({
             variant="light"
             color={f.location === "internal" ? "gray" : "blue"}
             leftSection={
-              f.location === "internal" ? (
+              moving ? (
+                <Loader size={10} />
+              ) : f.location === "internal" ? (
                 <IconServer size={11} />
               ) : (
                 <IconCloud size={11} />
@@ -809,11 +847,14 @@ function FileRow({
             {sourceKind(f.fileName, f.mimeType) !== "other" && (
               <Menu.Item
                 leftSection={<IconTransform size={14} />}
+                disabled={moving && f.kind === "audio"}
                 onClick={() =>
-                  openConvert({ sources: [{ url: f.url, name: f.fileName, mime: f.mimeType ?? undefined }] })
+                  f.kind === "audio"
+                    ? onConvertAudio()
+                    : openConvert({ sources: [{ url: f.url, name: f.fileName, mime: f.mimeType ?? undefined }] })
                 }
               >
-                {t("Convert")}
+                {f.kind === "audio" ? t("Convert and compress…") : t("Convert")}
               </Menu.Item>
             )}
             <Menu.Item
@@ -823,6 +864,17 @@ function FileRow({
             >
               {t("Open page")}
             </Menu.Item>
+            {onMove && (
+              <Menu.Item
+                leftSection={<IconCloudUpload size={14} />}
+                disabled={moving}
+                onClick={onMove}
+              >
+                {f.location === "internal"
+                  ? t("Move to external storage…")
+                  : t("Change storage location…")}
+              </Menu.Item>
+            )}
             {f.canDelete && (
               <>
                 <Menu.Divider />

@@ -7,8 +7,7 @@
         <a href="docs/lt4"><strong>Anleitungen</strong></a> |
         <a href="https://github.com/Lolotron4/Docmost-LT4-Fork/releases/tag/client-latest"><strong>Client-App herunterladen</strong></a>
     </p>
-    <p><b>LT4-Docs v1.39.0</b> · basiert auf Docmost v0.98.0 · Client-App v0.25.0</p>
-    <p><b>LT4-Docs v1.39.0</b> · basiert auf Docmost v0.98.0 · Client-App v0.24.0</p>
+    <p><b>LT4-Docs v1.39.1</b> · basiert auf Docmost v0.98.0 · Client-App v0.25.1</p>
 </div>
 <br />
 
@@ -23,6 +22,15 @@ Dazu kommen eigene Funktionen, vor allem für den Einsatz in der Schule (Übunge
 für private Notizen und für kleine Teams wie ein Minecraft-Serverteam.
 
 Die Versionsnummer von LT4-Docs steht in den Einstellungen unter der Docmost-Version.
+
+## Neu in v1.39.1
+
+- **Dateien im Datei-Manager auf externen Speicher verschieben**: im Dreipunkte-Menü einer Datei das Ziel wählen (eingerichteter externer Speicher oder zurück auf den Server). Seiten zeigen die Datei danach unverändert. Braucht das Rollenrecht „Externen Speicher verwalten“ ([Anleitung](docs/lt4/datei-manager.md#externer-speicher))
+- **Audiodateien umwandeln und komprimieren**: unter „Dateien umwandeln“ (auch im Datei-Manager und an Anhängen) nach MP3, OGG oder WAV mit wählbarer Qualität. Im Datei-Manager ersetzt das auf Wunsch gleich die gespeicherte Datei, auch für mehrere auf einmal ([Anleitung](docs/lt4/datei-manager.md#audiodateien-umwandeln)). Im Musik-Player komprimiert ein Knopf gleich mehrere Titel und tauscht die Dateien in der Liste aus. Läuft im Browser ([Anleitung](docs/lt4/dateien-umwandeln.md))
+- **Gespeicherte Musik im Musik-Player**: Audiodateien, die schon auf einer Seite liegen, per Suche und Bereichsfilter auswählen statt sie noch einmal hochzuladen (Web + Client-App 0.25.1, [Anleitung](docs/lt4/musik-player.md#gespeicherte-musik))
+- **Albumbild im Musik-Player**: Klick auf das Bild links im Player lädt ein eigenes Albumbild hoch oder nimmt ein schon gespeichertes Bild, für die ganze Liste oder nur für einen Titel. Das Albumbild lässt sich auch als Titelbild übernehmen. Es erscheint auch im Mini-Player und auf dem Sperrbildschirm (Web + Client-App 0.25.1, [Anleitung](docs/lt4/musik-player.md#albumbild))
+- **Gäste können Kommentare und Notizen schreiben**: neuer Schalter „Erweiterter Zugriff“ im Teilen-Dialog. Gäste geben auf der geteilten Seite einen Namen und ein zusätzliches Passwort ein und können dann kommentieren, antworten und Zettel anheften. Mehrere Passwörter pro Link, einzeln löschbar, auf Wunsch samt allem, was damit geschrieben wurde. Interne Kommentare bleiben für Gäste verborgen ([Anleitung](docs/lt4/gastlinks.md#erweiterter-zugriff))
+- **Fehler behoben**: Im Musik-Player konnten die ersten Titel beim Scrollen scheinbar unter der Anzeige des laufenden Titels verschwinden. Die Liste scrollt nicht mehr in sich; ab 31 Titeln gibt es „Alle Titel anzeigen“
 
 ## Neu in v1.39.0
 

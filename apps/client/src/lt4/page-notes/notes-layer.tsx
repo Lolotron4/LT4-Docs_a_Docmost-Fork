@@ -35,6 +35,8 @@ import {
 } from "./note-atoms";
 import { NoteBody } from "./note-card";
 import { GuestText } from "./guest-text";
+import { GuestNoteBody } from "@/lt4/guest-write/guest-note-body";
+import { useUpdateGuestNote } from "@/lt4/guest-write/guest-write-service";
 import classes from "./page-notes.module.css";
 
 /** Beim Tippen nicht nach jedem Zeichen messen */
@@ -133,7 +135,10 @@ export function PageNotesLayer({ pageId, children }: { pageId: string; children:
   );
 }
 
-/** Gäste: geteilte Seiten und veröffentlichte Bereiche, nur öffentliche Notizen. */
+/**
+ * Gäste: geteilte Seiten und veröffentlichte Bereiche, nur öffentliche Notizen.
+ * Mit erweitertem Zugriff lassen sich die eigenen Zettel verschieben und ändern.
+ */
 export function GuestNotesLayer({
   pageId,
   spaceSlug,
@@ -145,6 +150,7 @@ export function GuestNotesLayer({
 }) {
   const { t } = useTranslation();
   const { data } = useGuestNotes(pageId, spaceSlug);
+  const update = useUpdateGuestNote(pageId);
   const items = data?.items ?? [];
   const pinned = items.filter((n) => n.position);
   const others = items.filter((n) => !n.position);
@@ -156,20 +162,18 @@ export function GuestNotesLayer({
         {children}
         {layout &&
           pinned.map((note) => (
-            <StickyNote key={note.id} note={note} layout={layout}>
-              {(_leading, trailing) => (
-                <>
-                  <div className={classes.head}>
-                    <span className={classes.badge}>
-                      <IconNote size={12} aria-hidden /> {t("Page note")}
-                    </span>
-                    <span className={classes.spacer} />
-                    {trailing}
-                  </div>
-                  <div className={classes.text}>
-                    <GuestText text={note.text} />
-                  </div>
-                </>
+            <StickyNote
+              key={note.id}
+              note={note}
+              layout={layout}
+              onMove={
+                note.isOwn
+                  ? (position) => update.mutate({ noteId: note.id, position })
+                  : undefined
+              }
+            >
+              {(leading, trailing) => (
+                <GuestNoteBody pageId={pageId} note={note} leading={leading} trailing={trailing} />
               )}
             </StickyNote>
           ))}

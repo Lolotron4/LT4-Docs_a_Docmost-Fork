@@ -3,6 +3,7 @@
 //   private = nur die eigene Person (auch Owner/Admins sehen sie nicht)
 //   space   = alle angemeldeten Personen, die die Seite öffnen dürfen
 //   public  = zusätzlich Gäste über geteilte Links und veröffentlichte Bereiche
+// Gäste mit erweitertem Zugriff (lt4/guest-write) schreiben immer öffentliche Notizen.
 // Wer darf schreiben: private = Leserecht, space = Kommentarrecht, public = Schreibrecht.
 import {
   BadRequestException,
@@ -25,10 +26,13 @@ import { PageAccessService } from '../../core/page/page-access/page-access.servi
 import { ShareService } from '../../core/share/share.service';
 import { PublicSpaceService } from '../../core/public-space/public-space.service';
 import { WsService } from '../../ws/ws.service';
-import { ShareGuardService } from '../share-guard/share-guard.service';
+import { GuestSession, GuestWriteService } from '../guest-write/guest-write.service';
 import {
   CreateNoteDto,
+  GuestCreateNoteDto,
+  GuestNoteIdDto,
   GuestNotesDto,
+  GuestUpdateNoteDto,
   NotePositionDto,
   NoteVisibility,
   UpdateNoteDto,
@@ -36,11 +40,13 @@ import {
 
 /** Obergrenze pro Person und Seite, damit niemand eine Seite zuspammt */
 export const MAX_NOTES_PER_USER = 100;
+/** Ein Gast-Passwort gilt oft für eine ganze Klasse, darum pro Passwort und Seite mehr */
+export const MAX_NOTES_PER_GUEST_PASSWORD = 300;
 
 type NoteRow = {
   id: string;
   pageId: string;
-  creatorId: string;
+  creatorId: string | null;
   visibility: string;
   color: string;
   text: string;
@@ -50,6 +56,8 @@ type NoteRow = {
   posTop: number | null;
   createdAt: Date;
   updatedAt: Date;
+  guestName: string | null;
+  guestId: string | null;
 };
 
 const NOTE_COLUMNS = [
@@ -65,6 +73,8 @@ const NOTE_COLUMNS = [
   'lt4PageNotes.posTop',
   'lt4PageNotes.createdAt',
   'lt4PageNotes.updatedAt',
+  'lt4PageNotes.guestName',
+  'lt4PageNotes.guestId',
 ] as const;
 
 @Injectable()
@@ -76,7 +86,7 @@ export class PageNotesService {
     private readonly pageAccess: PageAccessService,
     private readonly spaceAbility: SpaceAbilityFactory,
     private readonly shareService: ShareService,
-    private readonly shareGuard: ShareGuardService,
+    private readonly guestWrite: GuestWriteService,
     private readonly publicSpaceService: PublicSpaceService,
     private readonly wsService: WsService,
   ) {}
@@ -152,7 +162,7 @@ export class PageNotesService {
     const page = await this.loadPage(pageId, user);
     const rows = await this.db
       .selectFrom('lt4PageNotes')
-      .innerJoin('users', 'users.id', 'lt4PageNotes.creatorId')
+      .leftJoin('users', 'users.id', 'lt4PageNotes.creatorId')
       .select([...NOTE_COLUMNS, 'users.name as creatorName', 'users.avatarUrl as creatorAvatar'])
       .where('lt4PageNotes.pageId', '=', page.id)
       .where((eb) =>
@@ -183,8 +193,14 @@ export class PageNotesService {
           createdAt: r.createdAt,
           updatedAt: r.updatedAt,
           isOwn,
-          canDelete: isOwn || moderate,
-          creator: { id: r.creatorId, name: r.creatorName, avatarUrl: r.creatorAvatar },
+          // Zettel von Gästen räumt auf, wer die Seite bearbeiten darf
+          canDelete: isOwn || moderate || (!r.creatorId && isPublic),
+          isGuest: !r.creatorId,
+          creator: {
+            id: r.creatorId,
+            name: r.creatorName ?? r.guestName,
+            avatarUrl: r.creatorAvatar,
+          },
         };
       }),
     };
@@ -250,7 +266,11 @@ export class PageNotesService {
 
   async remove(noteId: string, user: User) {
     const { note, page } = await this.loadNote(noteId, user);
-    if (note.creatorId !== user.id && !(await this.canModerate(page, user))) {
+    const mayDelete =
+      note.creatorId === user.id ||
+      (await this.canModerate(page, user)) ||
+      (!note.creatorId && (await this.mayWrite(page, user, 'public')));
+    if (!mayDelete) {
       throw new ForbiddenException('You can only delete your own notes');
     }
     await this.db.deleteFrom('lt4PageNotes').where('id', '=', note.id).execute();
@@ -258,11 +278,20 @@ export class PageNotesService {
     return { success: true };
   }
 
-  /** Öffentliche Notizen für Gäste. Gleiche Prüfungen wie beim Seiteninhalt, ohne Namen. */
+  /**
+   * Öffentliche Notizen für Gäste. Gleiche Prüfungen wie beim Seiteninhalt, ohne Namen.
+   * Mit erweitertem Zugriff kommen die Namen anderer Gäste und "gehört mir" dazu.
+   */
   async listForGuests(dto: GuestNotesDto, workspace: Workspace, req: FastifyRequest) {
-    const pageId = dto.spaceSlug
-      ? await this.publicSpacePageId(dto.spaceSlug, dto.pageId, workspace)
-      : await this.sharedPageId(dto.pageId, workspace, req);
+    let pageId: string;
+    let session: GuestSession | null = null;
+    if (dto.spaceSlug) {
+      pageId = await this.publicSpacePageId(dto.spaceSlug, dto.pageId, workspace);
+    } else {
+      const access = await this.guestWrite.open(dto.pageId, workspace, req);
+      pageId = access.page.id;
+      session = access.session;
+    }
 
     const rows = (await this.db
       .selectFrom('lt4PageNotes')
@@ -278,19 +307,81 @@ export class PageNotesService {
         color: r.color,
         text: r.text,
         position: this.position(r),
+        ...(session
+          ? { guestName: r.guestName, isOwn: r.guestId === session.guestId }
+          : {}),
       })),
     };
   }
 
-  private async sharedPageId(pageId: string, workspace: Workspace, req: FastifyRequest) {
-    const { page, share } = await this.shareService.getSharedPage({ pageId }, workspace.id, {
-      includeContent: false,
-    });
-    if (!(await this.shareService.isSharingAllowed(workspace.id, share.spaceId))) {
-      throw new NotFoundException('Shared page not found');
+  async createAsGuest(dto: GuestCreateNoteDto, workspace: Workspace, req: FastifyRequest) {
+    const { page, session } = await this.guestWrite.openForWriting(dto.pageId, workspace, req);
+    const text = this.cleanText(dto.text);
+    const { count } = await this.db
+      .selectFrom('lt4PageNotes')
+      .select((eb) => eb.fn.countAll<string>().as('count'))
+      .where('pageId', '=', page.id)
+      .where('guestPasswordId', '=', session.passwordId)
+      .executeTakeFirstOrThrow();
+    if (Number(count) >= MAX_NOTES_PER_GUEST_PASSWORD) {
+      throw new BadRequestException('Too many notes on this page');
     }
-    await this.shareGuard.assertAccess({ id: share.id, workspaceId: workspace.id }, req);
-    return page.id;
+    const row = await this.db
+      .insertInto('lt4PageNotes')
+      .values({
+        workspaceId: page.workspaceId,
+        pageId: page.id,
+        creatorId: null,
+        guestName: session.name,
+        guestId: session.guestId,
+        guestPasswordId: session.passwordId,
+        visibility: 'public',
+        color: dto.color,
+        text,
+        ...this.positionColumns(dto.position),
+      })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    await this.notify(page, null, ['public']);
+    return { id: row.id };
+  }
+
+  async updateAsGuest(dto: GuestUpdateNoteDto, workspace: Workspace, req: FastifyRequest) {
+    const { page, noteId } = await this.ownGuestNote(dto, workspace, req);
+    await this.db
+      .updateTable('lt4PageNotes')
+      .set({
+        ...(dto.color ? { color: dto.color } : {}),
+        ...(typeof dto.text === 'string' ? { text: this.cleanText(dto.text) } : {}),
+        ...(dto.position !== undefined ? this.positionColumns(dto.position) : {}),
+        updatedAt: new Date(),
+      })
+      .where('id', '=', noteId)
+      .execute();
+    await this.notify(page, null, ['public']);
+    return { success: true };
+  }
+
+  async removeAsGuest(dto: GuestNoteIdDto, workspace: Workspace, req: FastifyRequest) {
+    const { page, noteId } = await this.ownGuestNote(dto, workspace, req);
+    await this.db.deleteFrom('lt4PageNotes').where('id', '=', noteId).execute();
+    await this.notify(page, null, ['public']);
+    return { success: true };
+  }
+
+  /** Nur die Notiz desselben Gastes auf genau dieser Seite. */
+  private async ownGuestNote(dto: GuestNoteIdDto, workspace: Workspace, req: FastifyRequest) {
+    const { page, session } = await this.guestWrite.openForWriting(dto.pageId, workspace, req);
+    const note = await this.db
+      .selectFrom('lt4PageNotes')
+      .select('id')
+      .where('id', '=', dto.noteId)
+      .where('pageId', '=', page.id)
+      .where('creatorId', 'is', null)
+      .where('guestId', '=', session.guestId)
+      .executeTakeFirst();
+    if (!note) throw new NotFoundException('Note not found');
+    return { page, noteId: note.id };
   }
 
   private async publicSpacePageId(spaceSlug: string, pageId: string, workspace: Workspace) {
@@ -306,11 +397,11 @@ export class PageNotesService {
    * Geht an die Personen statt an den Bereich: Den Raum eines Bereichs betritt ein
    * Browser nur beim Verbinden, wer später dazukam, würde sonst nichts mitbekommen.
    */
-  private async notify(page: Page, user: User, visibilities: string[]) {
+  private async notify(page: Page, user: User | null, visibilities: string[]) {
     const recipients = visibilities.some((v) => v !== 'private')
       ? await this.viewerIds(page)
       : [];
-    await this.wsService.emitToUsers([...new Set([...recipients, user.id])], {
+    await this.wsService.emitToUsers([...new Set([...recipients, ...(user ? [user.id] : [])])], {
       operation: 'invalidate',
       spaceId: page.spaceId,
       entity: ['lt4-page-notes', page.id],

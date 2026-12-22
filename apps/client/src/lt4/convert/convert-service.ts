@@ -22,6 +22,7 @@ import {
   Progress,
   wordToPdfBuiltin,
 } from "./converters";
+import type { AudioConvertOptions } from "../audio-convert/audio-convert";
 
 export function useConvertInfo() {
   return useQuery({
@@ -50,12 +51,13 @@ export interface ConvertOptions {
   pdfToWord: PdfToWordOptions;
   pdfToImages: PdfToImagesOptions;
   imagesToPdf: ImagesToPdfOptions;
+  audio: AudioConvertOptions;
   /** Word -> PDF: "office" = LibreOffice auf dem Server, "builtin" = im Browser */
   wordEngine: "office" | "builtin";
 }
 
 /**
- * Umwandlung ausführen. Bei mehreren PDFs/Word-Dateien wird jede einzeln
+ * Umwandlung ausführen. Bei mehreren PDFs/Word-/Audiodateien wird jede einzeln
  * umgewandelt, bei Bildern entsteht eine gemeinsame PDF.
  */
 export async function runConversion(
@@ -74,7 +76,10 @@ export async function runConversion(
     const progress: Progress = (d, t) => onProgress?.(i, d, t);
     if (target === "pdf-to-images") out.push(...(await pdfToImages(file, options.pdfToImages, progress, signal)));
     else if (target === "pdf-to-word") out.push(...(await pdfToWord(file, options.pdfToWord, progress, signal)));
-    else if (target === "word-to-pdf") {
+    else if (target === "audio-convert") {
+      const { convertAudio } = await import("../audio-convert/audio-convert");
+      out.push(await convertAudio(file, options.audio, (d, t) => progress(Math.round((d / t) * 100), 100), signal));
+    } else if (target === "word-to-pdf") {
       const kind = sourceKind(file.name, file.type);
       if (options.wordEngine === "office" || kind === "office") {
         progress(0, 1);

@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useMemo } from "react";
 import { type NodeViewProps, useEditorState } from "@tiptap/react";
 import { notifications } from "@mantine/notifications";
-import type { MusicTrack } from "@docmost/editor-ext";
+import type { MusicCover, MusicTrack } from "@docmost/editor-ext";
 import api from "@/lib/api-client";
 import { formatBytes } from "@/lib";
 import { getFileUploadSizeLimit, getFileUrl } from "@/lib/config.ts";
@@ -16,6 +16,7 @@ import { uploadFile } from "@/features/page/services/page-service.ts";
 import { getEditorUploadTarget } from "@/features/editor/utils/upload-target";
 import i18n from "@/i18n.ts";
 import MusicPlayerBlock, { type MusicUploadResult } from "./music-player-block";
+import type { MusicLibrary, MusicLibraryItem } from "./music-library-modal";
 import type { MusicStreamInfo } from "./music-dialogs";
 import { serverNow, syncServerClock } from "../timer/server-clock";
 
@@ -64,6 +65,8 @@ export default function MusicPlayerView(props: NodeViewProps) {
     return t.kind === "stream" ? t.src : getFileUrl(t.src);
   }, []);
 
+  const resolveCoverUrl = useCallback(async (c: MusicCover) => (c.src ? getFileUrl(c.src) : null), []);
+
   const downloadUrl = useCallback((t: MusicTrack) => (t.src ? getFileUrl(t.src) : null), []);
 
   const upload = useMemo(() => {
@@ -91,6 +94,39 @@ export default function MusicPlayerView(props: NodeViewProps) {
     };
   }, [editor, shared]);
 
+  const libraries = useMemo(() => {
+    if (!upload) return null;
+    const library = (kind: "audio" | "image"): MusicLibrary<MusicUploadResult> => ({
+      spaces: async () => ((await api.post("/music/library/spaces", { kind })) as any).data,
+      list: async (query, offset, spaceId) => {
+        const res: any = await api.post("/music/library", { kind, query, offset, spaceId, limit: 50 });
+        return res.data as { items: MusicLibraryItem[]; total: number };
+      },
+      add: async (item) => {
+        const target = getEditorUploadTarget(editor);
+        if (target && "pageId" in target && target.pageId) {
+          try {
+            const res: any = await api.post("/music/library/add", { attachmentId: item.id, pageId: target.pageId });
+            return res.data as MusicUploadResult;
+          } catch (e: any) {
+            throw new Error(e?.response?.data?.message || e?.message);
+          }
+        }
+        // Vorlagen: Kopie über den normalen Upload
+        const res = await fetch(getFileUrl(`/api/files/${item.id}/${encodeURIComponent(item.fileName)}`), { credentials: "include" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return upload(new File([await res.blob()], item.fileName, { type: item.mime }));
+      },
+    });
+    return {
+      audio: library("audio"),
+      image: {
+        ...library("image"),
+        imageUrl: async (item: MusicLibraryItem) => getFileUrl(`/api/files/${item.id}/${encodeURIComponent(item.fileName)}`),
+      },
+    };
+  }, [editor, upload]);
+
   // gemeinsame Wiedergabe rechnet mit Server-Zeit
   useEffect(() => {
     void syncServerClock();
@@ -103,8 +139,11 @@ export default function MusicPlayerView(props: NodeViewProps) {
       {...props}
       canEdit={!!canEdit && !shared}
       resolveUrl={resolveUrl}
+      resolveCoverUrl={resolveCoverUrl}
       downloadUrl={downloadUrl}
       upload={upload}
+      library={libraries?.audio}
+      imageLibrary={libraries?.image}
       inspect={shared ? null : inspectStream}
       nowPlaying={shared ? null : streamNowPlaying}
       pageHref={pageHref}

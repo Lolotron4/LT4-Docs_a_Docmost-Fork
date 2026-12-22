@@ -22,6 +22,16 @@ export interface MusicTrack {
   durationSec: number;
 }
 
+/**
+ * Albumbild (eigener Knoten "musicCover" im Block). `trackId` leer = Bild für
+ * die ganze Liste, sonst nur für diesen Titel.
+ */
+export interface MusicCover {
+  trackId: string;
+  src: string;
+  attachmentId: string | null;
+}
+
 export interface MusicPlayerSettings {
   playerId: string | null;
   title: string;
@@ -222,6 +232,34 @@ export function normalizeMusicTrack(raw: Partial<MusicTrack> | null | undefined)
     size: Math.max(0, Number(r.size) || 0),
     durationSec: Math.max(0, Number(r.durationSec) || 0),
   };
+}
+
+export function normalizeMusicCover(raw: Partial<MusicCover> | null | undefined): MusicCover {
+  return {
+    trackId: String(raw?.trackId || ''),
+    src: String(raw?.src || ''),
+    attachmentId: raw?.attachmentId ? String(raw.attachmentId) : null,
+  };
+}
+
+const MUSIC_COVER_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/avif'];
+
+/** Bild, das als Albumbild taugt (Formate, die jeder Browser anzeigt; kein SVG). */
+export function isMusicCoverFile(file: { name?: string; type?: string }): boolean {
+  const type = String(file?.type || '').toLowerCase();
+  if (type) return MUSIC_COVER_TYPES.includes(type);
+  return /\.(png|jpe?g|webp|gif|avif)$/i.test(String(file?.name || ''));
+}
+
+/** Setzt das Bild für `trackId` (leer = ganze Liste); `null` entfernt es. */
+export function withMusicCover(covers: MusicCover[], trackId: string, cover: Omit<MusicCover, 'trackId'> | null): MusicCover[] {
+  const rest = covers.filter((c) => c.trackId !== trackId);
+  return cover ? [...rest, normalizeMusicCover({ ...cover, trackId })] : rest;
+}
+
+/** Nur Bilder behalten, deren Titel es noch gibt (das der ganzen Liste bleibt immer). */
+export function pruneMusicCovers(covers: MusicCover[], tracks: Pick<MusicTrack, 'trackId'>[]): MusicCover[] {
+  return covers.filter((c) => c.src && (!c.trackId || tracks.some((t) => t.trackId === c.trackId)));
 }
 
 /** Text für Suche, Export und Druck. */

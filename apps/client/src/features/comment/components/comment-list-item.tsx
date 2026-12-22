@@ -25,6 +25,7 @@ interface CommentListItemProps {
   comment: IComment;
   pageId: string;
   canComment: boolean;
+  canEditPage?: boolean;
   userSpaceRole?: string;
 }
 
@@ -32,6 +33,7 @@ function CommentListItem({
   comment,
   pageId,
   canComment,
+  canEditPage,
   userSpaceRole,
 }: CommentListItemProps) {
   const { t } = useTranslation();
@@ -45,6 +47,7 @@ function CommentListItem({
   const deleteCommentMutation = useDeleteCommentMutation(comment.pageId);
   const resolveCommentMutation = useResolveCommentMutation();
   const [currentUser] = useAtom(currentUserAtom);
+  const authorName = comment.creator?.name ?? comment.guestName ?? "";
   const createdAtAgo = useTimeAgo(comment.createdAt);
 
   useEffect(() => {
@@ -127,15 +130,22 @@ function CommentListItem({
       <Group>
         <CustomAvatar
           size="sm"
-          avatarUrl={comment.creator.avatarUrl}
-          name={comment.creator.name}
+          avatarUrl={comment.creator?.avatarUrl}
+          name={authorName}
         />
 
         <div style={{ flex: 1 }}>
           <Group justify="space-between" wrap="nowrap">
-            <Text size="sm" fw={500} lineClamp={1}>
-              {comment.creator.name}
-            </Text>
+            <Group gap={6} wrap="nowrap" miw={0}>
+              <Text size="sm" fw={500} lineClamp={1}>
+                {authorName}
+              </Text>
+              {comment.guestName && (
+                <Badge size="xs" variant="light" color="gray" style={{ flexShrink: 0 }}>
+                  {t("Guest")}
+                </Badge>
+              )}
+            </Group>
 
             <div style={{ visibility: hovered ? "visible" : "hidden" }}>
               {!comment.parentCommentId && canComment && (
@@ -155,7 +165,8 @@ function CommentListItem({
                 canEdit={currentUser?.user?.id === comment.creatorId}
                 canManage={
                   currentUser?.user?.id === comment.creatorId ||
-                  userSpaceRole === "admin"
+                  userSpaceRole === "admin" ||
+                  (!!comment.guestName && !!canEditPage)
                 }
                 isResolved={comment.resolvedAt != null}
                 isParentComment={!comment.parentCommentId}

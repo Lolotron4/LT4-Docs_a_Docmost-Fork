@@ -583,6 +583,9 @@ export const defaultAsyncNodes: NodeSerializerAsync = {
   musicTrack() {
     // wird vom Musik-Player oben mit ausgegeben
   },
+  musicCover() {
+    // Albumbild: in Word nur die Titelliste
+  },
   // LT4: Minecraft-Server-Status als Zeile mit Adresse (Live-Status gibt es nur online)
   minecraftStatus(state, node) {
     state.text(mcStatusToPlainText(node.attrs as any), { bold: true });

@@ -24,6 +24,8 @@ export interface MusicSource {
   /** Link zur Seite mit dem Block (für "Zur Seite") */
   href?: string | null;
   tracks: MusicTrack[];
+  /** Fertige Bild-Adressen je trackId, "" = Bild der ganzen Liste */
+  covers?: Record<string, string>;
   shuffle: boolean;
   repeat: MusicRepeat;
   autoNext: boolean;
@@ -92,6 +94,11 @@ function write(key: string, value: string) {
   } catch {
     /* privat/voll – egal */
   }
+}
+
+/** Bild zum Titel: eigenes, sonst das der Liste. */
+export function musicCoverUrl(covers: Record<string, string> | undefined, trackId?: string | null): string | null {
+  return (trackId && covers?.[trackId]) || covers?.[""] || null;
 }
 
 class MusicEngine {
@@ -229,6 +236,8 @@ class MusicEngine {
       // der laufende Titel wurde gelöscht
       void this.loadCurrent(s.playing);
     } else if (current && s.current && current.src !== s.current.src) {
+      // andere Datei für denselben Titel (z. B. komprimiert): an der Stelle weiterspielen
+      this.pendingSeek = current.kind === "file" ? this.position() : null;
       void this.loadCurrent(s.playing);
     } else {
       this.updateMediaMetadata();
@@ -634,11 +643,13 @@ class MusicEngine {
     const t = this.state.current;
     if (!ms || !MM || !t) return;
     try {
+      const cover = musicCoverUrl(this.state.source?.covers, t.trackId);
       const live = t.kind === "stream" ? this.state.streamTitle : null;
       ms.metadata = new MM({
         title: live || t.name || t.fileName || "Musik",
         artist: live ? t.name : t.artist || "",
         album: this.state.source?.title || "LT4-Docs",
+        ...(cover ? { artwork: [{ src: new URL(cover, window.location.href).href }] } : {}),
       });
     } catch {
       /* egal */

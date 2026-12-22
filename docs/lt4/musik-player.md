@@ -15,6 +15,29 @@ Die Musik läuft beim Wechsel auf andere Seiten im **Mini-Player** unten rechts 
 Dateien lassen sich auch einfach **auf den Block ziehen**. Titel, Interpret und Dauer werden beim
 Hochladen aus der Datei gelesen (ID3-Tags bei MP3, sonst aus dem Dateinamen wie `Interpret - Titel.mp3`).
 
+### Gespeicherte Musik
+
+Ab v1.39.1: Über **Gespeicherte Musik** (Ordner-Symbol) lassen sich Audiodateien auswählen, die schon auf
+einer Seite liegen, auch mehrere auf einmal. Die Suche findet Dateinamen und Seitentitel, der Bereichsfilter
+zeigt nur Dateien aus einem Bereich.
+
+- Angezeigt werden nur Dateien von Seiten, die man selbst öffnen darf. Ohne das Rollenrecht
+  „Datei-Manager nutzen“ sind es nur die selbst hochgeladenen. Chat-Dateien und Seiten im Papierkorb fehlen.
+- Liegt die Datei auf einer anderen Seite, legt der Server für diese Seite eine **Kopie** an. So können alle
+  Lesenden (auch Gäste) sie abspielen, und sie bleibt erhalten, wenn die andere Seite gelöscht wird. Die Kopie
+  belegt noch einmal Speicherplatz.
+- Liegt sie schon auf derselben Seite, wird sie ohne Kopie verwendet.
+
+### Komprimieren
+
+Ab v1.39.1: **Komprimieren** unten am Block (oder ⋮ am Titel) wandelt große Dateien, z. B. WAV, in MP3 oder OGG um
+und tauscht sie in der Liste aus. Titel, Interpret, Titelbild und Reihenfolge bleiben. Unkomprimierte Dateien
+sind schon ausgewählt. Wird eine Datei dadurch nicht kleiner, bleibt sie, wie sie ist.
+
+Die Umwandlung läuft auf dem eigenen Gerät, der Tab muss dafür offen bleiben. Die Originale bleiben gespeichert und
+gelten im Datei-Manager als ungenutzt, dort lassen sie sich über **Aufräumen** löschen (frühestens 24 Stunden nach
+dem Hochladen).
+
 ## Bedienung
 
 | Was | Wie |
@@ -26,10 +49,31 @@ Hochladen aus der Datei gelesen (ID3-Tags bei MP3, sonst aus dem Dateinamen wie 
 | Titel bearbeiten, verschieben, entfernen, herunterladen | ⋮ am Titel |
 | Einstellungen | Zahnrad: Titel des Blocks, Vorgaben für Zufall/Wiederholen, automatisch weiter, Herunterladen erlauben |
 
+Der Block zeigt bis zu 30 Titel; bei längeren Listen klappt **Alle Titel anzeigen** den Rest auf.
+
 Bearbeiten darf, wer die Seite bearbeiten darf (auch im Lesemodus). Alle anderen können nur hören.
 Zufall und Wiederholen kann jede Person beim Hören für sich umschalten; die Einstellungen sind nur die Vorgabe.
 
 Tasten am Gerät (Medientasten, Sperrbildschirm am Handy) steuern den Player über die Media-Session des Browsers.
+
+## Albumbild
+
+Ab v1.39.1. Wer die Seite bearbeiten darf, klickt auf das Bild links im Player:
+
+- **Albumbild hochladen**: gilt für die ganze Liste.
+- **Titelbild hochladen**: nur für den gerade laufenden Titel. Für jeden anderen Titel geht das über ⋮ am Titel.
+  Ein Titelbild hat Vorrang vor dem Albumbild und steht klein vor dem Titel in der Liste.
+- **Gespeichertes Bild wählen**: nimmt ein Bild, das schon auf einer Seite liegt, statt es noch einmal hochzuladen.
+  Geht für Album- und Titelbild, mit Suche und Bereichsfilter, die neuesten zuerst. Liegt das Bild auf einer anderen
+  Seite, bekommt diese Seite eine eigene Kopie (wie bei [gespeicherter Musik](#gespeicherte-musik)).
+- **Albumbild als Titelbild setzen**: übernimmt das aktuelle Albumbild fest für diesen Titel. Es bleibt auch, wenn
+  das Albumbild später geändert wird.
+- **Entfernen**: Danach erscheint wieder das Notensymbol.
+
+Ein einzelnes Bild lässt sich auch auf den Block ziehen, es wird dann zum Albumbild. Erlaubt sind PNG, JPG,
+WebP, GIF und AVIF; nicht quadratische Bilder werden in der Anzeige mittig zugeschnitten. Das Bild erscheint
+auch im Mini-Player und, wo der Browser es unterstützt, auf dem Sperrbildschirm.
+Die Bilder sind normale Anhänge der Seite, es gilt dasselbe wie für die Musikdateien.
 
 ## Mini-Player
 
@@ -77,13 +121,13 @@ Jeder Datei-Titel ist ein **normaler Anhang der Seite**. Deshalb gilt automatisc
 ## Client-App
 
 Der Block funktioniert auch in der Client-App (ab 0.25.0): Dateien liegen verschlüsselt im lokalen Notizbuch
-und spielen offline, Web-Streams brauchen Internet. „Stream prüfen“ und „Jetzt läuft“ gibt es nur im Web.
+und spielen offline (Albumbilder ab 0.25.1), Web-Streams brauchen Internet. „Stream prüfen“ und „Jetzt läuft“ gibt es nur im Web.
 HLS-Streams (`.m3u8`) gehen in der App nur dort, wo das System sie selbst abspielt (Android, macOS).
 
 ## Grenzen
 
 - Höchstens 500 Titel pro Block.
-- Kein Überblenden/Equalizer; Cover-Bilder aus den Dateien werden nicht angezeigt.
+- Kein Überblenden/Equalizer; in den Musikdateien eingebettete Cover werden nicht übernommen (Bild selbst hochladen, siehe [Albumbild](#albumbild)).
 - Im Prüfungsmodus wird der Player nicht gesperrt.
 
 ## Gemeinsame Wiedergabe (ab v1.39.0)

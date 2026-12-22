@@ -19,7 +19,7 @@ import { AuthWorkspace } from '../../common/decorators/auth-workspace.decorator'
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { OAuthScope } from '../../common/decorators/oauth-scope.decorator';
 import { PaginationOptions } from '@docmost/db/pagination/pagination-options';
-import { User, Workspace } from '@docmost/db/types/entity.types';
+import { Page, User, Workspace } from '@docmost/db/types/entity.types';
 import SpaceAbilityFactory from '../casl/abilities/space-ability.factory';
 import { PageRepo } from '@docmost/db/repos/page/page.repo';
 import {
@@ -48,6 +48,15 @@ export class CommentController {
     private readonly wsService: WsService,
     @Inject(AUDIT_SERVICE) private readonly auditService: IAuditService,
   ) {}
+
+  private async canEditPage(page: Page, user: User) {
+    try {
+      await this.pageAccessService.validateCanEdit(page, user);
+      return true;
+    } catch {
+      return false;
+    }
+  }
 
   @HttpCode(HttpStatus.OK)
   @Post('create')
@@ -184,12 +193,7 @@ export class CommentController {
 
     await this.pageAccessService.validateCanComment(page, user, workspace.id);
 
-    let canEdit = true;
-    try {
-      await this.pageAccessService.validateCanEdit(page, user);
-    } catch {
-      canEdit = false;
-    }
+    const canEdit = await this.canEditPage(page, user);
 
     const resolvedComment = await this.commentService.resolve(
       comment,
@@ -232,7 +236,10 @@ export class CommentController {
     // Check if user is the comment owner
     const isOwner = comment.creatorId === user.id;
 
-    if (isOwner) {
+    // LT4: Beiträge von Gästen darf löschen, wer die Seite bearbeiten darf
+    const isGuestComment = !comment.creatorId && !!comment.guestName;
+
+    if (isOwner || (isGuestComment && (await this.canEditPage(page, user)))) {
       await this.commentRepo.deleteComment(comment.id);
     } else {
       const ability = await this.spaceAbility.createForUser(

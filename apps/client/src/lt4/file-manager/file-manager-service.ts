@@ -36,14 +36,18 @@ export interface IManagedFile {
   creator: { id: string; name: string | null; avatarUrl: string | null } | null;
   space: { id: string; name: string; slug: string };
   page: { id: string; title: string | null; slugId: string; deleted: boolean };
-  /** Speicherort – vorbereitet für externen Speicher. */
+  /** Speicherort: auf diesem Server oder auf einem externen Speicherziel. */
   location: "internal" | string;
+  /** ID des externen Speicherziels, wenn die Datei ausgelagert ist. */
+  locationId?: string | null;
   /** Name des externen Speicherziels, wenn die Datei ausgelagert ist. */
   locationName?: string | null;
   url: string;
   usedIn: IFileUsage[];
   hiddenUsages: number;
   canDelete: boolean;
+  /** Audiodatei durch eine umgewandelte Fassung ersetzen */
+  canReplace: boolean;
 }
 
 export interface IFileList {
@@ -114,6 +118,14 @@ export const deleteUnusedFiles = (data: {
     "/lt4-files/delete-unused",
     { ...data, spaceId: data.spaceId ?? undefined },
   );
+
+export async function replaceAudioFile(id: string, file: File) {
+  const form = new FormData();
+  form.append("file", file);
+  await api.post(`/lt4-files/replace-audio/${id}`, form, {
+    headers: { "Content-Type": "multipart/form-data" },
+  });
+}
 
 export async function downloadFilesZip(ids: string[]) {
   const blob = (await api.post("/lt4-files/zip", { ids }, {

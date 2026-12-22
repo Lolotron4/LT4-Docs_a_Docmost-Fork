@@ -13,9 +13,12 @@ import {
   musicPlayerToPlainText,
   normalizeMusicTrack,
   sharedExpected,
+  isMusicCoverFile,
+  pruneMusicCovers,
+  withMusicCover,
 } from '@docmost/editor-ext';
 import { htmlToJson, jsonToHtml, jsonToNode } from '../../collaboration/collaboration.util';
-import { getAttachmentIds } from '../../common/helpers/prosemirror/utils';
+import { getAttachmentIds, replaceAttachmentIds } from '../../common/helpers/prosemirror/utils';
 import { classifyContentType, extractIcyMeta, isHlsText, MusicService } from './music.service';
 
 describe('Musik-Player: Hilfsfunktionen', () => {
@@ -141,6 +144,56 @@ describe('Musik-Player: Knoten und Anhänge', () => {
     const text = musicPlayerToPlainText('Pausenmusik', doc.content[0].content.map((c) => normalizeMusicTrack(c.attrs as any)));
     expect(text).toContain('1. Band – Lied (3:03)');
     expect(text).toContain('[Stream: https://radio.example.org/live.mp3]');
+  });
+});
+
+describe('Musik-Player: Albumbild', () => {
+  const listId = '0193b1a4-1111-7000-8000-00000000000a';
+  const trackImgId = '0193b1a4-1111-7000-8000-00000000000b';
+  const doc = {
+    type: 'doc',
+    content: [
+      {
+        type: 'musicPlayer',
+        attrs: { playerId: 'p1', title: 'Album' },
+        content: [
+          { type: 'musicTrack', attrs: { trackId: 't1', kind: 'stream', src: 'https://radio.example.org/live.mp3', name: 'Radio' } },
+          { type: 'musicCover', attrs: { trackId: '', src: `/api/files/${listId}/album.png`, attachmentId: listId } },
+          { type: 'musicCover', attrs: { trackId: 't1', src: `/api/files/${trackImgId}/titel.png`, attachmentId: trackImgId } },
+        ],
+      },
+    ],
+  };
+
+  it('übersteht HTML hin und zurück und zählt als Anhang', () => {
+    const back = htmlToJson(jsonToHtml(doc));
+    expect(back.content[0].content.slice(1)).toMatchObject([
+      { type: 'musicCover', attrs: { trackId: '', src: `/api/files/${listId}/album.png`, attachmentId: listId } },
+      { type: 'musicCover', attrs: { trackId: 't1', src: `/api/files/${trackImgId}/titel.png`, attachmentId: trackImgId } },
+    ]);
+    expect(getAttachmentIds(doc)).toEqual([listId, trackImgId]);
+  });
+
+  it('bekommt beim Kopieren der Seite die neue Datei', () => {
+    const newId = '0193b1a4-1111-7000-8000-00000000000c';
+    const copy = replaceAttachmentIds(doc, new Map([[listId, newId]]));
+    expect(copy.content[0].content[1].attrs).toEqual({ trackId: '', src: `/api/files/${newId}/album.png`, attachmentId: newId });
+  });
+
+  it('setzt, ersetzt und entfernt Bilder', () => {
+    const list = withMusicCover([], '', { src: 'a', attachmentId: '1' });
+    const both = withMusicCover(list, 't1', { src: 'b', attachmentId: '2' });
+    expect(withMusicCover(both, '', { src: 'c', attachmentId: '3' }).map((c) => c.src).sort()).toEqual(['b', 'c']);
+    expect(withMusicCover(both, '', null).map((c) => c.src)).toEqual(['b']);
+    // Titel t1 gelöscht: nur das Bild der Liste bleibt
+    expect(pruneMusicCovers(both, [{ trackId: 't2' }]).map((c) => c.src)).toEqual(['a']);
+  });
+
+  it('nimmt nur gängige Bildformate', () => {
+    expect(isMusicCoverFile({ name: 'a.png', type: 'image/png' })).toBe(true);
+    expect(isMusicCoverFile({ name: 'a.JPG', type: '' })).toBe(true);
+    expect(isMusicCoverFile({ name: 'a.svg', type: 'image/svg+xml' })).toBe(false);
+    expect(isMusicCoverFile({ name: 'a.mp3', type: 'audio/mpeg' })).toBe(false);
   });
 });
 

@@ -49,8 +49,9 @@ function CommentListWithTabs() {
 
   // LT4: Bearbeitungssperre ohne "Kommentare auch sperren"
   const commentDuringTimeout = useCanCommentDuringTimeout(page?.spaceId, space?.membership?.role);
+  const canEditPage = page?.permissions?.canEdit ?? false;
   const canComment =
-    (page?.permissions?.canEdit ?? false) ||
+    canEditPage ||
     (space?.settings?.comments?.allowViewerComments === true) ||
     commentDuringTimeout;
 
@@ -138,6 +139,7 @@ function CommentListWithTabs() {
             comment={comment}
             pageId={page?.id}
             canComment={canComment}
+            canEditPage={canEditPage}
             userSpaceRole={space?.membership?.role}
           />
           <MemoizedChildComments
@@ -145,6 +147,7 @@ function CommentListWithTabs() {
             parentId={comment.id}
             pageId={page?.id}
             canComment={canComment}
+            canEditPage={canEditPage}
             userSpaceRole={space?.membership?.role}
           />
         </div>
@@ -156,12 +159,14 @@ function CommentListWithTabs() {
               commentId={comment.id}
               onSave={handleAddReply}
               isLoading={isLoading}
+              // LT4: Unterhaltungen mit Gästen sind auf der geteilten Seite lesbar
+              placeholder={comment.guestName ? t("Reply (guests can read this)") : undefined}
             />
           </>
         )}
       </Paper>
     ),
-    [comments, handleAddReply, isLoading, space?.membership?.role, canComment],
+    [comments, handleAddReply, isLoading, space?.membership?.role, canComment, canEditPage, t],
   );
 
   if (isCommentsLoading) {
@@ -282,6 +287,7 @@ interface ChildCommentsProps {
   parentId: string;
   pageId: string;
   canComment: boolean;
+  canEditPage: boolean;
   userSpaceRole?: string;
 }
 const ChildComments = ({
@@ -289,6 +295,7 @@ const ChildComments = ({
   parentId,
   pageId,
   canComment,
+  canEditPage,
   userSpaceRole,
 }: ChildCommentsProps) => {
   const getChildComments = useCallback(
@@ -307,6 +314,7 @@ const ChildComments = ({
             comment={childComment}
             pageId={pageId}
             canComment={canComment}
+            canEditPage={canEditPage}
             userSpaceRole={userSpaceRole}
           />
           <MemoizedChildComments
@@ -314,6 +322,7 @@ const ChildComments = ({
             parentId={childComment.id}
             pageId={pageId}
             canComment={canComment}
+            canEditPage={canEditPage}
             userSpaceRole={userSpaceRole}
           />
         </div>

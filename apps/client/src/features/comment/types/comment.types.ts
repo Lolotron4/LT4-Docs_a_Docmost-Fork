@@ -6,7 +6,7 @@ export interface IComment {
   content: string;
   selection?: string;
   type?: string;
-  creatorId: string;
+  creatorId: string | null;
   pageId: string;
   parentCommentId?: string;
   resolvedById?: string;
@@ -15,7 +15,9 @@ export interface IComment {
   createdAt: Date;
   editedAt?: Date;
   deletedAt?: Date;
-  creator: IUser;
+  /** null bei Gästen (LT4), dann steht der Name in guestName */
+  creator: IUser | null;
+  guestName?: string | null;
   resolvedBy?: IUser;
   yjsSelection?: {
     anchor: any;

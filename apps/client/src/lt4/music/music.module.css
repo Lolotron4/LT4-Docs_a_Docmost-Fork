@@ -42,8 +42,9 @@
 }
 
 .cover {
-  width: 56px;
-  height: 56px;
+  width: 64px;
+  height: 64px;
+  overflow: hidden;
   border-radius: var(--mantine-radius-md);
   display: flex;
   align-items: center;
@@ -51,6 +52,54 @@
   flex-shrink: 0;
   color: var(--mantine-color-white);
   background: linear-gradient(135deg, var(--mantine-primary-color-filled), var(--mantine-color-grape-6));
+}
+
+/* Bild füllt die Kachel; fehlt es, bleibt das Symbol auf dem Farbverlauf */
+.coverImage {
+  width: 100%;
+  /* .ProseMirror img setzt height: auto */
+  height: 100% !important;
+  margin: 0;
+  object-fit: cover;
+  display: block;
+}
+
+.coverButton {
+  position: relative;
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+}
+
+.coverButton:focus-visible {
+  outline: 2px solid var(--mantine-primary-color-filled);
+  outline-offset: 2px;
+}
+
+.coverOverlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgb(0 0 0 / 50%);
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.coverButton:hover .coverOverlay,
+.coverButton:focus-visible .coverOverlay,
+.coverButton[aria-expanded="true"] .coverOverlay,
+.coverOverlayBusy {
+  opacity: 1;
+}
+
+.rowCover {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--mantine-radius-sm);
+  overflow: hidden;
+  flex-shrink: 0;
 }
 
 .nowBody {
@@ -90,11 +139,6 @@
 
 .volume {
   width: 90px;
-}
-
-.list {
-  max-height: 420px;
-  overflow-y: auto;
 }
 
 .row {
@@ -229,6 +273,7 @@
 }
 
 .miniCover {
+  overflow: hidden;
   width: 40px;
   height: 40px;
   border-radius: var(--mantine-radius-sm);
@@ -269,4 +314,40 @@
   .mini {
     display: none;
   }
+}
+
+.imageTile {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 4px;
+  border: 1px solid transparent;
+  border-radius: var(--mantine-radius-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.imageTile:hover,
+.imageTile:focus-visible {
+  border-color: var(--mantine-primary-color-filled);
+  background: var(--mantine-color-default-hover);
+}
+
+.imageThumb {
+  display: block;
+  aspect-ratio: 1;
+  margin-bottom: 4px;
+  overflow: hidden;
+  border-radius: var(--mantine-radius-xs);
+  background: var(--mantine-color-default-border);
+}
+
+.imageThumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }

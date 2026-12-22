@@ -6,11 +6,18 @@ import {
   ForbiddenException,
   HttpCode,
   HttpStatus,
+  BadRequestException,
+  Param,
+  ParseUUIDPipe,
+  PayloadTooLargeException,
   Post,
+  Req,
   Res,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
 import { FastifyReply } from 'fastify';
+import * as bytes from 'bytes';
 import {
   ArrayMaxSize,
   ArrayMinSize,
@@ -29,6 +36,8 @@ import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { AuthUser } from '../../common/decorators/auth-user.decorator';
 import { AuthWorkspace } from '../../common/decorators/auth-workspace.decorator';
 import { User, Workspace } from '@docmost/db/types/entity.types';
+import { FileInterceptor } from '../../common/interceptors/file.interceptor';
+import { EnvironmentService } from '../../integrations/environment/environment.service';
 import { hasPermission } from '../roles/role-store';
 import {
   FILE_KINDS,
@@ -116,7 +125,10 @@ function assertCanUse(user: User) {
 @UseGuards(JwtAuthGuard)
 @Controller('lt4-files')
 export class FileManagerController {
-  constructor(private readonly files: FileManagerService) {}
+  constructor(
+    private readonly files: FileManagerService,
+    private readonly env: EnvironmentService,
+  ) {}
 
   @HttpCode(HttpStatus.OK)
   @Post('list')
@@ -160,6 +172,30 @@ export class FileManagerController {
   ) {
     assertCanUse(user);
     return this.files.deleteUnused(user, workspace, dto);
+  }
+
+  /** Umgewandelte Audiodatei anstelle des Originals speichern (multipart, Feld "file"). */
+  @HttpCode(HttpStatus.OK)
+  @UseInterceptors(FileInterceptor)
+  @Post('replace-audio/:id')
+  async replaceAudio(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Req() req: any,
+    @AuthUser() user: User,
+    @AuthWorkspace() workspace: Workspace,
+  ) {
+    assertCanUse(user);
+    const limit = this.env.getFileUploadSizeLimit();
+    const file = await req.file({ limits: { fileSize: bytes(limit), fields: 1, files: 1 } });
+    if (!file) throw new BadRequestException('Failed to upload file');
+    try {
+      return await this.files.replaceAudio(user, workspace, id, file);
+    } catch (err: any) {
+      if (err?.statusCode === 413) {
+        throw new PayloadTooLargeException(`File too large. Exceeds the ${limit} limit`);
+      }
+      throw err;
+    }
   }
 
   @HttpCode(HttpStatus.OK)

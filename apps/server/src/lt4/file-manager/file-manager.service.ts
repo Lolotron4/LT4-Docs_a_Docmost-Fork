@@ -22,7 +22,10 @@ import {
   Inject,
   Injectable,
   Logger,
+  NotFoundException,
 } from '@nestjs/common';
+import { MultipartFile } from '@fastify/multipart';
+import * as path from 'path';
 import { InjectKysely } from 'nestjs-kysely';
 import { RawBuilder, sql } from 'kysely';
 import * as JSZip from 'jszip';
@@ -47,6 +50,12 @@ import {
   AuditResource,
 } from '../../common/events/audit-events';
 import { hasPermission } from '../roles/role-store';
+import { ExternalStorageRouter } from '../external-storage/external-storage.router';
+import { CollaborationGateway } from '../../collaboration/collaboration.gateway';
+import { AttachmentRepo } from '@docmost/db/repos/attachment/attachment.repo';
+import { prepareFile } from '../../core/attachment/attachment.utils';
+import { streamMultipartFile } from '../../common/helpers';
+import { fileUrl } from './file-node-attrs';
 
 export const FILE_KINDS = [
   'image',
@@ -68,6 +77,8 @@ const DOC_EXT = [
   '.doc', '.docx', '.odt', '.rtf', '.txt', '.md', '.csv',
   '.xls', '.xlsx', '.ods', '.ppt', '.pptx', '.odp', '.epub', '.json', '.xml', '.html',
 ];
+/** In diese Formate wandelt der Browser um (Datei ersetzen). */
+const REPLACE_EXT = ['.mp3', '.ogg', '.wav'];
 const ARCHIVE_EXT = ['.zip', '.rar', '.7z', '.tar', '.gz', '.tgz', '.bz2', '.xz'];
 
 /** Ungenutzte Dateien, die jünger sind, werden beim Sammel-Löschen ausgelassen. */
@@ -84,6 +95,10 @@ export interface ListOptions {
   kind?: FileKind | 'all' | null;
   status?: FileStatus | 'all' | null;
   mine?: boolean;
+  /** Dateien aus dem Papierkorb weglassen */
+  hideTrash?: boolean;
+  /** Nur diese Dateiendungen (klein, mit Punkt) */
+  exts?: string[];
   sort?: FileSort;
   order?: 'asc' | 'desc';
   limit?: number;
@@ -138,6 +153,9 @@ export class FileManagerService {
     private readonly attachmentService: AttachmentService,
     private readonly storageService: StorageService,
     @Inject(AUDIT_SERVICE) private readonly auditService: IAuditService,
+    private readonly attachmentRepo: AttachmentRepo,
+    private readonly collaborationGateway: CollaborationGateway,
+    private readonly externalStorage: ExternalStorageRouter,
   ) {}
 
   // ---------------------------------------------------------------------------
@@ -247,6 +265,17 @@ export class FileManagerService {
     );
   }
 
+  /** Umgewandelte Audiodatei anstelle des Originals speichern. */
+  private canReplace(
+    user: User,
+    row: Pick<VisibleRow, 'spaceId' | 'creatorId' | 'kind' | 'type' | 'pageDeletedAt'>,
+    rights: { manage: Set<string>; edit: Set<string> },
+  ) {
+    if (row.kind !== 'audio' || row.type !== 'file' || row.pageDeletedAt) return false;
+    if (rights.manage.has(row.spaceId)) return true;
+    return row.creatorId === user.id && rights.edit.has(row.spaceId);
+  }
+
   // ---------------------------------------------------------------------------
   // Liste
 
@@ -270,6 +299,8 @@ export class FileManagerService {
     if (opts.status && opts.status !== 'all') {
       filters.push(sql`status = ${opts.status}`);
     }
+    if (opts.exts) filters.push(sql`lower(file_ext) = any(${opts.exts}::text[])`);
+    if (opts.hideTrash) filters.push(sql`status <> 'trash'`);
     if (opts.mine) filters.push(sql`creator_id = ${user.id}`);
 
     const where = filters.length ? sql`where ${sql.join(filters, sql` and `)}` : sql``;
@@ -297,17 +328,35 @@ export class FileManagerService {
       items: rows.map((r) => ({
         ...this.toItem(r),
         ...(external.has(r.filePath)
-          ? { location: 'external', locationName: external.get(r.filePath) }
+          ? {
+              location: 'external',
+              locationId: external.get(r.filePath)!.id,
+              locationName: external.get(r.filePath)!.name,
+            }
           : {}),
         usedIn: usage.get(r.id)?.pages ?? [],
         hiddenUsages: usage.get(r.id)?.hidden ?? 0,
         canDelete: this.canDelete(user, r, rights),
+        canReplace: this.canReplace(user, r, rights),
       })),
       total,
       totalSize,
       limit,
       offset,
     };
+  }
+
+  /** Bereiche mit sichtbaren Dateien einer Art (ohne Papierkorb) und deren Anzahl. */
+  async spacesWithKind(user: User, workspace: Workspace, kind: FileKind, mine: boolean, exts?: string[]) {
+    const spaceIds = await this.visibleSpaceIds(user);
+    if (spaceIds.length === 0) return [];
+    const { rows } = await sql<{ spaceId: string; spaceName: string; count: string }>`
+      ${this.visibleCte(user, workspace.id, spaceIds, mine ? sql`and a.creator_id = ${user.id}` : undefined)}
+      select space_id, space_name, count(*) as count from vis
+      where kind = ${kind} and status <> 'trash' ${exts ? sql`and lower(file_ext) = any(${exts}::text[])` : sql``}
+      group by space_id, space_name
+      order by lower(space_name)`.execute(this.db);
+    return rows.map((r) => ({ id: r.spaceId, name: r.spaceName, count: Number(r.count) }));
   }
 
   private toItem(r: VisibleRow) {
@@ -333,25 +382,26 @@ export class FileManagerService {
       },
       // Externer Speicher überschreibt das in list() (externalLocations).
       location: 'internal' as string,
+      locationId: null as string | null,
       locationName: null as string | null,
-      url: `/api/files/${r.id}/${encodeURIComponent(r.fileName)}`,
+      url: fileUrl(r.id, r.fileName),
     };
   }
 
   /**
-   * Speicherort aus dem externen Speicher (lt4_external_files): Pfad -> Name
-   * des Speicherziels. Fehlt ein Eintrag, liegt die Datei auf diesem Server.
+   * Speicherort aus dem externen Speicher (lt4_external_files): Pfad ->
+   * Speicherziel. Fehlt ein Eintrag, liegt die Datei auf diesem Server.
    */
   private async externalLocations(workspaceId: string, paths: string[]) {
-    const out = new Map<string, string>();
+    const out = new Map<string, { id: string; name: string }>();
     const list = paths.filter(Boolean);
     if (list.length === 0) return out;
-    const { rows } = await sql<{ filePath: string; name: string }>`
-      select f.file_path, t.name
+    const { rows } = await sql<{ filePath: string; id: string; name: string }>`
+      select f.file_path, t.id, t.name
       from lt4_external_files f
       join lt4_storage_targets t on t.id = f.target_id
       where f.workspace_id = ${workspaceId} and f.file_path in (${sql.join(list)})`.execute(this.db);
-    for (const r of rows) out.set(r.filePath, r.name);
+    for (const r of rows) out.set(r.filePath, { id: r.id, name: r.name });
     return out;
   }
 
@@ -509,7 +559,8 @@ export class FileManagerService {
   // ---------------------------------------------------------------------------
   // Löschen
 
-  private async loadVisible(user: User, workspaceId: string, ids: string[]) {
+  /** Die gewünschten Dateien, soweit die Person sie sehen darf. */
+  async loadVisible(user: User, workspaceId: string, ids: string[]) {
     const spaceIds = await this.spaceMemberRepo.getUserSpaceIds(user.id);
     if (spaceIds.length === 0 || ids.length === 0) return [];
     const { rows } = await sql<VisibleRow>`${this.visibleCte(
@@ -605,6 +656,99 @@ export class FileManagerService {
   }
 
   // ---------------------------------------------------------------------------
+  // Ersetzen (Audio umwandeln)
+
+  /**
+   * Speichert die umgewandelte Datei unter derselben ID und löscht das
+   * Original. Seiten, Freigaben und Verlauf zeigen über die ID weiter auf die
+   * Datei; Name, Adresse und Größe werden in den Seiten nachgezogen.
+   */
+  async replaceAudio(user: User, workspace: Workspace, id: string, upload: MultipartFile) {
+    const [row] = await this.loadVisible(user, workspace.id, [id]);
+    if (!row) throw new NotFoundException('File not found');
+    const rights = await this.manageableSpaces(user, [row.spaceId]);
+    if (!this.canReplace(user, row, rights)) throw new ForbiddenException();
+
+    const prepared = await prepareFile(Promise.resolve(upload), { skipBuffer: true });
+    if (!REPLACE_EXT.includes(prepared.fileExtension)) {
+      throw new BadRequestException('Only MP3, OGG and WAV files can replace an audio file');
+    }
+    // Neuer Name auch bei gleichem Format: das Original bleibt bis zum Schluss
+    // liegen, und Browser zeigen keine zwischengespeicherte alte Fassung.
+    const folder = path.posix.dirname(row.filePath);
+    const fileName = freeName(prepared.fileName, prepared.fileExtension, [
+      row.fileName,
+      path.posix.basename(row.filePath),
+    ]);
+    const filePath = `${folder}/${fileName}`;
+
+    const fileSize = await streamMultipartFile(upload, (stream) =>
+      this.attachmentService.uploadToDrive(filePath, stream),
+    ).catch(async (err) => {
+      await this.storageService.delete(filePath).catch(() => undefined);
+      throw err;
+    });
+    if (!fileSize) {
+      await this.storageService.delete(filePath).catch(() => undefined);
+      throw new BadRequestException('Failed to upload file');
+    }
+
+    // Vor dem Löschen merken: die neue Fassung soll am selben Ort liegen
+    const target = (await this.externalLocations(workspace.id, [row.filePath])).get(row.filePath);
+
+    const mimeType = prepared.mimeType;
+    try {
+      await this.attachmentRepo.updateAttachment(
+        { fileName, filePath, fileExt: prepared.fileExtension, mimeType, fileSize, updatedAt: new Date() },
+        row.id,
+      );
+    } catch (err) {
+      await this.storageService.delete(filePath).catch(() => undefined);
+      throw err;
+    }
+    await this.storageService.delete(row.filePath).catch((err: any) =>
+      this.logger.warn(`Original von ${row.id} nicht gelöscht: ${err?.message ?? err}`),
+    );
+    if (target) {
+      // Klappt es nicht, bleibt die neue Datei auf diesem Server
+      await this.externalStorage.moveToExternal(filePath, workspace.id, target.id).catch((err: any) =>
+        this.logger.warn(`${row.id} nicht wieder nach "${target.name}" ausgelagert: ${err?.message ?? err}`),
+      );
+    }
+
+    const file = { id: row.id, fileName, mimeType, fileSize };
+    for (const pageId of await this.livePagesWith(workspace.id, row.id)) {
+      try {
+        await this.collaborationGateway.handleYjsEvent('lt4UpdateFile', `page.${pageId}`, { file, user });
+      } catch (err: any) {
+        // Nicht schlimm: die alte Adresse liefert über die ID schon die neue Datei
+        this.logger.warn(`Seite ${pageId} zeigt noch den alten Dateinamen: ${err?.message ?? err}`);
+      }
+    }
+
+    this.auditService.log({
+      event: AuditEvent.ATTACHMENT_UPLOADED,
+      resourceType: AuditResource.ATTACHMENT,
+      resourceId: row.id,
+      spaceId: row.spaceId,
+      changes: {
+        before: { fileName: row.fileName, fileSize: Number(row.fileSize ?? 0) },
+        after: { fileName, fileSize },
+      },
+      metadata: { source: 'file-manager', replaced: true, fileName, pageId: row.pageId },
+    });
+    return { ...file, url: fileUrl(row.id, fileName), before: Number(row.fileSize ?? 0) };
+  }
+
+  private async livePagesWith(workspaceId: string, fileId: string): Promise<string[]> {
+    const { rows } = await sql<{ id: string }>`
+      select id from pages
+      where workspace_id = ${workspaceId} and deleted_at is null
+        and content::text like ${`%${fileId}%`}`.execute(this.db);
+    return rows.map((r) => r.id);
+  }
+
+  // ---------------------------------------------------------------------------
   // Mehrere Dateien als ZIP
 
   async zip(user: User, workspace: Workspace, ids: string[]) {
@@ -647,6 +791,14 @@ export class FileManagerService {
       compression: 'STORE',
     });
   }
+}
+
+/** Dateiname, der noch nicht vergeben ist: lied.mp3, lied-2.mp3 … */
+export function freeName(name: string, ext: string, taken: string[]) {
+  const base = name.slice(0, name.length - ext.length).slice(0, 200) || 'audio';
+  let out = `${base}${ext}`;
+  for (let i = 2; taken.includes(out); i++) out = `${base.replace(/-\d+$/, '')}-${i}${ext}`;
+  return out;
 }
 
 function safeName(name: string) {

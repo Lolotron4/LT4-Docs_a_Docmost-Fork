@@ -260,6 +260,9 @@ export interface Comments {
   type: string | null;
   updatedAt: Generated<Timestamp>;
   workspaceId: string;
+  guestName: string | null;
+  guestId: string | null;
+  guestPasswordId: string | null;
 }
 
 export interface Favorites {
@@ -1048,7 +1051,7 @@ export interface Lt4PageNotes {
   id: Generated<string>;
   workspaceId: string;
   pageId: string;
-  creatorId: string;
+  creatorId: string | null;
   visibility: string;
   color: string;
   text: string;
@@ -1058,6 +1061,9 @@ export interface Lt4PageNotes {
   posTop: number | null;
   createdAt: Generated<Timestamp>;
   updatedAt: Generated<Timestamp>;
+  guestName: string | null;
+  guestId: string | null;
+  guestPasswordId: string | null;
 }
 
 // LT4-Fork: Push-Benachrichtigungen
@@ -1339,6 +1345,19 @@ export interface Lt4ShareSettings {
   fullWidth: Generated<boolean>;
   showPageInfo: Generated<boolean>;
   readAloud: Generated<boolean>;
+  guestWrite: Generated<boolean>;
+}
+
+// LT4-Fork: Passwörter für den erweiterten Zugriff von Gästen (Kommentare, Notizen)
+export interface Lt4ShareGuestPasswords {
+  id: Generated<string>;
+  workspaceId: string;
+  shareId: string;
+  label: string;
+  passwordHash: string;
+  creatorId: string | null;
+  lastUsedAt: Timestamp | null;
+  createdAt: Generated<Timestamp>;
 }
 
 // LT4-Fork: zusätzlicher Benutzername für Konten mit E-Mail
@@ -1456,6 +1475,7 @@ export interface DB {
   lt4UserBlocks: Lt4UserBlocks;
   lt4FriendNotes: Lt4FriendNotes;
   lt4PageNotes: Lt4PageNotes;
+  lt4ShareGuestPasswords: Lt4ShareGuestPasswords;
   lt4StorageTargets: Lt4StorageTargets;
   lt4ExternalFiles: Lt4ExternalFiles;
   lt4LearningPaths: Lt4LearningPaths;
