@@ -26,6 +26,7 @@ import {
   IconEyeOff,
   IconMessageCircle,
   IconNote,
+  IconPhone,
   IconSearch,
   IconUserMinus,
   IconUserPlus,
@@ -54,6 +55,7 @@ import {
 import { FriendPickerModal } from "./chat-group";
 import { splitChatText } from "./chat-links";
 import { FriendNoteModal } from "./friend-note";
+import { CallBadge, useCallPerson } from "./call-ui";
 
 export type ChatPerson = {
   userId: string;
@@ -229,6 +231,7 @@ function FriendsList({
               key={f.userId}
               friend={f}
               note={overview.notes[f.userId] ?? ""}
+              canCall={overview.chat.callsEnabled}
               onOpenChat={onOpenChat}
             />
           ))
@@ -292,16 +295,19 @@ function Section({
 function FriendRow({
   friend,
   note,
+  canCall,
   onOpenChat,
 }: {
   friend: IFriend;
   note: string;
+  canCall: boolean;
   onOpenChat: (person: ChatPerson) => void;
 }) {
   const { t } = useTranslation();
   const remove = useFriendAction("remove");
   const confirmBlock = useConfirmBlock();
   const [noteOpen, setNoteOpen] = useState(false);
+  const callPerson = useCallPerson();
   const open = () =>
     onOpenChat({
       userId: friend.userId,
@@ -365,6 +371,14 @@ function FriendRow({
             >
               {t("Open chat")}
             </Menu.Item>
+            {canCall && (
+              <Menu.Item
+                leftSection={<IconPhone size={16} />}
+                onClick={() => void callPerson(friend)}
+              >
+                {t("Call")}
+              </Menu.Item>
+            )}
             <Menu.Item
               leftSection={<IconNote size={16} />}
               onClick={() => setNoteOpen(true)}
@@ -820,6 +834,7 @@ function GroupsSection({
                   : t("{{count}} members", { count: g.memberCount })}
               </Text>
             </Box>
+            <CallBadge conversationId={g.id} />
             {g.unread > 0 && (
               <Badge color="red" size="sm" circle={g.unread < 10}>
                 {g.unread > 99 ? "99+" : g.unread}

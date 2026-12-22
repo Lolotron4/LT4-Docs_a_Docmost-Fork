@@ -25,6 +25,8 @@ import { hasPermission } from '../roles/role-store';
 export const CHAT_MESSAGE_TYPE = 'lt4.chat_message';
 export const FRIEND_REQUEST_TYPE = 'lt4.friend_request';
 export const FRIEND_ACCEPTED_TYPE = 'lt4.friend_accepted';
+export const CALL_TYPE = 'lt4.call';
+const CONVERSATION_TYPES = [CHAT_MESSAGE_TYPE, CALL_TYPE];
 
 const DELAY_MS = 2500;
 
@@ -168,7 +170,7 @@ export class ChatNotificationService implements OnModuleDestroy {
       .updateTable('notifications')
       .set({ readAt: new Date() })
       .where('userId', '=', userId)
-      .where('type', '=', CHAT_MESSAGE_TYPE)
+      .where('type', 'in', CONVERSATION_TYPES)
       .where('readAt', 'is', null)
       .where(sql<string>`data->>'conversationId'`, '=', conversationId)
       .executeTakeFirst();
@@ -181,7 +183,7 @@ export class ChatNotificationService implements OnModuleDestroy {
     const res = await this.db
       .deleteFrom('notifications')
       .where('userId', 'in', userIds)
-      .where('type', '=', CHAT_MESSAGE_TYPE)
+      .where('type', 'in', CONVERSATION_TYPES)
       .where(sql<string>`data->>'conversationId'`, '=', conversationId)
       .executeTakeFirst();
     if (Number(res.numDeletedRows)) this.refreshBell(userIds, CHAT_MESSAGE_TYPE);
@@ -192,11 +194,61 @@ export class ChatNotificationService implements OnModuleDestroy {
     await this.db
       .deleteFrom('notifications')
       .where('workspaceId', '=', workspaceId)
-      .where('type', '=', CHAT_MESSAGE_TYPE)
+      .where('type', 'in', CONVERSATION_TYPES)
       .where(
         sql<boolean>`(data->>'lastAt')::timestamptz < now() - make_interval(days => ${retentionDays})`,
       )
       .execute();
+  }
+
+  // ------------------------------------------------------------- Anrufe
+
+  /** Einzelanruf: Eintrag in der Glocke und Push. Ein offener älterer Eintrag wird ersetzt. */
+  async incomingCall(from: User, toId: string, conversationId: string) {
+    try {
+      await this.deleteUnreadCalls(conversationId);
+      await this.notifications.create({
+        userId: toId,
+        workspaceId: from.workspaceId,
+        type: CALL_TYPE,
+        actorId: from.id,
+        data: { conversationId, lastAt: new Date().toISOString() },
+      });
+    } catch (err) {
+      this.logger.warn(`Call notification failed: ${(err as Error).message}`);
+    }
+  }
+
+  private async deleteUnreadCalls(conversationId: string) {
+    const rows = await this.db
+      .deleteFrom('notifications')
+      .where('type', '=', CALL_TYPE)
+      .where('readAt', 'is', null)
+      .where(sql<string>`data->>'conversationId'`, '=', conversationId)
+      .returning('userId')
+      .execute();
+    return rows.map((r) => r.userId);
+  }
+
+  /** Anruf vorbei: verpasst bleibt der Eintrag stehen, sonst (angenommen, abgelehnt) verschwindet er. */
+  async settleCall(conversationId: string, missed: boolean) {
+    try {
+      if (!missed) {
+        this.refreshBell(await this.deleteUnreadCalls(conversationId), CALL_TYPE);
+        return;
+      }
+      const rows = await this.db
+        .updateTable('notifications')
+        .set({ data: sql`data || '{"missed":true}'::jsonb` as any })
+        .where('type', '=', CALL_TYPE)
+        .where('readAt', 'is', null)
+        .where(sql<string>`data->>'conversationId'`, '=', conversationId)
+        .returning('userId')
+        .execute();
+      this.refreshBell(rows.map((r) => r.userId), CALL_TYPE);
+    } catch (err) {
+      this.logger.warn(`Call notification failed: ${(err as Error).message}`);
+    }
   }
 
   // --------------------------------------------------------- Freundschaft

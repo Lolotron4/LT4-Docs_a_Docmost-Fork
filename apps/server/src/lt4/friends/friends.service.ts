@@ -23,7 +23,7 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { OnEvent } from '@nestjs/event-emitter';
+import { EventEmitter2, OnEvent } from '@nestjs/event-emitter';
 import { InjectKysely } from 'nestjs-kysely';
 import { sql } from 'kysely';
 import { KyselyDB } from '@docmost/db/types/kysely.types';
@@ -39,16 +39,21 @@ import {
   ChatSettings,
   chatSettingsFromWorkspace,
   defaultRetentionDays,
+  MAX_CALL_PEOPLE,
   MAX_FILE_MB,
   MAX_FILE_RULES,
   MAX_RETENTION_DAYS,
+  MIN_CALL_PEOPLE,
   MIN_FILE_MB,
   MIN_RETENTION_DAYS,
   normalizeChatSettings,
   publicChatSettings,
 } from './chat-settings';
+import { defaultStunUrls, iceConfig, invalidIceUrls, turnConfig } from './call-ice';
 
 export const FRIENDS_WS_EVENT = 'lt4:friends';
+/** Jemand darf eine Unterhaltung evtl. nicht mehr nutzen (laufende Anrufe prüfen). */
+export const LT4_CHAT_ACCESS_CHANGED = 'lt4.chat.access_changed';
 
 /** Kurzer Puffer, damit ein Neuladen der Seite nicht als "offline" zählt. */
 const OFFLINE_GRACE_MS = 4000;
@@ -66,6 +71,15 @@ export type MessagePolicy = (typeof MESSAGE_POLICIES)[number];
 export function messagePolicyOf(settings: unknown): MessagePolicy {
   const p = (settings as any)?.lt4Friends?.messagePolicy;
   return MESSAGE_POLICIES.includes(p) ? p : 'friends';
+}
+
+/** Wer darf mich anrufen? contacts = alle, die mir schreiben dürfen. */
+export const CALL_POLICIES = ['contacts', 'friends', 'nobody'] as const;
+export type CallPolicy = (typeof CALL_POLICIES)[number];
+
+export function callPolicyOf(settings: unknown): CallPolicy {
+  const p = (settings as any)?.lt4Friends?.callPolicy;
+  return CALL_POLICIES.includes(p) ? p : 'friends';
 }
 
 /** Vor dem Öffnen externer Links im Chat nachfragen? (Standard: ja) */
@@ -100,6 +114,7 @@ export class FriendsService {
     @InjectKysely() private readonly db: KyselyDB,
     private readonly ws: WsGateway,
     private readonly chatNotifications: ChatNotificationService,
+    private readonly events: EventEmitter2,
   ) {}
 
   // ------------------------------------------------------------- Rechte
@@ -334,6 +349,32 @@ export class FriendsService {
     return result;
   }
 
+  /**
+   * Bei wem darf es klingeln? Einzelanruf: je nach Einstellung der anderen Person.
+   * Gruppe: alle Mitglieder, die Anrufe zulassen und die anrufende Person nicht blockiert haben.
+   */
+  async callable(user: User, otherIds: string[], kind: 'direct' | 'group'): Promise<string[]> {
+    if (!otherIds.length) return [];
+    const people = (await this.activePeople(user.workspaceId)
+      .where('id', 'in', otherIds)
+      .execute()) as PersonRow[];
+    const friends = new Set(await this.friendIds(user.id, user.workspaceId));
+    const { blockedMe } = await this.blockSets(user.id, otherIds);
+    return people
+      .filter((p) => hasPermission(p, 'friends'))
+      .filter((p) => {
+        const policy = callPolicyOf(p.settings);
+        if (policy === 'nobody') return false;
+        if (kind === 'group') return !blockedMe.has(p.id);
+        return policy === 'contacts' || friends.has(p.id);
+      })
+      .map((p) => p.id);
+  }
+
+  accessChanged(workspaceId: string) {
+    this.events.emit(LT4_CHAT_ACCESS_CHANGED, { workspaceId });
+  }
+
   async block(user: User, targetId: string) {
     this.assertCanUse(user);
     if (targetId === user.id) throw new BadRequestException('You cannot block yourself');
@@ -362,6 +403,7 @@ export class FriendsService {
       )
       .execute();
     await this.chatNotifications.settleRequest(user.id, target.id, false);
+    this.accessChanged(user.workspaceId);
     await this.dropHiddenChat(user, target.id);
     this.emitTo([user.id, target.id], { type: 'changed' });
     return { blocked: true };
@@ -397,6 +439,7 @@ export class FriendsService {
       .execute();
     return {
       messagePolicy: messagePolicyOf(user.settings),
+      callPolicy: callPolicyOf(user.settings),
       confirmLinks: confirmLinksOf(user.settings),
       blocked,
     };
@@ -444,6 +487,12 @@ export class FriendsService {
       )
       .execute();
     return { note };
+  }
+
+  async setCallPolicy(user: User, callPolicy: CallPolicy) {
+    this.assertCanUse(user);
+    await this.setFriendSetting(user.id, { callPolicy });
+    return { callPolicy };
   }
 
   async setMessagePolicy(user: User, policy: MessagePolicy) {
@@ -794,6 +843,7 @@ export class FriendsService {
       .executeTakeFirst();
     if (Number(res.numDeletedRows)) {
       await this.chatNotifications.settleRequest(user.id, otherId, false);
+      this.accessChanged(user.workspaceId);
       await this.dropHiddenChat(user, otherId);
       this.emitTo([otherId, user.id], { type: 'changed' });
     }
@@ -830,11 +880,17 @@ export class FriendsService {
   }
 
   private adminView(s: ChatSettings) {
-    const { gifApiKey, ...rest } = s;
+    const { gifApiKey, callTurnSecret, ...rest } = s;
     return {
       ...rest,
       hasGifApiKey: !!gifApiKey,
       gifApiKeyHint: gifApiKey ? `…${gifApiKey.slice(-4)}` : '',
+      callStunUrls: s.callStunUrls ?? defaultStunUrls(),
+      defaultStunUrls: defaultStunUrls(),
+      hasCallTurnSecret: !!callTurnSecret,
+      /** TURN einsatzbereit (Einstellung oder Umgebungsvariablen)? */
+      turnReady: !!turnConfig(s),
+      turnFromEnv: !s.callTurnUrls && !!turnConfig(s),
       defaultRetentionDays: defaultRetentionDays(),
       limits: {
         minDays: MIN_RETENTION_DAYS,
@@ -842,6 +898,8 @@ export class FriendsService {
         minFileMb: MIN_FILE_MB,
         maxFileMb: MAX_FILE_MB,
         maxRules: MAX_FILE_RULES,
+        minCallPeople: MIN_CALL_PEOPLE,
+        maxCallPeople: MAX_CALL_PEOPLE,
       },
     };
   }
@@ -851,9 +909,20 @@ export class FriendsService {
     return this.adminView(await this.chatSettings(user.workspaceId));
   }
 
-  /** Teil-Update; gifApiKey: undefined = behalten, '' = entfernen. */
+  /** Verbindungsdaten für "Verbindung testen" (gespeicherte Einstellungen). */
+  async testIce(user: User) {
+    if (!hasPermission(user, 'settings')) throw new ForbiddenException();
+    return iceConfig(await this.chatSettings(user.workspaceId));
+  }
+
+  /** Teil-Update; gifApiKey/callTurnSecret: undefined = behalten, '' = entfernen. */
   async updateChatSettings(user: User, input: Partial<ChatSettings>) {
     if (!hasPermission(user, 'settings')) throw new ForbiddenException();
+    const badUrls = [
+      ...invalidIceUrls(input.callStunUrls, 'stun'),
+      ...invalidIceUrls(input.callTurnUrls, 'turn'),
+    ];
+    if (badUrls.length) throw new BadRequestException('Invalid STUN or TURN address');
     const current = await this.chatSettings(user.workspaceId);
     const merged: Record<string, unknown> = { ...current };
     for (const [k, v] of Object.entries(input)) {
@@ -867,6 +936,7 @@ export class FriendsService {
       })
       .where('id', '=', user.workspaceId)
       .execute();
+    if (current.callsEnabled && !next.callsEnabled) this.accessChanged(user.workspaceId);
     return this.adminView(next);
   }
 

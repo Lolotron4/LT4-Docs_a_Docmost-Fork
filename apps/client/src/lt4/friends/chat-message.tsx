@@ -54,8 +54,12 @@ export function formatSize(bytes: number) {
   return `${(bytes / 1024 / 1024 / 1024).toFixed(2).replace(/\.?0+$/, "")} GB`;
 }
 
-function formatDuration(ms: number) {
+export function formatDuration(ms: number) {
   const s = Math.round(ms / 1000);
+  if (s >= 3600) {
+    const mm = String(Math.floor((s % 3600) / 60)).padStart(2, "0");
+    return `${Math.floor(s / 3600)}:${mm}:${String(s % 60).padStart(2, "0")}`;
+  }
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
@@ -74,6 +78,14 @@ export function systemText(t: (k: string, o?: any) => string, data: any): string
       return t("{{actor}} removed {{names}}", { actor, names });
     case "left":
       return t("{{actor}} left the group", { actor });
+    case "call": {
+      if (data?.outcome === "missed") return t("Missed call from {{actor}}", { actor });
+      if (data?.outcome === "declined") return t("Call from {{actor}} declined", { actor });
+      return t("Voice chat started by {{actor}}, duration {{duration}}", {
+        actor,
+        duration: formatDuration(Number(data?.durationMs) || 0),
+      });
+    }
     default:
       return "";
   }

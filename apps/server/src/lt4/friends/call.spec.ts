@@ -1,0 +1,200 @@
+// LT4-Fork: Tests für den Voice-Chat (Vermittlung und STUN/TURN-Konfiguration).
+import { createHmac } from 'crypto';
+import { ForbiddenException } from '@nestjs/common';
+import { CallService, isValidSignal, RECONNECT_MS, RING_MS } from './call.service';
+import { cleanIceUrls, defaultStunUrls, iceConfig, invalidIceUrls } from './call-ice';
+import { normalizeChatSettings } from './chat-settings';
+
+const DIRECT = 'conv-direct';
+const GROUP = 'conv-group';
+const MEMBERS: Record<string, string[]> = {
+  [DIRECT]: ['anna', 'ben'],
+  [GROUP]: ['anna', 'ben', 'cem', 'dana'],
+};
+const offer = { description: { type: 'offer', sdp: 'v=0' } };
+
+function setup(settings: Record<string, unknown> = {}) {
+  const sent: { to: string[]; e: any }[] = [];
+  const messages: any[] = [];
+  const noAccess = new Set<string>();
+  const callable = jest.fn(async (_u: any, ids: string[]) => ids);
+  const notifications = { incomingCall: jest.fn(async () => {}), settleCall: jest.fn(async () => {}) };
+  const service = new CallService(
+    {
+      server: {
+        to: (rooms: string[]) => ({ emit: (_n: string, e: any) => sent.push({ to: rooms, e }) }),
+      },
+    } as any,
+    { findById: async (id: string) => ({ id, name: id, avatarUrl: null, workspaceId: 'w' }) } as any,
+    { chatSettings: async () => normalizeChatSettings(settings), callable, assertCanUse: () => {} } as any,
+    {
+      access: async (user: any, id: string) => {
+        if (noAccess.has(user.id) || !MEMBERS[id]?.includes(user.id)) throw new ForbiddenException();
+        return { id, kind: id === DIRECT ? 'direct' : 'group', name: 'Team' };
+      },
+      memberIds: async (id: string) => MEMBERS[id],
+      insertMessage: async (...a: any[]) => void messages.push(a[5]),
+    } as any,
+    notifications as any,
+  );
+  const socket = (id: string) => ({ id, connected: true });
+  const join = (user: string, conversationId: string, extra: any = {}, sock = `s-${user}`) =>
+    service.join(user, 'w', socket(sock), { conversationId, ...extra });
+  const to = (target: string, type: string) =>
+    sent.filter((s) => s.to.includes(target) && s.e.type === type).map((s) => s.e);
+  return { service, sent, messages, noAccess, callable, notifications, join, to };
+}
+
+const flush = async () => {
+  for (let i = 0; i < 20; i++) await Promise.resolve();
+};
+
+describe('CallService', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  it('rings, connects and stores the duration when one side hangs up', async () => {
+    const h = setup();
+    const a = await h.join('anna', DIRECT);
+    expect(h.to('user-ben', 'ring')).toHaveLength(1);
+    expect(h.to('user-anna', 'ring')).toHaveLength(0);
+    expect(h.notifications.incomingCall).toHaveBeenCalledTimes(1);
+    const b = await h.join('ben', DIRECT, { existingOnly: true });
+    expect(b.call.participants.map((p) => p.userId)).toEqual(['anna', 'ben']);
+    expect(h.to('user-ben', 'ringEnd')).toHaveLength(1);
+    expect(h.notifications.settleCall).toHaveBeenCalledWith(DIRECT, false);
+
+    h.service.signal('s-ben', a.peerId, offer);
+    expect(h.to('s-anna', 'signal')).toEqual([expect.objectContaining({ from: b.peerId, data: offer })]);
+
+    jest.advanceTimersByTime(65_000);
+    h.service.leave('s-ben');
+    await flush();
+    expect(h.to('s-anna', 'left')).toEqual([expect.objectContaining({ reason: 'ended' })]);
+    expect(h.messages).toEqual([
+      expect.objectContaining({ event: 'call', outcome: 'ended', durationMs: 65_000, participants: 2 }),
+    ]);
+    expect(h.to('user-ben', 'call').pop()?.call).toBeNull();
+  });
+
+  it('counts unanswered and cancelled calls as missed', async () => {
+    const h = setup();
+    await h.join('anna', DIRECT);
+    jest.advanceTimersByTime(RING_MS);
+    await flush();
+    expect(h.to('s-anna', 'left')[0].reason).toBe('missed');
+    await h.join('anna', DIRECT);
+    h.service.leave('s-anna');
+    await flush();
+    expect(h.messages.map((m) => m.outcome)).toEqual(['missed', 'missed']);
+    expect(h.notifications.settleCall).toHaveBeenLastCalledWith(DIRECT, true);
+  });
+
+  it('ends a declined call; in groups declining only stops the ringing', async () => {
+    const h = setup();
+    await h.join('anna', DIRECT);
+    await h.service.decline('ben', 'w', DIRECT);
+    expect(h.to('s-anna', 'left')[0].reason).toBe('declined');
+    await h.join('anna', GROUP);
+    await h.service.decline('ben', 'w', GROUP);
+    await flush();
+    expect(h.to('s-anna', 'left')).toHaveLength(1);
+    expect(h.to('user-ben', 'ringEnd')).toHaveLength(2);
+  });
+
+  it('refuses people who do not accept calls, outsiders, ended calls and switched-off calls', async () => {
+    const h = setup();
+    h.callable.mockResolvedValueOnce([]);
+    await expect(h.join('anna', DIRECT)).rejects.toThrow('does not accept');
+    await expect(h.join('cem', DIRECT)).rejects.toThrow(ForbiddenException);
+    await expect(h.join('ben', DIRECT, { existingOnly: true })).rejects.toThrow('has ended');
+    await expect(setup({ callsEnabled: false }).join('anna', GROUP)).rejects.toThrow('turned off');
+    expect(h.to('user-ben', 'ring')).toHaveLength(0);
+  });
+
+  it('limits the group size, also when people join at the same time', async () => {
+    const h = setup({ callMaxParticipants: 2 });
+    const res = await Promise.allSettled(['anna', 'ben', 'cem'].map((u) => h.join(u, GROUP)));
+    expect(res.map((r) => r.status).sort()).toEqual(['fulfilled', 'fulfilled', 'rejected']);
+    expect(h.to('user-dana', 'ring')).toHaveLength(1);
+  });
+
+  it('keeps a person in one call and one tab only', async () => {
+    const h = setup();
+    await h.join('ben', GROUP);
+    await h.join('anna', GROUP);
+    const second = await h.join('anna', GROUP, {}, 's-anna-2');
+    expect(h.to('s-anna', 'left')[0].reason).toBe('moved');
+    expect(second.call.participants).toHaveLength(2);
+    await h.join('anna', DIRECT, {}, 's-anna-3');
+    await flush();
+    expect(h.to('s-anna-2', 'left')[0].reason).toBe('moved');
+    expect(h.to('user-ben', 'call').filter((e) => e.conversationId === GROUP).pop().call.participants).toHaveLength(1);
+  });
+
+  it('keeps the place for a short connection loss', async () => {
+    const h = setup();
+    await h.join('anna', DIRECT);
+    await h.join('ben', DIRECT);
+    h.service.onSocketGone('s-ben');
+    await flush();
+    expect(h.to('user-anna', 'call').pop().call.participants[1].lost).toBe(true);
+    const back = await h.join('ben', DIRECT, { existingOnly: true }, 's-ben-2');
+    expect(back.call.participants.map((p) => p.lost)).toEqual([false, false]);
+    jest.advanceTimersByTime(RECONNECT_MS + 1);
+    await flush();
+    expect(h.messages).toHaveLength(0);
+    h.service.onSocketGone('s-ben-2');
+    jest.advanceTimersByTime(RECONNECT_MS + 1);
+    await flush();
+    expect(h.messages[0].outcome).toBe('ended');
+  });
+
+  it('removes people who lose access', async () => {
+    const h = setup();
+    for (const u of ['anna', 'ben', 'cem']) await h.join(u, GROUP);
+    h.noAccess.add('ben');
+    await h.service.recheck({ workspaceId: 'w' });
+    await flush();
+    expect(h.to('s-ben', 'left')[0].reason).toBe('noAccess');
+    expect(h.to('user-anna', 'call').pop().call.participants.map((p: any) => p.userId)).toEqual(['anna', 'cem']);
+  });
+
+  it('only forwards valid signals inside the same call', async () => {
+    const h = setup();
+    const a = await h.join('anna', DIRECT);
+    await h.join('cem', GROUP);
+    expect(() => h.service.signal('s-cem', a.peerId, offer)).toThrow('Not in this call');
+    expect(() => h.service.signal('s-anna', a.peerId, offer)).toThrow('Not in this call');
+    const b = await h.join('ben', DIRECT);
+    expect(() => h.service.signal('s-anna', b.peerId, { x: 1 })).toThrow('Invalid signal');
+    expect(isValidSignal({ candidate: { candidate: '' } })).toBe(true);
+    expect(isValidSignal({ description: { type: 'rollback' } })).toBe(false);
+  });
+});
+
+describe('STUN/TURN', () => {
+  it('accepts only STUN and TURN addresses', () => {
+    expect(cleanIceUrls('stun:a.de:3478, https://x stun:a.de:3478', 'stun')).toBe('stun:a.de:3478');
+    expect(invalidIceUrls('turn:a.de:3478?transport=tcp turns:[::1]:5349', 'turn')).toEqual([]);
+    expect(invalidIceUrls('stun:a.de', 'turn')).toEqual(['stun:a.de']);
+    expect(defaultStunUrls({ LT4_STUN_URLS: 'none' })).toBe('');
+    expect(defaultStunUrls({})).toMatch(/^stun:/);
+  });
+
+  it('creates short-lived TURN credentials', () => {
+    const s = { ...normalizeChatSettings({}), callTurnUrls: 'turn:t.de', callTurnSecret: 'geheim', callRelayOnly: true };
+    const c = iceConfig(s, {}, 1_000_000);
+    const turn = c.iceServers[1];
+    expect(turn.username).toMatch(/^44200:[0-9a-f]{12}$/);
+    expect(turn.credential).toBe(createHmac('sha1', 'geheim').update(turn.username!).digest('base64'));
+    expect(c.iceTransportPolicy).toBe('relay');
+    // Ohne TURN darf "nur über TURN" nicht alles blockieren
+    expect(iceConfig({ ...s, callTurnSecret: '' }, {}).iceTransportPolicy).toBe('all');
+  });
+
+  it('does not store the default STUN server', () => {
+    expect(normalizeChatSettings({ callStunUrls: defaultStunUrls() }).callStunUrls).toBeNull();
+    expect(normalizeChatSettings({ callStunUrls: '' }).callStunUrls).toBe('');
+  });
+});

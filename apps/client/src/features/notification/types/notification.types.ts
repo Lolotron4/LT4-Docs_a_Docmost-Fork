@@ -21,6 +21,7 @@ export type NotificationType =
   | "lt4.code_feedback"
   | "lt4.peer_review"
   | "lt4.chat_message"
+  | "lt4.call"
   | "lt4.friend_request"
   | "lt4.friend_accepted"
   | "siem_destination.failing"

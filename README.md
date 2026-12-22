@@ -7,7 +7,7 @@
         <a href="docs/lt4"><strong>Anleitungen</strong></a> |
         <a href="https://github.com/Lolotron4/Docmost-LT4-Fork/releases/tag/client-latest"><strong>Client-App herunterladen</strong></a>
     </p>
-    <p><b>LT4-Docs v1.39.1</b> · basiert auf Docmost v0.98.0 · Client-App v0.25.1</p>
+    <p><b>LT4-Docs v1.40.0</b> · basiert auf Docmost v0.98.0 · Client-App v0.25.1</p>
 </div>
 <br />
 
@@ -22,6 +22,10 @@ Dazu kommen eigene Funktionen, vor allem für den Einsatz in der Schule (Übunge
 für private Notizen und für kleine Teams wie ein Minecraft-Serverteam.
 
 Die Versionsnummer von LT4-Docs steht in den Einstellungen unter der Docmost-Version.
+
+## Neu in v1.40.0
+
+- **Voice-Chat für Freunde und Gruppen**: Freunde direkt aus dem Chat anrufen oder in Gruppen einen Voice-Chat starten, dem alle jederzeit beitreten können. Stummschalten, Ton aus, Lautstärke pro Person, Mikrofon- und Lautsprecherwahl, Sprechanzeige, verpasste Anrufe in der Glocke und als Push. Der Ton geht verschlüsselt direkt von Browser zu Browser. Einstellbar: wer anrufen darf, Personenzahl, eigener STUN-/TURN-Server ([Anleitung](docs/lt4/voice-chat.md))
 
 ## Neu in v1.39.1
 

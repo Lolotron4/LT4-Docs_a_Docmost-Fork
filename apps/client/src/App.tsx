@@ -12,6 +12,7 @@ import { useTranslation } from "react-i18next";
 import { useTrackOrigin } from "@/hooks/use-track-origin";
 import AnnouncementBanners from "@/lt4/announcement/components/announcement-banners.tsx";
 import { OfflineBanner } from "@/lt4/offline/offline-banner";
+import CallHost from "@/lt4/friends/call-ui";
 import MusicMiniPlayerHost from "@/lt4/music/music-mini-player-host";
 
 
@@ -132,6 +133,8 @@ export default function App() {
       <OfflineBanner />
       {/* LT4: Musik läuft beim Seitenwechsel im Mini-Player weiter */}
       <MusicMiniPlayerHost />
+      {/* LT4: Voice-Chat läuft beim Seitenwechsel weiter */}
+      <CallHost />
       <Routes>
         <Route index element={<Navigate to="/home" />} />
 

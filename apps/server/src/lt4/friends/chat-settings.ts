@@ -1,6 +1,8 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 // Einstellungen des Chats pro Arbeitsbereich (workspaces.settings.lt4Chat).
 
+import { cleanIceUrls, defaultStunUrls } from './call-ice';
+
 export const MIN_RETENTION_DAYS = 1;
 /** Höchstens 3 Jahre. */
 export const MAX_RETENTION_DAYS = 1095;
@@ -10,6 +12,10 @@ export const MIN_FILE_MB = 0.01;
 export const MAX_FILE_MB = 100 * 1024;
 export const DEFAULT_FILE_MB = 20;
 export const MAX_FILE_RULES = 8;
+/** Voice-Chat: jeder Browser verbindet sich mit jedem, darum begrenzt. */
+export const MIN_CALL_PEOPLE = 2;
+export const MAX_CALL_PEOPLE = 16;
+export const DEFAULT_CALL_PEOPLE = 8;
 export type FileSizeUnit = 'MB' | 'GB';
 
 /** Eigene Regel: Dateien größer als minSizeMb nur `days` Tage speichern. */
@@ -49,6 +55,17 @@ export interface ChatSettings {
   gifRating: GifRating;
   /** Rollen, die nicht blockiert werden können (Lehrkräfte, Admins …) */
   blockExemptRoles: string[];
+  /** Voice-Chat (Anrufe und Gruppen) erlaubt? */
+  callsEnabled: boolean;
+  /** Höchstzahl pro Gruppen-Voice-Chat */
+  callMaxParticipants: number;
+  /** STUN-Adressen; null = Standard, '' = keine */
+  callStunUrls: string | null;
+  /** TURN-Adressen und Geheimnis; '' = Umgebungsvariablen */
+  callTurnUrls: string;
+  callTurnSecret: string;
+  /** Ton immer über TURN leiten (Teilnehmende sehen die IP der anderen nicht) */
+  callRelayOnly: boolean;
 }
 
 export const DEFAULT_BLOCK_EXEMPT_ROLES = ['owner', 'admin'];
@@ -83,6 +100,8 @@ export function normalizeChatSettings(raw: unknown): ChatSettings {
   const provider = GIF_PROVIDERS.includes(s.gifProvider as GifProvider)
     ? (s.gifProvider as GifProvider)
     : 'none';
+  const people = num(s.callMaxParticipants);
+  const stun = typeof s.callStunUrls === 'string' ? cleanIceUrls(s.callStunUrls, 'stun') : null;
   const rating = GIF_RATINGS.includes(s.gifRating as GifRating) ? (s.gifRating as GifRating) : 'g';
   return {
     retentionDays,
@@ -106,6 +125,16 @@ export function normalizeChatSettings(raw: unknown): ChatSettings {
           ),
         ]
       : DEFAULT_BLOCK_EXEMPT_ROLES,
+    callsEnabled: s.callsEnabled !== false,
+    callMaxParticipants:
+      people === null
+        ? DEFAULT_CALL_PEOPLE
+        : Math.min(MAX_CALL_PEOPLE, Math.max(MIN_CALL_PEOPLE, Math.round(people))),
+    // Standardwert nicht festschreiben, damit LT4_STUN_URLS weiter wirkt
+    callStunUrls: stun === defaultStunUrls() ? null : stun,
+    callTurnUrls: cleanIceUrls(s.callTurnUrls, 'turn'),
+    callTurnSecret: typeof s.callTurnSecret === 'string' ? s.callTurnSecret.slice(0, 200) : '',
+    callRelayOnly: s.callRelayOnly === true,
   };
 }
 
@@ -123,6 +152,8 @@ export function publicChatSettings(s: ChatSettings) {
     voiceEnabled: s.voiceEnabled,
     pollsEnabled: s.pollsEnabled,
     groupsEnabled: s.groupsEnabled,
+    callsEnabled: s.callsEnabled,
+    callMaxParticipants: s.callMaxParticipants,
     gifEnabled: s.gifProvider !== 'none' && !!s.gifApiKey,
   };
 }
