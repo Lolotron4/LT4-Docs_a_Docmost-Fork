@@ -15,6 +15,11 @@ Rollen stehen von oben nach unten. Ganz oben steht immer der **Owner**.
 
 | Recht | Erlaubt |
 | --- | --- |
+| E-Mail-Adressen sehen | E-Mail-Adressen anderer Personen, siehe [Sichtbarkeit](#sichtbarkeit) |
+| Ausstehende Einladungen sehen | Reiter „Ausstehend“ unter Einstellungen > Mitglieder |
+| Datei-Manager nutzen | Punkt „Dateien“ in der linken Leiste und im Bereichsmenü. Dateien auf Seiten lassen sich immer öffnen |
+| Dateien verwalten | Fremde Dateien im Datei-Manager löschen, siehe [datei-manager.md](datei-manager.md) |
+| API-Schlüssel nutzen | Eigene API-Schlüssel erstellen und nutzen (auch für MCP). Ohne: vorhandene Schlüssel funktionieren nicht mehr |
 | Arbeitsbereich-Einstellungen verwalten | Allgemein, Sicherheit, Anmeldung (SSO/LDAP), Integrationen, öffentliche Freigabe |
 | Ankündigungen verwalten | Banner erstellen, ändern, entfernen |
 | Webhooks verwalten | Discord- und andere Webhooks einrichten (Einstellungen > Webhooks) |
@@ -37,13 +42,38 @@ Rollen stehen von oben nach unten. Ganz oben steht immer der **Owner**.
 Rollen, die vor LT4 v1.2.0 gespeichert wurden und "Einstellungen" hatten, bekommen Ankündigungen, Vorlagen und beide KI-Rechte per Migration dazu.
 Ab LT4 v1.36.0 bekommen gespeicherte Rollen mit "Einstellungen" auch "Seitenverläufe löschen" dazu.
 
-Grundrechte (Seiten lesen, auf die man Zugriff hat, Dateien hochladen, eigene API-Schlüssel) hat jede Rolle.
+Seiten lesen, auf die man Zugriff hat, und Dateien hochladen kann jede Rolle.
+
+## Sichtbarkeit
+
+Ab LT4 v1.38.1. Vorhandene Rollen bekommen beim Update alle Sichtbarkeitsrechte sowie „API-Schlüssel nutzen“ und „Datei-Manager nutzen“, es ändert sich also erst etwas, wenn man sie abwählt.
+
+**Mitglieder in den Workspace-Einstellungen**: wen die Rolle in der Mitgliederliste sieht
+
+- Alle
+- Rollen, in denen man Mitglied ist, und niedrigere
+- Nur Rollen, in denen man Mitglied ist
+- Keine: der Punkt „Mitglieder“ wird nicht angezeigt
+
+**Gruppen in den Workspace-Einstellungen**: alle, nur eigene Gruppen oder keine (Punkt „Gruppen“ wird nicht angezeigt).
+
+So wird gerechnet:
+
+- Bei der Person, die gesehen werden soll, zählt ihre **höchste** Rolle. Wer über die Gruppe „Kollegium“ Lehrkraft ist, gilt als Lehrkraft, auch wenn die eigene Rolle „Mitglied“ ist.
+- Wer selbst mehrere Rollen hat (eigene Rolle und Gruppen-Rollen), bekommt die **weiteste** Stufe. Zum Einschränken muss man also auch die eigene Rolle der Person anpassen, z. B. „Mitglied“.
+- „Mitglieder verwalten“ enthält „Alle“ und „Ausstehende Einladungen sehen“, „Gruppen verwalten“ enthält alle Gruppen, „Alle API-Schlüssel verwalten“ und „Dateien verwalten“ enthalten das jeweilige Nutzungsrecht. „E-Mail-Adressen sehen“ bleibt immer getrennt wählbar.
+- In einer eigenen Gruppe sieht man alle ihre Mitglieder. In der Standardgruppe „Everyone“ und in fremden Gruppen gilt die Stufe für Mitglieder.
+
+Damit Zusammenarbeit weiter klappt, bleiben Personen aus gemeinsamen Bereichen und Gruppen bei @-Erwähnungen, in Auswahlfeldern und auf Profilkarten sichtbar, ebenso die Mitgliederliste eines Bereichs, in dem man selbst ist. Die Freunde-Suche hat ein eigenes Recht („Freunde und Chat“).
+
+Ohne „E-Mail-Adressen sehen“ fehlen E-Mail-Adressen in Mitglieder-, Gruppen- und Bereichslisten, Seitenrechten, Suche und Profilen; auch die Suche nach einer E-Mail-Adresse findet dann nichts. Einladungen werden gekürzt angezeigt (`a•••@schule.de`). Alles gilt genauso für die API.
 
 ## Technik
 
 - Tabelle `lt4_roles` (Migration `20261126T120000-lt4-roles`). `users.role` bleibt `owner`/`admin`/`member`; eigene Rollen stehen dort mit ihrer UUID.
 - Bestehende Installationen brauchen keine Datenänderung: Fehlen die eingebauten Rollen in der Tabelle, gelten die alten Standardrechte (Admin = alles, Mitglied = nichts).
 - Beim Löschen einer Rolle bekommen ihre Personen, offene Einladungen und Beitrittslinks eine Ersatzrolle.
+- Sichtbarkeit: `apps/server/src/lt4/roles/visibility.ts`, Migration `20261222T000000-lt4-visibility-permissions`.
 - Code: `apps/server/src/lt4/roles`, `apps/client/src/lt4/roles`.
 
 ## Rollen für Gruppen

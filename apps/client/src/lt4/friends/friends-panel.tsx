@@ -21,9 +21,11 @@ import {
 import {
   IconBan,
   IconCheck,
+  IconClock,
   IconDots,
   IconEyeOff,
   IconMessageCircle,
+  IconNote,
   IconSearch,
   IconUserMinus,
   IconUserPlus,
@@ -40,6 +42,7 @@ import {
   IFriend,
   IFriendsOverview,
   IPersonResult,
+  Relation,
   useBlockAction,
   useConversations,
   useFriendAction,
@@ -49,6 +52,8 @@ import {
   useSetHidden,
 } from "./friends-service";
 import { FriendPickerModal } from "./chat-group";
+import { splitChatText } from "./chat-links";
+import { FriendNoteModal } from "./friend-note";
 
 export type ChatPerson = {
   userId: string;
@@ -220,7 +225,12 @@ function FriendsList({
           </Text>
         ) : (
           overview.friends.map((f) => (
-            <FriendRow key={f.userId} friend={f} onOpenChat={onOpenChat} />
+            <FriendRow
+              key={f.userId}
+              friend={f}
+              note={overview.notes[f.userId] ?? ""}
+              onOpenChat={onOpenChat}
+            />
           ))
         )}
       </Section>
@@ -281,14 +291,17 @@ function Section({
 
 function FriendRow({
   friend,
+  note,
   onOpenChat,
 }: {
   friend: IFriend;
+  note: string;
   onOpenChat: (person: ChatPerson) => void;
 }) {
   const { t } = useTranslation();
   const remove = useFriendAction("remove");
   const confirmBlock = useConfirmBlock();
+  const [noteOpen, setNoteOpen] = useState(false);
   const open = () =>
     onOpenChat({
       userId: friend.userId,
@@ -319,6 +332,11 @@ function FriendRow({
         <Text size="xs" c={friend.online ? "green" : "dimmed"}>
           {presenceText(friend.online, friend.lastActiveAt)}
         </Text>
+        {note && (
+          <Text size="xs" c="dimmed" className={classes.note} title={note}>
+            <IconNote size={12} style={{ verticalAlign: -2 }} /> {note}
+          </Text>
+        )}
       </Box>
       {friend.unread > 0 && (
         <Badge color="red" size="sm" circle={friend.unread < 10}>
@@ -348,6 +366,12 @@ function FriendRow({
               {t("Open chat")}
             </Menu.Item>
             <Menu.Item
+              leftSection={<IconNote size={16} />}
+              onClick={() => setNoteOpen(true)}
+            >
+              {t("Private note")}
+            </Menu.Item>
+            <Menu.Item
               color="red"
               leftSection={<IconUserMinus size={16} />}
               onClick={() => remove.mutate(friend.userId)}
@@ -365,6 +389,13 @@ function FriendRow({
             )}
           </Menu.Dropdown>
         </Menu>
+        <FriendNoteModal
+          person={friend}
+          note={note}
+          canWrite
+          opened={noteOpen}
+          onClose={() => setNoteOpen(false)}
+        />
       </Box>
     </Group>
   );
@@ -424,6 +455,53 @@ function RequestRow({
         </Button>
       )}
     </Group>
+  );
+}
+
+/** Kleiner Knopf für Freundschaftsanfragen (Online-Monitor "Alle" und "Weitere Chats"). */
+function FriendRequestButton({
+  userId,
+  relation,
+  canRequest,
+}: {
+  userId: string;
+  relation: Relation;
+  canRequest: boolean;
+}) {
+  const { t } = useTranslation();
+  const request = useFriendAction("request");
+  const accept = useFriendAction("accept");
+  if (relation === "outgoing") {
+    return (
+      <Tooltip label={t("Request sent")} withArrow>
+        <IconClock
+          size={16}
+          color="var(--mantine-color-dimmed)"
+          aria-label={t("Request sent")}
+        />
+      </Tooltip>
+    );
+  }
+  const incoming = relation === "incoming";
+  if (!incoming && !canRequest) return null;
+  const action = incoming ? accept : request;
+  const label = incoming ? t("Accept friend request") : t("Send friend request");
+  return (
+    <Tooltip label={label} withArrow>
+      <ActionIcon
+        variant={incoming ? "filled" : "light"}
+        size="sm"
+        aria-label={label}
+        loading={action.isPending}
+        onClick={(e) => {
+          e.stopPropagation();
+          action.mutate(userId);
+        }}
+        onKeyDown={(e) => e.stopPropagation()}
+      >
+        {incoming ? <IconCheck size={16} /> : <IconUserPlus size={16} />}
+      </ActionIcon>
+    </Tooltip>
   );
 }
 
@@ -653,14 +731,19 @@ function OnlineMonitor({
               </Text>
             </Box>
             {!p.isSelf && (
-              <RelationButtonForMonitor
-                userId={p.userId}
-                name={p.name}
-                avatarUrl={p.avatarUrl}
-                isFriend={p.isFriend}
-                canMessage={p.canMessage}
-                onOpenChat={onOpenChat}
-              />
+              <>
+                <FriendRequestButton
+                  userId={p.userId}
+                  relation={p.relation}
+                  canRequest={p.canRequest}
+                />
+                {(p.relation === "friend" || p.canMessage) && (
+                  <RelationButton
+                    person={{ ...p, relation: "friend" }}
+                    onOpenChat={onOpenChat}
+                  />
+                )}
+              </>
             )}
           </Group>
         ))}
@@ -671,23 +754,6 @@ function OnlineMonitor({
         )}
       </Stack>
     </Stack>
-  );
-}
-
-function RelationButtonForMonitor(props: {
-  userId: string;
-  name: string | null;
-  avatarUrl: string | null;
-  isFriend: boolean;
-  canMessage: boolean;
-  onOpenChat: (person: ChatPerson) => void;
-}) {
-  if (!props.isFriend && !props.canMessage) return null;
-  return (
-    <RelationButton
-      person={{ ...props, relation: "friend" }}
-      onOpenChat={props.onOpenChat}
-    />
   );
 }
 
@@ -780,6 +846,8 @@ function GroupsSection({
                 name: input.name,
                 avatarUrl: null,
                 otherUserId: null,
+                relation: "none",
+                canRequest: false,
                 isOwner: true,
                 memberCount: input.memberIds.length + 1,
                 unread: 0,
@@ -811,7 +879,10 @@ export function previewText(
     case "system":
       return "…";
     default:
-      return body;
+      // Adressen interner Seiten enthalten den Titel: in Vorschauen nicht zeigen
+      return splitChatText(body, window.location.origin)
+        .map((p) => (p.kind === "page" ? "📄 " + t("Page link") : p.text))
+        .join("");
   }
 }
 
@@ -896,6 +967,13 @@ function OtherChatsSection({
             <Badge color="red" size="sm" circle={c.unread < 10}>
               {c.unread > 99 ? "99+" : c.unread}
             </Badge>
+          )}
+          {c.otherUserId && (
+            <FriendRequestButton
+              userId={c.otherUserId}
+              relation={c.relation}
+              canRequest={c.canRequest}
+            />
           )}
         </Group>
       ))}

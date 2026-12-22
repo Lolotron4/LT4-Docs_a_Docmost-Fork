@@ -5,6 +5,7 @@
 
 export const PUSH_CATEGORIES = [
   'mentions',
+  'chat',
   'comments',
   'pageUpdates',
   'tasks',
@@ -32,6 +33,7 @@ export type PushSettings = {
 
 export const DEFAULT_PUSH_CATEGORIES: Record<PushCategory, boolean> = {
   mentions: true,
+  chat: true,
   comments: true,
   pageUpdates: false,
   tasks: true,
@@ -68,6 +70,10 @@ export function pushCategoryOf(type: string): PushCategory {
     case 'comment.user_mention':
     case 'page.user_mention':
       return 'mentions';
+    case 'lt4.chat_message':
+    case 'lt4.friend_request':
+    case 'lt4.friend_accepted':
+      return 'chat';
     case 'comment.created':
     case 'comment.resolved':
       return 'comments';
@@ -159,6 +165,10 @@ const T: Record<Lang, Record<string, string>> = {
     'lt4.peer_review.assigned.noactor': 'Du sollst Antworten anderer bewerten',
     'lt4.peer_review': '{name} hat dir Feedback gegeben',
     'lt4.peer_review.noactor': 'Du hast Feedback bekommen',
+    'lt4.chat_message': '{name} hat dir geschrieben',
+    'lt4.chat_message.group': '{name} hat in „{group}“ geschrieben',
+    'lt4.friend_request': '{name} möchte mit dir befreundet sein',
+    'lt4.friend_accepted': '{name} hat deine Freundschaftsanfrage angenommen',
     'lt4.task_assigned': '{name} hat dir eine Aufgabe zugewiesen',
     'lt4.task_assigned.noactor': 'Dir wurde eine Aufgabe zugewiesen',
     'lt4.task_due.overdue': 'Eine Aufgabe ist überfällig',
@@ -198,6 +208,10 @@ const T: Record<Lang, Record<string, string>> = {
     'lt4.peer_review.assigned.noactor': 'You were asked to review answers of others',
     'lt4.peer_review': '{name} gave you peer feedback',
     'lt4.peer_review.noactor': 'You received peer feedback',
+    'lt4.chat_message': '{name} sent you a message',
+    'lt4.chat_message.group': '{name} wrote in “{group}”',
+    'lt4.friend_request': '{name} wants to be your friend',
+    'lt4.friend_accepted': '{name} accepted your friend request',
     'lt4.task_assigned': '{name} assigned a task to you',
     'lt4.task_assigned.noactor': 'A task was assigned to you',
     'lt4.task_due.overdue': 'A task is overdue',
@@ -228,6 +242,8 @@ function messageKey(type: string, data: Record<string, any>, hasActor: boolean):
         return hasActor ? 'lt4.peer_review.assigned' : 'lt4.peer_review.assigned.noactor';
       }
       return hasActor && !data.anonymous ? type : 'lt4.peer_review.noactor';
+    case 'lt4.chat_message':
+      return data.conversationKind === 'group' ? 'lt4.chat_message.group' : type;
     case 'lt4.task_assigned':
       return hasActor ? type : 'lt4.task_assigned.noactor';
     case 'lt4.task_due':
@@ -245,6 +261,7 @@ export function renderPushText(input: PushTextInput): PushText {
   const template = t[key] ?? t.generic;
   const body = template
     .replace('{name}', input.actorName || t.someone)
+    .replace('{group}', String(data.conversationName ?? ''))
     .replace('{dest}', String(data.destinationName ?? ''))
     .replace('{file}', String(data.fileName ?? ''))
     .replace('{count}', String(data.importedRows ?? ''));

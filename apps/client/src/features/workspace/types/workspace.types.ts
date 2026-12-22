@@ -130,6 +130,6 @@ export interface IPublicWorkspace {
 
 export interface IVersion {
   currentVersion: string;
-  latestVersion: string;
-  releaseUrl: string;
+  lt4LatestVersion: string | null;
+  lt4ReleaseUrl: string;
 }

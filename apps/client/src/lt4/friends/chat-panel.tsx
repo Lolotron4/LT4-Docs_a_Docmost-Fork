@@ -1,6 +1,6 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 // Chatfenster einer Unterhaltung (Einzelchat oder Gruppe).
-import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   ActionIcon,
   Box,
@@ -13,7 +13,7 @@ import {
   Text,
   Tooltip,
 } from "@mantine/core";
-import { IconArrowLeft, IconBan, IconDotsVertical, IconUsersGroup } from "@tabler/icons-react";
+import { IconArrowLeft, IconBan, IconDotsVertical, IconNote, IconUsersGroup } from "@tabler/icons-react";
 import { useAtomValue } from "jotai";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -35,6 +35,7 @@ import { PresenceAvatar, presenceText } from "./presence-avatar";
 import { ChatMessage } from "./chat-message";
 import { ChatComposer } from "./chat-composer";
 import { GroupMenu } from "./chat-group";
+import { FriendNoteModal } from "./friend-note";
 import { useConfirmBlock } from "./friends-panel";
 import classes from "./friends.module.css";
 
@@ -43,6 +44,7 @@ export function ChatPanel({
   friend,
   friends,
   features,
+  note,
   unread,
   onBack,
 }: {
@@ -50,6 +52,8 @@ export function ChatPanel({
   friend?: IFriend;
   friends: IFriend[];
   features: IChatFeatures;
+  /** eigene private Notiz über die andere Person */
+  note: string;
   unread: number;
   onBack: () => void;
 }) {
@@ -63,6 +67,9 @@ export function ChatPanel({
   const stickToBottom = useRef(true);
   const prevHeight = useRef(0);
   const confirmBlock = useConfirmBlock();
+  const [noteOpen, setNoteOpen] = useState(false);
+  const canBlock = friend?.canBlock !== false;
+  const hasNote = !!friend || !!note;
 
   const messages = useMemo(() => flattenChat(history.data), [history.data]);
   const first = history.data?.pages[0];
@@ -157,7 +164,7 @@ export function ChatPanel({
             )
           )}
         </Box>
-        {!isGroup && chat.otherUserId && friend?.canBlock !== false && (
+        {!isGroup && chat.otherUserId && (canBlock || hasNote) && (
           <Menu position="bottom-end" withinPortal zIndex={400}>
             <Menu.Target>
               <ActionIcon variant="subtle" color="gray" aria-label={t("Chat options")}>
@@ -165,15 +172,22 @@ export function ChatPanel({
               </ActionIcon>
             </Menu.Target>
             <Menu.Dropdown>
-              <Menu.Item
-                color="red"
-                leftSection={<IconBan size={16} />}
-                onClick={() =>
-                  confirmBlock({ userId: chat.otherUserId!, name: chat.name }, onBack)
-                }
-              >
-                {t("Block")}
-              </Menu.Item>
+              {hasNote && (
+                <Menu.Item leftSection={<IconNote size={16} />} onClick={() => setNoteOpen(true)}>
+                  {t("Private note")}
+                </Menu.Item>
+              )}
+              {canBlock && (
+                <Menu.Item
+                  color="red"
+                  leftSection={<IconBan size={16} />}
+                  onClick={() =>
+                    confirmBlock({ userId: chat.otherUserId!, name: chat.name }, onBack)
+                  }
+                >
+                  {t("Block")}
+                </Menu.Item>
+              )}
             </Menu.Dropdown>
           </Menu>
         )}
@@ -189,6 +203,15 @@ export function ChatPanel({
           />
         )}
       </Group>
+      {!isGroup && chat.otherUserId && (
+        <FriendNoteModal
+          person={{ userId: chat.otherUserId, name: chat.name }}
+          note={note}
+          canWrite={!!friend}
+          opened={noteOpen}
+          onClose={() => setNoteOpen(false)}
+        />
+      )}
 
       <ScrollArea
         className={classes.messages}

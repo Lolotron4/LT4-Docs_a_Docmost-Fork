@@ -12,6 +12,7 @@ import { DB } from '@docmost/db/types/db';
 import { jsonObjectFrom } from 'kysely/helpers/postgres';
 import { SpaceMemberRepo } from '@docmost/db/repos/space/space-member.repo';
 import {
+  LT4_CHAT_NOTIFICATION_TYPES,
   NotificationTab,
   NotificationType,
 } from '../../../core/notification/notification.constants';
@@ -55,9 +56,13 @@ export class NotificationRepo {
       );
 
     if (type === 'direct') {
-      query = query.where('type', '!=', NotificationType.PAGE_UPDATED);
+      query = query
+        .where('type', '!=', NotificationType.PAGE_UPDATED)
+        .where('type', 'not in', LT4_CHAT_NOTIFICATION_TYPES);
     } else if (type === 'updates') {
       query = query.where('type', '=', NotificationType.PAGE_UPDATED);
+    } else if (type === 'chat') {
+      query = query.where('type', 'in', LT4_CHAT_NOTIFICATION_TYPES);
     }
 
     return executeWithCursorPagination(query, {
@@ -103,6 +108,17 @@ export class NotificationRepo {
       pageId: row.pageId,
       count: Number(row.count),
     }));
+  }
+
+  async countUnreadChat(userId: string): Promise<number> {
+    const row = await this.db
+      .selectFrom('notifications')
+      .select((eb) => eb.fn.countAll().as('count'))
+      .where('userId', '=', userId)
+      .where('readAt', 'is', null)
+      .where('type', 'in', LT4_CHAT_NOTIFICATION_TYPES)
+      .executeTakeFirst();
+    return Number(row?.count ?? 0);
   }
 
   async markAsRead(notificationId: string, userId: string): Promise<void> {

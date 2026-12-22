@@ -1,4 +1,4 @@
-# Freunde, Online-Status und Chat (LT4 v1.37.2)
+# Freunde, Online-Status und Chat (LT4 v1.38.1)
 
 Über das Personen-Symbol oben rechts (neben der Glocke) öffnet sich das **Freunde-Menü**.
 Ein roter Punkt am Symbol zeigt ungelesene Nachrichten oder offene Freundschaftsanfragen.
@@ -12,6 +12,18 @@ Ein roter Punkt am Symbol zeigt ungelesene Nachrichten oder offene Freundschafts
 Eigene Anfragen lassen sich unter **Gesendete Anfragen** zurückziehen. Über das
 „…“-Menü einer befreundeten Person beendet man die Freundschaft. Gesucht wird nur nach
 Namen, E-Mail-Adressen werden nie angezeigt.
+
+Freundschaftsanfragen lassen sich außerdem direkt über das Symbol „Person mit Plus“ unter
+**Alle** (Online-Monitor) und bei **Weitere Chats** senden. Eine Uhr zeigt: Anfrage ist
+schon gesendet; ein Haken nimmt eine erhaltene Anfrage an.
+
+## Private Notizen
+
+Im „…“-Menü einer befreundeten Person (oder im Chat unter ⋮) gibt es **Private Notiz**
+(bis 1000 Zeichen). Sie steht in der Freundesliste unter dem Namen und ist nur für die
+Person sichtbar, die sie geschrieben hat. Schreiben geht nur bei Freunden. Endet die
+Freundschaft, bleibt die Notiz gespeichert und erscheint wieder, wenn man sich erneut
+befreundet. Hinweis: Notizen liegen unverschlüsselt in der Datenbank (und in Sicherungen).
 
 ## Online-Status
 
@@ -85,6 +97,35 @@ Links neben dem Textfeld:
   Umfrage erstellt hat, kann sie beenden.
 - **Mikrofon** (rechts, solange das Textfeld leer ist): Sprachnachricht aufnehmen, bis zu
   10 Minuten. „Stoppen und senden“ schickt sie ab, der Papierkorb verwirft sie.
+
+- **+ > Seite verlinken**: Seite suchen und als Link einfügen.
+
+### Links
+
+- **Externe Links** (`https://…`, `www.…`) sind klickbar. Vor dem Öffnen zeigt eine
+  Sicherheitsabfrage die echte Adresse. Abschaltbar unter **Einstellungen > Konto >
+  Einstellungen > Vor dem Öffnen von Links im Chat nachfragen**.
+- **YouTube-Links** zeigen zusätzlich eine Vorschau mit Player (bis zu 3 pro Nachricht,
+  auch Shorts und Startzeit). Titel und Vorschaubild lädt der LT4-Server (braucht
+  Internetzugang); erst beim Klick auf Abspielen verbindet sich der Browser mit YouTube
+  (`youtube-nocookie.com`).
+- **Links auf Seiten in LT4-Docs** erscheinen mit Symbol und Titel und öffnen sich ohne
+  Abfrage. Wer die Seite nicht öffnen darf, sieht nur „Seite ohne Zugriff“. Die Prüfung
+  passiert auf dem Server für jede Person einzeln (Bereich, Seitenrechte, Lernpfade,
+  Prüfungsmodus). **+ > Seite verlinken** fügt deshalb eine kurze Adresse ohne Titel
+  ein. Wer selbst eine lange Adresse aus der Adresszeile einfügt, verschickt den Titel darin
+  mit (im Chat ausgeblendet, technisch aber enthalten).
+
+### Benachrichtigungen (Glocke)
+
+Die Glocke hat den Reiter **Chat** mit Zähler: neue Nachrichten (ein Eintrag pro Chat mit
+Anzahl), Freundschaftsanfragen und angenommene Anfragen. Ein Klick öffnet den Chat bzw.
+das Freunde-Menü. Wer den Chat gerade offen hat, bekommt keinen Eintrag; wird der Chat
+gelesen, gilt auch der Eintrag als gelesen. Der Nachrichtentext wird nicht in der
+Benachrichtigung gespeichert.
+
+Wer Push eingerichtet hat, bekommt diese Meldungen auch dort (Kategorie **Chat und
+Freundschaftsanfragen**, standardmäßig an): einmal pro Chat, bis er gelesen wurde.
 
 ### Gruppenchats
 
@@ -168,6 +209,10 @@ Wer `friends` nicht hat, sieht das Symbol nicht und taucht in der Suche nicht au
   für gespeicherte Rollen mit „Mitglieder verwalten“. Einstellung „Wer darf mir schreiben“
   in `users.settings.lt4Friends.messagePolicy`, Ausnahme-Rollen in
   `workspaces.settings.lt4Chat.blockExemptRoles`.
+- Migration `20261222T010000-lt4-chat-notifications`: Tabelle `lt4_friend_notes` und
+  eindeutiger Teilindex auf `notifications` (eine ungelesene Chat-Meldung pro Unterhaltung).
+  Typen `lt4.chat_message`, `lt4.friend_request`, `lt4.friend_accepted`
+  (`chat-notification.service.ts`). Abfrage vor Links: `users.settings.lt4Friends.confirmLinks`.
 - Dateien liefert `GET /api/lt4-friends/chat/file` nur an Mitglieder aus (mit Range für
   Audio/Video, `Content-Security-Policy: sandbox`, `nosniff`).
 - Online-Status zählt die WebSocket-Verbindungen (`fetchSockets`, funktioniert auch mit

@@ -71,6 +71,9 @@ export class ApiKeyService {
     if (isApiRestricted(workspace) && !isAdmin(user)) {
       throw new UnauthorizedException('API access is restricted to admins');
     }
+    if (!hasPermission(user, 'api_use')) {
+      throw new UnauthorizedException('Your role is not allowed to use API keys');
+    }
 
     if (!key.lastUsedAt || Date.now() - new Date(key.lastUsedAt).getTime() > LAST_USED_THROTTLE_MS) {
       this.db
@@ -98,6 +101,9 @@ export class ApiKeyService {
   }
 
   async create(user: User, workspace: Workspace, dto: CreateApiKeyDto) {
+    if (!hasPermission(user, 'api_use')) {
+      throw new ForbiddenException('Your role is not allowed to use API keys');
+    }
     if (isApiRestricted(workspace) && !isAdmin(user)) {
       throw new ForbiddenException('API access is restricted to admins');
     }

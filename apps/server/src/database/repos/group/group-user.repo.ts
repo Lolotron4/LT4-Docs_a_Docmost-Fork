@@ -11,7 +11,7 @@ import { GroupUser, InsertableGroupUser } from '@docmost/db/types/entity.types';
 import { PaginationOptions } from '../../pagination/pagination-options';
 import { executeWithCursorPagination } from '@docmost/db/pagination/cursor-pagination';
 import { GroupRepo } from '@docmost/db/repos/group/group.repo';
-import { UserRepo } from '@docmost/db/repos/user/user.repo';
+import { MemberListOptions, UserRepo } from '@docmost/db/repos/user/user.repo';
 
 @Injectable()
 export class GroupUserRepo {
@@ -50,7 +50,7 @@ export class GroupUserRepo {
   async getGroupUsersPaginated(
     groupId: string,
     pagination: PaginationOptions,
-    opts?: { adminView?: boolean },
+    opts?: { adminView?: boolean } & MemberListOptions,
   ) {
     let query = this.db
       .selectFrom('groupUsers')
@@ -69,18 +69,23 @@ export class GroupUserRepo {
       .where('groupId', '=', groupId);
 
     if (pagination.query) {
-      query = query.where((eb) =>
-        eb(
+      query = query.where((eb) => {
+        const byName = eb(
           sql`f_unaccent(users.name)`,
           'ilike',
           sql`f_unaccent(${'%' + pagination.query + '%'})`,
-        ).or(
+        );
+        if (opts?.hideEmails) return byName;
+        return byName.or(
           sql`users.email`,
           'ilike',
           sql`f_unaccent(${'%' + pagination.query + '%'})`,
-        ),
-      );
+        );
+      });
     }
+
+    // LT4-Fork: Sichtbarkeit nach Rolle
+    if (opts?.visibleWhere) query = query.where(opts.visibleWhere);
 
     const result = await executeWithCursorPagination(query, {
       perPage: pagination.limit,

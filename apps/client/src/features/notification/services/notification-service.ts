@@ -14,8 +14,8 @@ export async function getNotifications(params: {
   return req.data;
 }
 
-export async function getUnreadCount(): Promise<{ count: number }> {
-  const req = await api.post<{ count: number }>(
+export async function getUnreadCount(): Promise<{ count: number; chat: number }> {
+  const req = await api.post<{ count: number; chat: number }>(
     "/notifications/unread-count",
   );
   return req.data;

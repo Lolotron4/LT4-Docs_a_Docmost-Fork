@@ -38,7 +38,14 @@ export const NotificationTypeToSettingKey: Partial<
   [NotificationType.COMMENT_RESOLVED]: 'comment.resolved',
 };
 
-export type NotificationTab = 'direct' | 'updates' | 'all';
+export type NotificationTab = 'direct' | 'updates' | 'chat' | 'all';
+
+// LT4: Reiter "Chat" in der Glocke (lt4/friends/chat-notification.service.ts)
+export const LT4_CHAT_NOTIFICATION_TYPES: string[] = [
+  'lt4.chat_message',
+  'lt4.friend_request',
+  'lt4.friend_accepted',
+];
 
 export const DIRECT_NOTIFICATION_TYPES: NotificationType[] = [
   NotificationType.COMMENT_USER_MENTION,
