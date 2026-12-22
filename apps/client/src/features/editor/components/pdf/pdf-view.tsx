@@ -11,7 +11,9 @@ import {
   IconFileTypePdf,
   IconPaperclip,
   IconTrash,
+  IconTransform,
 } from "@tabler/icons-react";
+import { openConvertForNode } from "@/lt4/convert/editor-convert";
 
 export default function PdfView(props: NodeViewProps) {
   const { t } = useTranslation();
@@ -155,8 +157,23 @@ export default function PdfView(props: NodeViewProps) {
               }
             }}
           />
+          <div className={classes.hoverMenu}>
+            {/* LT4: PDF in Word/Bilder umwandeln (auch nur mit Leserecht, dann nur Herunterladen) */}
+            <Tooltip position="top" label={t("Convert")} withinPortal>
+              <ActionIcon
+                size="sm"
+                variant="filled"
+                color="dark"
+                onClick={() =>
+                  openConvertForNode(editor, getPos, { url: src, name: node.attrs.name, mime: "application/pdf" })
+                }
+                aria-label={t("Convert")}
+              >
+                <IconTransform size={14} />
+              </ActionIcon>
+            </Tooltip>
           {isEditable && (
-            <div className={classes.hoverMenu}>
+            <>
               <Tooltip position="top" label={t("Convert to attachment")} withinPortal>
                 <ActionIcon
                   size="sm"
@@ -179,8 +196,9 @@ export default function PdfView(props: NodeViewProps) {
                   <IconTrash size={14} />
                 </ActionIcon>
               </Tooltip>
-            </div>
+            </>
           )}
+          </div>
         </ResizableWrapper>
       </div>
     </NodeViewWrapper>

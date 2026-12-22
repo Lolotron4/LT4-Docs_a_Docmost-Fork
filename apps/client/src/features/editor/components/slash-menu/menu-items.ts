@@ -128,6 +128,8 @@ import { isIntegrationInstalled } from "@/features/integration/utils/installed-i
 import { requestMicrosoftPicker } from "@/features/microsoft/atoms/microsoft-atoms";
 import { isCloud } from "@/lib/config";
 import { isAiAssistantEnabled, openAiMenu } from "@/lt4/ai/ai-open";
+import { openConvertAtCursor } from "@/lt4/convert/editor-convert";
+import { IconTransform } from "@tabler/icons-react";
 
 const CommandGroups: SlashMenuGroupedItemsType = {
   basic: [
@@ -971,6 +973,17 @@ const CommandGroups: SlashMenuGroupedItemsType = {
           input.remove();
         };
         input.click();
+      },
+    },
+    {
+      // LT4: PDF <-> Word, PDF <-> Bilder umwandeln und einfügen
+      title: "Convert files",
+      description: "PDF to Word or images, Word or images to PDF.",
+      searchTerms: ["convert", "umwandeln", "pdf", "word", "docx", "images", "bilder", "konvertieren"],
+      icon: IconTransform,
+      command: ({ editor, range }) => {
+        editor.chain().focus().deleteRange(range).run();
+        openConvertAtCursor(editor);
       },
     },
     {
