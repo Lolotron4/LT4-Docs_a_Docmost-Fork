@@ -34,6 +34,8 @@ import {
   IconArrowsSort,
   IconHourglassHigh,
   IconBrandMinecraft,
+  IconPlaylist,
+  IconRadio,
   IconTriangle,
   IconCircle,
   IconFlipVertical,
@@ -428,6 +430,24 @@ const CommandGroups: SlashMenuGroupedItemsType = {
       icon: IconBrandMinecraft,
       command: ({ editor, range }: CommandProps) =>
         editor.chain().focus().deleteRange(range).insertMinecraftStatus().run(),
+    },
+    {
+      // LT4: Musik-Player mit Wiedergabeliste (Dateien vom Server + Web-Streams)
+      title: "Music player",
+      description: "Playlist with audio files and web radio that keeps playing on other pages.",
+      searchTerms: ["musik", "music", "player", "playlist", "wiedergabeliste", "audio", "mp3", "lieder", "songs", "abspielen", "radio"],
+      icon: IconPlaylist,
+      command: ({ editor, range }: CommandProps) =>
+        editor.chain().focus().deleteRange(range).insertMusicPlayer({ open: "files" }).run(),
+    },
+    {
+      // LT4: Webradio = Musik-Player, der gleich mit "Stream hinzufügen" startet
+      title: "Web radio",
+      description: "Play an internet radio or another audio stream.",
+      searchTerms: ["webradio", "radio", "stream", "internetradio", "livestream", "icecast", "shoutcast", "m3u", "hls", "musik"],
+      icon: IconRadio,
+      command: ({ editor, range }: CommandProps) =>
+        editor.chain().focus().deleteRange(range).insertMusicPlayer({ open: "stream" }).run(),
     },
     {
       // LT4: Ausführbarer Code-Block (Python per Pyodide im Browser)

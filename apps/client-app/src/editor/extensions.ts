@@ -27,6 +27,7 @@ import {
   Matching,
   Timer,
   MinecraftStatus,
+  MusicPlayer,
   Plot,
   Geometry,
   CodeRun,
@@ -85,6 +86,7 @@ import VocabView from "./vocab-view";
 import MatchingView from "./matching-view";
 import TimerView from "./timer-view";
 import MinecraftStatusView from "./minecraft-status-view";
+import MusicPlayerView from "./music-player-view";
 import PlotView from "./plot-view";
 import GeometryView from "./geometry-view";
 import CodeRunView from "./code-run-view";
@@ -153,6 +155,7 @@ export function buildExtensions(opts: { placeholder?: string } = {}) {
     Matching.configure({ view: MatchingView }),
     Timer.configure({ view: TimerView }),
     MinecraftStatus.configure({ view: MinecraftStatusView }),
+    MusicPlayer.configure({ view: MusicPlayerView }),
     Plot.configure({ view: PlotView }),
     Geometry.configure({ view: GeometryView }),
     CodeRun.configure({ view: CodeRunView }),
