@@ -340,6 +340,8 @@ export default function CommandEntry(props: Props) {
             {analysis?.issues.map((i, n) => {
               // Beim Tippen ist ein halber Befehl kein Fehler
               const soft = focused && i.level === "error" && i.s >= Math.min(completion?.from ?? Infinity, command.trimEnd().length);
+              // Halb getippte ID, zu der es noch Vorschläge gibt: noch nicht warnen
+              if (focused && i.level === "warn" && completion?.items.length && i.s >= completion.from) return null;
               return (
                 <div key={n} className={clsx(classes.issue, soft ? classes.issueSoft : i.level === "error" ? classes.issueError : classes.issueWarn)}>
                   {i.level === "error" ? <IconCircleX size={15} /> : <IconAlertTriangle size={15} />}
