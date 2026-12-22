@@ -55,6 +55,7 @@ import {
   IconAtom2,
   IconRulerMeasure,
   IconCircuitResistor,
+  IconCube,
   IconCpu,
   IconTopologyStar3,
   IconArrowsExchange,
@@ -798,6 +799,14 @@ const CommandGroups: SlashMenuGroupedItemsType = {
       icon: IconCpu,
       command: ({ editor, range }: CommandProps) =>
         editor.chain().focus().deleteRange(range).insertCircuit({ example: "and" }).run(),
+    },
+    {
+      title: "Redstone simulator",
+      description: "Build and simulate redstone circuits in 2D and 3D: dust, repeaters, comparators, pistons, observers.",
+      searchTerms: ["redstone", "minecraft", "simulator", "schaltung", "kolben", "piston", "verstärker", "komparator", "logik", "3d", "beobachter", "observer"],
+      icon: IconCube,
+      command: ({ editor, range }: CommandProps) =>
+        editor.chain().focus().deleteRange(range).insertRedstone().run(),
     },
     {
       title: "Network simulator",

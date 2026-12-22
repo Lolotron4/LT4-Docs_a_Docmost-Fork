@@ -98,6 +98,7 @@ import {
   Network,
   Periodic,
   Mindmap,
+  Redstone,
   DateNode,
   TransclusionSource,
   TransclusionReference,
@@ -154,6 +155,7 @@ import WordHuntView from "@/lt4/wordhunt/wordhunt-view";
 import NetworkView from "@/lt4/network/network-view";
 import PeriodicBlock from "@/lt4/science/periodic-block";
 import MindmapView from "@/lt4/mindmap/mindmap-view";
+import RedstoneBlock from "@/lt4/redstone/redstone-block";
 import DateView from "@/features/editor/components/date/date-view";
 import { Lt4TaskHighlight } from "@/lt4/tasks/task-highlight";
 import VideoView from "@/features/editor/components/video/video-view.tsx";
@@ -586,6 +588,8 @@ export const mainExtensions = [
   WordHunt.configure({ view: WordHuntView }),
   // LT4: Netzwerk-Simulator (v1.34.0)
   Network.configure({ view: NetworkView }),
+  // LT4: Redstone-Simulator (2D/3D)
+  Redstone.configure({ view: RedstoneBlock }),
   // LT4: Mindmap zum gemeinsamen Ideensammeln (live über das Seiten-Dokument)
   Mindmap.configure({
     view: MindmapView,

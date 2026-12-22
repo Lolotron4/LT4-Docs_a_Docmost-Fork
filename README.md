@@ -7,7 +7,7 @@
         <a href="docs/lt4"><strong>Anleitungen</strong></a> |
         <a href="https://github.com/Lolotron4/Docmost-LT4-Fork/releases/tag/client-latest"><strong>Client-App herunterladen</strong></a>
     </p>
-    <p><b>LT4-Docs v1.39.1</b> · basiert auf Docmost v0.98.0 · Client-App v0.25.1</p>
+    <p><b>LT4-Docs v1.40.0</b> · basiert auf Docmost v0.98.0 · Client-App v0.26.0</p>
 </div>
 <br />
 
@@ -22,6 +22,10 @@ Dazu kommen eigene Funktionen, vor allem für den Einsatz in der Schule (Übunge
 für private Notizen und für kleine Teams wie ein Minecraft-Serverteam.
 
 Die Versionsnummer von LT4-Docs steht in den Einstellungen unter der Docmost-Version.
+
+## Neu in v1.40.0
+
+- **Redstone-Simulator**: neuer Block, in dem du Redstone-Schaltungen in 2D (Ebene für Ebene) und in 3D baust und direkt laufen lässt. Staub, Fackeln, Verstärker, Komparatoren, Kolben, Beobachter, Schleim- und Honigblöcke, Lampen, Türen, Notenblöcke und mehr, mit Pause, Einzelschritten, Kopieren/Einfügen, Materialliste und 14 Beispielen von der UND-Schaltung bis zur Flugmaschine. Lesende können schalten und an einer eigenen Kopie weiterbauen (Web + Client-App 0.26.0, [Anleitung](docs/lt4/redstone-simulator.md))
 
 ## Neu in v1.39.1
 
@@ -195,6 +199,7 @@ oder gar nicht gespeichert werden; Schreibberechtigte sehen eine Ergebnisübersi
 | Periodensystem | Interaktiv mit Färbung nach Gruppen, Zustand oder Elektronegativität, Elektronenkonfiguration und Schalenmodell | [chemie-physik.md](docs/lt4/chemie-physik.md) |
 | Sitzplan & Anwesenheit | Sitzplan zum Ziehen, Anwesenheit pro Tag mit Auswertung und CSV, Zufallsgruppen und „zufällige Person“ | [sitzplan-anwesenheit.md](docs/lt4/sitzplan-anwesenheit.md) |
 | Whiteboard | Gemeinsames Live-Zeichnen | [whiteboard.md](docs/lt4/whiteboard.md) |
+| Redstone-Simulator | Redstone-Schaltungen in 2D und 3D bauen und simulieren, mit Einzelschritten, Beispielen und Materialliste | [redstone-simulator.md](docs/lt4/redstone-simulator.md) |
 | Mindmap | Gemeinsam live Ideen sammeln: Punkte per Tastatur oder Ziehen anlegen und ordnen, Farben, Einklappen, drei Anordnungen, Gliederung einfügen, Export als PNG/SVG | [mindmap.md](docs/lt4/mindmap.md) |
 
 **Lernpfade** schalten die Unterseiten einer Seite nacheinander frei: der nächste Schritt öffnet sich erst,
