@@ -1066,6 +1066,33 @@ export interface Lt4PageNotes {
   guestPasswordId: string | null;
 }
 
+// LT4-Fork: Hausaufgaben-Kalender
+export interface Lt4Homework {
+  id: Generated<string>;
+  workspaceId: string;
+  kind: string;
+  title: string;
+  subject: string | null;
+  color: string;
+  description: string | null;
+  dueDate: ColumnType<Date, Date | string, Date | string>;
+  dueTime: string | null;
+  groupId: string | null;
+  spaceId: string | null;
+  pageId: string | null;
+  creatorId: string | null;
+  announcedAt: Timestamp | null;
+  createdAt: Generated<Timestamp>;
+  updatedAt: Generated<Timestamp>;
+}
+
+export interface Lt4HomeworkState {
+  homeworkId: string;
+  userId: string;
+  doneAt: Timestamp | null;
+  remindedAt: Timestamp | null;
+}
+
 // LT4-Fork: Push-Benachrichtigungen
 export interface Lt4PushVapid {
   id: number;
@@ -1475,6 +1502,8 @@ export interface DB {
   lt4UserBlocks: Lt4UserBlocks;
   lt4FriendNotes: Lt4FriendNotes;
   lt4PageNotes: Lt4PageNotes;
+  lt4Homework: Lt4Homework;
+  lt4HomeworkState: Lt4HomeworkState;
   lt4ShareGuestPasswords: Lt4ShareGuestPasswords;
   lt4StorageTargets: Lt4StorageTargets;
   lt4ExternalFiles: Lt4ExternalFiles;

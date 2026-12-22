@@ -28,6 +28,7 @@ Die Versionsnummer von LT4-Docs steht in den Einstellungen unter der Docmost-Ver
 - **Schnellerer Start**: Die Web-App lädt beim ersten Öffnen rund 60 % weniger Programmcode (gepackt 0,63 statt 1,56 MB). Aufgabenblöcke, Tabellen, Musik-Player und Chat kommen erst, wenn sie gebraucht werden, und werden angemeldet im Hintergrund vorgeladen, damit sie auch offline bereitstehen
 - **Weniger Last auf dem Server**: Lernpfade, Prüfungen und die Chat-Übersicht brauchen weniger Datenbank-Abfragen
 - **Aufgeräumter Code**: Das Laden und Speichern der Antworten ist für fast alle Aufgabenblöcke jetzt an einer Stelle. An der Bedienung ändert sich nichts
+- **Hausaufgaben-Kalender**: Hausaufgaben, Klassenarbeiten und Termine in Monats-, Wochen- und Listenansicht, für sich selbst, einen Bereich oder eine Gruppe. Jede Person hakt für sich ab, Lehrkräfte sehen, wer fertig ist. Verschieben per Ziehen, Fächer mit Farben, verknüpfte Seiten, Erinnerungen in der Glocke und per Push. Fristen aus „Abgaben“ und „Meine Aufgaben“ erscheinen mit. Neues Rollenrecht „Hausaufgaben-Kalender verwalten“ ([Anleitung](docs/lt4/hausaufgaben-kalender.md))
 
 ## Neu in v1.39.1
 
@@ -162,6 +163,7 @@ Diagramme (Draw.io, Excalidraw, Mermaid), Einbettungen und Übersetzungen.
 - **Webhooks** für Discord und eigene Dienste mit HMAC-Signatur ([Anleitung](docs/lt4/webhooks.md))
 - **Gastlinks**: öffentliche Links mit Ablaufdatum und Passwort ([Anleitung](docs/lt4/gastlinks.md))
 - **Aufgaben** mit Zuweisung und Fälligkeit ([Anleitung](docs/lt4/aufgaben.md)) und **Abgaben** für Gruppenarbeit mit Frist und Sperre ([Anleitung](docs/lt4/abgaben.md))
+- **Hausaufgaben-Kalender** für Klassen, Bereiche und einen selbst, mit Abhaken und Erinnerungen ([Anleitung](docs/lt4/hausaufgaben-kalender.md))
 - **Seitenstatistik** und Liste veralteter Seiten ([Anleitung](docs/lt4/seitenstatistik.md))
 - **Alte Seitenverläufe löschen**: einzeln, gesammelt oder automatisch ([Anleitung](docs/lt4/seitenverlauf-loeschen.md))
 - **Themes** und freier Farbwähler im Editor

@@ -8,6 +8,7 @@ Gesendet wird alles, was auch in der **Glocke** erscheint, zum Beispiel:
 
 - Erwähnungen in Seiten und Kommentaren, neue und erledigte Kommentare
 - Aufgaben (zugewiesen, heute/morgen fällig, überfällig)
+- Hausaufgaben-Kalender (neu, verschoben, Erinnerung)
 - Feedback und Bewertungen (Freitext, Peer-Feedback)
 - Lesebestätigungen, Seitenzugriff, Seitenprüfungen
 - Systemmeldungen (z. B. Import einer Datenbank fertig)
