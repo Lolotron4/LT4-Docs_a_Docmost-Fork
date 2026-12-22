@@ -38,6 +38,8 @@ export async function openPdf(data: ArrayBuffer | Uint8Array, password?: string)
     // pdf.js übernimmt den Puffer; Kopie, damit der Aufrufer ihn weiter nutzen kann
     data: data instanceof Uint8Array ? data.slice() : new Uint8Array(data.slice(0)),
     password,
+    // echte Schriftnamen (z. B. "Arial,Bold") für fett/kursiv/Schriftart bei PDF -> Word
+    fontExtraProperties: true,
     ...(base
       ? {
           cMapUrl: `${base}cmaps/`,

@@ -355,6 +355,7 @@ export async function pdfToWord(
               // auf farbigem Grund sonst evtl. automatisch weiße Schrift
               color: r.highlight || shaded ? "000000" : undefined,
               size: Math.max(12, Math.round(r.fontSize * 2)),
+              font: r.font,
             }),
         );
       // nutzbare Breite in twip (Seitenbreite minus Ränder 1100 + 1100)

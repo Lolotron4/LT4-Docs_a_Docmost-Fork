@@ -17,6 +17,8 @@ export interface PdfTextItem {
   /** Hintergrundfarbe "#rrggbb" (Textmarker/Zellfarbe) */
   highlight?: string;
   underline?: boolean;
+  /** Schriftfamilie für Word, z. B. "Arial" */
+  font?: string;
 }
 
 export interface TextRunOut {
@@ -26,6 +28,8 @@ export interface TextRunOut {
   fontSize: number;
   highlight?: string;
   underline?: boolean;
+  /** Schriftfamilie für Word, z. B. "Arial" */
+  font?: string;
 }
 
 export interface ParagraphOut {
@@ -60,6 +64,25 @@ export type BlockOut =
   | ({ kind: "p" } & ParagraphOut)
   | { kind: "table"; rows: TextRunOut[][][]; header: boolean; columns: number[] };
 
+/** Schriftfamilie aus dem PDF-Schriftnamen ("BCDEEE+Arial,Bold" -> "Arial") */
+export function fontFamily(fontName: string): string | undefined {
+  let n = (fontName.split(" ")[0] ?? "").replace(/^[A-Z]{6}\+/, "");
+  if (!n || /^g_d\d|^f\d|^\d/.test(n)) return undefined;
+  n = n.split(/[,-]/)[0].replace(/(PSMT|PS|MT)$/, "");
+  const known: Record<string, string> = {
+    Helvetica: "Arial",
+    Times: "Times New Roman",
+    TimesNewRoman: "Times New Roman",
+    Courier: "Courier New",
+    CourierNew: "Courier New",
+    SegoeUI: "Segoe UI",
+  };
+  if (known[n]) return known[n];
+  if (!/^[A-Za-z][A-Za-z0-9]{1,40}$/.test(n)) return undefined;
+  // "OpenSans" -> "Open Sans"
+  return n.replace(/([a-z])([A-Z])/g, "$1 $2");
+}
+
 const BOLD_RE = /bold|black|heavy|semibold|demi|\bbd\b|-bd/i;
 const ITALIC_RE = /italic|oblique|\bit\b|-it\b/i;
 const BULLET_RE = /^\s*([•▪▫◦●○■□►▸‣⁃∙·–\uF0A7\uF0B7\uF06C\uF0D8\uF0FC\uF076-])\s+/;
@@ -72,7 +95,7 @@ function isBulletOnly(runs: TextRunOut[]): boolean {
 
 function pushRun(runs: TextRunOut[], run: TextRunOut) {
   const last = runs[runs.length - 1];
-  if (last && last.bold === run.bold && last.italic === run.italic && last.highlight === run.highlight && !!last.underline === !!run.underline && Math.abs(last.fontSize - run.fontSize) < 0.6) {
+  if (last && last.bold === run.bold && last.italic === run.italic && last.highlight === run.highlight && last.font === run.font && !!last.underline === !!run.underline && Math.abs(last.fontSize - run.fontSize) < 0.6) {
     last.text += run.text;
   } else {
     runs.push({ ...run });
@@ -139,12 +162,12 @@ export function buildLines(items: PdfTextItem[]): Line[] {
       // Aufzählungszeichen allein ist keine eigene Zelle
       const prevIsBullet = cells.length > 0 && isBulletOnly(cells[cells.length - 1].runs);
       if (!cells.length || (!prevIsBullet && gap > Math.max(it.fontSize * 0.8, 5))) {
-        cells.push({ left: it.x, right: it.x + it.width, runs: [{ text: it.str.trim(), bold, italic, fontSize: it.fontSize, highlight: it.highlight, underline: it.underline }] });
+        cells.push({ left: it.x, right: it.x + it.width, runs: [{ text: it.str.trim(), bold, italic, fontSize: it.fontSize, highlight: it.highlight, underline: it.underline, font: fontFamily(it.fontName) }] });
       } else {
         const c = cells[cells.length - 1];
         const sep = gap > it.fontSize * 0.18 || /\s$/.test(cellPrevStr) || /^\s/.test(it.str) ? " " : "";
-        if (sep) pushRun(c.runs, { text: sep, bold, italic, fontSize: it.fontSize, highlight: it.highlight });
-        pushRun(c.runs, { text: it.str.trim(), bold, italic, fontSize: it.fontSize, highlight: it.highlight, underline: it.underline });
+        if (sep) pushRun(c.runs, { text: sep, bold, italic, fontSize: it.fontSize, highlight: it.highlight, font: fontFamily(it.fontName) });
+        pushRun(c.runs, { text: it.str.trim(), bold, italic, fontSize: it.fontSize, highlight: it.highlight, underline: it.underline, font: fontFamily(it.fontName) });
         c.right = Math.max(c.right, it.x + it.width);
       }
       cellEnd = it.x + it.width;
@@ -161,9 +184,9 @@ export function buildLines(items: PdfTextItem[]): Line[] {
         if (needsSpace) text = " " + text;
       }
       const lead = text.match(/^\s+/)?.[0] ?? "";
-      if (lead) pushRun(runs, { text: lead, bold, italic, fontSize: it.fontSize, highlight: it.highlight });
+      if (lead) pushRun(runs, { text: lead, bold, italic, fontSize: it.fontSize, highlight: it.highlight, font: fontFamily(it.fontName) });
       const rest = text.slice(lead.length);
-      if (rest) pushRun(runs, { text: rest, bold, italic, fontSize: it.fontSize, highlight: it.highlight, underline: it.underline });
+      if (rest) pushRun(runs, { text: rest, bold, italic, fontSize: it.fontSize, highlight: it.highlight, underline: it.underline, font: fontFamily(it.fontName) });
       prevEnd = it.x + it.width;
       prevStr = it.str;
       if (it.str.trim()) fontSize = Math.max(fontSize, it.fontSize);
