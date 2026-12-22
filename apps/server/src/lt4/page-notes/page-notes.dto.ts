@@ -107,3 +107,45 @@ export class GuestNotesDto {
   @MaxLength(200)
   spaceSlug?: string;
 }
+
+export class GuestCreateNoteDto {
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(64)
+  pageId: string;
+
+  @IsString()
+  @MaxLength(NOTE_MAX_LENGTH)
+  text: string;
+
+  @IsIn(NOTE_COLORS)
+  color: string;
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => NotePositionDto)
+  position?: NotePositionDto | null;
+}
+
+export class GuestNoteIdDto extends NoteIdDto {
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(64)
+  pageId: string;
+}
+
+export class GuestUpdateNoteDto extends GuestNoteIdDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(NOTE_MAX_LENGTH)
+  text?: string;
+
+  @IsOptional()
+  @IsIn(NOTE_COLORS)
+  color?: string;
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => NotePositionDto)
+  position?: NotePositionDto | null;
+}

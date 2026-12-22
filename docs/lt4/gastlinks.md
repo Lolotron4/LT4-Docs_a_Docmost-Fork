@@ -58,6 +58,42 @@ Im Teilen-Dialog unter den Link-Einstellungen:
 
 Alle Einstellungen gelten auch für die Unterseiten des Links.
 
+## Erweiterter Zugriff
+
+Ab v1.39.1 können Gäste auf geteilten Seiten **Kommentare und Notizen schreiben**, wenn sie ein
+zusätzliches Passwort kennen. Standard ist aus.
+
+**Einrichten:** Teilen-Dialog > **Erweiterter Zugriff** einschalten und mindestens ein Passwort anlegen
+(ab 6 Zeichen, bis zu 10 pro Link). Eine Bezeichnung wie „Klasse 10b“ hilft später beim Wiederfinden.
+Das Passwort selbst wird nur verschlüsselt gespeichert und lässt sich nicht mehr anzeigen.
+
+**Als Gast:** auf der geteilten Seite den Schalter **Erweiterter Zugriff** einschalten, Namen und Passwort
+eingeben. Danach:
+
+- **Notiz**: Klebezettel an der gerade sichtbaren Stelle. Eigene Zettel lassen sich verschieben, ändern
+  und löschen. Alle mit dem Link können sie lesen, den Namen sehen nur Gäste mit erweitertem Zugriff
+  und angemeldete Personen.
+- **Kommentar**: erscheint unter der Seite. Vorher markierter Text wird zitiert. Antworten geht auch,
+  eigene Kommentare lassen sich ändern und (ohne Antworten) löschen.
+
+Der Browser merkt sich den Zugang 7 Tage. Den Schalter wieder ausschalten beendet ihn sofort (wichtig an
+gemeinsam genutzten Geräten); eigene Einträge lassen sich danach nicht mehr ändern, auch nicht mit
+demselben Namen und Passwort.
+
+**In LT4-Docs:** Gast-Kommentare stehen in der normalen Kommentarleiste mit dem Zeichen „Gast“, die
+Beobachter der Seite werden benachrichtigt. Antworten auf einen Gast-Kommentar können Gäste mit deinem
+Namen lesen (steht als Hinweis im Antwortfeld). Löschen darf Gast-Einträge, wer die Seite bearbeiten darf.
+
+**Was Gäste nicht sehen:** Kommentare, die angemeldete Personen begonnen haben, bleiben intern.
+
+**Passwort löschen:** Gäste mit diesem Passwort verlieren den Zugriff sofort, die anderen Passwörter gelten
+weiter. Auf Wunsch werden dabei auch alle damit geschriebenen Kommentare (samt Antworten) und Notizen gelöscht.
+
+**Grenzen:** 300 Notizen und 2000 Kommentare pro Passwort und Seite, je 4000 Zeichen, nur Text (keine Bilder,
+keine Erwähnungen). Nach 15 falschen Passwörtern pro Minute und IP-Adresse ist kurz Pause. Ablauf und Passwort des Links gelten zusätzlich.
+In veröffentlichten Bereichen (/docs) gibt es den Schalter nicht, öffentliche Notizen von Gästen sind dort aber lesbar.
+Wird die Freigabe der Seite beendet, sind auch die Passwörter weg; Kommentare und Notizen bleiben.
+
 ## Technik
 
 - Tabelle `lt4_share_settings` (eine Zeile pro Freigabe, `expires_at`, `password_hash` mit bcrypt,
@@ -70,3 +106,9 @@ Alle Einstellungen gelten auch für die Unterseiten des Links.
 - `POST /api/lt4-shares/unlock` (gedrosselt, 10 Versuche pro Minute) setzt ein HttpOnly-Cookie
   `lt4share_<id>` mit HMAC über Freigabe, Passwort-Hash und Ablaufzeit (APP_SECRET).
 - Geschützte Links verraten in Vorschauen (Meta-Tags) keinen Seitentitel.
+
+- Erweiterter Zugriff: `lt4_share_settings.guest_write`, Tabelle `lt4_share_guest_passwords`, Spalten `guest_name`,
+  `guest_id`, `guest_password_id` in `comments` und `lt4_page_notes`, Migration `20261222T030000-lt4-guest-write`.
+  Server `apps/server/src/lt4/guest-write`, Client `apps/client/src/lt4/guest-write`. HttpOnly-Cookie
+  `lt4guest_<id>`, signiert über Freigabe, Passwort-Hash, Name, Gast-ID und Ablaufzeit.
+  API: `/api/lt4-guest-write/*` (Verwaltung), `/api/lt4-guest-write/guest/*` und `/api/page-notes/guest/*` (Gäste).

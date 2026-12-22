@@ -37,6 +37,7 @@ export class CommentNotificationService {
       actorId,
       mentionedUserIds,
       notifyWatchers,
+      guestName,
     } = data;
 
     const context = await this.getCommentContext(
@@ -45,18 +46,21 @@ export class CommentNotificationService {
       spaceId,
       commentId,
       appUrl,
+      guestName,
     );
     if (!context) return;
 
     const { actor, pageTitle, commentUrl } = context;
     const notifiedUserIds = new Set<string>();
-    notifiedUserIds.add(actorId);
+    if (actorId) notifiedUserIds.add(actorId);
 
-    const recipientIds = parentCommentId
+    let recipientIds = parentCommentId
       ? await this.getThreadParticipantIds(parentCommentId)
-      : notifyWatchers
-        ? await this.watcherRepo.getPageWatcherIds(pageId)
-        : [];
+      : [];
+    // LT4: Antwortet ein Gast, bevor jemand mit Konto beteiligt war, die Beobachter informieren
+    if (parentCommentId ? guestName && !recipientIds.length : notifyWatchers) {
+      recipientIds = await this.watcherRepo.getPageWatcherIds(pageId);
+    }
 
     const allCandidateIds = [
       ...new Set([...mentionedUserIds, ...recipientIds]),
@@ -111,6 +115,7 @@ export class CommentNotificationService {
         pageId,
         spaceId,
         commentId,
+        ...(guestName ? { data: { guestName } } : {}),
       });
       if (!notification) continue;
 
@@ -134,7 +139,8 @@ export class CommentNotificationService {
       actorId,
     } = data;
 
-    if (commentCreatorId === actorId) return;
+    // LT4: Gäste haben kein Konto und bekommen keine Meldung
+    if (!commentCreatorId || commentCreatorId === actorId) return;
 
     const context = await this.getCommentContext(
       actorId,
@@ -202,22 +208,27 @@ export class CommentNotificationService {
       )
       .execute();
 
-    return [...new Set(participants.map((p) => p.creatorId))];
+    return [...new Set(participants.map((p) => p.creatorId).filter(Boolean))];
   }
 
   private async getCommentContext(
-    actorId: string,
+    actorId: string | null,
     pageId: string,
     spaceId: string,
     commentId: string,
     appUrl: string,
+    guestName?: string,
   ) {
     const [actor, page, space] = await Promise.all([
-      this.db
-        .selectFrom('users')
-        .select(['id', 'name'])
-        .where('id', '=', actorId)
-        .executeTakeFirst(),
+      actorId
+        ? this.db
+            .selectFrom('users')
+            .select(['id', 'name'])
+            .where('id', '=', actorId)
+            .executeTakeFirst()
+        : guestName
+          ? { id: null, name: `${guestName} (guest)` }
+          : null,
       this.db
         .selectFrom('pages')
         .select(['id', 'title', 'slugId'])

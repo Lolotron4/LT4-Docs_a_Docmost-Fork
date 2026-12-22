@@ -39,6 +39,7 @@ import {
   ShareGuestAccessNotice,
   useGuestBlocked,
 } from "@/lt4/share-guard/share-guest-access.tsx";
+import { ShareGuestWrite } from "@/lt4/guest-write/share-guest-write.tsx";
 import { ShareDisplayOptions } from "@/lt4/share-guard/share-display-options.tsx";
 
 interface ShareModalProps {
@@ -200,7 +201,14 @@ export default function ShareModal({ readOnly }: ShareModalProps) {
           {t("Share")}
         </Button>
       </Popover.Target>
-      <Popover.Dropdown style={{ userSelect: "none" }}>
+      <Popover.Dropdown
+        // LT4: mit vielen Optionen höher als kleine Bildschirme, darum scrollen
+        style={{
+          userSelect: "none",
+          maxHeight: "calc(100dvh - 110px)",
+          overflowY: "auto",
+        }}
+      >
         {isCloud() && isTrial ? (
           <>
             <Group justify="center" mb="sm">
@@ -335,6 +343,7 @@ export default function ShareModal({ readOnly }: ShareModalProps) {
                 </Group>
                 <ShareLinkOptions shareId={share.id} readOnly={readOnly} />
                 <ShareDisplayOptions shareId={share.id} readOnly={readOnly} />
+                <ShareGuestWrite shareId={share.id} readOnly={readOnly} />
               </>
             )}
           </>

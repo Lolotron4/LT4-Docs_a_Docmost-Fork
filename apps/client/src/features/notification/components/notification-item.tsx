@@ -36,6 +36,10 @@ export function NotificationItem({
   const [hovered, setHovered] = useState(false);
 
   const isUnread = !notification.readAt;
+  // LT4: Kommentar eines Gastes auf einer geteilten Seite
+  const guestName = notification.data?.guestName
+    ? t("{{name}} (guest)", { name: notification.data.guestName })
+    : undefined;
 
   const getNotificationMessageKey = (): string => {
     switch (notification.type) {
@@ -280,7 +284,7 @@ export function NotificationItem({
               values={{
                 name: isSiemDestination
                   ? destinationName
-                  : notification.actor?.name,
+                  : (notification.actor?.name ?? guestName),
                 fileName,
               }}
               components={{ bold: <Text span fw={600} /> }}

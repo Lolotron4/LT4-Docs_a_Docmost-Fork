@@ -1,0 +1,68 @@
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin: 4px 0 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: 8px;
+  background: var(--mantine-color-body);
+
+  /* Beim Scrollen erreichbar, damit man an jeder Stelle eine Notiz setzen kann */
+  &[data-active] {
+    position: sticky;
+    top: calc(var(--docs-header-h) + var(--announcement-banners-height, 0px) + 6px);
+    z-index: 20;
+  }
+}
+
+.actions {
+  margin-left: auto;
+}
+
+.password {
+  padding: 8px 10px;
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: 6px;
+}
+
+.comments {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 32px;
+  padding-top: 20px;
+  border-top: 1px solid var(--mantine-color-default-border);
+}
+
+.thread {
+  padding: 12px;
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: 8px;
+}
+
+.replies {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 12px 0 0 12px;
+  padding-left: 14px;
+  border-left: 2px solid var(--mantine-color-default-border);
+}
+
+.text {
+  margin-top: 4px;
+  font-size: var(--mantine-font-size-sm);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.quote {
+  padding: 4px 10px;
+  border-left: 3px solid var(--mantine-color-yellow-5);
+  background: var(--mantine-color-default-hover);
+  border-radius: 4px;
+  overflow-wrap: anywhere;
+}

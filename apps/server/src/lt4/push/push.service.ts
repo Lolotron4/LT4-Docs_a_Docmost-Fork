@@ -115,6 +115,12 @@ const APP_POLL_SECONDS = 30;
 const PAIR_MINUTES = 10;
 const MAX_FAILURES = 10;
 
+/** Gäste geteilter Links haben kein Konto, ihr Name steht in den Daten der Meldung. */
+function guestActorName(data: unknown): string | null {
+  const name = (data as Record<string, unknown> | null)?.guestName;
+  return typeof name === 'string' ? `${name} (Gast)` : null;
+}
+
 @Injectable()
 export class PushService {
   private readonly logger = new Logger('LT4 Push');
@@ -543,7 +549,7 @@ export class PushService {
     const text = renderPushText({
       type: row.type,
       data: (row.data as Record<string, any>) ?? null,
-      actorName: row.actorName,
+      actorName: row.actorName ?? guestActorName(row.data),
       pageTitle: row.pageId ? row.pageTitle ?? '' : null,
       locale: user.locale,
       hideContent: settings.hideContent,

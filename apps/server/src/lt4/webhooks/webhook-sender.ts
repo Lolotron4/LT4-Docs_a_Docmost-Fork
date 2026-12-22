@@ -9,7 +9,8 @@ export interface WebhookMessage {
   url?: string | null;
   description?: string | null;
   fields?: { name: string; value: string }[];
-  actor?: { id: string; name: string } | null;
+  /** id null = Gast eines geteilten Links */
+  actor?: { id: string | null; name: string } | null;
   space?: { id: string; name: string; slug: string } | null;
   page?: { id: string; title: string; url: string } | null;
   data?: Record<string, unknown>;

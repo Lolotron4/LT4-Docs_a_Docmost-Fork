@@ -27,6 +27,7 @@ Die Versionsnummer von LT4-Docs steht in den Einstellungen unter der Docmost-Ver
 
 - **Dateien im Datei-Manager auf externen Speicher verschieben**: im Dreipunkte-Menü einer Datei das Ziel wählen (eingerichteter externer Speicher oder zurück auf den Server). Seiten zeigen die Datei danach unverändert. Braucht das Rollenrecht „Externen Speicher verwalten“ ([Anleitung](docs/lt4/datei-manager.md#externer-speicher))
 - **Albumbild im Musik-Player**: Klick auf das Bild links im Player lädt ein eigenes Albumbild hoch, für die ganze Liste oder nur für einen Titel. Es erscheint auch im Mini-Player und auf dem Sperrbildschirm (Web + Client-App 0.25.1, [Anleitung](docs/lt4/musik-player.md#albumbild))
+- **Gäste können Kommentare und Notizen schreiben**: neuer Schalter „Erweiterter Zugriff“ im Teilen-Dialog. Gäste geben auf der geteilten Seite einen Namen und ein zusätzliches Passwort ein und können dann kommentieren, antworten und Zettel anheften. Mehrere Passwörter pro Link, einzeln löschbar, auf Wunsch samt allem, was damit geschrieben wurde. Interne Kommentare bleiben für Gäste verborgen ([Anleitung](docs/lt4/gastlinks.md#erweiterter-zugriff))
 
 ## Neu in v1.39.0
 
