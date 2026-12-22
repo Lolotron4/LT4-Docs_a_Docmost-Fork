@@ -1131,6 +1131,22 @@ export interface Lt4PollVotes {
   updatedAt: Generated<Timestamp>;
 }
 
+export interface Lt4CompetenceRatings {
+  id: Generated<string>;
+  workspaceId: string;
+  pageId: string;
+  competenceId: string;
+  userId: string;
+  kind: string;
+  rowId: string;
+  levelId: string | null;
+  comment: string | null;
+  ratedOn: Timestamp;
+  ratedBy: string | null;
+  createdAt: Generated<Timestamp>;
+  updatedAt: Generated<Timestamp>;
+}
+
 export interface Lt4Attendance {
   id: Generated<string>;
   workspaceId: string;
@@ -1464,6 +1480,7 @@ export interface DB {
   lt4CircuitChips: Lt4CircuitChips;
   lt4PrintTemplates: Lt4PrintTemplates;
   lt4Attendance: Lt4Attendance;
+  lt4CompetenceRatings: Lt4CompetenceRatings;
   lt4PushVapid: Lt4PushVapid;
   lt4PushDevices: Lt4PushDevices;
   lt4Friendships: Lt4Friendships;

@@ -84,6 +84,7 @@ export function pushCategoryOf(type: string): PushCategory {
       return 'tasks';
     case 'lt4.freetext_feedback':
     case 'lt4.code_feedback':
+    case 'lt4.competence_feedback':
     case 'lt4.peer_review':
       return 'feedback';
     case 'lt4.read_requested':
@@ -160,6 +161,7 @@ const T: Record<Lang, Record<string, string>> = {
     'lt4.freetext_feedback': '{name} hat deine Antwort bewertet',
     'lt4.freetext_feedback.returned': '{name} hat deine Antwort zur Überarbeitung zurückgegeben',
     'lt4.code_feedback': '{name} hat dein Programm geprüft',
+    'lt4.competence_feedback': '{name} hat dir eine Rückmeldung zum Kompetenzraster gegeben',
     'lt4.code_feedback.returned': '{name} hat dein Programm zur Überarbeitung zurückgegeben',
     'lt4.peer_review.assigned': '{name} bittet dich, Antworten anderer zu bewerten',
     'lt4.peer_review.assigned.noactor': 'Du sollst Antworten anderer bewerten',
@@ -201,6 +203,7 @@ const T: Record<Lang, Record<string, string>> = {
     'page.verification_expired': 'Page verification has expired',
     'lt4.read_requested': '{name} asked you to confirm that you have read a page',
     'lt4.freetext_feedback': '{name} graded your answer',
+    'lt4.competence_feedback': '{name} gave you feedback on your competence grid',
     'lt4.freetext_feedback.returned': '{name} returned your answer for revision',
     'lt4.code_feedback': '{name} checked your program',
     'lt4.code_feedback.returned': '{name} returned your program for revision',

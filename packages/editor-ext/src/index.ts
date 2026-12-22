@@ -58,6 +58,7 @@ export * from "./lib/quiz";
 export * from "./lib/whiteboard";
 export * from "./lib/poll";
 export * from "./lib/seating";
+export * from "./lib/competence";
 export * from "./lib/freetext";
 export * from "./lib/voice-answer";
 export * from "./lib/flashcards";

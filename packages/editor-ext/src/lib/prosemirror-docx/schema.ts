@@ -35,6 +35,7 @@ import {
   pollVisibleOptions,
 } from '../poll/poll-utils';
 import { normalizeSeatingAttrs, seatingToPlainText } from '../seating/seating-utils';
+import { competenceToPlainText, normalizeCompetenceAttrs } from '../competence/competence-utils';
 import { formatFreetextPoints, freetextMaxPoints } from '../freetext/freetext-utils';
 import { voiceToPlainText } from '../voice-answer/voice-answer-utils';
 import { flashcardUsableCards, normalizeFlashcards } from '../flashcards/flashcards-utils';
@@ -382,6 +383,14 @@ export const defaultAsyncNodes: NodeSerializerAsync = {
   // LT4: Sitzplan als Textzeilen (ohne Anwesenheit)
   seating(state, node) {
     const lines = seatingToPlainText(normalizeSeatingAttrs(node.attrs)).split('\n');
+    lines.forEach((line, i) => {
+      state.text(line, i === 0 ? { bold: true } : undefined);
+      state.closeBlock(node);
+    });
+  },
+  // LT4: Kompetenzraster als Textzeilen (ohne Einschätzungen)
+  competence(state, node) {
+    const lines = competenceToPlainText(normalizeCompetenceAttrs(node.attrs)).split('\n');
     lines.forEach((line, i) => {
       state.text(line, i === 0 ? { bold: true } : undefined);
       state.closeBlock(node);

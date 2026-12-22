@@ -1,0 +1,360 @@
+/* LT4-Fork: Kompetenzraster & Selbsteinschätzung */
+.gridWrap {
+  container-type: inline-size;
+  overflow-x: auto;
+}
+
+/* Editor-Tabellenstile (table-layout: fixed, eigene Rahmen) nicht übernehmen */
+.grid {
+  width: 100%;
+  margin: 0 !important;
+  border-collapse: collapse;
+  table-layout: auto !important;
+  font-size: var(--mantine-font-size-sm);
+}
+
+.grid th,
+.grid td {
+  position: static !important;
+  min-width: 0 !important;
+  padding: 6px !important;
+  border: 1px solid var(--mantine-color-default-border) !important;
+  text-align: left;
+  vertical-align: top !important;
+  background: none;
+}
+
+.grid thead th {
+  font-weight: 600;
+  background: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-6)) !important;
+}
+
+.grid .areaRow th {
+  font-weight: 600;
+  background: light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-5)) !important;
+}
+
+.textCol {
+  width: 28%;
+  min-width: 170px !important;
+}
+
+.grid td.levelCol {
+  height: 1px; /* Knopf füllt die ganze Zelle */
+  padding: 3px !important;
+}
+
+.rowText {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-top: 2px;
+}
+
+.cell {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+  height: 100%;
+  min-height: 40px;
+  padding: 6px 8px;
+  border: 2px solid transparent;
+  border-radius: var(--mantine-radius-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.cellButton {
+  cursor: pointer;
+}
+
+.cellButton:hover {
+  border-color: color-mix(in srgb, var(--lt4-level) 55%, transparent);
+}
+
+.cellButton:focus-visible {
+  outline: 2px solid var(--mantine-primary-color-filled);
+  outline-offset: 1px;
+}
+
+.cellActive {
+  border-color: var(--lt4-level);
+  background: color-mix(in srgb, var(--lt4-level) 18%, transparent);
+}
+
+.cellLevel {
+  display: none;
+  font-weight: 600;
+}
+
+.cellText {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.emptyMark {
+  width: 16px;
+  height: 16px;
+  margin: auto;
+  border: 2px solid var(--mantine-color-default-border);
+  border-radius: 50%;
+}
+
+.marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 6px;
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.markSelf {
+  background: light-dark(var(--mantine-color-dark-6), var(--mantine-color-gray-2));
+  color: light-dark(var(--mantine-color-white), var(--mantine-color-dark-8));
+}
+
+.markTeacher {
+  border: 1px dashed currentColor;
+}
+
+.grid .notesRow td {
+  border-top: 0 !important;
+}
+
+.grid tr.hasNotes td {
+  border-bottom-color: transparent !important;
+}
+
+.note {
+  padding: 4px 10px;
+  border-left: 3px solid var(--mantine-color-default-border);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.note + .note {
+  margin-top: 6px;
+}
+
+.noteTeacher {
+  border-left-color: var(--mantine-color-blue-5);
+}
+
+/* Schmal (Handy): jede Kompetenz als Karte, Stufen untereinander */
+@container (max-width: 620px) {
+  .grid,
+  .grid tbody,
+  .grid tr,
+  .grid td,
+  .grid .areaRow th {
+    display: block;
+    width: auto;
+  }
+
+  .grid thead {
+    display: none;
+  }
+
+  .grid td {
+    border: 0 !important;
+  }
+
+  .grid tr {
+    margin-bottom: 8px;
+    border: 1px solid var(--mantine-color-default-border);
+    border-radius: var(--mantine-radius-sm);
+  }
+
+  .grid tr.hasNotes {
+    margin-bottom: 0;
+    border-bottom: 0;
+    border-radius: var(--mantine-radius-sm) var(--mantine-radius-sm) 0 0;
+  }
+
+  .grid tr.notesRow {
+    border-top: 0;
+    border-radius: 0 0 var(--mantine-radius-sm) var(--mantine-radius-sm);
+  }
+
+  .grid td.levelCol {
+    height: auto;
+  }
+
+  .cell {
+    min-height: 0;
+    gap: 2px;
+    border-color: var(--mantine-color-default-border);
+  }
+
+  .cellActive {
+    border-color: var(--lt4-level);
+  }
+
+  .cellLevel {
+    display: block;
+  }
+
+  .emptyMark {
+    display: none;
+  }
+}
+
+.dot {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--lt4-level);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--lt4-level) 40%, transparent);
+  color: var(--mantine-color-text);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.dotOutline {
+  border-radius: 5px;
+  background: none;
+}
+
+.editRow {
+  padding: 10px;
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: var(--mantine-radius-sm);
+}
+
+.matrixWrap {
+  max-height: 62vh;
+  overflow: auto;
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: var(--mantine-radius-sm);
+}
+
+.matrix {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.matrix th,
+.matrix td {
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--mantine-color-default-border);
+}
+
+.matrix th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  vertical-align: bottom;
+  font-size: var(--mantine-font-size-xs);
+  background: var(--mantine-color-body);
+}
+
+.matrixHead {
+  display: -webkit-box;
+  min-width: 80px;
+  max-width: 130px;
+  margin: 0 auto;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.matrix .matrixName {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-width: 160px;
+  max-width: 220px;
+  text-align: left;
+  background: var(--mantine-color-body);
+}
+
+.matrix th.matrixName {
+  z-index: 2;
+}
+
+.personButton {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+
+.personButton:hover {
+  text-decoration: underline;
+}
+
+.differs {
+  background: light-dark(var(--mantine-color-orange-1), rgba(253, 126, 20, 0.22));
+}
+
+.distRow {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) 120px;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--mantine-color-default-border);
+}
+
+.bar {
+  display: flex;
+  gap: 2px;
+  height: 24px;
+}
+
+.barPart {
+  display: flex;
+  flex-basis: 0;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  border: 1px solid var(--lt4-level);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--lt4-level) 40%, transparent);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+@media (max-width: 640px) {
+  .distRow {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+}
+
+@media print {
+  .noPrint {
+    display: none !important;
+  }
+
+  .grid tr {
+    break-inside: avoid;
+  }
+}

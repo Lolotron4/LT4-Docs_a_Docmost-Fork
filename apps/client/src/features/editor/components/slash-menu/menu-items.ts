@@ -22,6 +22,8 @@ import {
   IconSquareCheck,
   IconChartBar,
   IconArmchair,
+  IconTargetArrow,
+  IconChecklist,
   IconDice5,
   IconCalendarStats,
   IconWriting,
@@ -320,6 +322,23 @@ const CommandGroups: SlashMenuGroupedItemsType = {
       icon: IconChartBar,
       command: ({ editor, range }: CommandProps) =>
         editor.chain().focus().deleteRange(range).insertPoll({ kind: "single" }).run(),
+    },
+    {
+      // LT4: Kompetenzraster & Selbsteinschätzung
+      title: "Competence grid",
+      description: "Competences with levels, self-assessment and teacher feedback.",
+      searchTerms: ["kompetenzraster", "kompetenz", "kompetenzen", "raster", "rubric", "competence", "competency", "lernziele", "niveaustufen", "bewertungsraster"],
+      icon: IconTargetArrow,
+      command: ({ editor, range }: CommandProps) =>
+        editor.chain().focus().deleteRange(range).insertCompetence({ preset: "grid3" }).run(),
+    },
+    {
+      title: "Self-assessment",
+      description: "“I can …” list to tick with levels, progress over time.",
+      searchTerms: ["selbsteinschätzung", "selbsteinschaetzung", "einschätzung", "ich kann", "checkliste", "self-assessment", "self assessment", "lernstand", "reflexion", "ampel"],
+      icon: IconChecklist,
+      command: ({ editor, range }: CommandProps) =>
+        editor.chain().focus().deleteRange(range).insertCompetence({ title: "Selbsteinschätzung", preset: "self4" }).run(),
     },
     {
       // LT4: Sitzplan & Anwesenheit

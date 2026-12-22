@@ -78,6 +78,7 @@ import {
   Whiteboard,
   Poll,
   Seating,
+  Competence,
   Freetext,
   VoiceAnswer,
   Flashcards,
@@ -134,6 +135,7 @@ import QuizView from "@/lt4/quiz/quiz-view";
 import WhiteboardView from "@/lt4/whiteboard/whiteboard-view";
 import PollView from "@/lt4/poll/poll-view";
 import SeatingView from "@/lt4/seating/seating-view";
+import CompetenceView from "@/lt4/competence/competence-view";
 import FreetextView from "@/lt4/freetext/freetext-view";
 import VoiceView from "@/lt4/voice/voice-view";
 import FlashcardsView from "@/lt4/flashcards/flashcards-view";
@@ -525,6 +527,9 @@ export const mainExtensions = [
     view: PollView,
   }),
   // LT4: Sitzplan & Anwesenheit
+  Competence.configure({
+    view: CompetenceView,
+  }),
   Seating.configure({
     view: SeatingView,
   }),

@@ -19,6 +19,7 @@ export type NotificationType =
   | "lt4.task_due"
   | "lt4.freetext_feedback"
   | "lt4.code_feedback"
+  | "lt4.competence_feedback"
   | "lt4.peer_review"
   | "lt4.chat_message"
   | "lt4.friend_request"
