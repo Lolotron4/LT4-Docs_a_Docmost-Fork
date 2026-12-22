@@ -5,7 +5,7 @@
  * Auch von der LT4-Docs-App genutzt (nur relative Importe).
  */
 import { useEffect, useRef, useState } from "react";
-import { Button, Checkbox, Group, Loader, Modal, ScrollArea, Stack, Text, TextInput } from "@mantine/core";
+import { Button, Checkbox, Group, Loader, Modal, ScrollArea, Select, Stack, Text, TextInput } from "@mantine/core";
 import { useDebouncedValue } from "@mantine/hooks";
 import { IconSearch } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
@@ -19,13 +19,22 @@ export interface MusicLibraryItem {
   spaceName?: string | null;
 }
 
+export interface MusicLibrarySpace {
+  id: string;
+  name: string;
+  count: number;
+}
+
 export interface MusicLibrary<R> {
-  list: (query: string, offset: number) => Promise<{ items: MusicLibraryItem[]; total: number }>;
+  /** Bereiche mit Audiodateien (für den Filter) */
+  spaces: () => Promise<MusicLibrarySpace[]>;
+  /** `spaceId` null = alle Bereiche */
+  list: (query: string, offset: number, spaceId: string | null) => Promise<{ items: MusicLibraryItem[]; total: number }>;
   /** Stellt die Datei für die aktuelle Seite bereit (kopiert sie bei Bedarf) */
   add: (item: MusicLibraryItem) => Promise<R>;
 }
 
-function formatSize(bytes: number) {
+export function formatSize(bytes: number) {
   if (!bytes) return "";
   return bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
@@ -33,13 +42,15 @@ function formatSize(bytes: number) {
 type Props = {
   opened: boolean;
   onClose: () => void;
-  list: MusicLibrary<unknown>["list"];
+  library: MusicLibrary<unknown>;
   onAdd: (items: MusicLibraryItem[]) => void;
 };
 
-export function MusicLibraryModal({ opened, onClose, list, onAdd }: Props) {
+export function MusicLibraryModal({ opened, onClose, library, onAdd }: Props) {
   const { t } = useTranslation();
   const [query, setQuery] = useState("");
+  const [spaces, setSpaces] = useState<MusicLibrarySpace[]>([]);
+  const [spaceId, setSpaceId] = useState<string | null>(null);
   const [debounced] = useDebouncedValue(query.trim(), 250);
   const [items, setItems] = useState<MusicLibraryItem[]>([]);
   const [total, setTotal] = useState(0);
@@ -54,7 +65,7 @@ export function MusicLibraryModal({ opened, onClose, list, onAdd }: Props) {
     setLoading(true);
     setFailed(false);
     try {
-      const res = await list(debounced, offset);
+      const res = await library.list(debounced, offset, spaceId);
       if (id !== request.current) return;
       setItems((prev) => (offset ? [...prev, ...res.items] : res.items));
       setTotal(res.total);
@@ -69,12 +80,16 @@ export function MusicLibraryModal({ opened, onClose, list, onAdd }: Props) {
     if (!opened) return;
     setQuery("");
     setPicked([]);
+    setSpaceId(null);
+    // ohne Bereichsliste geht die Auswahl trotzdem, nur ohne Filter
+    library.spaces().then(setSpaces, () => setSpaces([]));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [opened]);
 
   useEffect(() => {
     if (opened) void load(0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [opened, debounced]);
+  }, [opened, debounced, spaceId]);
 
   const toggle = (item: MusicLibraryItem) =>
     setPicked((p) => (p.some((x) => x.id === item.id) ? p.filter((x) => x.id !== item.id) : [...p, item]));
@@ -91,6 +106,17 @@ export function MusicLibraryModal({ opened, onClose, list, onAdd }: Props) {
           onChange={(e) => setQuery(e.currentTarget.value)}
           data-autofocus
         />
+        {spaces.length > 1 && (
+          <Select
+            label={t("Space")}
+            placeholder={t("All spaces")}
+            value={spaceId}
+            onChange={(v) => setSpaceId(v ? String(v) : null)}
+            data={spaces.map((s) => ({ value: s.id, label: `${s.name} (${s.count})` }))}
+            searchable
+            clearable
+          />
+        )}
         {failed ? (
           <Text size="sm" c="red">
             {t("The saved music could not be loaded.")}

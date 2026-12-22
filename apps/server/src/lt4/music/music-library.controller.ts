@@ -14,6 +14,10 @@ class LibraryListDto {
   query?: string;
 
   @IsOptional()
+  @IsUUID()
+  spaceId?: string | null;
+
+  @IsOptional()
   @IsInt()
   @Min(1)
   @Max(100)
@@ -42,6 +46,12 @@ export class MusicLibraryController {
   @Post()
   list(@Body() dto: LibraryListDto, @AuthUser() user: User, @AuthWorkspace() workspace: Workspace) {
     return this.library.list(user, workspace, dto);
+  }
+
+  @HttpCode(HttpStatus.OK)
+  @Post('spaces')
+  spaces(@AuthUser() user: User, @AuthWorkspace() workspace: Workspace) {
+    return this.library.spaces(user, workspace);
   }
 
   @HttpCode(HttpStatus.OK)

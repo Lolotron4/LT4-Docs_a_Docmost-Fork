@@ -236,6 +236,8 @@ class MusicEngine {
       // der laufende Titel wurde gelöscht
       void this.loadCurrent(s.playing);
     } else if (current && s.current && current.src !== s.current.src) {
+      // andere Datei für denselben Titel (z. B. komprimiert): an der Stelle weiterspielen
+      this.pendingSeek = current.kind === "file" ? this.position() : null;
       void this.loadCurrent(s.playing);
     } else {
       this.updateMediaMetadata();

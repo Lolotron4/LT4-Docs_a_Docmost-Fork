@@ -97,8 +97,9 @@ export default function MusicPlayerView(props: NodeViewProps) {
   const library = useMemo<MusicLibrary<MusicUploadResult> | null>(() => {
     if (!upload) return null;
     return {
-      list: async (query, offset) => {
-        const res: any = await api.post("/music/library", { query, offset, limit: 50 });
+      spaces: async () => ((await api.post("/music/library/spaces")) as any).data,
+      list: async (query, offset, spaceId) => {
+        const res: any = await api.post("/music/library", { query, offset, spaceId, limit: 50 });
         return res.data as { items: MusicLibraryItem[]; total: number };
       },
       add: async (item) => {

@@ -28,6 +28,7 @@ import {
   IconFileTypePdf,
   IconFileTypeDocx,
   IconFileZip,
+  IconMusic,
   IconPhoto,
   IconPlus,
   IconTransform,
@@ -56,6 +57,8 @@ import {
   useConvertInfo,
   zipResults,
 } from "./convert-service";
+import type { AudioConvertOptions } from "../audio-convert/audio-convert";
+import { AudioOptions } from "../audio-convert/audio-options";
 import type { ConvertRequest, ConvertSourceRef } from "./convert-store";
 
 const TARGET_LABEL: Record<ConvertTarget, string> = {
@@ -63,18 +66,20 @@ const TARGET_LABEL: Record<ConvertTarget, string> = {
   "pdf-to-images": "PDF to images",
   "word-to-pdf": "Word to PDF",
   "images-to-pdf": "Images to PDF",
+  "audio-convert": "Convert and compress audio",
 };
 
 function fileIcon(name: string, type: string) {
   const kind = sourceKind(name, type);
   if (kind === "pdf") return <IconFileTypePdf size={18} />;
   if (kind === "word") return <IconFileTypeDocx size={18} />;
+  if (kind === "audio") return <IconMusic size={18} />;
   if (kind === "image") return <IconPhoto size={18} />;
   return <IconFile size={18} />;
 }
 
 const ACCEPT =
-  ".pdf,.docx,.doc,.odt,.rtf,.txt,.pptx,.ppt,.odp,.xlsx,.xls,.ods,.csv,image/*,.heic,.heif";
+  ".pdf,.docx,.doc,.odt,.rtf,.txt,.pptx,.ppt,.odp,.xlsx,.xls,.ods,.csv,image/*,.heic,.heif,audio/*,.flac,.opus,.m4a";
 
 export function ConvertPanel({ request, onDone }: { request: ConvertRequest; onDone?: () => void }) {
   const { t } = useTranslation();
@@ -105,6 +110,7 @@ export function ConvertPanel({ request, onDone }: { request: ConvertRequest; onD
   const [margin, setMargin] = useState<MarginSize>("small");
   const [pdfName, setPdfName] = useState("");
   const [quality, setQuality] = useState(90);
+  const [audio, setAudio] = useState<AudioConvertOptions>({ format: "mp3", quality: "standard" });
   const [wordEngine, setWordEngine] = useState<"office" | "builtin">("office");
 
   const loadSources = useCallback(async (sources: ConvertSourceRef[]) => {
@@ -138,7 +144,7 @@ export function ConvertPanel({ request, onDone }: { request: ConvertRequest; onD
     setResults([]);
     setError(null);
     setNoText(false);
-  }, [files, activeTarget, wordMode, imgFormat, dpi, pages, paper, orientation, margin, pdfName, quality, wordEngine]);
+  }, [files, activeTarget, wordMode, imgFormat, dpi, pages, paper, orientation, margin, pdfName, quality, audio, wordEngine]);
 
   const addFiles = (list: File[] | null) => {
     if (!list?.length) return;
@@ -159,6 +165,7 @@ export function ConvertPanel({ request, onDone }: { request: ConvertRequest; onD
     pdfToWord: { mode: wordMode, password: password || undefined },
     pdfToImages: { format: imgFormat, dpi: Number(dpi) || 150, pages, quality: quality / 100, password: password || undefined },
     imagesToPdf: { paper, orientation, margin, name: pdfName },
+    audio,
     wordEngine: office ? wordEngine : "builtin",
   };
 
@@ -181,11 +188,13 @@ export function ConvertPanel({ request, onDone }: { request: ConvertRequest; onD
       setResults(out);
       setNeedPassword(false);
     } catch (err: any) {
-      if (err instanceof ConvertAbortedError || err?.name === "CanceledError") {
+      if (err instanceof ConvertAbortedError || err?.name === "CanceledError" || err?.name === "AbortError") {
         // abgebrochen
       } else if (err?.name === "PasswordException") {
         setNeedPassword(true);
         setError(password ? t("Wrong password") : t("This PDF is password protected."));
+      } else if (err?.message === "AUDIO_DECODE") {
+        setError(t("Your browser cannot read this audio file."));
       } else if (err?.message === "NO_TEXT") {
         setNoText(true);
       } else {
@@ -246,7 +255,7 @@ export function ConvertPanel({ request, onDone }: { request: ConvertRequest; onD
         <Stack gap={6}>
           {files.length === 0 && !loadingSources && (
             <Text size="sm" c="dimmed" ta="center" py="sm">
-              {t("Drop PDF, Word or image files here")}
+              {t("Drop PDF, Word, image or audio files here")}
             </Text>
           )}
           {loadingSources && (
@@ -318,7 +327,7 @@ export function ConvertPanel({ request, onDone }: { request: ConvertRequest; onD
         <Alert color="yellow" variant="light">
           {hasOfficeOnly && !office
             ? t("Only .docx can be converted here. For .doc, .odt, PowerPoint and Excel an administrator has to set up the office service.")
-            : t("These files cannot be converted together. Choose only PDFs, only Word files or only images.")}
+            : t("These files cannot be converted together. Choose only PDFs, only Word files, only images or only audio files.")}
         </Alert>
       )}
 
@@ -445,6 +454,8 @@ export function ConvertPanel({ request, onDone }: { request: ConvertRequest; onD
         </Stack>
       )}
 
+      {activeTarget === "audio-convert" && <AudioOptions value={audio} onChange={setAudio} disabled={busy} withWav />}
+
       {activeTarget === "word-to-pdf" && (
         <Stack gap="xs">
           {office ? (
@@ -502,7 +513,7 @@ export function ConvertPanel({ request, onDone }: { request: ConvertRequest; onD
             {files.length > 1 && activeTarget !== "images-to-pdf"
               ? t("File {{file}} of {{count}}", { file: (progress?.file ?? 0) + 1, count: files.length }) + " · "
               : ""}
-            {progress?.total ? `${progress.done} / ${progress.total}` : t("Starting...")}
+            {progress?.total ? (activeTarget === "audio-convert" ? `${percent} %` : `${progress.done} / ${progress.total}`) : t("Starting...")}
           </Text>
         </Stack>
       )}

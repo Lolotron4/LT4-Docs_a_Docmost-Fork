@@ -2,10 +2,10 @@
 // Dateien umwandeln: Dateiarten erkennen, mögliche Ziele, Dateinamen.
 // Keine Abhängigkeiten zu "@/": wird auch von Tests und später der Client-App genutzt.
 
-export type SourceKind = "pdf" | "word" | "office" | "image" | "other";
+export type SourceKind = "pdf" | "word" | "office" | "image" | "audio" | "other";
 
 /** Ziele der Umwandlung. */
-export type ConvertTarget = "pdf-to-word" | "pdf-to-images" | "word-to-pdf" | "images-to-pdf";
+export type ConvertTarget = "pdf-to-word" | "pdf-to-images" | "word-to-pdf" | "images-to-pdf" | "audio-convert";
 
 export interface ConvertResultFile {
   name: string;
@@ -22,6 +22,7 @@ export const MIME = {
 } as const;
 
 const IMAGE_EXT = ["png", "jpg", "jpeg", "jfif", "webp", "gif", "bmp", "svg", "avif", "ico", "heic", "heif"];
+const AUDIO_EXT = ["mp3", "wav", "ogg", "oga", "opus", "m4a", "m4b", "aac", "flac", "aif", "aiff", "weba"];
 /** Formate, die nur mit dem Office-Dienst (LibreOffice) in PDF umgewandelt werden. */
 export const OFFICE_EXT = ["doc", "odt", "rtf", "txt", "pptx", "ppt", "odp", "xlsx", "xls", "ods", "csv"];
 
@@ -51,6 +52,7 @@ export function sourceKind(name: string, mime?: string | null): SourceKind {
   if (m === MIME.pdf || ext === "pdf") return "pdf";
   if (m === MIME.docx || ext === "docx") return "word";
   if (m.startsWith("image/") || IMAGE_EXT.includes(ext)) return "image";
+  if (m.startsWith("audio/") || AUDIO_EXT.includes(ext)) return "audio";
   if (OFFICE_EXT.includes(ext)) return "office";
   return "other";
 }
@@ -63,6 +65,7 @@ export function possibleTargets(kinds: SourceKind[], officeAvailable: boolean): 
   if (!kinds.length) return [];
   const all = (k: SourceKind) => kinds.every((x) => x === k);
   if (all("image")) return ["images-to-pdf"];
+  if (all("audio")) return ["audio-convert"];
   if (all("pdf")) return ["pdf-to-word", "pdf-to-images"];
   if (kinds.every((k) => k === "word" || (officeAvailable && k === "office"))) return ["word-to-pdf"];
   return [];

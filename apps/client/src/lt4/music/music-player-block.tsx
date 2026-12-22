@@ -15,6 +15,7 @@ import {
   IconArrowUp,
   IconDotsVertical,
   IconDownload,
+  IconFileZip,
   IconFolder,
   IconMusic,
   IconPencil,
@@ -56,6 +57,7 @@ import {
 } from "./music-engine";
 import { MusicSettingsModal, MusicStreamModal, MusicTrackModal, type MusicStreamInspector } from "./music-dialogs";
 import { CoverArt, SeekBar, TransportButtons, VolumeControl } from "./music-controls";
+import { MusicCompressModal } from "./music-compress-modal";
 import { MusicLibraryModal, type MusicLibrary, type MusicLibraryItem } from "./music-library-modal";
 import { readMusicFileMeta, readMusicUrlMeta, type MusicFileMeta } from "./music-file-meta";
 import classes from "./music.module.css";
@@ -122,6 +124,8 @@ export default function MusicPlayerBlock(props: MusicBlockProps) {
   const [dragOver, setDragOver] = useState(false);
   const [editTrack, setEditTrack] = useState<MusicTrack | null>(null);
   const [showAll, setShowAll] = useState(false);
+  /** Dialog "Komprimieren": für einen Titel (trackId) oder die ganze Liste (null) */
+  const [compress, setCompress] = useState<{ trackId: string | null } | null>(null);
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [streamOpen, setStreamOpen] = useState(() => {
@@ -737,6 +741,11 @@ export default function MusicPlayerBlock(props: MusicBlockProps) {
                             <Menu.Item leftSection={<IconPencil size={15} />} onClick={() => setEditTrack(tr)}>
                               {t("Edit")}
                             </Menu.Item>
+                            {editable && tr.kind === "file" && (
+                              <Menu.Item leftSection={<IconFileZip size={15} />} onClick={() => setCompress({ trackId: tr.trackId })}>
+                                {t("Compress")}
+                              </Menu.Item>
+                            )}
                             {editable && (
                               <Menu.Item leftSection={<IconPhoto size={15} />} onClick={() => pickCover(tr.trackId)}>
                                 {hasCover(tr.trackId) ? t("Change track image") : t("Upload track image")}
@@ -805,6 +814,11 @@ export default function MusicPlayerBlock(props: MusicBlockProps) {
             {total ? ` · ${formatMusicTime(total)}` : ""}
           </Text>
           <Group gap={4}>
+            {upload && fileCount > 0 && (
+              <Button size="compact-xs" variant="subtle" leftSection={<IconFileZip size={12} />} onClick={() => setCompress({ trackId: null })}>
+                {t("Compress")}
+              </Button>
+            )}
             {upload && (
               <Button size="compact-xs" variant="subtle" leftSection={<IconPlus size={12} />} onClick={() => fileRef.current?.click()}>
                 {t("Files")}
@@ -826,11 +840,30 @@ export default function MusicPlayerBlock(props: MusicBlockProps) {
         <MusicLibraryModal
           opened={libraryOpen}
           onClose={() => setLibraryOpen(false)}
-          list={library.list}
+          library={library}
           onAdd={(items) => {
             setLibraryOpen(false);
             void addSaved(items);
           }}
+        />
+      )}
+      {upload && (
+        <MusicCompressModal
+          opened={!!compress}
+          tracks={tracks}
+          preselect={compress?.trackId ?? null}
+          onClose={() => setCompress(null)}
+          resolveUrl={resolveUrl}
+          upload={upload}
+          onReplace={(trackId, file) =>
+            mutate((l) =>
+              l.map((x) =>
+                x.trackId === trackId
+                  ? { ...x, src: file.src, attachmentId: file.attachmentId, fileName: file.fileName, mime: file.mime, size: file.size }
+                  : x,
+              ),
+            )
+          }
         />
       )}
       <MusicStreamModal

@@ -19,7 +19,7 @@ async function imageSize(blob: Blob): Promise<{ width: number; height: number } 
 
 /**
  * Ergebnisdateien hochladen und an Position pos einfügen (Bilder als Bild-Blöcke,
- * alles andere als Datei-Anhang).
+ * Audio als Audio-Block, alles andere als Datei-Anhang).
  */
 export async function insertResults(editor: Editor, pos: number, results: ConvertResultFile[]) {
   const target = getEditorUploadTarget(editor);
@@ -45,6 +45,11 @@ export async function insertResults(editor: Editor, pos: number, results: Conver
           height,
           aspectRatio: size ? size.width / size.height : undefined,
         },
+      });
+    } else if (r.mime.startsWith("audio/")) {
+      nodes.push({
+        type: "audio",
+        attrs: { src, name: attachment.fileName ?? r.name, attachmentId: attachment.id, size: attachment.fileSize },
       });
     } else {
       nodes.push({
