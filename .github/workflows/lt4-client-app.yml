@@ -30,8 +30,10 @@ on:
 permissions:
   contents: write
 
+# Pull Requests nach Nummer statt github.ref: Beim Schließen nach einem Merge ist
+# github.ref schon main. Der Aufräum-Lauf hat sonst den Build von main abgebrochen.
 concurrency:
-  group: lt4-client-app-${{ github.ref }}
+  group: lt4-client-app-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 env:
