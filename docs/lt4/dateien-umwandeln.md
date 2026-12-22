@@ -17,7 +17,7 @@ PDF in Word, Word in PDF, PDF in Bilder und Bilder in PDF – direkt in LT4-Docs
 
 | Umwandlung | Optionen | Hinweise |
 |---|---|---|
-| PDF → Word (.docx) | **Bearbeitbarer Text** oder **Seiten als Bilder** | Text: Überschriften (nach Schriftgröße), fett/kursiv, Aufzählungen, Absätze, Silbentrennung wird zusammengefügt, Seitengröße bleibt. Tabellen und Bilder werden vereinfacht. Scans ohne Text: Hinweis + „Seiten als Bilder“. |
+| PDF → Word (.docx) | **Bearbeitbarer Text** oder **Seiten als Bilder** | Text: Überschriften (nach Schriftgröße), fett/kursiv, Aufzählungen, Absätze, Tabellen (mit und ohne Rahmen, an untereinander liegenden Spalten erkannt), Silbentrennung wird zusammengefügt, Seitengröße bleibt. Bilder und verbundene Zellen werden vereinfacht. Scans ohne Text: Hinweis + „Seiten als Bilder“. |
 | PDF → Bilder | PNG/JPG, 72/150/300 dpi, Seitenauswahl (`1-3, 5`), JPG-Qualität | Mehrere Bilder als ZIP. |
 | Bilder → PDF | A4/A5/Letter/wie Bild, Hoch/Quer/automatisch, Rand, Dateiname | Reihenfolge per Pfeilen, EXIF-Drehung von Handyfotos wird beachtet. JPG/PNG, WebP, GIF, BMP, SVG, AVIF (HEIC nur, wenn der Browser es kann, z. B. Safari). |
 | Word → PDF | Im Browser oder Office-Dienst | Im Browser: Text, Überschriften, Listen, Tabellen, Bilder (Layout vereinfacht). Mit Office-Dienst: fast wie in Word, außerdem .doc, .odt, .rtf, .pptx, .xlsx, .odp, .ods, .csv. |

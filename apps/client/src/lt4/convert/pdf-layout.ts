@@ -33,17 +33,35 @@ export interface ParagraphOut {
   fontSize: number;
 }
 
+interface Cell {
+  left: number;
+  right: number;
+  runs: TextRunOut[];
+}
+
 interface Line {
   y: number;
   left: number;
   right: number;
   fontSize: number;
   runs: TextRunOut[];
+  /** Textblöcke der Zeile, getrennt durch große Lücken (für Tabellen) */
+  cells: Cell[];
 }
+
+export type BlockOut =
+  | ({ kind: "p" } & ParagraphOut)
+  | { kind: "table"; rows: TextRunOut[][][]; header: boolean; columns: number[] };
 
 const BOLD_RE = /bold|black|heavy|semibold|demi|\bbd\b|-bd/i;
 const ITALIC_RE = /italic|oblique|\bit\b|-it\b/i;
-const BULLET_RE = /^\s*([•▪▫◦●○■□►▸‣⁃∙·–-])\s+/;
+const BULLET_RE = /^\s*([•▪▫◦●○■□►▸‣⁃∙·–\uF0A7\uF0B7\uF06C\uF0D8\uF0FC\uF076-])\s+/;
+
+const BULLET_ONLY_RE = /^\s*([•▪▫◦●○■□►▸‣⁃∙·–\uF0A7\uF0B7\uF06C\uF0D8\uF0FC\uF076-]|\d{1,2}[.)]|[a-z][.)])\s*$/;
+
+function isBulletOnly(runs: TextRunOut[]): boolean {
+  return BULLET_ONLY_RE.test(runs.map((r) => r.text).join(""));
+}
 
 function pushRun(runs: TextRunOut[], run: TextRunOut) {
   const last = runs[runs.length - 1];
@@ -102,6 +120,26 @@ export function buildLines(items: PdfTextItem[]): Line[] {
     let prevEnd: number | null = null;
     let prevStr = "";
     let fontSize = 0;
+    // Zellen: neue Zelle bei einer Lücke von mehr als ~1,2 Zeichenhöhen
+    const cells: Cell[] = [];
+    let cellEnd: number | null = null;
+    for (const it of g) {
+      if (!it.str.trim()) continue;
+      const bold = BOLD_RE.test(it.fontName);
+      const italic = ITALIC_RE.test(it.fontName);
+      const gap = cellEnd === null ? Infinity : it.x - cellEnd;
+      // Aufzählungszeichen allein ist keine eigene Zelle
+      const prevIsBullet = cells.length > 0 && isBulletOnly(cells[cells.length - 1].runs);
+      if (!cells.length || (!prevIsBullet && gap > Math.max(it.fontSize * 0.8, 5))) {
+        cells.push({ left: it.x, right: it.x + it.width, runs: [{ text: it.str.trim(), bold, italic, fontSize: it.fontSize }] });
+      } else {
+        const c = cells[cells.length - 1];
+        const sep = gap > it.fontSize * 0.18 ? " " : "";
+        pushRun(c.runs, { text: sep + it.str.trim(), bold, italic, fontSize: it.fontSize });
+        c.right = Math.max(c.right, it.x + it.width);
+      }
+      cellEnd = it.x + it.width;
+    }
     for (const it of g) {
       if (!it.str.trim() && !it.str.length) continue;
       const bold = BOLD_RE.test(it.fontName);
@@ -130,18 +168,148 @@ export function buildLines(items: PdfTextItem[]): Line[] {
       right: last.x + last.width,
       fontSize: fontSize || g[0].fontSize,
       runs: runs.filter((r) => r.text.length > 0),
+      cells,
     });
   }
   return lines;
 }
 
+interface PageCtx {
+  body: number;
+  textLeft: number;
+  textRight: number;
+  textWidth: number;
+  pageWidth: number;
+}
+
+function pageCtx(lines: Line[], pageWidth: number): PageCtx {
+  const textLeft = Math.min(...lines.map((l) => l.left));
+  const textRight = Math.max(...lines.map((l) => l.right));
+  return { body: bodySize(lines), textLeft, textRight, textWidth: Math.max(1, textRight - textLeft), pageWidth };
+}
+
 export function buildParagraphs(items: PdfTextItem[], pageWidth: number): ParagraphOut[] {
   const lines = buildLines(items);
   if (!lines.length) return [];
-  const body = bodySize(lines);
-  const textLeft = Math.min(...lines.map((l) => l.left));
-  const textRight = Math.max(...lines.map((l) => l.right));
-  const textWidth = Math.max(1, textRight - textLeft);
+  return paragraphsFromLines(lines, pageCtx(lines, pageWidth));
+}
+
+/**
+ * Absätze und Tabellen einer Seite in Lesereihenfolge.
+ * Tabelle = mindestens zwei aufeinanderfolgende Zeilen mit mehreren Textblöcken,
+ * deren Spalten untereinander liegen (mit oder ohne Rahmenlinien).
+ */
+export function buildBlocks(items: PdfTextItem[], pageWidth: number): BlockOut[] {
+  const lines = buildLines(items);
+  if (!lines.length) return [];
+  const ctx = pageCtx(lines, pageWidth);
+  const out: BlockOut[] = [];
+  let pending: Line[] = [];
+  const flush = () => {
+    if (pending.length) out.push(...paragraphsFromLines(pending, ctx).map((p) => ({ kind: "p" as const, ...p })));
+    pending = [];
+  };
+  let i = 0;
+  while (i < lines.length) {
+    const table = lines[i].cells.length >= 2 ? detectTable(lines, i) : null;
+    if (table) {
+      flush();
+      out.push(table.block);
+      i = table.end;
+    } else {
+      pending.push(lines[i]);
+      i++;
+    }
+  }
+  flush();
+  return out;
+}
+
+function detectTable(lines: Line[], start: number): { block: BlockOut; end: number } | null {
+  // zusammenhängende Zeilen sammeln
+  let end = start + 1;
+  while (end < lines.length) {
+    const prev = lines[end - 1];
+    const cur = lines[end];
+    const lh = Math.max(prev.fontSize, cur.fontSize) * 1.2;
+    if (cur.y - prev.y > lh * 2.6) break;
+    if (cur.cells.length >= 2) {
+      end++;
+      continue;
+    }
+    // einzelner Block: nur als Fortsetzung einer Zelle, wenn danach wieder Tabellenzeilen kommen
+    // oder er nicht in der ersten Spalte beginnt
+    const next = lines[end + 1];
+    const firstLeft = lines[start].cells[0].left;
+    if (cur.cells[0].left > firstLeft + cur.fontSize * 2 || (next && next.cells.length >= 2 && next.y - cur.y < lh * 2.6)) {
+      end++;
+      continue;
+    }
+    break;
+  }
+  // einzelne Zeilen am Ende abschneiden
+  while (end > start && lines[end - 1].cells.length < 2) end--;
+  const multi = lines.slice(start, end).filter((l) => l.cells.length >= 2);
+  if (multi.length < 2) return null;
+
+  // Spalten = zusammengefasste Bereiche aller Zellen
+  const spans = multi.flatMap((l) => l.cells.map((c) => [c.left, c.right] as [number, number])).sort((a, b) => a[0] - b[0]);
+  const cols: [number, number][] = [];
+  for (const [a, b] of spans) {
+    const last = cols[cols.length - 1];
+    if (last && a <= last[1] + 3) last[1] = Math.max(last[1], b);
+    else cols.push([a, b]);
+  }
+  if (cols.length < 2 || cols.length > 12) return null;
+  // Mehrheit der Tabellenzeilen muss mehrere Spalten füllen
+  const colOf = (c: Cell) => {
+    const mid = (c.left + c.right) / 2;
+    let best = 0;
+    let dist = Infinity;
+    cols.forEach(([a, b], k) => {
+      const d = mid < a ? a - mid : mid > b ? mid - b : 0;
+      if (d < dist) {
+        dist = d;
+        best = k;
+      }
+    });
+    return best;
+  };
+
+  const rows: TextRunOut[][][] = [];
+  let prevLine: Line | null = null;
+  for (const line of lines.slice(start, end)) {
+    const row: TextRunOut[][] = cols.map(() => []);
+    for (const c of line.cells) {
+      const k = colOf(c);
+      if (row[k].length) row[k].push({ ...c.runs[0], text: " " }, ...c.runs.map((r) => ({ ...r })));
+      else row[k].push(...c.runs.map((r) => ({ ...r })));
+    }
+    const lh = line.fontSize * 1.2;
+    const continuation =
+      prevLine && rows.length && !row[0].length && line.y - prevLine.y < lh * 1.4 && row.filter((r) => r.length).length < cols.length;
+    if (continuation) {
+      const target = rows[rows.length - 1];
+      row.forEach((runs, k) => {
+        if (!runs.length) return;
+        if (target[k].length) target[k].push({ ...runs[0], text: " " });
+        target[k].push(...runs);
+      });
+    } else {
+      rows.push(row);
+    }
+    prevLine = line;
+  }
+  if (rows.length < 2) return null;
+  const header = rows[0].every((cell) => !cell.length || cell.every((r) => r.bold || !r.text.trim()));
+  return {
+    block: { kind: "table", rows, header, columns: cols.map(([a, b]) => b - a) },
+    end,
+  };
+}
+
+function paragraphsFromLines(lines: Line[], ctx: PageCtx): ParagraphOut[] {
+  const { body, textLeft, textRight, textWidth, pageWidth } = ctx;
 
   const paragraphs: { lines: Line[] }[] = [];
   let cur: Line[] = [];

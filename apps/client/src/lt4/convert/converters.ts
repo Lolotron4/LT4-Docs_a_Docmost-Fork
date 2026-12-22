@@ -14,7 +14,7 @@ import {
   parsePageRange,
 } from "./convert-types";
 import { canvasToBlob, openPdf, releaseCanvas, renderPage } from "./pdfjs";
-import { buildParagraphs, PdfTextItem } from "./pdf-layout";
+import { buildBlocks, PdfTextItem, TextRunOut } from "./pdf-layout";
 
 export type Progress = (done: number, total: number) => void;
 
@@ -318,11 +318,11 @@ export async function pdfToWord(
           hasEOL: !!it.hasEOL,
         });
       }
-      const paragraphs = buildParagraphs(items, pageW);
-      if (paragraphs.length) emptyText = false;
+      const blocks = buildBlocks(items, pageW);
+      if (blocks.length) emptyText = false;
 
-      const children = paragraphs.map((para) => {
-        const runs = para.runs.map(
+      const toRuns = (list: TextRunOut[]) =>
+        list.map(
           (r) =>
             new docx.TextRun({
               text: r.text,
@@ -331,22 +331,58 @@ export async function pdfToWord(
               size: Math.max(12, Math.round(r.fontSize * 2)),
             }),
         );
-        return new docx.Paragraph({
-          heading:
-            para.heading === 1
-              ? docx.HeadingLevel.HEADING_1
-              : para.heading === 2
-                ? docx.HeadingLevel.HEADING_2
-                : para.heading === 3
-                  ? docx.HeadingLevel.HEADING_3
-                  : undefined,
-          alignment: para.align === "center" ? docx.AlignmentType.CENTER : para.align === "right" ? docx.AlignmentType.RIGHT : undefined,
-          bullet: para.bullet ? { level: 0 } : undefined,
-          indent: !para.bullet && para.indent > 0 ? { left: Math.round(para.indent * PT_TO_TWIP) } : undefined,
-          spacing: { after: 120 },
-          children: runs,
-        });
-      });
+      // nutzbare Breite in twip (Seitenbreite minus Ränder 1100 + 1100)
+      const usable = Math.max(2000, Math.round(pageW * PT_TO_TWIP) - 2200);
+      const border = { style: docx.BorderStyle.SINGLE, size: 4, color: "999999" };
+      const children: any[] = [];
+      for (const block of blocks) {
+        if (block.kind === "table") {
+          const total = block.columns.reduce((a, b) => a + Math.max(b, 20), 0) || 1;
+          const widths = block.columns.map((w) => Math.round((Math.max(w, 20) / total) * usable));
+          children.push(
+            new docx.Table({
+              width: { size: usable, type: docx.WidthType.DXA },
+              columnWidths: widths,
+              rows: block.rows.map(
+                (row, ri) =>
+                  new docx.TableRow({
+                    tableHeader: ri === 0 && block.header ? true : undefined,
+                    children: row.map(
+                      (cell, ci) =>
+                        new docx.TableCell({
+                          width: { size: widths[ci], type: docx.WidthType.DXA },
+                          borders: { top: border, bottom: border, left: border, right: border },
+                          margins: { top: 40, bottom: 40, left: 80, right: 80 },
+                          children: [new docx.Paragraph({ children: toRuns(cell) })],
+                        }),
+                    ),
+                  }),
+              ),
+            }),
+          );
+          // Abstand nach der Tabelle
+          children.push(new docx.Paragraph({ spacing: { after: 60 }, children: [] }));
+          continue;
+        }
+        const para = block;
+        children.push(
+          new docx.Paragraph({
+            heading:
+              para.heading === 1
+                ? docx.HeadingLevel.HEADING_1
+                : para.heading === 2
+                  ? docx.HeadingLevel.HEADING_2
+                  : para.heading === 3
+                    ? docx.HeadingLevel.HEADING_3
+                    : undefined,
+            alignment: para.align === "center" ? docx.AlignmentType.CENTER : para.align === "right" ? docx.AlignmentType.RIGHT : undefined,
+            bullet: para.bullet ? { level: 0 } : undefined,
+            indent: !para.bullet && para.indent > 0 ? { left: Math.round(para.indent * PT_TO_TWIP) } : undefined,
+            spacing: { after: 120 },
+            children: toRuns(para.runs),
+          }),
+        );
+      }
       sections.push({
         properties: pageProps,
         children: children.length ? children : [new docx.Paragraph({ children: [] })],
