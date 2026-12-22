@@ -559,7 +559,10 @@ export class PushService {
     else if (row.type === 'lt4.chat_message') {
       url = `/home?lt4chat=${(row.data as any)?.conversationId ?? 'friends'}`;
     } else if (row.type.startsWith('lt4.friend_')) url = '/home?lt4chat=friends';
-    else if (row.pageSlugId && row.spaceSlug) {
+    else if (row.type === 'lt4.homework') {
+      const d = row.data as any;
+      url = `/homework?date=${d?.dueDate ?? ''}&id=${d?.homeworkId ?? ''}`;
+    } else if (row.pageSlugId && row.spaceSlug) {
       url = `/s/${row.spaceSlug}/p/${row.pageSlugId}`;
       if (row.commentId) url += `?commentId=${row.commentId}`;
     }

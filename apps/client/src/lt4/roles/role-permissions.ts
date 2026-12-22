@@ -21,6 +21,7 @@ export const LT4_PERMISSIONS = [
   "pages_copy",
   "shares_unrestricted",
   "assignments",
+  "homework",
   "ai_manage",
   "ai_use",
   "api_use",
@@ -91,7 +92,7 @@ export const PERMISSION_GROUPS: {
   { label: "Workspace", items: ["settings", "announcements", "webhooks", "audit", "page_stats", "files_use", "files", "history_delete", "backups", "storage", "scim"] },
   { label: "People", items: ["members", "groups", "roles", "edit_timeouts", "presence_all", "friends", "chat_all"] },
   { label: "Pages", items: ["pages_root", "pages_delete", "pages_copy"] },
-  { label: "Content and tools", items: ["spaces", "shares_unrestricted", "assignments", "grades", "attendance", "templates_create", "templates", "ai_use", "ai_manage", "api_use", "api"] },
+  { label: "Content and tools", items: ["spaces", "shares_unrestricted", "assignments", "homework", "grades", "attendance", "templates_create", "templates", "ai_use", "ai_manage", "api_use", "api"] },
 ];
 
 export const PERMISSION_LABELS: Record<
@@ -202,6 +203,11 @@ export const PERMISSION_LABELS: Record<
     label: "Manage all assignments",
     description:
       "Unlock locked assignment pages and extend deadlines, also for assignments of others",
+  },
+  homework: {
+    label: "Manage homework calendar",
+    description:
+      "Add homework, class tests and appointments for all groups, change entries of others and see who has ticked them off. Without this right entries are possible for oneself and for spaces with edit access.",
   },
   ai_manage: {
     label: "Manage AI assistant",

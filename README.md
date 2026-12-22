@@ -7,7 +7,7 @@
         <a href="docs/lt4"><strong>Anleitungen</strong></a> |
         <a href="https://github.com/Lolotron4/Docmost-LT4-Fork/releases/tag/client-latest"><strong>Client-App herunterladen</strong></a>
     </p>
-    <p><b>LT4-Docs v1.39.1</b> · basiert auf Docmost v0.98.0 · Client-App v0.25.1</p>
+    <p><b>LT4-Docs v1.40.0</b> · basiert auf Docmost v0.98.0 · Client-App v0.25.1</p>
 </div>
 <br />
 
@@ -22,6 +22,10 @@ Dazu kommen eigene Funktionen, vor allem für den Einsatz in der Schule (Übunge
 für private Notizen und für kleine Teams wie ein Minecraft-Serverteam.
 
 Die Versionsnummer von LT4-Docs steht in den Einstellungen unter der Docmost-Version.
+
+## Neu in v1.40.0
+
+- **Hausaufgaben-Kalender**: Hausaufgaben, Klassenarbeiten und Termine in Monats-, Wochen- und Listenansicht, für sich selbst, einen Bereich oder eine Gruppe. Jede Person hakt für sich ab, Lehrkräfte sehen, wer fertig ist. Verschieben per Ziehen, Fächer mit Farben, verknüpfte Seiten, Erinnerungen in der Glocke und per Push. Fristen aus „Abgaben“ und „Meine Aufgaben“ erscheinen mit. Neues Rollenrecht „Hausaufgaben-Kalender verwalten“ ([Anleitung](docs/lt4/hausaufgaben-kalender.md))
 
 ## Neu in v1.39.1
 
@@ -156,6 +160,7 @@ Diagramme (Draw.io, Excalidraw, Mermaid), Einbettungen und Übersetzungen.
 - **Webhooks** für Discord und eigene Dienste mit HMAC-Signatur ([Anleitung](docs/lt4/webhooks.md))
 - **Gastlinks**: öffentliche Links mit Ablaufdatum und Passwort ([Anleitung](docs/lt4/gastlinks.md))
 - **Aufgaben** mit Zuweisung und Fälligkeit ([Anleitung](docs/lt4/aufgaben.md)) und **Abgaben** für Gruppenarbeit mit Frist und Sperre ([Anleitung](docs/lt4/abgaben.md))
+- **Hausaufgaben-Kalender** für Klassen, Bereiche und einen selbst, mit Abhaken und Erinnerungen ([Anleitung](docs/lt4/hausaufgaben-kalender.md))
 - **Seitenstatistik** und Liste veralteter Seiten ([Anleitung](docs/lt4/seitenstatistik.md))
 - **Alte Seitenverläufe löschen**: einzeln, gesammelt oder automatisch ([Anleitung](docs/lt4/seitenverlauf-loeschen.md))
 - **Themes** und freier Farbwähler im Editor

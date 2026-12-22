@@ -25,6 +25,7 @@ describe('LT4 Push', () => {
   it('ordnet Benachrichtigungen Kategorien zu', () => {
     expect(pushCategoryOf('comment.user_mention')).toBe('mentions');
     expect(pushCategoryOf('lt4.task_due')).toBe('tasks');
+    expect(pushCategoryOf('lt4.homework')).toBe('tasks');
     expect(pushCategoryOf('lt4.peer_review')).toBe('feedback');
     expect(pushCategoryOf('page.approval_requested')).toBe('reviews');
     expect(pushCategoryOf('base.import_failed')).toBe('system');
@@ -57,6 +58,14 @@ describe('LT4 Push', () => {
     expect(anon.body).toBe('Du hast Feedback bekommen');
     const due = renderPushText({ type: 'lt4.task_due', data: { kind: 'overdue' }, actorName: null, pageTitle: null, locale: 'de' });
     expect(due).toEqual({ title: 'LT4-Docs', body: 'Eine Aufgabe ist überfällig' });
+    const homework = renderPushText({
+      type: 'lt4.homework',
+      data: { event: 'new', kind: 'homework', subject: 'Mathe', title: 'S. 42 Nr. 3', dueDate: '2026-12-24' },
+      actorName: 'Anna',
+      pageTitle: null,
+      locale: 'de',
+    });
+    expect(homework).toEqual({ title: 'Mathe: S. 42 Nr. 3', body: 'Anna hat eine Hausaufgabe eingetragen (Do., 24.12.)' });
     const hidden = renderPushText({ type: 'page.updated', data: {}, actorName: 'X', pageTitle: 'Geheim', locale: 'de', hideContent: true });
     expect(hidden).toEqual({ title: 'LT4-Docs', body: 'Du hast eine neue Benachrichtigung.' });
     const unknown = renderPushText({ type: 'lt4.neu', data: {}, actorName: null, pageTitle: null, locale: 'de' });

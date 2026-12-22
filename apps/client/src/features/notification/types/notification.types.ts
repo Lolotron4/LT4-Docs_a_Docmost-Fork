@@ -17,6 +17,7 @@ export type NotificationType =
   | "lt4.delete_decided"
   | "lt4.edit_timeout"
   | "lt4.task_due"
+  | "lt4.homework"
   | "lt4.freetext_feedback"
   | "lt4.code_feedback"
   | "lt4.peer_review"

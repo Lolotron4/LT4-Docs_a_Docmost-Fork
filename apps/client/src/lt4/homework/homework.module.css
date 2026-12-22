@@ -1,0 +1,193 @@
+.grid {
+  --hw-border: light-dark(var(--mantine-color-gray-3), var(--mantine-color-dark-4));
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  border-top: 1px solid var(--hw-border);
+  border-left: 1px solid var(--hw-border);
+}
+
+.head,
+.day {
+  border-right: 1px solid var(--hw-border);
+  border-bottom: 1px solid var(--hw-border);
+}
+
+.head {
+  padding: 4px 8px;
+  font-size: 12px;
+  color: var(--mantine-color-dimmed);
+}
+
+.day {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  min-height: 112px;
+  padding: 4px;
+}
+
+.week .day {
+  min-height: 420px;
+}
+
+.day[data-outside] {
+  background: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-8));
+}
+
+.day[data-drop],
+.day[data-selected] {
+  box-shadow: inset 0 0 0 2px var(--mantine-primary-color-filled);
+}
+
+.number {
+  align-self: flex-start;
+  min-width: 22px;
+  padding: 1px 5px;
+  border-radius: 11px;
+  font-size: 12px;
+  line-height: 20px;
+  text-align: center;
+  color: var(--mantine-color-dimmed);
+}
+
+.number[data-today] {
+  background: var(--mantine-color-red-filled);
+  color: var(--mantine-color-white);
+  font-weight: 600;
+}
+
+.add {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  opacity: 0;
+}
+
+.day:hover .add,
+.add:focus-visible {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .add {
+    opacity: 0.6;
+  }
+}
+
+.chip {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  padding: 2px 5px;
+  border-left: 3px solid var(--chip-border);
+  border-radius: 4px;
+  background: var(--chip-bg);
+  color: var(--chip-text);
+  font-size: 12px;
+  line-height: 18px;
+  text-align: left;
+}
+
+/* Klassenarbeiten sollen beim Überfliegen auffallen */
+.chip[data-kind="exam"] {
+  background: var(--chip-border);
+  color: var(--chip-filled-text);
+  font-weight: 600;
+}
+
+.chip[data-done] {
+  opacity: 0.55;
+}
+
+.chip[data-done] .chipText {
+  text-decoration: line-through;
+}
+
+.chipIcon {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.chipButton {
+  flex: 1;
+  min-width: 0;
+  color: inherit;
+  font: inherit;
+}
+
+.chipText {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.week .chipText {
+  white-space: normal;
+  hyphens: auto;
+  overflow-wrap: anywhere;
+}
+
+.chipContext {
+  display: none;
+  font-weight: 400;
+  opacity: 0.8;
+}
+
+.week .chipContext {
+  display: block;
+}
+
+.dots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  padding: 0 3px;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--chip-border);
+}
+
+.dot[data-kind="exam"] {
+  border-radius: 1px;
+}
+
+.dot[data-done] {
+  opacity: 0.35;
+}
+
+.row {
+  border-left: 4px solid var(--chip-border);
+}
+
+.rowButton {
+  flex: 1;
+  min-width: 0;
+}
+
+@media (max-width: 48em) {
+  .day {
+    min-height: 58px;
+    padding: 2px;
+    cursor: pointer;
+  }
+
+  .head {
+    padding: 4px 2px;
+    text-align: center;
+  }
+
+  .number {
+    align-self: center;
+  }
+
+  .dots {
+    justify-content: center;
+  }
+}
