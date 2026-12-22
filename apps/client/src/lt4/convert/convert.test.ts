@@ -7,7 +7,7 @@ import {
   possibleTargets,
   sourceKind,
 } from "./convert-types";
-import { buildBlocks, buildParagraphs, PdfTextItem } from "./pdf-layout";
+import { buildBlocks, buildParagraphs, fontFamily, PdfTextItem } from "./pdf-layout";
 import { extractRects, pageShapes, PdfRect, splitByStyle, styleForText } from "./pdf-shapes";
 
 describe("Dateien umwandeln – Dateiarten", () => {
@@ -170,5 +170,16 @@ describe("Dateien umwandeln – Notizen-PDFs (z. B. OneNote)", () => {
       [1, 0, 0, -1, 0, 800],
     );
     expect(rects).toEqual([{ x0: 10, y0: 790, x1: 30, y1: 800, color: "#ffff00", kind: "fill" }]);
+  });
+});
+
+describe("Dateien umwandeln – Schriftarten", () => {
+  it("liest die Schriftfamilie aus dem PDF-Schriftnamen", () => {
+    expect(fontFamily("BCDEEE+Arial,Bold bold")).toBe("Arial");
+    expect(fontFamily("BCDGEE+TimesNewRomanPSMT")).toBe("Times New Roman");
+    expect(fontFamily("Calibri-Bold")).toBe("Calibri");
+    expect(fontFamily("OpenSans-Italic")).toBe("Open Sans");
+    expect(fontFamily("g_d0_f1")).toBeUndefined();
+    expect(fontFamily("")).toBeUndefined();
   });
 });
