@@ -7,6 +7,7 @@ import {
 } from './collaboration.util';
 import { setYjsMark, updateYjsMarkAttribute, YjsSelection } from './yjs.util';
 import * as Y from 'yjs';
+import { ReplacedFile, updateFileNodes } from '../lt4/file-manager/file-node-attrs';
 import { User } from '@docmost/db/types/entity.types';
 
 export type CollabEventHandlers = ReturnType<
@@ -125,6 +126,22 @@ export class CollaborationHandler {
           },
         );
         return found;
+      },
+      // LT4: ersetzte Datei (Datei-Manager) in den Knoten der Seite nachziehen
+      lt4UpdateFile: async (
+        documentName: string,
+        payload: { file: ReplacedFile; user: User },
+      ) => {
+        let count = 0;
+        await this.withYdocConnection(
+          hocuspocus,
+          documentName,
+          { user: payload.user },
+          (doc) => {
+            count = updateFileNodes(doc.getXmlFragment('default'), payload.file);
+          },
+        );
+        return count;
       },
       updatePageContent: async (
         documentName: string,

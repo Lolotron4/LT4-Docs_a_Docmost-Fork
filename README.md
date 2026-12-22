@@ -25,7 +25,7 @@ Die Versionsnummer von LT4-Docs steht in den Einstellungen unter der Docmost-Ver
 
 ## Neu in v1.39.1
 
-- **Audiodateien umwandeln und komprimieren**: unter „Dateien umwandeln“ (auch im Datei-Manager und an Anhängen) nach MP3, OGG oder WAV mit wählbarer Qualität. Im Musik-Player komprimiert ein Knopf gleich mehrere Titel und tauscht die Dateien in der Liste aus. Läuft im Browser ([Anleitung](docs/lt4/dateien-umwandeln.md))
+- **Audiodateien umwandeln und komprimieren**: unter „Dateien umwandeln“ (auch im Datei-Manager und an Anhängen) nach MP3, OGG oder WAV mit wählbarer Qualität. Im Datei-Manager ersetzt das auf Wunsch gleich die gespeicherte Datei, auch für mehrere auf einmal ([Anleitung](docs/lt4/datei-manager.md#audiodateien-umwandeln)). Im Musik-Player komprimiert ein Knopf gleich mehrere Titel und tauscht die Dateien in der Liste aus. Läuft im Browser ([Anleitung](docs/lt4/dateien-umwandeln.md))
 - **Fehler behoben**: Im Musik-Player konnten die ersten Titel beim Scrollen scheinbar unter der Anzeige des laufenden Titels verschwinden. Die Liste scrollt nicht mehr in sich; ab 31 Titeln gibt es „Alle Titel anzeigen“
 - **Gespeicherte Musik im Musik-Player**: Audiodateien, die schon auf einer Seite liegen, per Suche und Bereichsfilter auswählen statt sie noch einmal hochzuladen (Web + Client-App 0.25.1, [Anleitung](docs/lt4/musik-player.md#gespeicherte-musik))
 - **Albumbild im Musik-Player**: Klick auf das Bild links im Player lädt ein eigenes Albumbild hoch, für die ganze Liste oder nur für einen Titel. Es erscheint auch im Mini-Player und auf dem Sperrbildschirm (Web + Client-App 0.25.1, [Anleitung](docs/lt4/musik-player.md#albumbild))

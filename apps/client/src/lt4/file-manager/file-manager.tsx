@@ -53,6 +53,7 @@ import {
 } from "@tabler/icons-react";
 import { openConvert } from "../convert/convert-store";
 import { sourceKind } from "../convert/convert-types";
+import { AudioFilesModal } from "./audio-files-modal";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { CustomAvatar } from "@/components/ui/custom-avatar";
@@ -124,6 +125,7 @@ export default function FileManager({ spaceId: fixedSpaceId }: FileManagerProps)
   const [order, setOrder] = useState<"asc" | "desc">("desc");
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [audioFiles, setAudioFiles] = useState<IManagedFile[] | null>(null);
   const [preview, setPreview] = useState<IManagedFile | null>(null);
   const [zipping, setZipping] = useState(false);
 
@@ -167,6 +169,7 @@ export default function FileManager({ spaceId: fixedSpaceId }: FileManagerProps)
   };
 
   const selectedItems = items.filter((i) => selected.has(i.id));
+  const audioSelected = selectedItems.filter((i) => i.kind === "audio");
   const deletableSelected = selectedItems.filter((i) => i.canDelete);
   const allOnPageSelected = items.length > 0 && items.every((i) => selected.has(i.id));
 
@@ -361,6 +364,16 @@ export default function FileManager({ spaceId: fixedSpaceId }: FileManagerProps)
               >
                 {t("Download as ZIP")}
               </Button>
+              {audioSelected.length > 0 && (
+                <Button
+                  size="xs"
+                  variant="default"
+                  leftSection={<IconTransform size={14} />}
+                  onClick={() => setAudioFiles(audioSelected)}
+                >
+                  {t("Convert audio ({{count}})", { count: audioSelected.length })}
+                </Button>
+              )}
               <Button
                 size="xs"
                 color="red"
@@ -437,6 +450,7 @@ export default function FileManager({ spaceId: fixedSpaceId }: FileManagerProps)
                     selected={selected.has(f.id)}
                     onToggle={() => toggle(f.id)}
                     onPreview={() => setPreview(f)}
+                    onConvertAudio={() => setAudioFiles([f])}
                     onDelete={() => confirmDelete([f])}
                   />
                 ))}
@@ -451,6 +465,9 @@ export default function FileManager({ spaceId: fixedSpaceId }: FileManagerProps)
         </>
       )}
 
+      {audioFiles && (
+        <AudioFilesModal files={audioFiles} onClose={() => setAudioFiles(null)} onReplaced={refresh} />
+      )}
       <FilePreviewModal file={preview} onClose={() => setPreview(null)} />
     </Stack>
   );
@@ -694,6 +711,7 @@ function FileRow({
   selected,
   onToggle,
   onPreview,
+  onConvertAudio,
   onDelete,
 }: {
   file: IManagedFile;
@@ -701,6 +719,7 @@ function FileRow({
   selected: boolean;
   onToggle: () => void;
   onPreview: () => void;
+  onConvertAudio: () => void;
   onDelete: () => void;
 }) {
   const { t } = useTranslation();
@@ -810,10 +829,12 @@ function FileRow({
               <Menu.Item
                 leftSection={<IconTransform size={14} />}
                 onClick={() =>
-                  openConvert({ sources: [{ url: f.url, name: f.fileName, mime: f.mimeType ?? undefined }] })
+                  f.kind === "audio"
+                    ? onConvertAudio()
+                    : openConvert({ sources: [{ url: f.url, name: f.fileName, mime: f.mimeType ?? undefined }] })
                 }
               >
-                {t("Convert")}
+                {f.kind === "audio" ? t("Convert and compress…") : t("Convert")}
               </Menu.Item>
             )}
             <Menu.Item
