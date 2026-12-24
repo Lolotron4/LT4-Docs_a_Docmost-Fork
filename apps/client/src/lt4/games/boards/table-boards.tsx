@@ -163,6 +163,9 @@ export function ConquestBoard({ view, game, seat, myTurn, busy, move, nameOf }: 
           )}
         </Group>
       )}
+      {seat !== null && myTurn && phase === "place" && view.cards.length > 0 && !setOk && (
+        <Text size="xs" ta="center" c={cards.length >= 3 ? "orange" : "dimmed"}>{t("Three equal or three different cards are needed")}</Text>
+      )}
     </Stack>
   );
 }
