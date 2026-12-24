@@ -234,7 +234,12 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
         try {
           meta = JSON.parse(await fsp.readFile(this.metaPath(id), 'utf8'));
         } catch {
-          // Ohne Begleitdatei (z. B. von Hand in den Ordner kopiert)
+          // Ohne Begleitdatei (z. B. von Hand in den Ordner kopiert): Angaben aus der Sicherung lesen
+          try {
+            meta = await this.describeUploaded(id, null);
+          } catch {
+            // Noch nicht fertig kopiert oder keine LT4-Sicherung
+          }
         }
         items.push({
           id,
@@ -496,7 +501,9 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
   async readManifest(file: string): Promise<any> {
     let manifest: any;
     try {
-      const out = await run('tar', ['-xzOf', file, 'manifest.json'], { stdout: 'pipe' });
+      const out = await run('tar', ['-xzOf', file, '--occurrence=1', 'manifest.json'], {
+        stdout: 'pipe',
+      });
       manifest = JSON.parse(out);
     } catch {
       throw new Error('This file is not an LT4 backup');
@@ -510,16 +517,35 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
     return manifest;
   }
 
+  /**
+   * Prüft vor dem Wiederherstellen, ob diese Version die Sicherung öffnen kann.
+   * Kennt sie deren letzte Migration nicht (Sicherung aus einer neueren
+   * LT4-Version), würde der Server nach dem Einspielen nicht mehr starten.
+   */
+  async assertRestorable(id: string): Promise<void> {
+    const manifest = await this.readManifest(this.filePath(id));
+    if (!manifest.lastMigration) return;
+    const files = await fsp.readdir(path.join(__dirname, '..', '..', 'database', 'migrations'));
+    const known = files.some((f) => f.replace(/\.(js|ts)$/, '') === manifest.lastMigration);
+    if (!known) {
+      throw new Error('This backup was made by a newer LT4 version. Please update first.');
+    }
+  }
+
   /** Registriert eine hochgeladene Datei als Sicherung. */
   async registerUploaded(id: string, createdBy: string | null): Promise<BackupInfo> {
-    const file = this.filePath(id);
-    let manifest: any;
     try {
-      manifest = await this.readManifest(file);
+      return await this.describeUploaded(id, createdBy);
     } catch (err) {
-      await fsp.rm(file, { force: true });
+      await fsp.rm(this.filePath(id), { force: true });
       throw err;
     }
+  }
+
+  /** Liest die Angaben aus der Sicherung und legt die Begleitdatei an. */
+  private async describeUploaded(id: string, createdBy: string | null): Promise<BackupInfo> {
+    const file = this.filePath(id);
+    const manifest = await this.readManifest(file);
     const stat = await fsp.stat(file);
     const info: BackupInfo = {
       id,

@@ -13,7 +13,6 @@ import {
   Inject,
   NotFoundException,
   Param,
-  PayloadTooLargeException,
   Post,
   Req,
   Res,
@@ -21,21 +20,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FastifyReply } from 'fastify';
-import {
-  IsBoolean,
-  IsIn,
-  IsInt,
-  IsOptional,
-  IsString,
-  Matches,
-  Max,
-  MaxLength,
-  Min,
-} from 'class-validator';
-import * as bytes from 'bytes';
 import * as fs from 'node:fs';
-import * as fsp from 'node:fs/promises';
-import { pipeline } from 'node:stream/promises';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { AuthUser } from '../../common/decorators/auth-user.decorator';
 import { FileInterceptor } from '../../common/interceptors/file.interceptor';
@@ -45,69 +30,9 @@ import { AUDIT_SERVICE, IAuditService } from '../../integrations/audit/audit.ser
 import { AuditEvent, AuditEventType, AuditResource } from '../../common/events/audit-events';
 import { hasPermission } from '../roles/role-store';
 import { BackupService } from './backup.service';
+import { CreateDto, ID_PATTERN, IdDto, RestoreDto, SettingsDto } from './backup.dto';
+import { receiveBackupUpload } from './backup-upload';
 import { RequireSessionAuth } from '../../common/decorators/require-session-auth.decorator';
-
-const ID_PATTERN = /^lt4-backup-[0-9A-Za-z_-]+$/;
-
-class IdDto {
-  @IsString()
-  @Matches(ID_PATTERN)
-  id: string;
-}
-
-class CreateDto {
-  @IsOptional()
-  @IsBoolean()
-  includeFiles?: boolean;
-}
-
-class RestoreDto extends IdDto {
-  @IsOptional()
-  @IsBoolean()
-  restoreFiles?: boolean;
-
-  /** Muss "RESTORE" sein – Schutz vor versehentlichen Aufrufen. */
-  @IsString()
-  @IsIn(['RESTORE'])
-  confirm: string;
-}
-
-class SettingsDto {
-  @IsOptional()
-  @IsBoolean()
-  enabled?: boolean;
-
-  @IsOptional()
-  @IsIn(['daily', 'weekly'])
-  frequency?: 'daily' | 'weekly';
-
-  @IsOptional()
-  @IsInt()
-  @Min(0)
-  @Max(23)
-  hour?: number;
-
-  @IsOptional()
-  @IsInt()
-  @Min(0)
-  @Max(6)
-  weekday?: number;
-
-  @IsOptional()
-  @IsString()
-  @MaxLength(64)
-  timeZone?: string;
-
-  @IsOptional()
-  @IsInt()
-  @Min(1)
-  @Max(100)
-  keep?: number;
-
-  @IsOptional()
-  @IsBoolean()
-  includeFiles?: boolean;
-}
 
 @UseGuards(JwtAuthGuard)
 // LT4 (Sicherheitsbericht v1.30.0, Punkt 5): Verwaltung nur mit echter Anmeldung, nicht per API-Schlüssel
@@ -220,7 +145,7 @@ export class BackupController {
     const user = this.assertAllowed(req);
     if (!(await this.backups.find(dto.id))) throw new NotFoundException();
     try {
-      await this.backups.readManifest(this.backups.filePath(dto.id));
+      await this.backups.assertRestorable(dto.id);
     } catch (err: any) {
       throw new BadRequestException(err?.message ?? 'Invalid backup');
     }
@@ -267,46 +192,7 @@ export class BackupController {
   @Post('upload')
   async upload(@Req() req: any) {
     const user = this.assertAllowed(req);
-    const limitText = process.env.LT4_BACKUP_UPLOAD_LIMIT || '20gb';
-    const limit = bytes(limitText);
-
-    let file: any = null;
-    try {
-      file = await req.file({ limits: { fileSize: limit, files: 1, fields: 0 } });
-    } catch (err: any) {
-      if (err?.statusCode === 413) {
-        throw new PayloadTooLargeException(`File too large (limit ${limitText})`);
-      }
-    }
-    if (!file) throw new BadRequestException('Failed to upload file');
-    if (!/\.tar\.gz$|\.tgz$/i.test(file.filename ?? '')) {
-      file.file.resume();
-      throw new BadRequestException('Please upload an LT4 backup (.tar.gz)');
-    }
-
-    const id = this.backups.newId();
-    const target = this.backups.filePath(id);
-    const partial = target + '.partial';
-    await fsp.mkdir(this.backups.backupDir, { recursive: true });
-    try {
-      await pipeline(file.file, fs.createWriteStream(partial));
-      if (file.file.truncated) {
-        throw new PayloadTooLargeException(`File too large (limit ${limitText})`);
-      }
-      await fsp.rename(partial, target);
-    } catch (err: any) {
-      await fsp.rm(partial, { force: true }).catch(() => undefined);
-      if (err?.statusCode === 413 || err?.code === 'FST_REQ_FILE_TOO_LARGE') {
-        throw new PayloadTooLargeException(`File too large (limit ${limitText})`);
-      }
-      throw err;
-    }
-
-    try {
-      await this.backups.registerUploaded(id, user.name || user.email);
-    } catch (err: any) {
-      throw new BadRequestException(err?.message ?? 'Invalid backup');
-    }
+    const { id } = await receiveBackupUpload(req, this.backups, user.name || user.email);
     this.log(AuditEvent.BACKUP_UPLOADED, id);
     return this.overview();
   }
