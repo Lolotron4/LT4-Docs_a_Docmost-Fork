@@ -7898,5 +7898,14 @@
   "{{name}} cannot be reached from this device.": "{{name}} ist von diesem Gerät aus nicht erreichbar.",
   "{{name}} is not set up.": "{{name}} ist nicht eingerichtet.",
   "{{name}} started a voice chat": "{{name}} hat einen Voice-Chat gestartet",
-  "{{name}} works from this device.": "{{name}} funktioniert von diesem Gerät aus."
+  "{{name}} works from this device.": "{{name}} funktioniert von diesem Gerät aus.",
+  "Restore from a backup": "Sicherung einspielen",
+  "The backup could not be restored.": "Die Sicherung konnte nicht eingespielt werden.",
+  "Then sign in with an account from the backup.": "Danach meldest du dich mit einem Konto aus der Sicherung an.",
+  "Upload a backup (.tar.gz) from Settings > Backups. It brings back all pages, members and settings. You then sign in with an account from the backup.": "Lade eine Sicherung (.tar.gz) aus Einstellungen > Sicherungen hoch. Damit kommen alle Seiten, Mitglieder und Einstellungen zurück. Danach meldest du dich mit einem Konto aus der Sicherung an.",
+  "Uploading… {{percent}} %": "Wird hochgeladen … {{percent}} %",
+  "Create a new workspace instead": "Doch einen neuen Workspace erstellen",
+  "The file is too large for the reverse proxy. Raise its upload limit or copy the backup into the lt4-backups folder on the server, then it appears here.": "Die Datei ist zu groß für den Reverse-Proxy. Erhöhe dort die Upload-Grenze oder kopiere die Sicherung auf dem Server in den Ordner lt4-backups, dann erscheint sie hier.",
+  "This backup was made by a newer LT4 version. Please update first.": "Diese Sicherung stammt aus einer neueren LT4-Version. Bitte zuerst aktualisieren.",
+  "Failed to upload file": "Datei konnte nicht hochgeladen werden"
 }

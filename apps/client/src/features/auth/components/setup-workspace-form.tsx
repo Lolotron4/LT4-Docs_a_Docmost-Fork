@@ -11,7 +11,9 @@ import {
   Box,
   Anchor,
   Text,
+  Divider,
 } from "@mantine/core";
+import { IconRestore } from "@tabler/icons-react";
 import useAuth from "@/features/auth/hooks/use-auth";
 import classes from "@/features/auth/components/auth.module.css";
 import { useTranslation } from "react-i18next";
@@ -20,6 +22,7 @@ import { isCloud } from "@/lib/config.ts";
 import { Link } from "react-router-dom";
 import APP_ROUTE from "@/lib/app-route.ts";
 import { AuthLayout } from "./auth-layout.tsx";
+import SetupRestore from "@/lt4/backup/setup-restore.tsx";
 
 const formSchema = z.object({
   workspaceName: z.string().trim().max(50).optional(),
@@ -35,6 +38,8 @@ export function SetupWorkspaceForm() {
   const { t } = useTranslation();
   const { setupWorkspace, isLoading } = useAuth();
   // useRedirectIfAuthenticated();
+  // LT4: statt eines neuen Workspace eine Sicherung einspielen
+  const [restoreMode, setRestoreMode] = React.useState(false);
 
   const form = useForm<FormValues>({
     validate: zod4Resolver(formSchema),
@@ -48,6 +53,18 @@ export function SetupWorkspaceForm() {
 
   async function onSubmit(data: FormValues) {
     await setupWorkspace(data);
+  }
+
+  if (restoreMode) {
+    return (
+      <AuthLayout>
+        <Container size={420} className={classes.container}>
+          <Box p="xl" className={classes.containerBox}>
+            <SetupRestore onBack={() => setRestoreMode(false)} />
+          </Box>
+        </Container>
+      </AuthLayout>
+    );
   }
 
   return (
@@ -109,6 +126,20 @@ export function SetupWorkspaceForm() {
               {t("Create workspace")}
             </Button>
           </form>
+
+          {!isCloud() && (
+            <>
+              <Divider my="lg" label={t("or")} labelPosition="center" />
+              <Button
+                variant="default"
+                fullWidth
+                leftSection={<IconRestore size={16} />}
+                onClick={() => setRestoreMode(true)}
+              >
+                {t("Restore from a backup")}
+              </Button>
+            </>
+          )}
         </Box>
       </Container>
       {isCloud() && (

@@ -55,10 +55,31 @@ Läuft der Server zur geplanten Stunde nicht, fällt diese Sicherung aus.
 Eine Sicherung aus einer **älteren** LT4-Version lässt sich einspielen; beim Neustart laufen die
 neueren Migrationen. Eine Sicherung aus einer **neueren** Version erst nach einem Update einspielen.
 
+Kennt die laufende Version den Stand der Sicherung nicht, lehnt sie das Einspielen vorher ab.
+
+## Beim Einrichten einspielen
+
+Bei einer frischen Installation steht auf der Seite **Workspace erstellen** unter dem Formular
+**„Sicherung einspielen“**. Ein Konto muss man dafür nicht anlegen:
+
+1. Sicherung (`.tar.gz`) hochladen oder eine auswählen, die schon auf dem Server liegt.
+2. **Jetzt wiederherstellen**. Der Server spielt sie ein, startet neu und zeigt die Anmeldung.
+3. Mit einem Konto aus der Sicherung anmelden.
+
+Das geht nur, solange es noch keinen Workspace gibt. Danach ist der Weg gesperrt und es gilt wieder
+Einstellungen → Sicherungen. Eine neue Installation, die aus dem Internet erreichbar ist, sollte man
+darum gleich einrichten: Bis dahin kann jeder mit der Adresse den Workspace anlegen oder eine Sicherung einspielen.
+
+Ist die Datei zu groß zum Hochladen, kopiert man sie auf dem Server nach `DATA_DIR/docmost/lt4-backups`
+(Dateiname wie beim Herunterladen, `lt4-backup-….tar.gz`, lesbar für UID 1000). Sie erscheint dann in der Liste.
+
 ## Umzug auf einen anderen Server
 
-Alte Instanz: Sicherung erstellen, herunterladen. Neue Instanz einrichten, als Owner anmelden,
-**Sicherung hochladen**, wiederherstellen. Danach gelten die Konten aus der Sicherung.
+Alte Instanz: Sicherung erstellen, herunterladen. Neue Instanz starten und die Sicherung direkt
+[beim Einrichten einspielen](#beim-einrichten-einspielen). Danach gelten die Konten aus der Sicherung.
+
+Wichtig: Auf der neuen Instanz dasselbe `APP_SECRET` wie auf der alten verwenden. Damit sind unter anderem
+2FA, SSO- und LDAP-Zugangsdaten verschlüsselt, mit einem anderen Schlüssel lassen sie sich nicht mehr lesen.
 
 Hinter Nginx Proxy Manager muss für große Uploads die Grenze erhöht sein
 (Proxy Host → Advanced: `client_max_body_size 0;`). Obergrenze in LT4: `LT4_BACKUP_UPLOAD_LIMIT` (Standard 20gb).
