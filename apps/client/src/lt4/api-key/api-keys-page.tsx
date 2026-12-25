@@ -33,11 +33,7 @@ import { updateWorkspace } from "@/features/workspace/services/workspace-service
 import { IApiKey } from "./index";
 import { createApiKey, listApiKeys, revokeApiKey } from "./api-key-service";
 import McpSection from "@/lt4/mcp/mcp-section";
-
-const errorMessage = (err: any) => {
-  const msg = err?.response?.data?.message ?? err?.message;
-  return Array.isArray(msg) ? msg.join(", ") : msg;
-};
+import { errorMessage } from "@/lt4/common/request";
 
 const EXPIRY_OPTIONS = [
   { value: "30", label: "30 days" },

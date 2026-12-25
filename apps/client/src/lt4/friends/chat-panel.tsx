@@ -35,6 +35,7 @@ import { PresenceAvatar, presenceText } from "./presence-avatar";
 import { ChatMessage } from "./chat-message";
 import { ChatComposer } from "./chat-composer";
 import { GroupMenu } from "./chat-group";
+import { CallButton, CallStrip } from "./call-ui";
 import { FriendNoteModal } from "./friend-note";
 import { useConfirmBlock } from "./friends-panel";
 import classes from "./friends.module.css";
@@ -95,6 +96,8 @@ export function ChatPanel({
       .catch(() => undefined);
   }, [chat.conversationId, hasUnseen, unread, last?.id, queryClient]);
 
+  // Spielkarten wachsen, wenn sich der Stand ändert (Beitritt, Ergebnis)
+  const gameState = messages.map((m) => (m.kind === "game" ? (m.game?.status ?? "-") : "")).join("");
   // Nach unten scrollen bei neuen Nachrichten; beim Nachladen älterer Position halten
   useLayoutEffect(() => {
     const el = viewport.current;
@@ -105,7 +108,7 @@ export function ChatPanel({
       el.scrollTop += el.scrollHeight - prevHeight.current;
     }
     prevHeight.current = el.scrollHeight;
-  }, [messages.length]);
+  }, [messages.length, gameState]);
 
   // Bilder/GIFs laden nach: unten bleiben
   const onMediaLoad = () => {
@@ -164,6 +167,7 @@ export function ChatPanel({
             )
           )}
         </Box>
+        {features.callsEnabled && !history.isError && <CallButton target={{ ...chat, name: title }} isOwner={!!conv?.isOwner} />}
         {!isGroup && chat.otherUserId && (canBlock || hasNote) && (
           <Menu position="bottom-end" withinPortal zIndex={400}>
             <Menu.Target>
@@ -203,6 +207,7 @@ export function ChatPanel({
           />
         )}
       </Group>
+      {!history.isError && <CallStrip target={{ ...chat, name: title }} />}
       {!isGroup && chat.otherUserId && (
         <FriendNoteModal
           person={{ userId: chat.otherUserId, name: chat.name }}

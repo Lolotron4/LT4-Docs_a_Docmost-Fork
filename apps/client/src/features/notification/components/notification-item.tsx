@@ -19,6 +19,7 @@ import { Link } from "react-router-dom";
 import { useState } from "react";
 import { useMarkReadMutation } from "../queries/notification-query";
 import { buildPageUrl, getPageTitle } from "@/features/page/page.utils";
+import { homeworkDetail, homeworkMessageKey } from "@/lt4/homework/homework-notification";
 import { formatRelativeTime } from "../notification.utils";
 import classes from "../notification.module.css";
 
@@ -80,6 +81,8 @@ export function NotificationItem({
         return notification.data?.kind === "returned"
           ? "<bold>{{name}}</bold> returned your program for revision"
           : "<bold>{{name}}</bold> checked your program";
+      case "lt4.competence_feedback":
+        return "<bold>{{name}}</bold> gave you feedback on your competence grid";
       case "lt4.peer_review":
         if (notification.data?.kind === "assigned") {
           return notification.actor
@@ -109,6 +112,8 @@ export function NotificationItem({
           : notification.data?.kind === "today"
             ? "A task is due today"
             : "A task is due tomorrow";
+      case "lt4.homework":
+        return homeworkMessageKey(notification.data);
       case "page.verification_expiring":
         return "Page verification expires soon";
       case "page.verification_expired":
@@ -156,7 +161,11 @@ export function NotificationItem({
     typeof notification.data?.lastError === "string"
       ? notification.data.lastError
       : null;
-  const linkUrl = isSiemDestination ? "/settings/audit/siem" : pageUrl;
+  const linkUrl = isSiemDestination
+    ? "/settings/audit/siem"
+    : notification.type === "lt4.homework"
+      ? `/homework?date=${notification.data?.dueDate}&id=${notification.data?.homeworkId}`
+      : pageUrl;
 
   const fileName =
     typeof notification.data?.fileName === "string"
@@ -196,6 +205,7 @@ export function NotificationItem({
     if (
       notification.type !== "lt4.freetext_feedback" &&
       notification.type !== "lt4.code_feedback" &&
+      notification.type !== "lt4.competence_feedback" &&
       notification.type !== "lt4.peer_review"
     )
       return null;
@@ -231,7 +241,10 @@ export function NotificationItem({
     if (typeof d.reason === "string" && d.reason) parts.push(d.reason);
     return parts.join(" · ");
   };
-  const detail = lastError ?? getEditTimeoutDetail() ?? getTaskDetail() ?? getFreetextDetail() ?? getImportDetail();
+  // LT4: Hausaufgaben-Kalender – Fach, Aufgabe und Tag
+  const getHomeworkDetail = (): string | null =>
+    notification.type === "lt4.homework" ? homeworkDetail(notification.data, i18n.language) : null;
+  const detail = lastError ?? getHomeworkDetail() ?? getEditTimeoutDetail() ?? getTaskDetail() ?? getFreetextDetail() ?? getImportDetail();
 
   const markReadIfNeeded = () => {
     if (isUnread) {

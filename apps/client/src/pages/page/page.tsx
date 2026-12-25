@@ -17,7 +17,7 @@ import { EmptyState } from "@/components/ui/empty-state.tsx";
 import { IconAlertTriangle } from "@tabler/icons-react";
 import { Button } from "@mantine/core";
 import { ErrorBoundary } from "react-error-boundary";
-import { BasePageView } from "@/lt4/base/components/base-view";
+import { BasePageView } from "@/lt4/base/components/base-view-lazy";
 import { useHasFeature } from "@/lt4/hooks/use-feature";
 import { Feature } from "@/lt4/features";
 import { getPageTitle } from "@/features/page/page.utils";

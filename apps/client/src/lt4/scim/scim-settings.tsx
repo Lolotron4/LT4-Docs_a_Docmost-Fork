@@ -48,14 +48,10 @@ import {
   setScimEnabled,
   setScimTokenEnabled,
 } from "./scim-service";
+import { errorMessage } from "@/lt4/common/request";
 
 const DOCS_URL =
   "https://github.com/Lolotron4/Docmost-LT4-Fork/blob/main/docs/lt4/scim.md";
-
-const errorMessage = (err: any) => {
-  const msg = err?.response?.data?.message ?? err?.message;
-  return Array.isArray(msg) ? msg.join(", ") : msg;
-};
 
 function CopyField({ value }: { value: string }) {
   const { t } = useTranslation();

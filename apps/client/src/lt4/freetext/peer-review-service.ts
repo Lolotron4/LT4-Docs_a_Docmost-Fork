@@ -1,6 +1,6 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
-import api from "@/lib/api-client";
 import type { PeerCriterion, PeerReviewStatus, PeerVisibility } from "@docmost/editor-ext";
+import { post } from "@/lt4/common/request";
 
 export interface IPeerAssignment {
   id: string;
@@ -69,11 +69,6 @@ export interface IPeerOverview {
   stillWriting: number;
   participants: { key: string; label: string | null; avatarUrl: string | null; status: string }[];
   reviews: IPeerOverviewReview[];
-}
-
-async function post<T>(url: string, body?: unknown): Promise<T> {
-  const req = await api.post<T>(url, body);
-  return req.data;
 }
 
 export const getMyPeerReviews = (pageId: string) =>

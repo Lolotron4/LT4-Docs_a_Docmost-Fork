@@ -32,6 +32,7 @@ import {
 import { AuditEvent, AuditResource } from '../../common/events/audit-events';
 import { getPageTitle } from '../../common/helpers';
 import { hasPermission } from '../roles/role-store';
+import { findPageOrFail } from '../common/page-guards';
 import {
   FLAG_OF,
   NO_PROTECTION,
@@ -251,12 +252,8 @@ export class PagePolicyService implements PagePolicyGate, OnModuleInit, OnModule
 
   // ------------------------------------------------------------ Hilfen
 
-  private async loadPage(pageId: string, user: User) {
-    const page = await this.pageRepo.findById(pageId);
-    if (!page || page.deletedAt || page.workspaceId !== user.workspaceId) {
-      throw new NotFoundException('Page not found');
-    }
-    return page;
+  private loadPage(pageId: string, user: User) {
+    return findPageOrFail(this.pageRepo, pageId, user);
   }
 
   private async assertManager(user: User, page: Page) {

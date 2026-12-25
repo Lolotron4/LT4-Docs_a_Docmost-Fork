@@ -2,7 +2,7 @@ import { NodeViewWrapper, NodeViewProps, useEditorState } from "@tiptap/react";
 import { ActionIcon, Box, Menu, Text } from "@mantine/core";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { BaseView } from "@/lt4/base/components/base-view";
+import { BaseView } from "@/lt4/base/components/base-view-lazy";
 import { BaseTableSkeleton } from "@/lt4/base/components/base-table-skeleton";
 import { useBaseQuery } from "@/lt4/base/queries/base-query";
 import { pinOffsetWatcher } from "@docmost/editor-ext";

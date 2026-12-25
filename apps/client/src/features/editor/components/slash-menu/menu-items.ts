@@ -18,10 +18,13 @@ import {
   IconForms,
   IconChalkboard,
   IconAffiliate,
+  IconMusicPlus,
   IconCircleDot,
   IconSquareCheck,
   IconChartBar,
   IconArmchair,
+  IconTargetArrow,
+  IconChecklist,
   IconDice5,
   IconCalendarStats,
   IconWriting,
@@ -35,6 +38,7 @@ import {
   IconArrowsSort,
   IconHourglassHigh,
   IconBrandMinecraft,
+  IconTerminal2,
   IconPlaylist,
   IconRadio,
   IconTriangle,
@@ -55,6 +59,7 @@ import {
   IconAtom2,
   IconRulerMeasure,
   IconCircuitResistor,
+  IconCube,
   IconCpu,
   IconTopologyStar3,
   IconArrowsExchange,
@@ -322,6 +327,23 @@ const CommandGroups: SlashMenuGroupedItemsType = {
         editor.chain().focus().deleteRange(range).insertPoll({ kind: "single" }).run(),
     },
     {
+      // LT4: Kompetenzraster & Selbsteinschätzung
+      title: "Competence grid",
+      description: "Competences with levels, self-assessment and teacher feedback.",
+      searchTerms: ["kompetenzraster", "kompetenz", "kompetenzen", "raster", "rubric", "competence", "competency", "lernziele", "niveaustufen", "bewertungsraster"],
+      icon: IconTargetArrow,
+      command: ({ editor, range }: CommandProps) =>
+        editor.chain().focus().deleteRange(range).insertCompetence({ preset: "grid3" }).run(),
+    },
+    {
+      title: "Self-assessment",
+      description: "“I can …” list to tick with levels, progress over time.",
+      searchTerms: ["selbsteinschätzung", "selbsteinschaetzung", "einschätzung", "ich kann", "checkliste", "self-assessment", "self assessment", "lernstand", "reflexion", "ampel"],
+      icon: IconChecklist,
+      command: ({ editor, range }: CommandProps) =>
+        editor.chain().focus().deleteRange(range).insertCompetence({ title: "Selbsteinschätzung", preset: "self4" }).run(),
+    },
+    {
       // LT4: Sitzplan & Anwesenheit
       title: "Seating plan",
       description: "Seating plan to drag, attendance list and random groups.",
@@ -442,6 +464,15 @@ const CommandGroups: SlashMenuGroupedItemsType = {
       icon: IconBrandMinecraft,
       command: ({ editor, range }: CommandProps) =>
         editor.chain().focus().deleteRange(range).insertMinecraftStatus().run(),
+    },
+    {
+      // LT4: Befehlsblock-Editor (Vorschläge, Prüfung, Kette)
+      title: "Command blocks",
+      description: "Minecraft commands with colors, suggestions and checking.",
+      searchTerms: ["befehlsblock", "befehlsblöcke", "befehl", "commandblock", "command", "minecraft", "mc", "mcfunction", "datapack", "datenpaket", "nbt", "execute"],
+      icon: IconTerminal2,
+      command: ({ editor, range }: CommandProps) =>
+        editor.chain().focus().deleteRange(range).insertCommandBlock().run(),
     },
     {
       // LT4: Musik-Player mit Wiedergabeliste (Dateien vom Server + Web-Streams)
@@ -798,6 +829,14 @@ const CommandGroups: SlashMenuGroupedItemsType = {
       icon: IconCpu,
       command: ({ editor, range }: CommandProps) =>
         editor.chain().focus().deleteRange(range).insertCircuit({ example: "and" }).run(),
+    },
+    {
+      title: "Redstone simulator",
+      description: "Build and simulate redstone circuits in 2D and 3D: dust, repeaters, comparators, pistons, observers.",
+      searchTerms: ["redstone", "minecraft", "simulator", "schaltung", "kolben", "piston", "verstärker", "komparator", "logik", "3d", "beobachter", "observer"],
+      icon: IconCube,
+      command: ({ editor, range }: CommandProps) =>
+        editor.chain().focus().deleteRange(range).insertRedstone().run(),
     },
     {
       title: "Network simulator",
@@ -1216,6 +1255,15 @@ const CommandGroups: SlashMenuGroupedItemsType = {
       icon: IconAffiliate,
       command: ({ editor, range }: CommandProps) =>
         editor.chain().focus().deleteRange(range).insertMindmap().run(),
+    },
+    {
+      // LT4: Musik mit Minecraft-Notenblöcken komponieren
+      title: "Note block music",
+      description: "Compose and play music with Minecraft note blocks.",
+      searchTerms: ["notenblock", "noteblock", "note block", "musik", "music", "minecraft", "komponieren", "melodie", "nbs", "redstone", "simulator"],
+      icon: IconMusicPlus,
+      command: ({ editor, range }: CommandProps) =>
+        editor.chain().focus().deleteRange(range).insertNoteblock().run(),
     },
     {
       title: "Excalidraw (Whiteboard)",

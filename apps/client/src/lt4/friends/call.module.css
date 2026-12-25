@@ -1,0 +1,273 @@
+/* LT4-Fork: Voice-Chat */
+.bar {
+  position: fixed;
+  left: 16px;
+  /* über "Einstellungen" unten in der Seitenleiste */
+  bottom: 68px;
+  z-index: 350;
+  width: 272px;
+  padding: 10px 12px;
+  user-select: none;
+}
+
+.barTitle {
+  flex: 1;
+  min-width: 0;
+  border-radius: var(--mantine-radius-sm);
+}
+
+.time {
+  font-variant-numeric: tabular-nums;
+}
+
+.people {
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.person {
+  padding: 3px 4px;
+  border-radius: var(--mantine-radius-sm);
+}
+
+.avatar {
+  border-radius: 50%;
+  outline: 2px solid transparent;
+  outline-offset: 1px;
+  transition: outline-color 120ms;
+}
+
+.person[data-speaking] .avatar {
+  outline-color: var(--mantine-color-green-6);
+}
+
+.incoming {
+  position: fixed;
+  top: 60px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 450;
+  width: min(400px, calc(100vw - 24px));
+}
+
+.ringing {
+  border-radius: 50%;
+  animation: lt4CallRing 1.4s infinite;
+}
+
+@keyframes lt4CallRing {
+  0% {
+    box-shadow: 0 0 0 0 rgba(64, 192, 87, 0.6);
+  }
+  100% {
+    box-shadow: 0 0 0 14px rgba(64, 192, 87, 0);
+  }
+}
+
+.strip {
+  padding: 6px var(--mantine-spacing-md);
+  border-bottom: 1px solid light-dark(var(--mantine-color-gray-3), var(--mantine-color-dark-4));
+  background: light-dark(var(--mantine-color-green-0), rgba(64, 192, 87, 0.12));
+}
+
+/* Handy: oben, damit die Eingabezeile des Chats frei bleibt */
+@media (max-width: 48em) {
+  .bar {
+    top: 104px;
+    right: 12px;
+    bottom: auto;
+    left: auto;
+    width: min(272px, calc(100vw - 24px));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ringing {
+    animation: none;
+  }
+}
+
+/* Soundboard */
+.board {
+  width: min(332px, calc(100vw - 24px)) !important;
+}
+
+.sounds {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.sound {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 100%;
+  min-height: 58px;
+  padding: 6px 4px;
+  border-radius: var(--mantine-radius-md);
+  background: light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-5));
+
+  &:hover:not(:disabled) {
+    background: light-dark(var(--mantine-color-gray-2), var(--mantine-color-dark-4));
+  }
+
+  &:active:not(:disabled) {
+    transform: scale(0.96);
+  }
+
+  &:disabled {
+    cursor: default;
+  }
+}
+
+.soundEmoji {
+  font-size: 22px;
+  line-height: 1.2;
+}
+
+.soundDelete {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+}
+
+.emojis {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 2px;
+}
+
+.emoji {
+  height: 34px;
+  border-radius: var(--mantine-radius-sm);
+  font-size: 20px;
+  text-align: center;
+
+  &[aria-checked="true"] {
+    background: var(--mantine-primary-color-light);
+    outline: 2px solid var(--mantine-primary-color-filled);
+  }
+}
+
+.sounding {
+  font-size: 18px;
+  line-height: 1;
+}
+
+/* Räume */
+.room {
+  border-radius: var(--mantine-radius-sm);
+
+  &:hover {
+    background: light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-5));
+  }
+
+  &[data-here] {
+    background: light-dark(var(--mantine-color-green-0), rgba(64, 192, 87, 0.12));
+  }
+}
+
+.roomJoin {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.roomPerson {
+  padding: 2px 6px 2px 32px;
+}
+
+/* Reaktionen, Musik */
+.reactions {
+  display: grid;
+  grid-template-columns: repeat(4, 40px);
+  gap: 2px;
+}
+
+.track {
+  padding: 4px 6px;
+  border-radius: var(--mantine-radius-sm);
+
+  &[data-active] {
+    background: var(--mantine-primary-color-light);
+  }
+}
+
+.take {
+  min-height: 26px;
+}
+
+/* Geteilter Bildschirm */
+.sharing {
+  padding: 4px 6px;
+  border-radius: var(--mantine-radius-sm);
+  background: var(--mantine-color-blue-light);
+}
+
+.screen {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 345;
+  display: flex;
+  flex-direction: column;
+  width: min(560px, calc(100vw - 320px));
+  overflow: hidden;
+
+  &[data-big] {
+    top: 56px;
+    left: 304px;
+    width: auto;
+  }
+}
+
+.screenBody {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  aspect-ratio: 16 / 9;
+  background: #000;
+
+  & video {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+}
+
+.screen[data-big] .screenBody {
+  aspect-ratio: auto;
+}
+
+.screenWait {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+}
+
+@media (max-width: 48em) {
+  .screen,
+  .screen[data-big] {
+    top: auto;
+    right: 8px;
+    bottom: 8px;
+    left: 8px;
+    width: auto;
+  }
+}

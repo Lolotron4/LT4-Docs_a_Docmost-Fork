@@ -38,6 +38,7 @@ import {
   usePageVerificationInfo,
 } from "../queries";
 import { VerificationStateBadge } from "./verification-state";
+import { errorMessage } from "@/lt4/common/request";
 
 const PERIODS: { value: string; label: string; amount: number | null; unit: PeriodUnit | null }[] = [
   { value: "1-week", label: "Every week", amount: 1, unit: "week" },
@@ -51,11 +52,6 @@ const PERIODS: { value: string; label: string; amount: number | null; unit: Peri
 const periodValue = (amount: number | null, unit: PeriodUnit | null) =>
   PERIODS.find((p) => p.amount === amount && p.unit === unit)?.value ??
   (amount && unit ? `${amount}-${unit}` : "never");
-
-const errorMessage = (err: any) => {
-  const msg = err?.response?.data?.message ?? err?.message;
-  return Array.isArray(msg) ? msg.join(", ") : msg;
-};
 
 type Props = { pageId: string; opened: boolean; onClose: () => void };
 

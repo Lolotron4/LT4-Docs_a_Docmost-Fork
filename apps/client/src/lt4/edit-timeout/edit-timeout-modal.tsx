@@ -27,11 +27,7 @@ import {
   DURATION_PRESETS,
   EDIT_TIMEOUTS_KEY,
 } from "./edit-timeout-service";
-
-const errorMessage = (err: any) => {
-  const msg = err?.response?.data?.message ?? err?.message;
-  return Array.isArray(msg) ? msg.join(", ") : msg;
-};
+import { errorMessage } from "@/lt4/common/request";
 
 interface Props {
   opened: boolean;

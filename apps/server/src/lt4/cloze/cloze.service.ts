@@ -6,7 +6,6 @@ import {
   BadRequestException,
   ForbiddenException,
   Injectable,
-  NotFoundException,
 } from '@nestjs/common';
 import { InjectKysely } from 'nestjs-kysely';
 import { sql } from 'kysely';
@@ -16,6 +15,7 @@ import { PageRepo } from '@docmost/db/repos/page/page.repo';
 import { PageAccessService } from '../../core/page/page-access/page-access.service';
 import { ReadConfirmationService } from '../read-confirmation/read-confirmation.service';
 import { EXAM_ANSWERS_LOCKED, assertExamAnswersOpen, examAnswersOpen } from '../exam/exam-gate';
+import { canEditPage, findPageOrFail } from '../common/page-guards';
 import {
   CLOZE_MAX_ANSWER_LENGTH,
   CLOZE_MAX_GAPS,
@@ -71,21 +71,13 @@ export class ClozeService {
   ) {}
 
   private async loadPage(pageId: string, user: User, withContent = false): Promise<Page> {
-    const page = await this.pageRepo.findById(pageId, { includeContent: withContent });
-    if (!page || page.deletedAt || page.workspaceId !== user.workspaceId) {
-      throw new NotFoundException('Page not found');
-    }
+    const page = await findPageOrFail(this.pageRepo, pageId, user, withContent);
     await this.pageAccessService.validateCanView(page, user, { lt4AllowExam: true });
     return page;
   }
 
-  private async canEdit(page: Page, user: User) {
-    try {
-      await this.pageAccessService.validateCanEdit(page, user);
-      return true;
-    } catch {
-      return false;
-    }
+  private canEdit(page: Page, user: User) {
+    return canEditPage(this.pageAccessService, page, user);
   }
 
   /** Lückentext- bzw. Auswahlfragen-Block im (gespeicherten) Seiteninhalt. */

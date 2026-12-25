@@ -1,6 +1,6 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
-import api from "@/lib/api-client";
 import { useQuery } from "@tanstack/react-query";
+import { post } from "@/lt4/common/request";
 
 export type GradeMode = "person" | "group" | "shared" | "none";
 export type GradeScaleStep = { label: string; min: number };
@@ -71,11 +71,6 @@ export interface IGradeOverview {
   people: IGradePerson[];
   groups: IGradeGroup[];
   results: IGradeResult[];
-}
-
-async function post<T>(url: string, body?: unknown): Promise<T> {
-  const req = await api.post<T>(url, body);
-  return req.data;
 }
 
 export const getGradeSpaces = () =>

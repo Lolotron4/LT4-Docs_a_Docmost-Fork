@@ -1,5 +1,5 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
-import api from "@/lib/api-client";
+import { post } from "@/lt4/common/request";
 
 export type UserRef = { id: string; name: string | null; avatarUrl: string | null };
 
@@ -37,11 +37,6 @@ export interface IStalePage {
   lastUpdatedByAvatarUrl: string | null;
   views90: number;
   lastViewedAt: string | null;
-}
-
-async function post<T>(url: string, body?: unknown): Promise<T> {
-  const req = await api.post<T>(url, body);
-  return req.data;
 }
 
 export const recordPageView = (pageId: string) =>

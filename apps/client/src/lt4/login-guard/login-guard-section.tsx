@@ -8,6 +8,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import api from "@/lib/api-client";
 import { formatFullDateTime, timeAgo } from "@/lib/time.ts";
+import { errorMessage } from "@/lt4/common/request";
 
 type LoginIpEntry = {
   ip: string;
@@ -33,11 +34,6 @@ type LoginGuardStatus = {
 
 const KEY = ["lt4-login-guard"];
 const getStatus = async () => (await api.post<LoginGuardStatus>("/login-guard/status")).data;
-
-const errorMessage = (err: any) => {
-  const msg = err?.response?.data?.message ?? err?.message;
-  return Array.isArray(msg) ? msg.join(", ") : msg;
-};
 
 const PAUSE_OPTIONS = [
   { value: "15", label: "15 min" },

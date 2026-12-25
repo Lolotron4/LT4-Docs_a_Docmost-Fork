@@ -1,9 +1,9 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 // Symbol "Freunde" in der Kopfzeile mit Zähler (ungelesene Nachrichten +
 // Freundschaftsanfragen). Öffnet das Freunde-Menü als Seitenleiste.
-import { useEffect } from "react";
+import { Suspense, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
-import { ActionIcon, Drawer, Group, Indicator, Text, Tooltip } from "@mantine/core";
+import { ActionIcon, Center, Drawer, Group, Indicator, Loader, Text, Tooltip } from "@mantine/core";
 import { IconUsers } from "@tabler/icons-react";
 import { useAtom } from "jotai";
 import { useTranslation } from "react-i18next";
@@ -19,10 +19,15 @@ import {
 } from "./friends-service";
 import { activeChatAtom, friendsDrawerAtom } from "./friends-atoms";
 import { useFriendsSocket } from "./use-friends-socket";
-import { ChatPerson, FriendsPanel } from "./friends-panel";
-import { ChatPanel } from "./chat-panel";
+import type { ChatPerson } from "./friends-panel";
 import { useOpenChat } from "./use-open-chat";
+import { GameHost } from "../games/game-host";
 import classes from "./friends.module.css";
+import { lazyWithPrefetch } from "@/lib/lazy-prefetch.ts";
+
+// Liste und Chat erst laden, wenn das Menü aufgeht (die Kopfzeile steht auf jeder Seite)
+const FriendsPanel = lazyWithPrefetch(() => import("./friends-panel").then((m) => ({ default: m.FriendsPanel })));
+const ChatPanel = lazyWithPrefetch(() => import("./chat-panel").then((m) => ({ default: m.ChatPanel })));
 
 const DEFAULT_FEATURES: IChatFeatures = {
   retentionDays: 30,
@@ -32,7 +37,11 @@ const DEFAULT_FEATURES: IChatFeatures = {
   voiceEnabled: false,
   pollsEnabled: false,
   groupsEnabled: false,
+  callsEnabled: false,
+  callMaxParticipants: 8,
   gifEnabled: false,
+  gamesEnabled: false,
+  disabledGames: [],
 };
 
 export function FriendsButton() {
@@ -132,34 +141,43 @@ export function FriendsButton() {
         classNames={{ body: classes.body }}
         styles={{ content: { display: "flex", flexDirection: "column" } }}
       >
-        {chat ? (
-          <ChatPanel
-            key={chat.conversationId}
-            chat={chat}
-            friend={friend}
-            friends={overview.data?.friends ?? []}
-            features={features}
-            note={(chat.otherUserId && overview.data?.notes[chat.otherUserId]) || ""}
-            unread={unread}
-            onBack={() => setChat(null)}
-          />
-        ) : (
-          <FriendsPanel
-            overview={overview.data}
-            loading={overview.isLoading}
-            onOpenChat={openPerson}
-            onOpenConversation={(c) =>
-              setChat({
-                conversationId: c.id,
-                kind: c.kind,
-                name: c.name,
-                avatarUrl: c.avatarUrl,
-                otherUserId: c.otherUserId,
-              })
-            }
-          />
-        )}
+        <Suspense
+          fallback={
+            <Center py="xl">
+              <Loader size="sm" />
+            </Center>
+          }
+        >
+          {chat ? (
+            <ChatPanel
+              key={chat.conversationId}
+              chat={chat}
+              friend={friend}
+              friends={overview.data?.friends ?? []}
+              features={features}
+              note={(chat.otherUserId && overview.data?.notes[chat.otherUserId]) || ""}
+              unread={unread}
+              onBack={() => setChat(null)}
+            />
+          ) : (
+            <FriendsPanel
+              overview={overview.data}
+              loading={overview.isLoading}
+              onOpenChat={openPerson}
+              onOpenConversation={(c) =>
+                setChat({
+                  conversationId: c.id,
+                  kind: c.kind,
+                  name: c.name,
+                  avatarUrl: c.avatarUrl,
+                  otherUserId: c.otherUserId,
+                })
+              }
+            />
+          )}
+        </Suspense>
       </Drawer>
+      <GameHost />
     </>
   );
 }

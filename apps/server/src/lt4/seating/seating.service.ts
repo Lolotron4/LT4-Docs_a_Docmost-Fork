@@ -19,6 +19,7 @@ import { Page, User } from '@docmost/db/types/entity.types';
 import { PageRepo } from '@docmost/db/repos/page/page.repo';
 import { PageAccessService } from '../../core/page/page-access/page-access.service';
 import { hasPermission } from '../roles/role-store';
+import { findPageOrFail } from '../common/page-guards';
 import {
   ATTENDANCE_MAX_NOTE,
   cleanSeatingId,
@@ -93,10 +94,7 @@ export class SeatingService {
   ) {}
 
   private async loadPage(pageId: string, user: User): Promise<Page> {
-    const page = await this.pageRepo.findById(pageId, { includeContent: true });
-    if (!page || page.deletedAt || page.workspaceId !== user.workspaceId) {
-      throw new NotFoundException('Page not found');
-    }
+    const page = await findPageOrFail(this.pageRepo, pageId, user, true);
     await this.pageAccessService.validateCanView(page, user);
     return page;
   }

@@ -7,6 +7,7 @@ import {
   IconCalendarMonth,
   IconChalkboard,
   IconAffiliate,
+  IconMusicPlus,
   IconCaretRightFilled,
   IconChevronDown,
   IconClockHour3,
@@ -24,6 +25,7 @@ import {
   IconAtom2,
   IconRulerMeasure,
   IconCircuitResistor,
+  IconCube,
   IconHighlight,
   IconTopologyStar3,
   IconRotate2,
@@ -256,6 +258,9 @@ export const MoreInsertsGroup: FC<Props> = ({ editor, templateMode }) => {
         >
           {t("Mind map")}
         </Menu.Item>
+        <Menu.Item leftSection={<IconMusicPlus size={16} />} onClick={() => editor.chain().focus().insertNoteblock().run()}>
+          {t("Note block music")}
+        </Menu.Item>
         <Menu.Item
           leftSection={<IconMathFunction size={16} />}
           onClick={() => editor.chain().focus().insertPlot().run()}
@@ -294,6 +299,9 @@ export const MoreInsertsGroup: FC<Props> = ({ editor, templateMode }) => {
         </Menu.Item>
         <Menu.Item leftSection={<IconCircuitResistor size={16} />} onClick={() => editor.chain().focus().insertCircuit().run()}>
           {t("Circuit simulator")}
+        </Menu.Item>
+        <Menu.Item leftSection={<IconCube size={16} />} onClick={() => editor.chain().focus().insertRedstone().run()}>
+          {t("Redstone simulator")}
         </Menu.Item>
         <Menu.Item leftSection={<IconTopologyStar3 size={16} />} onClick={() => editor.chain().focus().insertNetwork().run()}>
           {t("Network simulator")}

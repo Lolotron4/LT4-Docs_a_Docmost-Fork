@@ -60,6 +60,7 @@ import {
   updatePrintTemplate,
   type PrintTemplateScope,
 } from "./print-service";
+import { errorMessage } from "@/lt4/common/request";
 
 const LAST_USED_KEY = "lt4-print-last-template";
 
@@ -70,11 +71,6 @@ interface Props {
   opened: boolean;
   onClose: () => void;
 }
-
-const errorMessage = (err: any) => {
-  const msg = err?.response?.data?.message ?? err?.message;
-  return Array.isArray(msg) ? msg.join(", ") : msg;
-};
 
 export default function PrintDialog({ page, getSource, opened, onClose }: Props) {
   const { t } = useTranslation();

@@ -60,6 +60,8 @@ export class CoreModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
     const excludedRoutes = [
       { path: 'auth/setup', method: RequestMethod.POST },
+      // LT4: Sicherung vor der Einrichtung einspielen; darf nicht auf die gerade ersetzte Datenbank warten
+      { path: 'lt4-backups/setup/status', method: RequestMethod.POST },
       { path: 'health', method: RequestMethod.GET },
       { path: 'health/live', method: RequestMethod.GET },
       { path: 'billing/stripe/webhook', method: RequestMethod.POST },

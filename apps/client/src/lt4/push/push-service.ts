@@ -1,5 +1,5 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
-import api from "@/lib/api-client";
+import { post } from "@/lt4/common/request";
 
 export const PUSH_CATEGORIES = [
   "mentions",
@@ -42,11 +42,6 @@ export interface IPushInfo {
   settings: IPushSettings;
   timezone: string | null;
   devices: IPushDevice[];
-}
-
-async function post<T>(url: string, body?: unknown): Promise<T> {
-  const req = await api.post<T>(url, body);
-  return req.data;
 }
 
 export const pushInfoKey = ["lt4-push-info"];

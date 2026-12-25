@@ -18,6 +18,7 @@ import { PageAccessService } from '../../core/page/page-access/page-access.servi
 import { ReadConfirmationService } from '../read-confirmation/read-confirmation.service';
 import { AUDIT_SERVICE, IAuditService } from '../../integrations/audit/audit.service';
 import { AuditEvent, AuditResource } from '../../common/events/audit-events';
+import { canEditPage, findPageOrFail } from '../common/page-guards';
 import {
   canSeePollResults,
   countPollVotes,
@@ -57,21 +58,13 @@ export class PollService {
   ) {}
 
   private async loadPage(pageId: string, user: User): Promise<Page> {
-    const page = await this.pageRepo.findById(pageId, { includeContent: true });
-    if (!page || page.deletedAt || page.workspaceId !== user.workspaceId) {
-      throw new NotFoundException('Page not found');
-    }
+    const page = await findPageOrFail(this.pageRepo, pageId, user, true);
     await this.pageAccessService.validateCanView(page, user, { lt4AllowExam: true });
     return page;
   }
 
-  private async canEdit(page: Page, user: User) {
-    try {
-      await this.pageAccessService.validateCanEdit(page, user);
-      return true;
-    } catch {
-      return false;
-    }
+  private canEdit(page: Page, user: User) {
+    return canEditPage(this.pageAccessService, page, user);
   }
 
   /** Alle Umfrage-Blöcke im (gespeicherten) Seiteninhalt. */

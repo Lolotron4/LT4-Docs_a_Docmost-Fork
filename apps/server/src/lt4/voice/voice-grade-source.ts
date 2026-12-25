@@ -8,6 +8,7 @@ import { voiceMaxPoints } from '@docmost/editor-ext';
 import {
   GradeBlock,
   GradeResult,
+  GradeResultsContext,
   GradeSourceRegistry,
   Lt4GradeSource,
   gradeModeOf,
@@ -45,7 +46,7 @@ export class VoiceGradeSource implements Lt4GradeSource, OnModuleInit {
     };
   }
 
-  async results(ctx: { workspaceId: string; blocks: GradeBlock[] }): Promise<GradeResult[]> {
+  async results(ctx: GradeResultsContext): Promise<GradeResult[]> {
     if (!ctx.blocks.length) return [];
     const byKey = new Map(ctx.blocks.map((b) => [`${b.pageId}:${b.blockId}`, b]));
     const pageIds = [...new Set(ctx.blocks.map((b) => b.pageId))];
@@ -54,6 +55,7 @@ export class VoiceGradeSource implements Lt4GradeSource, OnModuleInit {
       .select(['pageId', 'voiceId', 'scopeKey', 'status', 'points', 'maxPoints', 'updatedAt'])
       .where('workspaceId', '=', ctx.workspaceId)
       .where('pageId', 'in', pageIds)
+      .$if(!!ctx.scopeKeys, (qb) => qb.where('scopeKey', 'in', ctx.scopeKeys!))
       .where('status', 'in', ['graded', 'submitted'])
       .execute();
 

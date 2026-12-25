@@ -39,6 +39,7 @@ import { NotificationService } from '../../core/notification/notification.servic
 import { EnvironmentService } from '../../integrations/environment/environment.service';
 import { ReadConfirmationService } from '../read-confirmation/read-confirmation.service';
 import { assertExamAnswersOpen } from '../exam/exam-gate';
+import { canEditPage, findPageOrFail } from '../common/page-guards';
 import { sealCodeTaskSecret, unsealCodeTaskSecret } from './code-task-seal';
 
 export const CODE_TASK_FEEDBACK_NOTIFICATION = 'lt4.code_feedback';
@@ -126,21 +127,13 @@ export class CodeTaskService {
   ) {}
 
   private async loadPage(pageId: string, user: User, withContent = false): Promise<Page> {
-    const page = await this.pageRepo.findById(pageId, { includeContent: withContent });
-    if (!page || page.deletedAt || page.workspaceId !== user.workspaceId) {
-      throw new NotFoundException('Page not found');
-    }
+    const page = await findPageOrFail(this.pageRepo, pageId, user, withContent);
     await this.pageAccessService.validateCanView(page, user, { lt4AllowExam: true });
     return page;
   }
 
-  private async canEdit(page: Page, user: User) {
-    try {
-      await this.pageAccessService.validateCanEdit(page, user);
-      return true;
-    } catch {
-      return false;
-    }
+  private canEdit(page: Page, user: User) {
+    return canEditPage(this.pageAccessService, page, user);
   }
 
   private async blockOf(page: Page, codeId: string) {

@@ -36,11 +36,7 @@ import {
   listAiModels,
   updateAiSettings,
 } from "@/lt4/ai/services/ai-service";
-
-const errorMessage = (err: any) => {
-  const msg = err?.response?.data?.message ?? err?.message;
-  return Array.isArray(msg) ? msg.join(", ") : msg;
-};
+import { errorMessage } from "@/lt4/common/request";
 
 export default function AiSettings() {
   const { t } = useTranslation();

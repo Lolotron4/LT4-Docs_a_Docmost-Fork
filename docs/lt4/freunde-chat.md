@@ -17,6 +17,12 @@ Freundschaftsanfragen lassen sich außerdem direkt über das Symbol „Person mi
 **Alle** (Online-Monitor) und bei **Weitere Chats** senden. Eine Uhr zeigt: Anfrage ist
 schon gesendet; ein Haken nimmt eine erhaltene Anfrage an.
 
+## Kategorien zuklappen
+
+Ein Klick auf **Freunde**, **Gruppen**, **Gesendete Anfragen** oder eine andere Überschrift klappt
+den Abschnitt zu oder auf. Der Browser merkt sich das. Zugeklappt zeigt die Überschrift weiter an,
+wenn es dort ungelesene Nachrichten gibt.
+
 ## Private Notizen
 
 Im „…“-Menü einer befreundeten Person (oder im Chat unter ⋮) gibt es **Private Notiz**
@@ -89,6 +95,8 @@ Links neben dem Textfeld:
 - **Emoji** (Smiley): fügt das Emoji an der Cursor-Position ein.
 - **GIF**: Suche bei GIPHY oder KLIPY, Klick sendet das GIF. Nur sichtbar, wenn ein Admin
   einen Anbieter samt API-Schlüssel eingetragen hat (siehe unten).
+  Der Stern auf einem GIF (in der Suche und in Nachrichten) merkt es unter **Favoriten**, höchstens
+  200 pro Person.
 - **Datei anhängen** (Büroklammer): beliebige Datei bis zur eingestellten Größe. Bilder und
   Videos erscheinen als Vorschau, andere Dateien als Karte mit Download. Optional mit
   Beschreibung im Textfeld. Bilder lassen sich auch mit Strg+V einfügen.
@@ -99,6 +107,10 @@ Links neben dem Textfeld:
   10 Minuten. „Stoppen und senden“ schickt sie ab, der Papierkorb verwirft sie.
 
 - **+ > Seite verlinken**: Seite suchen und als Link einfügen.
+
+### Mini-Games
+
+Über **+ > Spiel spielen** lassen sich 21 Spiele im Chat starten, siehe [Mini-Games im Chat](mini-games.md).
 
 ### Links
 
@@ -137,6 +149,10 @@ Freundschaftsanfragen**, standardmäßig an): einmal pro Chat, bis er gelesen wu
 - Verlässt der Besitzer die Gruppe, wird das am längsten dabei gewesene Mitglied Besitzer.
   Verlässt das letzte Mitglied die Gruppe, wird sie samt Nachrichten und Dateien gelöscht.
 - Ereignisse (erstellt, hinzugefügt, entfernt, verlassen, umbenannt) stehen grau im Chat.
+
+### Voice-Chat
+
+Anrufe und Voice-Chats in Gruppen: siehe [Voice-Chat](voice-chat.md).
 
 ### Temporäre Nachrichten
 

@@ -7,7 +7,7 @@
         <a href="docs/lt4"><strong>Anleitungen</strong></a> |
         <a href="https://github.com/Lolotron4/Docmost-LT4-Fork/releases/tag/client-latest"><strong>Client-App herunterladen</strong></a>
     </p>
-    <p><b>LT4-Docs v1.39.1</b> · basiert auf Docmost v0.98.0 · Client-App v0.25.1</p>
+    <p><b>LT4-Docs v1.40.0</b> · basiert auf Docmost v0.98.0 · Client-App v0.26.0</p>
 </div>
 <br />
 
@@ -22,6 +22,21 @@ Dazu kommen eigene Funktionen, vor allem für den Einsatz in der Schule (Übunge
 für private Notizen und für kleine Teams wie ein Minecraft-Serverteam.
 
 Die Versionsnummer von LT4-Docs steht in den Einstellungen unter der Docmost-Version.
+
+## Neu in v1.40.0
+
+- **Schnellerer Start**: Die Web-App lädt beim ersten Öffnen rund 60 % weniger Programmcode (gepackt 0,63 statt 1,56 MB). Aufgabenblöcke, Tabellen, Musik-Player und Chat kommen erst, wenn sie gebraucht werden, und werden angemeldet im Hintergrund vorgeladen, damit sie auch offline bereitstehen
+- **Weniger Last auf dem Server**: Lernpfade, Prüfungen und die Chat-Übersicht brauchen weniger Datenbank-Abfragen
+- **Aufgeräumter Code**: Das Laden und Speichern der Antworten ist für fast alle Aufgabenblöcke jetzt an einer Stelle. An der Bedienung ändert sich nichts
+- **Hausaufgaben-Kalender**: Hausaufgaben, Klassenarbeiten und Termine in Monats-, Wochen- und Listenansicht, für sich selbst, einen Bereich oder eine Gruppe. Jede Person hakt für sich ab, Lehrkräfte sehen, wer fertig ist. Verschieben per Ziehen, Fächer mit Farben, verknüpfte Seiten, Erinnerungen in der Glocke und per Push. Fristen aus „Abgaben“ und „Meine Aufgaben“ erscheinen mit. Neues Rollenrecht „Hausaufgaben-Kalender verwalten“ ([Anleitung](docs/lt4/hausaufgaben-kalender.md))
+- **Kompetenzraster und Selbsteinschätzung**: neuer Block mit Kompetenzen und 2 bis 6 Stufen (`/kompetenzraster`, `/selbsteinschätzung`). Lernende schätzen sich selbst ein und sehen ihren Verlauf, Lehrkräfte sehen die ganze Klasse, geben eine eigene Einschätzung mit Rückmeldung dazu und exportieren als CSV. Tabellen aus Excel oder Word lassen sich einfügen (Web + Client-App 0.26.0, [Anleitung](docs/lt4/kompetenzraster.md))
+- **Notenblock-Musik**: neuer Block zum Komponieren mit den 20 Instrumenten der Minecraft-Notenblöcke (auch die Kupfer-Trompeten aus 26.1). Noten im Raster setzen, kopieren und verschieben, sofort anhören, als Reihe von Notenblöcken mit Klickzahl, Verstärkern und Materialliste zum Nachbauen ansehen. Import und Export von `.nbs` (Note Block Studio), Export als WAV. Klänge und Grafiken sind selbst erzeugt (Web + Client-App 0.26.0, [Anleitung](docs/lt4/notenblock-musik.md))
+- **Befehlsblöcke für Minecraft** als Block: Befehle mit Farben, Vorschlägen und Fehlerprüfung für 11 Java-Versionen (1.20.1 bis 26.4) schreiben, als Kette aus Impuls, Kette und Wiederholen anordnen, lesbar umbrechen und als `/give`, `/setblock` oder `.mcfunction` ins Spiel übertragen (Web + Client-App 0.26.0, [Anleitung](docs/lt4/befehlsblock.md))
+- **Redstone-Simulator**: neuer Block, in dem du Redstone-Schaltungen in 2D (Ebene für Ebene) und in 3D baust und direkt laufen lässt. Staub, Fackeln, Verstärker, Komparatoren, Kolben, Beobachter, Schleim- und Honigblöcke, Lampen, Türen, Notenblöcke und mehr, mit Pause, Einzelschritten, Kopieren/Einfügen, Materialliste und 14 Beispielen von der UND-Schaltung bis zur Flugmaschine. Lesende können schalten und an einer eigenen Kopie weiterbauen (Web + Client-App 0.26.0, [Anleitung](docs/lt4/redstone-simulator.md))
+- **Voice-Chat für Freunde und Gruppen**: Freunde direkt aus dem Chat anrufen oder in Gruppen einen Voice-Chat starten, dem alle jederzeit beitreten können. Stummschalten, Ton aus, Lautstärke pro Person, Rauschunterdrückung (auch gegen Tastaturklicks), feste Sprachräume pro Gruppe mit AFK-Raum und Moderation, Bildschirm teilen, zusammen Musik hören, Hand heben und Reaktionen, Mikrofontest, Soundboard mit eigenen Sounds (für sich selbst oder pro Person stummschaltbar), Mikrofon- und Lautsprecherwahl, Sprechanzeige, verpasste Anrufe in der Glocke und als Push. Der Ton geht verschlüsselt direkt von Browser zu Browser. Einstellbar: wer anrufen darf, Personenzahl, eigener STUN-/TURN-Server ([Anleitung](docs/lt4/voice-chat.md))
+- **Freunde-Menü und Chat**: Freunde, Gruppen und Anfragen lassen sich zuklappen, GIFs lassen sich als Favoriten merken ([Anleitung](docs/lt4/freunde-chat.md))
+- **Mini-Games im Chat**: 50 Spiele mit Freunden, in Gruppen, allein oder gegen den Computer: Schach, Dame, Mühle, Backgammon, Gipfelsturm, Weltenreich (fünf Karten), Pool-Billard, Vier in einer Reihe, Ludo (Brett für 4, 6 oder 8), Schiffe versenken, Paare finden, Poker (nur Spielchips), Buntes Mau-Mau, Stapel leer!, Zehn Etappen, Solitär, Elferreihe, Stadt Land Fluss, Galgenmännchen, Sudoku (4 × 4 bis 16 × 16), Tic-Tac-Toe, Häusermeer, Minensuche, Flipper, Blocksturz, Bit-Battle (Binärzahlen und IPv4 für Lernfeld 5), Malen und Raten, Schlange, Steinbrecher, Quizduell (auch mit Fragen aus euren Auswahlfragen und Lernkarten), Kabelsalat, 2048, Kistenschieber, Farbcode knacken, Fünf Würfel, Reversi, Käsekästchen, Minigolf, Subnetz-Rennen (Lernfeld 5), Port-Alarm, Tipp-Rennen, Blackjack (nur Spielchips), Kraterschlacht, Lückenfüller, Wasser sortieren, Grenzgänger, Hardware Defence (Tower Defence), Seifenblasen, Geheimschrift und Planetenschwarm. Würfelspiele gehen auch mit echten Würfeln: selbst würfeln, Ergebnis antippen. Jedes Spiel hat Soundeffekte und auf Wunsch eigene Musik, beides pro Spiel stummschaltbar. Einladen über „+“ im Chat, Züge kommen live an, „Du bist dran“ auch in der Glocke und als Push. Spiele lassen sich einzeln abschalten ([Anleitung](docs/lt4/mini-games.md))
+- **Sicherung beim Einrichten einspielen**: Auf der Seite „Workspace erstellen“ lässt sich direkt eine Sicherung hochladen und einspielen, ohne vorher ein Konto anzulegen. Sicherungen aus einer neueren LT4-Version werden jetzt vor dem Einspielen abgelehnt ([Anleitung](docs/lt4/sicherungen.md#beim-einrichten-einspielen))
 
 ## Neu in v1.39.1
 
@@ -156,6 +171,7 @@ Diagramme (Draw.io, Excalidraw, Mermaid), Einbettungen und Übersetzungen.
 - **Webhooks** für Discord und eigene Dienste mit HMAC-Signatur ([Anleitung](docs/lt4/webhooks.md))
 - **Gastlinks**: öffentliche Links mit Ablaufdatum und Passwort ([Anleitung](docs/lt4/gastlinks.md))
 - **Aufgaben** mit Zuweisung und Fälligkeit ([Anleitung](docs/lt4/aufgaben.md)) und **Abgaben** für Gruppenarbeit mit Frist und Sperre ([Anleitung](docs/lt4/abgaben.md))
+- **Hausaufgaben-Kalender** für Klassen, Bereiche und einen selbst, mit Abhaken und Erinnerungen ([Anleitung](docs/lt4/hausaufgaben-kalender.md))
 - **Seitenstatistik** und Liste veralteter Seiten ([Anleitung](docs/lt4/seitenstatistik.md))
 - **Alte Seitenverläufe löschen**: einzeln, gesammelt oder automatisch ([Anleitung](docs/lt4/seitenverlauf-loeschen.md))
 - **Themes** und freier Farbwähler im Editor
@@ -164,6 +180,7 @@ Diagramme (Draw.io, Excalidraw, Mermaid), Einbettungen und Übersetzungen.
 - **Präsentationsmodus live**: Seite als Folien zeigen, Umfragen und Timer laufen mit, Lehrkraft präsentiert und alle folgen auf ihren Geräten, inkl. Laserpointer ([Anleitung](docs/lt4/praesentation.md))
 - **Vorlesen**: ganze Seite oder markierten Text von der Sprachausgabe des Browsers vorlesen lassen, mit Mitlese-Markierung, Geschwindigkeit und Stimmenwahl ([Anleitung](docs/lt4/vorlesen-sprachaufnahme.md))
 - **Minecraft-Server-Status** als Block: zeigt live, ob ein Java- oder Bedrock-Server läuft, wer spielt, MOTD und Version, auch auf öffentlichen Links ([Anleitung](docs/lt4/minecraft-status.md))
+- **Befehlsblöcke**: Minecraft-Befehle mit Vorschlägen und Prüfung schreiben und als Kette dokumentieren ([Anleitung](docs/lt4/befehlsblock.md))
 
 ### Lern- und Übungsblöcke für den Unterricht
 Alle Blöcke lassen sich über das `/`-Menü einfügen. Antworten können pro Person, pro Gruppe, gemeinsam
@@ -193,8 +210,11 @@ oder gar nicht gespeichert werden; Schreibberechtigte sehen eine Ergebnisübersi
 | Molekül | Strukturformel aus Stoffliste, Name (PubChem) oder SMILES, mit Summenformel und molarer Masse; Aufgabe „Name“ oder „Summenformel“ | [chemie-physik.md](docs/lt4/chemie-physik.md) |
 | Physik-Formel | Formelrechner mit Einheiten (jede Größe gesucht), Einheitenrechner, über 20 Formelvorlagen, Aufgaben mit Toleranz | [chemie-physik.md](docs/lt4/chemie-physik.md) |
 | Periodensystem | Interaktiv mit Färbung nach Gruppen, Zustand oder Elektronegativität, Elektronenkonfiguration und Schalenmodell | [chemie-physik.md](docs/lt4/chemie-physik.md) |
+| Kompetenzraster & Selbsteinschätzung | Kompetenzen mit Stufen („Ich kann …“), Selbsteinschätzung mit Verlauf, Einschätzung und Rückmeldung der Lehrkraft, Klassenübersicht und CSV | [kompetenzraster.md](docs/lt4/kompetenzraster.md) |
 | Sitzplan & Anwesenheit | Sitzplan zum Ziehen, Anwesenheit pro Tag mit Auswertung und CSV, Zufallsgruppen und „zufällige Person“ | [sitzplan-anwesenheit.md](docs/lt4/sitzplan-anwesenheit.md) |
+| Notenblock-Musik | Musik mit Minecraft-Notenblöcken komponieren, abspielen und als Bauplan mit Verstärkern ansehen, `.nbs`-Import/-Export, WAV-Export | [notenblock-musik.md](docs/lt4/notenblock-musik.md) |
 | Whiteboard | Gemeinsames Live-Zeichnen | [whiteboard.md](docs/lt4/whiteboard.md) |
+| Redstone-Simulator | Redstone-Schaltungen in 2D und 3D bauen und simulieren, mit Einzelschritten, Beispielen und Materialliste | [redstone-simulator.md](docs/lt4/redstone-simulator.md) |
 | Mindmap | Gemeinsam live Ideen sammeln: Punkte per Tastatur oder Ziehen anlegen und ordnen, Farben, Einklappen, drei Anordnungen, Gliederung einfügen, Export als PNG/SVG | [mindmap.md](docs/lt4/mindmap.md) |
 
 **Lernpfade** schalten die Unterseiten einer Seite nacheinander frei: der nächste Schritt öffnet sich erst,

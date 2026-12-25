@@ -31,6 +31,7 @@ import { CustomAvatar } from "@/components/ui/custom-avatar.tsx";
 import {
   chatFileUrl,
   gifMediaUrl,
+  useGifFavorites,
   IChatMember,
   IChatMessage,
   IPollData,
@@ -38,6 +39,8 @@ import {
   useVote,
 } from "./friends-service";
 import { ChatText } from "./chat-text";
+import { GameMessage } from "../games/game-message";
+import { GifStar } from "./gif-star";
 import classes from "./friends.module.css";
 
 export function timeLabel(iso: string) {
@@ -54,8 +57,12 @@ export function formatSize(bytes: number) {
   return `${(bytes / 1024 / 1024 / 1024).toFixed(2).replace(/\.?0+$/, "")} GB`;
 }
 
-function formatDuration(ms: number) {
+export function formatDuration(ms: number) {
   const s = Math.round(ms / 1000);
+  if (s >= 3600) {
+    const mm = String(Math.floor((s % 3600) / 60)).padStart(2, "0");
+    return `${Math.floor(s / 3600)}:${mm}:${String(s % 60).padStart(2, "0")}`;
+  }
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
@@ -74,6 +81,14 @@ export function systemText(t: (k: string, o?: any) => string, data: any): string
       return t("{{actor}} removed {{names}}", { actor, names });
     case "left":
       return t("{{actor}} left the group", { actor });
+    case "call": {
+      if (data?.outcome === "missed") return t("Missed call from {{actor}}", { actor });
+      if (data?.outcome === "declined") return t("Call from {{actor}} declined", { actor });
+      return t("Voice chat started by {{actor}}, duration {{duration}}", {
+        actor,
+        duration: formatDuration(Number(data?.durationMs) || 0),
+      });
+    }
     default:
       return "";
   }
@@ -265,6 +280,26 @@ function PollContent({
   );
 }
 
+function GifContent({ gif }: { gif: { url: string; title: string; width: number; height: number } }) {
+  const favorites = useGifFavorites();
+  const w = Math.min(240, gif.width);
+  return (
+    <div className={classes.gifItem}>
+      <img
+        src={gifMediaUrl(gif.url)}
+        alt={gif.title || "GIF"}
+        width={w}
+        height={Math.round((w * gif.height) / gif.width)}
+        loading="lazy"
+        className={classes.gif}
+      />
+      {favorites.available && (
+        <GifStar favorite={favorites.isFavorite(gif.url)} onToggle={() => favorites.toggle(gif)} />
+      )}
+    </div>
+  );
+}
+
 export function ChatMessage({
   m,
   meId,
@@ -295,7 +330,7 @@ export function ChatMessage({
   const bubbleClass =
     m.kind === "gif"
       ? classes.bubbleGif
-      : m.kind === "poll"
+      : m.kind === "poll" || m.kind === "game"
         ? `${classes.bubbleTheirs} ${classes.bubblePoll}`
         : mine
         ? classes.bubbleMine
@@ -304,23 +339,15 @@ export function ChatMessage({
   let content: React.ReactNode;
   if (m.kind === "gif") {
     const d = m.data ?? {};
-    const w = Math.min(240, d.width || 200);
-    content = (
-      <img
-        src={gifMediaUrl(d.url)}
-        alt={d.title || "GIF"}
-        width={w}
-        height={Math.round((w * (d.height || 200)) / (d.width || 200))}
-        loading="lazy"
-        className={classes.gif}
-      />
-    );
+    content = <GifContent gif={{ url: d.url, title: d.title ?? "", width: d.width || 200, height: d.height || 200 }} />;
   } else if (m.kind === "file") {
     content = <FileContent m={m} />;
   } else if (m.kind === "voice") {
     content = <VoiceContent m={m} />;
   } else if (m.kind === "poll") {
     content = <PollContent m={m} meId={meId} members={members} />;
+  } else if (m.kind === "game") {
+    content = <GameMessage game={m.game} gameId={m.body} meId={meId} />;
   } else {
     content = <ChatText text={m.body} />;
   }

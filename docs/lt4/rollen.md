@@ -35,6 +35,7 @@ Rollen stehen von oben nach unten. Ganz oben steht immer der **Owner**.
 | Hauptseiten erstellen | Seiten auf oberster Ebene eines Bereichs anlegen (auch Import, ganz nach oben ziehen, in anderen Bereich kopieren/verschieben). Ohne: nur Unterseiten. Standardmäßig in jeder Rolle, siehe [seitenregeln.md](seitenregeln.md) |
 | Seiten löschen | Seiten direkt in den Papierkorb legen. Ohne: nur zum Löschen markieren, ein Admin bestätigt. Standardmäßig in jeder Rolle |
 | Seiten in andere Bereiche kopieren | Kopie in einen Bereich mit Schreibrecht, auch aus Bereichen mit nur Leserecht |
+| Hausaufgaben-Kalender verwalten | Für alle Gruppen eintragen, Einträge anderer ändern und sehen, wer abgehakt hat, siehe [hausaufgaben-kalender.md](hausaufgaben-kalender.md) |
 | KI-Assistent nutzen | KI immer nutzen, auch wenn sie auf bestimmte Personen beschränkt ist |
 | KI-Assistent verwalten | Anbieter, Schlüssel und Freigabe einrichten |
 | Alle API-Schlüssel verwalten | API-Schlüssel aller sehen und widerrufen |

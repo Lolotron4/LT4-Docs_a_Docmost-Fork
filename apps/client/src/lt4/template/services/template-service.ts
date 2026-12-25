@@ -1,16 +1,11 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
-import api from "@/lib/api-client";
 import { IPagination } from "@/lib/types";
 import {
   ITemplate,
   ITemplatePermissions,
   TemplateVariableValues,
 } from "../types/template.types";
-
-async function post<T>(url: string, body?: unknown): Promise<T> {
-  const req = await api.post<T>(url, body);
-  return req.data;
-}
+import { post } from "@/lt4/common/request";
 
 export const getTemplatePermissions = () =>
   post<ITemplatePermissions>("/templates/permissions");

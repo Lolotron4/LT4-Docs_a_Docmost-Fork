@@ -41,8 +41,15 @@ import { DocumentTitle } from "@/components/ui/document-title.tsx";
 import useUserRole from "@/hooks/use-user-role.tsx";
 import { formatFullDateTime } from "@/lib/time.ts";
 import api from "@/lib/api-client";
-
-type BackupKind = "manual" | "scheduled" | "pre-restore" | "uploaded";
+import { errorMessage, post } from "@/lt4/common/request";
+import {
+  BackupKind,
+  BackupStatus,
+  formatSize,
+  KIND_LABEL,
+  STEP_LABEL,
+  useReloadAfterRestart,
+} from "./backup-shared";
 
 type Backup = {
   id: string;
@@ -72,60 +79,13 @@ type Settings = {
   lastError: string | null;
 };
 
-type Status = {
-  state: "idle" | "backup" | "restore";
-  step: string | null;
-  startedAt: string | null;
-  error: string | null;
-  finishedAt: string | null;
-  lastAction: "backup" | "restore" | null;
-  restartPending: boolean;
-};
-
 type Overview = {
   backups: Backup[];
   settings: Settings;
   nextRun: string | null;
-  status: Status;
+  status: BackupStatus;
   filesSupported: boolean;
   disk: { free: number | null; total: number | null };
-};
-
-const post = async <T,>(url: string, body?: unknown) =>
-  (await api.post<T>(url, body)).data as T;
-
-const errorMessage = (err: any) => {
-  const msg = err?.response?.data?.message ?? err?.message;
-  return Array.isArray(msg) ? msg.join(", ") : msg;
-};
-
-function formatSize(n: number | null | undefined) {
-  if (n == null) return "–";
-  const units = ["B", "KB", "MB", "GB", "TB"];
-  let i = 0;
-  let v = n;
-  while (v >= 1024 && i < units.length - 1) {
-    v /= 1024;
-    i++;
-  }
-  return `${v.toFixed(i === 0 ? 0 : 1)} ${units[i]}`;
-}
-
-const KIND_LABEL: Record<BackupKind, { label: string; color: string }> = {
-  manual: { label: "Manual", color: "blue" },
-  scheduled: { label: "Scheduled", color: "teal" },
-  "pre-restore": { label: "Before restore", color: "orange" },
-  uploaded: { label: "Uploaded", color: "grape" },
-};
-
-const STEP_LABEL: Record<string, string> = {
-  database: "Saving database…",
-  files: "Packing attachments…",
-  archive: "Packing backup…",
-  check: "Checking backup…",
-  "safety-backup": "Saving current state first…",
-  extract: "Unpacking backup…",
-  external: "Copying to external storage…",
 };
 
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -153,7 +113,7 @@ export default function BackupSettings() {
   const [restoreFiles, setRestoreFiles] = useState(true);
   const [understood, setUnderstood] = useState(false);
   const [restoring, setRestoring] = useState(false);
-  const [restartPhase, setRestartPhase] = useState<null | "restarting" | "done">(null);
+  const [restartPhase, setRestartPhase] = useState<null | "restarting">(null);
 
   const { data, isLoading, isError } = useQuery({
     queryKey: ["lt4-backups"],
@@ -207,32 +167,7 @@ export default function BackupSettings() {
   }, [restoring, isError, restartPhase]);
 
   // Während des Neustarts auf den Server warten, dann neu laden
-  useEffect(() => {
-    if (restartPhase !== "restarting") return;
-    let stopped = false;
-    const started = Date.now();
-    const tick = async () => {
-      if (stopped) return;
-      // erst warten, bis der alte Prozess sicher beendet ist
-      if (Date.now() - started > 6000) {
-        try {
-          const res = await fetch("/api/health/live", { cache: "no-store" });
-          if (res.ok) {
-            setRestartPhase("done");
-            window.location.href = "/";
-            return;
-          }
-        } catch {
-          // Server noch nicht da
-        }
-      }
-      setTimeout(tick, 2000);
-    };
-    tick();
-    return () => {
-      stopped = true;
-    };
-  }, [restartPhase]);
+  useReloadAfterRestart(restartPhase === "restarting", "/");
 
   if (!allowed) return <Navigate to="/settings/account/profile" replace />;
 

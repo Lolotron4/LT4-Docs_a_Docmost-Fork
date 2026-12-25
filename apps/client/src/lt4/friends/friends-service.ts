@@ -10,6 +10,7 @@ import {
 } from "@tanstack/react-query";
 import { notifications } from "@mantine/notifications";
 import { useTranslation } from "react-i18next";
+import type { IGame } from "../games/games-service";
 import useUserRole from "@/hooks/use-user-role.tsx";
 
 export interface IFriend {
@@ -39,7 +40,12 @@ export interface IChatFeatures {
   voiceEnabled: boolean;
   pollsEnabled: boolean;
   groupsEnabled: boolean;
+  callsEnabled: boolean;
+  callMaxParticipants: number;
   gifEnabled: boolean;
+  gamesEnabled: boolean;
+  /** abgeschaltete Mini-Games */
+  disabledGames: string[];
 }
 
 export interface IFriendsOverview {
@@ -56,6 +62,7 @@ export interface IFriendsOverview {
 
 export type Relation = "none" | "friend" | "incoming" | "outgoing" | "blocked";
 export type MessagePolicy = "everyone" | "fof" | "friends";
+export type CallPolicy = "contacts" | "friends" | "nobody";
 
 export interface IPersonResult {
   userId: string;
@@ -81,7 +88,7 @@ export interface IMonitorPerson {
   isSelf: boolean;
 }
 
-export type MessageKind = "text" | "gif" | "poll" | "file" | "voice" | "system";
+export type MessageKind = "text" | "gif" | "poll" | "file" | "voice" | "game" | "system";
 
 export interface IPollData {
   question: string;
@@ -100,6 +107,8 @@ export interface IChatMessage {
   createdAt: string;
   /** nur bei Umfragen: Stimmen pro Option (Personen-IDs) */
   poll?: { votes: Record<string, string[]> };
+  /** nur bei Mini-Games: Kurzfassung des Spiels */
+  game?: IGame | null;
 }
 
 export interface IChatMember {
@@ -233,6 +242,7 @@ export const PRIVACY_KEY = "lt4-friends-privacy";
 
 export interface IPrivacy {
   messagePolicy: MessagePolicy;
+  callPolicy: CallPolicy;
   confirmLinks: boolean;
   blocked: { userId: string; name: string | null; avatarUrl: string | null; createdAt: string }[];
 }
@@ -252,6 +262,17 @@ export function useSetMessagePolicy() {
   return useMutation({
     mutationFn: (messagePolicy: MessagePolicy) =>
       post<{ messagePolicy: MessagePolicy }>("privacy/policy", { messagePolicy }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: [PRIVACY_KEY] }),
+    onError,
+  });
+}
+
+export function useSetCallPolicy() {
+  const queryClient = useQueryClient();
+  const onError = useErrorToast();
+  return useMutation({
+    mutationFn: (callPolicy: CallPolicy) =>
+      post<{ callPolicy: CallPolicy }>("privacy/calls", { callPolicy }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: [PRIVACY_KEY] }),
     onError,
   });
@@ -391,6 +412,13 @@ export function updatePollInCache(
   updateChat(queryClient, conversationId, (p) => ({
     ...p,
     items: p.items.map((m) => (m.id === id ? { ...m, poll, data: data ?? m.data } : m)),
+  }));
+}
+
+export function updateGameInCache(queryClient: QC, conversationId: string, id: string, game: IGame) {
+  updateChat(queryClient, conversationId, (p) => ({
+    ...p,
+    items: p.items.map((m) => (m.id === id && !(m.game && m.game.seq > game.seq) ? { ...m, game } : m)),
   }));
 }
 
@@ -547,4 +575,59 @@ export function useGifSearch(query: string, enabled: boolean) {
     staleTime: 5 * 60_000,
     retry: false,
   });
+}
+
+const GIF_FAVORITES_KEY = "lt4-gif-favorites";
+
+type FavoriteGif = Pick<IGif, "url" | "width" | "height" | "title"> & { previewUrl?: string };
+
+/** Gleiche Kennung wie gifKey() in gif.service.ts. */
+export function gifKey(url: string): string {
+  try {
+    const u = new URL(url);
+    const parts = u.pathname.split("/").filter(Boolean);
+    if (/(^|\.)giphy\.com$/i.test(u.hostname) && parts.length >= 2) {
+      return `giphy:${parts[parts.length - 2]}`;
+    }
+    return `${u.hostname}${u.pathname}`;
+  } catch {
+    return url;
+  }
+}
+
+/** Eigene GIF-Favoriten; schlägt fehl, wenn GIFs ausgeschaltet sind. */
+export function useGifFavorites() {
+  const queryClient = useQueryClient();
+  const onError = useErrorToast();
+  const query = useQuery({
+    queryKey: [GIF_FAVORITES_KEY],
+    queryFn: () => post<{ items: IGif[] }>("gif/favorites"),
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
+  const set = useMutation({
+    mutationFn: ({ gif, favorite }: { gif: FavoriteGif; favorite: boolean }) =>
+      post("gif/favorites/set", {
+        url: gif.url,
+        previewUrl: gif.previewUrl,
+        title: gif.title,
+        width: gif.width,
+        height: gif.height,
+        favorite,
+      }),
+    onError,
+    onSettled: () => queryClient.invalidateQueries({ queryKey: [GIF_FAVORITES_KEY] }),
+  });
+  const items = query.data?.items ?? [];
+  const isFavorite = (url: string) => {
+    if (set.isPending && gifKey(set.variables.gif.url) === gifKey(url)) return set.variables.favorite;
+    return items.some((g) => g.id === gifKey(url));
+  };
+  return {
+    items,
+    available: query.isSuccess,
+    loading: query.isLoading,
+    isFavorite,
+    toggle: (gif: FavoriteGif) => set.mutate({ gif, favorite: !isFavorite(gif.url) }),
+  };
 }

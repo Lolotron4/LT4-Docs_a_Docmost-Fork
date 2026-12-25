@@ -22,9 +22,12 @@ import {
   markChatRead,
   removeMessageFromCache,
   setMemberReadInCache,
+  updateGameInCache,
   updatePollInCache,
 } from "./friends-service";
 import { previewText } from "./friends-panel";
+import { gameInfo } from "../games/catalog";
+import { GAME_KEY, IGame, IGameState, MY_GAMES_KEY, openGameAtom } from "../games/games-service";
 import { activeChatAtom, friendsDrawerAtom } from "./friends-atoms";
 
 type FriendsEvent =
@@ -44,6 +47,7 @@ type ChatEvent = { conversationId: string } & (
   | { type: "read"; userId: string; at: string }
   | { type: "deleted"; id: string }
   | { type: "poll"; id: string; poll: { votes: Record<string, string[]> }; data?: IPollData }
+  | { type: "game"; id: string | null; game: IGame }
   | { type: "conversation" }
 );
 
@@ -54,8 +58,11 @@ export function useFriendsSocket(enabled: boolean) {
   const me = useAtomValue(userAtom);
   const drawerOpen = useAtomValue(friendsDrawerAtom);
   const [activeChat, setActiveChat] = useAtom(activeChatAtom);
-  const state = useRef({ drawerOpen, activeChat });
-  state.current = { drawerOpen, activeChat };
+  const [openGame, setOpenGame] = useAtom(openGameAtom);
+  const state = useRef({ drawerOpen, activeChat, openGame });
+  state.current = { drawerOpen, activeChat, openGame };
+  /** Spiel -> war ich zuletzt am Zug? */
+  const turns = useRef(new Map<string, boolean>());
   const setOpen = useSetAtom(friendsDrawerAtom);
 
   useEffect(() => {
@@ -117,6 +124,34 @@ export function useFriendsSocket(enabled: boolean) {
       queryClient.invalidateQueries({ queryKey: [FRIENDS_OVERVIEW_KEY] });
     };
 
+    const onGame = (e: { conversationId: string; id: string | null; game: IGame }) => {
+      const { game } = e;
+      if (e.id) updateGameInCache(queryClient, e.conversationId, e.id, game);
+      const cached = queryClient.getQueryData<IGameState>([GAME_KEY, game.id]);
+      if (cached && cached.game.seq < game.seq) queryClient.invalidateQueries({ queryKey: [GAME_KEY, game.id] });
+      queryClient.invalidateQueries({ queryKey: [MY_GAMES_KEY] });
+
+      const myTurn = game.active.some((i) => game.seats[i].userId === me.id && !game.seats[i].left);
+      // Unbekannter Stand (z. B. nach dem Neuladen): nur bei Spielen mit einzelnen Zügen melden
+      const before = turns.current.get(game.id) ?? game.active.length !== 1;
+      turns.current.set(game.id, myTurn);
+      const toast = `lt4-game-${game.id}`;
+      if (!myTurn) return void notifications.hide(toast);
+      if (before || (state.current.openGame === game.id && document.visibilityState === "visible")) return;
+      const info = gameInfo(game.game);
+      notifications.show({
+        id: toast,
+        title: `${info?.icon ?? "🎮"} ${t(info?.name ?? "Game")}`,
+        message: t("It is your turn"),
+        autoClose: 8000,
+        style: { cursor: "pointer" },
+        onClick: () => {
+          setOpenGame(game.id);
+          notifications.hide(toast);
+        },
+      });
+    };
+
     const onChat = (e: ChatEvent) => {
       const convId = e.conversationId;
       if (e.type === "message") {
@@ -167,6 +202,8 @@ export function useFriendsSocket(enabled: boolean) {
         refreshConversations();
       } else if (e.type === "poll") {
         updatePollInCache(queryClient, convId, e.id, e.poll, e.data);
+      } else if (e.type === "game") {
+        onGame(e);
       } else if (e.type === "conversation") {
         refreshConversations();
         queryClient
@@ -194,7 +231,7 @@ export function useFriendsSocket(enabled: boolean) {
       socket.off("lt4:friends", onFriends);
       socket.off("lt4:chat", onChat);
     };
-  }, [socket, enabled, me?.id, queryClient, t, setOpen, setActiveChat]);
+  }, [socket, enabled, me?.id, queryClient, t, setOpen, setActiveChat, setOpenGame]);
 
   // Bei Neuverbindung (z. B. nach Standby) Listen auffrischen
   useEffect(() => {
@@ -204,6 +241,8 @@ export function useFriendsSocket(enabled: boolean) {
       queryClient.invalidateQueries({ queryKey: [FRIENDS_OVERVIEW_KEY] });
       queryClient.invalidateQueries({ queryKey: [CHAT_KEY] });
       queryClient.invalidateQueries({ queryKey: [CONVERSATIONS_KEY] });
+      queryClient.invalidateQueries({ queryKey: [GAME_KEY] });
+      queryClient.invalidateQueries({ queryKey: [MY_GAMES_KEY] });
     };
     socket.on("connect", onConnect);
     return () => {

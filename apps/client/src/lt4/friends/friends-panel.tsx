@@ -1,7 +1,7 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 // Inhalt des Freunde-Menüs: Freunde, Anfragen, Personen suchen und (mit
 // Rollenrecht presence_all) Online-Monitor aller Personen.
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import {
   ActionIcon,
   Badge,
@@ -17,15 +17,18 @@ import {
   Text,
   TextInput,
   Tooltip,
+  UnstyledButton,
 } from "@mantine/core";
 import {
   IconBan,
   IconCheck,
+  IconChevronDown,
   IconClock,
   IconDots,
   IconEyeOff,
   IconMessageCircle,
   IconNote,
+  IconPhone,
   IconSearch,
   IconUserMinus,
   IconUserPlus,
@@ -33,7 +36,7 @@ import {
   IconUsersPlus,
   IconX,
 } from "@tabler/icons-react";
-import { useDebouncedValue } from "@mantine/hooks";
+import { useDebouncedValue, useLocalStorage } from "@mantine/hooks";
 import { modals } from "@mantine/modals";
 import { useTranslation } from "react-i18next";
 import { useRoleLabels } from "@/lt4/roles/use-roles";
@@ -53,7 +56,11 @@ import {
 } from "./friends-service";
 import { FriendPickerModal } from "./chat-group";
 import { splitChatText } from "./chat-links";
+import { gameInfo } from "../games/catalog";
+import { MyGames } from "../games/my-games";
 import { FriendNoteModal } from "./friend-note";
+import { CallBadge, useCallPerson } from "./call-ui";
+import { RoomsView } from "./call-rooms";
 
 export type ChatPerson = {
   userId: string;
@@ -63,7 +70,7 @@ export type ChatPerson = {
 import { PresenceAvatar, presenceText } from "./presence-avatar";
 import classes from "./friends.module.css";
 
-type View = "friends" | "all";
+type View = "friends" | "rooms" | "all";
 
 /** Rückfrage vor dem Blockieren. */
 export function useConfirmBlock() {
@@ -104,11 +111,12 @@ export function FriendsPanel({
   const { t } = useTranslation();
   const [view, setView] = useState<View>("friends");
   const canSeeAll = !!overview?.canSeeAll;
+  const hasRooms = !!overview?.chat.callsEnabled && overview.chat.groupsEnabled;
   const setHidden = useSetHidden();
 
   return (
     <>
-      {canSeeAll && (
+      {(canSeeAll || hasRooms) && (
         <Box px="md" pt="sm">
           <SegmentedControl
             fullWidth
@@ -117,7 +125,8 @@ export function FriendsPanel({
             onChange={(v) => setView(v as View)}
             data={[
               { value: "friends", label: t("Friends") },
-              { value: "all", label: t("Everyone") },
+              ...(hasRooms ? [{ value: "rooms", label: t("Voice rooms") }] : []),
+              ...(canSeeAll ? [{ value: "all", label: t("Everyone") }] : []),
             ]}
           />
         </Box>
@@ -126,6 +135,8 @@ export function FriendsPanel({
         <Box px="md" py="sm">
           {view === "all" && canSeeAll ? (
             <OnlineMonitor onOpenChat={onOpenChat} />
+          ) : view === "rooms" && hasRooms ? (
+            <RoomsView />
           ) : loading || !overview ? (
             <Loader size="sm" mx="auto" display="block" my="lg" />
           ) : (
@@ -196,6 +207,8 @@ function FriendsList({
         <SearchResults query={debounced} onOpenChat={onOpenChat} />
       )}
 
+      {overview.chat.gamesEnabled && <MyGames />}
+
       {overview.incoming.length > 0 && (
         <Section title={t("Friend requests")} count={overview.incoming.length}>
           {overview.incoming.map((r) => (
@@ -205,6 +218,8 @@ function FriendsList({
       )}
 
       <Section
+        id="friends"
+        closedCount={overview.friends.reduce((n, f) => n + f.unread, 0)}
         title={t("Friends")}
         extra={
           overview.friends.length > 0 ? (
@@ -229,6 +244,7 @@ function FriendsList({
               key={f.userId}
               friend={f}
               note={overview.notes[f.userId] ?? ""}
+              canCall={overview.chat.callsEnabled}
               onOpenChat={onOpenChat}
             />
           ))
@@ -248,7 +264,7 @@ function FriendsList({
       )}
 
       {overview.outgoing.length > 0 && (
-        <Section title={t("Sent requests")}>
+        <Section id="sent" title={t("Sent requests")} closedCount={overview.outgoing.length} closedColor="gray">
           {overview.outgoing.map((r) => (
             <RequestRow key={r.userId} person={r} kind="outgoing" />
           ))}
@@ -258,33 +274,68 @@ function FriendsList({
   );
 }
 
+const COLLAPSED_KEY = "lt4-friends-collapsed";
+
 function Section({
+  id,
   title,
   count,
+  closedCount = 0,
+  closedColor = "red",
   extra,
   children,
 }: {
+  /** gesetzt = zusammenklappbar, der Browser merkt sich den Zustand */
+  id?: string;
   title: string;
   count?: number;
+  /** Zähler nur bei zugeklapptem Abschnitt: Ungelesenes rot, sonst grau */
+  closedCount?: number;
+  closedColor?: string;
   extra?: React.ReactNode;
   children: React.ReactNode;
 }) {
+  const bodyId = useId();
+  const [collapsed, setCollapsed] = useLocalStorage<Record<string, boolean>>({
+    key: COLLAPSED_KEY,
+    defaultValue: {},
+    getInitialValueInEffect: false,
+  });
+  const closed = !!id && !!collapsed[id];
+  const badge = closed ? closedCount : count;
+  const heading = (
+    <Text span size="xs" fw={700} tt="uppercase" c="dimmed">
+      {title}
+    </Text>
+  );
   return (
     <Stack gap={4}>
       <Group justify="space-between" gap="xs">
         <Group gap={6}>
-          <Text size="xs" fw={700} tt="uppercase" c="dimmed">
-            {title}
-          </Text>
-          {!!count && (
-            <Badge size="xs" color="red" circle>
-              {count}
+          {id ? (
+            <UnstyledButton
+              className={classes.sectionToggle}
+              onClick={() => setCollapsed((c) => ({ ...c, [id]: !c[id] }))}
+              aria-expanded={!closed}
+              aria-controls={bodyId}
+            >
+              <IconChevronDown size={14} data-closed={closed || undefined} />
+              {heading}
+            </UnstyledButton>
+          ) : (
+            heading
+          )}
+          {!!badge && (
+            <Badge size="xs" color={closed ? closedColor : "red"} circle>
+              {badge}
             </Badge>
           )}
         </Group>
         {extra}
       </Group>
-      {children}
+      <Stack gap={4} id={bodyId} hidden={closed} style={closed ? { display: "none" } : undefined}>
+        {children}
+      </Stack>
     </Stack>
   );
 }
@@ -292,16 +343,19 @@ function Section({
 function FriendRow({
   friend,
   note,
+  canCall,
   onOpenChat,
 }: {
   friend: IFriend;
   note: string;
+  canCall: boolean;
   onOpenChat: (person: ChatPerson) => void;
 }) {
   const { t } = useTranslation();
   const remove = useFriendAction("remove");
   const confirmBlock = useConfirmBlock();
   const [noteOpen, setNoteOpen] = useState(false);
+  const callPerson = useCallPerson();
   const open = () =>
     onOpenChat({
       userId: friend.userId,
@@ -365,6 +419,14 @@ function FriendRow({
             >
               {t("Open chat")}
             </Menu.Item>
+            {canCall && (
+              <Menu.Item
+                leftSection={<IconPhone size={16} />}
+                onClick={() => void callPerson(friend)}
+              >
+                {t("Call")}
+              </Menu.Item>
+            )}
             <Menu.Item
               leftSection={<IconNote size={16} />}
               onClick={() => setNoteOpen(true)}
@@ -773,6 +835,8 @@ function GroupsSection({
   const groups = (data?.items ?? []).filter((c) => c.kind === "group");
   return (
     <Section
+      id="groups"
+      closedCount={groups.reduce((n, g) => n + g.unread, 0)}
       title={t("Groups")}
       extra={
         overview.friends.length > 0 ? (
@@ -820,6 +884,7 @@ function GroupsSection({
                   : t("{{count}} members", { count: g.memberCount })}
               </Text>
             </Box>
+            <CallBadge conversationId={g.id} />
             {g.unread > 0 && (
               <Badge color="red" size="sm" circle={g.unread < 10}>
                 {g.unread > 99 ? "99+" : g.unread}
@@ -876,6 +941,8 @@ export function previewText(
       return "📎 " + body;
     case "poll":
       return "📊 " + body;
+    case "game":
+      return "🎮 " + t(gameInfo(body)?.name ?? "Game");
     case "system":
       return "…";
     default:

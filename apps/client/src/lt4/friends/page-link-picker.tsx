@@ -16,7 +16,7 @@ export function PageLinkPicker({
 }: {
   opened: boolean;
   onClose: () => void;
-  onPick: (url: string) => void;
+  onPick: (url: string, page: { slugId: string; title: string }) => void;
 }) {
   const { t } = useTranslation();
   const [query, setQuery] = useState("");
@@ -46,7 +46,7 @@ export function PageLinkPicker({
               className={classes.pagePick}
               onClick={() => {
                 // Kurze Adresse ohne Titel, damit sie ohne Zugriff nichts verrät
-                onPick(`${window.location.origin}/p/${p.slugId}`);
+                onPick(`${window.location.origin}/p/${p.slugId}`, { slugId: p.slugId, title: getPageTitle(p.title, undefined, t) });
                 setQuery("");
               }}
             >

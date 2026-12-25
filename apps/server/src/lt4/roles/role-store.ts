@@ -38,6 +38,7 @@ export const LT4_PERMISSIONS = [
   'pages_copy', // Seiten in einen anderen Bereich kopieren, auch mit nur Leserecht
   'shares_unrestricted', // Gastlinks ohne Ablauf/Passwort erstellen, auch wenn Regeln das verlangen
   'assignments', // Abgaben aller Personen verwalten: gesperrte Seiten freischalten, Frist verlängern
+  'homework', // Hausaufgaben-Kalender: für alle Gruppen eintragen, Einträge anderer ändern, sehen wer erledigt hat
   'ai_manage', // KI-Assistent einrichten (Anbieter, Schlüssel, Freigabe)
   'ai_use', // KI-Assistent immer nutzen dürfen, auch wenn er eingeschränkt ist
   'api_use', // Eigene API-Schlüssel erstellen und nutzen (Grundrecht)

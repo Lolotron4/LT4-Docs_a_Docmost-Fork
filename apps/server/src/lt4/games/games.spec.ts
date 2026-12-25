@@ -1,0 +1,1241 @@
+// LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
+import { cleanOptions, engineOf, GAMES } from './registry';
+import { GameEngine, range, Rng } from './types';
+import { legalMoves, perft } from './engines/chess';
+import { checkersMoves } from './engines/checkers';
+import { backgammonSteps } from './engines/backgammon';
+import { bestRank, compareRank } from './engines/poker';
+import { findStage, STAGES } from './engines/stages';
+import { countSolutions, generate } from './engines/sudoku';
+import { WORLDS } from './engines/conquest-maps';
+import { canUndo, moveWithUndo, undoCount, undoMove, undoRng, UNDO_STEPS } from './undo';
+import { FIELDS, LINKS } from './engines/barricade';
+import { simulate } from './engines/pool';
+import { rent } from './engines/estate';
+import { layMines, solvable } from './engines/mines';
+import { bitTask, blockAt, blockCells, blockFits, BLOCKS_W, lockBlock, newBlocksField, flipperTip, newPinballBall, newPinballTable, PINBALL_TABLES, pinballLayout, PinballRecorder, pinballTableOf, replayPinball, stepPinball } from '@docmost/editor-ext';
+import {
+  BRICKS_LEVELS, bricksInput, cableEnds, cableLit, cablesMissing, cableTurn, copySnakes, newBricksRun, newCables, newSnakeWorld, replayBricks, runSnakes,
+  SNAKE_FIELDS, snakeTicks, snakeTime, stepBricks,
+  CRATE_LEVELS, CRATE_PAR, crateSolved, runCrates, GOLF_H, GOLF_HOLES, GOLF_W, golfShot, MERGE_DIRS, mergeMove, MergeRun, newMergeRun, portList, portSpawn, portTask,
+} from '@docmost/editor-ext';
+import { nearWord, sameWord } from './engines/drawing';
+import { builtInQuestions, QUIZ_TOPICS } from './engines/quiz-questions';
+import { diceScore, diceTotal } from './engines/fivedice';
+import { compareCode, CODE_TRIES } from './engines/codebreaker';
+import { dotsAround } from './engines/dots';
+import { reversiMoves } from './engines/reversi';
+import { subnetSame, subnetSolution } from './engines/subnets';
+import { TYPING_TEXTS } from './engines/typing-texts';
+import { CRATE_SOLUTIONS } from './crate-solutions';
+import {
+  bubblePath, BUBBLES_ROWS, bubbleStep, copyCraters, craterShot, DEFENSE_H, DEFENSE_MAPS, DEFENSE_W, DefenseAct, defenseAct, defenseRoad, driveCrater, GAP_SHAPES, gapFits, gapPlace, GAPS_N, landCounts, landOver,
+  newBubblesRun, newCraterWorld, newDefenseRun, newGapsRun, newLandWorld, newPlanetWorld, newWater, planetsOver, planetTotals, playDefenseWave, runLand, runPlanets, runWater,
+  solveWater, startDefenseWave, stepDefense, stepLand, stepPlanets, TOWERS, upgradeCost, WATER_COLORS, waterDone,
+} from '@docmost/editor-ext';
+import { blackjackValue } from './engines/blackjack';
+import { CIPHER_TEXTS } from './engines/cipher-texts';
+import { quizItemsOf } from './quiz-pages.service';
+
+function seeded(seed: number): Rng {
+  let a = seed;
+  return {
+    int(n) {
+      a = (a + 0x6d2b79f5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return Math.floor((((t ^ (t >>> 14)) >>> 0) / 4294967296) * n);
+    },
+  };
+}
+
+/** Spielt eine ganze Partie nur mit Computer-Zügen, Zustand geht wie im Betrieb durch JSON. */
+function playout(e: GameEngine, players: number, options: any, seed: number) {
+  const rng = seeded(seed);
+  let now = 1000;
+  let s = e.setup(players, cleanOptions(e, options), rng, now);
+  let moves = 0;
+  while (!e.result(s)) {
+    s = JSON.parse(JSON.stringify(s));
+    const active = e.active(s);
+    expect(active.length).toBeGreaterThan(0);
+    const seat = active[rng.int(active.length)];
+    now += 100;
+    e.move(s, seat, JSON.parse(JSON.stringify(e.auto(s, seat, rng))), rng, now);
+    if (moves % 7 === 0) for (const v of [null, ...range(players)]) JSON.stringify(e.view(s, v));
+    if (++moves > 20000) throw new Error(e.id + ' does not end');
+  }
+  expect(e.active(s)).toEqual([]);
+  const r = e.result(s)!;
+  expect(r.winners.every((w) => w >= 0 && w < players)).toBe(true);
+  if (r.scores) expect(r.scores).toHaveLength(players);
+  return { s, moves };
+}
+
+describe('Mini-Games: ganze Partien', () => {
+  for (const e of GAMES) {
+    const counts = [...new Set([e.min, Math.min(e.max, Math.max(e.min, 3)), e.max])];
+    for (const n of counts) {
+      it(`${e.id} mit ${n}`, () => {
+        for (let seed = 1; seed <= 2; seed++) {
+          const o = Object.fromEntries(Object.entries(e.options ?? {}).map(([k, v]) => [k, v[seed % v.length]]));
+          if (o.topic === 'pages') o.topic = 'mixed';
+          if (e.id === 'hangman') o.source = n === 1 || seed === 2 ? 'list' : 'players';
+          playout(e, n, o, seed);
+        }
+      }, 60_000);
+    }
+  }
+});
+
+describe('Mini-Games: Rückgängig', () => {
+  const plain = ({ undoLog, ...s }: any) => s;
+  for (const e of GAMES.filter((x) => x.undo !== false && (x.bots || x.min === 1))) {
+    it(`${e.id}: zurück bis zum Anfang, danach fällt der Zufall gleich`, () => {
+      const players = e.bots ? Math.max(2, e.min) : 1;
+      const o = e.id === 'hangman' ? { source: 'list' } : {};
+      let s = e.setup(players, cleanOptions(e, o), seeded(3), 0);
+      const stack: any[] = [];
+      let first: { m: any; after: any } | null = null;
+      for (let k = 0; k < 60 && !e.result(s) && stack.length < UNDO_STEPS; k++) {
+        const seat = e.active(s)[0];
+        if (seat !== 0) {
+          const r = undoRng(s);
+          e.move(s, seat, e.auto(s, seat, r), r, 50);
+          continue;
+        }
+        const before = JSON.parse(JSON.stringify(plain(s)));
+        const m = JSON.parse(JSON.stringify(e.auto(s, 0, seeded(k))));
+        const had = undoCount(s);
+        moveWithUndo(e, s, 0, m, 50);
+        if (undoCount(s) === had) continue;
+        stack.push(before);
+        first ??= { m, after: JSON.parse(JSON.stringify(plain(s))) };
+        s = JSON.parse(JSON.stringify(s));
+      }
+      // Kysely benennt Schlüssel mit Unterstrich beim Lesen um, der Stand ginge verloren
+      expect(JSON.stringify(s)).not.toMatch(/"\w*_\w*":/);
+      expect(undoCount(s)).toBe(stack.length);
+      expect(stack.length).toBeGreaterThan(0);
+      if (e.id !== 'pool') {
+        for (const before of stack.reverse()) {
+          s = undoMove(s);
+          expect(plain(s)).toEqual(before);
+        }
+        expect(undoMove(s)).toBeNull();
+        moveWithUndo(e, s, 0, first!.m, 50);
+        expect(plain(JSON.parse(JSON.stringify(s)))).toEqual(first!.after);
+      }
+      for (const v of [0, null]) expect(JSON.stringify(e.view(s, v))).not.toContain('undoLog');
+    });
+  }
+
+  it('nur allein oder gegen Computer', () => {
+    const chess = engineOf('chess');
+    const bot = { u: null, bot: true };
+    expect(canUndo(chess, [{ u: 'a' }, bot])).toBe(true);
+    expect(canUndo(chess, [{ u: 'a' }, { u: 'b' }])).toBe(false);
+    // Wer mit jemandem gespielt hat, der aufgab, spielt weiter ohne Rückgängig
+    expect(canUndo(chess, [{ u: 'a' }, { u: 'b', left: true }, bot])).toBe(false);
+    expect(canUndo(chess, [{ u: 'a', left: true }, bot])).toBe(false);
+    expect(canUndo(engineOf('pinball'), [{ u: 'a' }])).toBe(false);
+  });
+});
+
+describe('Mini-Games: Regeln', () => {
+  it('Schach: bekannte Zugzahlen', () => {
+    const s = engineOf('chess').setup(2, {}, seeded(1), 0);
+    expect([1, 2, 3].map((d) => perft(s, d))).toEqual([20, 400, 8902]);
+    // "Kiwipete": Rochaden, en passant, Fesselungen
+    const kiwi = {
+      board: 'r...k..rp.ppqpb.bn..pnp....PN....p..P.....N..Q.pPPPBBPPPR...K..R', turn: 0 as const, castle: 'KQkq', ep: -1,
+    };
+    expect([1, 2, 3].map((d) => perft(kiwi, d))).toEqual([48, 2039, 97862]);
+    // Umwandlungen
+    const promo = {
+      board: 'r...k..rPppp.ppp.b...nbNnP......BBP.P...q....N..Pp.P..PPR..Q.RK.', turn: 0 as const, castle: 'kq', ep: -1,
+    };
+    expect([1, 2, 3].map((d) => perft(promo, d))).toEqual([6, 264, 9467]);
+  });
+
+  it('Schach: Schäfermatt', () => {
+    const e = engineOf('chess');
+    const s = e.setup(2, {}, seeded(1), 0);
+    const sq = (n: string) => 'abcdefgh'.indexOf(n[0]) + (8 - Number(n[1])) * 8;
+    ['e2e4', 'e7e5', 'd1h5', 'b8c6', 'f1c4', 'g8f6', 'h5f7'].forEach((m, i) =>
+      e.move(s, i % 2, { from: sq(m.slice(0, 2)), to: sq(m.slice(2)) }, seeded(1), 0),
+    );
+    expect(e.result(s)).toEqual({ winners: [0], reason: 'Checkmate' });
+    expect(legalMoves(s)).toEqual([]);
+  });
+
+  it('Dame: Schlagzwang und Mehrfachschlag', () => {
+    const b = Array(64).fill('.');
+    b[49] = 'w'; // b2
+    b[42] = 'b'; // c3
+    b[28] = 'b'; // e5
+    b[63 - 7] = 'w'; // a1 kann nicht schlagen
+    expect(checkersMoves(b.join(''), 0)).toEqual([{ path: [49, 35, 21], takes: [42, 28] }]);
+  });
+
+  it('Backgammon: nur der höhere Würfel, wenn nur einer geht', () => {
+    const points = Array(24).fill(0);
+    points[23] = 1;
+    points[23 - 11] = -2; // 5+6 blockiert
+    points[0] = 1;
+    const steps = backgammonSteps({ points, bar: [0, 0], off: [0, 0] }, 0, [6, 5]);
+    expect(steps).toEqual([{ from: 23, die: 6, to: 17 }]);
+  });
+
+  it('Poker: Rangfolge der Hände', () => {
+    const c = (t: string) => t.split(' ').map((x) => '♠♥♦♣'.indexOf(x[0]) * 13 + '23456789TJQKA'.indexOf(x[1]));
+    const hands = ['♠2 ♥4 ♦6 ♣8 ♠T', '♠2 ♥2 ♦6 ♣8 ♠T', '♠2 ♥2 ♦6 ♣6 ♠T', '♠2 ♥2 ♦2 ♣8 ♠T', '♠A ♥2 ♦3 ♣4 ♠5', '♠2 ♥3 ♦4 ♣5 ♠6',
+      '♠2 ♠4 ♠6 ♠8 ♠T', '♠2 ♥2 ♦2 ♣8 ♠8', '♠2 ♥2 ♦2 ♣2 ♠T', '♠2 ♠3 ♠4 ♠5 ♠6'].map((h) => bestRank(c(h)));
+    for (let i = 1; i < hands.length; i++) expect(compareRank(hands[i], hands[i - 1])).toBeGreaterThan(0);
+    expect(bestRank(c('♠A ♥A ♦K ♣K ♠Q ♥Q ♦2')).slice(0, 4)).toEqual([2, 12, 11, 10]);
+  });
+
+  it('Poker: Chips gehen nie verloren', () => {
+    const e = engineOf('poker');
+    for (let seed = 10; seed < 20; seed++) {
+      const { s } = playout(e, 5, { chips: 500, hands: 0 }, seed);
+      expect((s as any).stacks.reduce((a: number, b: number) => a + b, 0)).toBe(2500);
+    }
+  });
+
+  it('Etappen: findet Auslagen mit Joker', () => {
+    expect(findStage([5, 18, 100, 7, 20, 33, 2], STAGES[0])).not.toBeNull();
+    expect(findStage([1, 2, 3, 4, 5, 6, 100], STAGES[2])).not.toBeNull();
+    expect(findStage([1, 2, 3, 4, 5, 9, 100], STAGES[2])).toBeNull();
+  });
+
+  it('Sudoku: genau eine Lösung', () => {
+    for (const [n, clues] of [[4, 4], [6, 12], [9, 28], [12, 66], [16, 128]]) {
+      const { puzzle, solution } = generate(clues, seeded(3), n);
+      expect(countSolutions(puzzle)).toBe(1);
+      expect(puzzle.filter(Boolean).length).toBeLessThan((n * n * 3) / 4);
+      for (let k = 0; k < n; k++) {
+        expect(new Set(solution.slice(k * n, k * n + n)).size).toBe(n);
+        expect(new Set(range(n).map((r) => solution[r * n + k])).size).toBe(n);
+      }
+    }
+  });
+
+  it('Spielbretter sind zusammenhängend', () => {
+    for (const links of [...Object.values(WORLDS).map((w) => w.borders), LINKS]) {
+      const seen = new Set([0]);
+      for (const i of seen) links[i].forEach((j) => seen.add(j));
+      expect(seen.size).toBe(links.length);
+    }
+    expect(FIELDS.filter((f) => f.c === 'B')).toHaveLength(10);
+  });
+
+  it('Gipfelsturm: mehrere Figuren müssen ankommen', () => {
+    const e = engineOf('barricade');
+    const s = e.setup(2, cleanOptions(e, { pawns: 2 }), seeded(1), 0);
+    const goal = FIELDS.findIndex((f) => f.c === 'G');
+    const near = LINKS[LINKS[goal][0]].find((i) => i !== goal)!;
+    Object.assign(s, { turn: 0, barriers: [], die: 2 });
+    s.pawns[0] = [near, goal, -1, -1, -1];
+    s.pawns[1][0] = goal;
+    e.move(s, 0, { pawn: 0, to: goal }, seeded(1), 0);
+    expect(e.result(s)).toEqual({ winners: [0], reason: 'All needed pawns are on the summit', scores: [2, 1] });
+    // Auf dem Gipfel wird niemand geschlagen
+    expect(s.pawns[1][0]).toBe(goal);
+  });
+
+  it('Stapel leer!: Stapel laufen je nach Regel hinauf oder hinunter', () => {
+    const e = engineOf('stacks');
+    const starts = (piles: string) => e.view(e.setup(2, cleanOptions(e, { piles }), seeded(1), 0), 0).build.map((b: any) => b.need);
+    expect([starts('up'), starts('mixed'), starts('down')]).toEqual([[1, 1, 1, 1], [1, 1, 12, 12], [12, 12, 12, 12]]);
+    const s = e.setup(2, cleanOptions(e, { piles: 'down' }), seeded(1), 0);
+    s.hands[s.turn] = [12, 11, 10, 9, 8];
+    e.move(s, s.turn, { from: 'hand', i: 0, pile: 0 }, seeded(1), 0);
+    e.move(s, s.turn, { from: 'hand', i: 0, pile: 0 }, seeded(1), 0);
+    expect(() => e.move(s, s.turn, { from: 'hand', i: 1, pile: 0 }, seeded(1), 0)).toThrow();
+    expect(e.view(s, 0).build[0]).toMatchObject({ n: 11, need: 10 });
+  });
+
+  it('Häusermeer: Miete, Bauen und Tausch', () => {
+    const e = engineOf('estate');
+    const s = e.setup(3, cleanOptions(e, {}), seeded(1), 0);
+    s.owner[1] = 0;
+    s.owner[3] = 1;
+    const single = rent(s, 1);
+    expect(() => e.move(s, 0, { t: 'build', i: 1 }, seeded(1), 0)).toThrow();
+    e.move(s, 0, { t: 'offer', to: 1, give: [], want: [3], money: 200 }, seeded(1), 0);
+    expect(e.active(s)).toEqual([1]);
+    e.move(s, 1, { t: 'answer', yes: true }, seeded(1), 0);
+    expect([s.owner[3], s.money[0], s.money[1]]).toEqual([0, 1300, 1700]);
+    expect(rent(s, 1)).toBe(single * 2);
+    e.move(s, 0, { t: 'build', i: 1 }, seeded(1), 0);
+    // gleichmäßig bauen, bebaute Straßen nicht tauschen
+    expect(() => e.move(s, 0, { t: 'build', i: 1 }, seeded(1), 0)).toThrow();
+    expect(() => e.move(s, 0, { t: 'offer', to: 1, give: [3], want: [], money: 0 }, seeded(1), 0)).toThrow();
+    expect(rent(s, 1)).toBe(single * 5);
+  });
+
+  it('Häusermeer: Gegenangebote', () => {
+    const e = engineOf('estate');
+    const r = seeded(1);
+    const start = () => {
+      const s = e.setup(2, cleanOptions(e, {}), r, 0);
+      s.owner[1] = 0;
+      s.owner[3] = 1;
+      return s;
+    };
+    const s = start();
+    e.move(s, 0, { t: 'offer', to: 1, give: [], want: [3], money: 100 }, r, 0);
+    e.move(s, 1, { t: 'counter', give: [3], want: [], money: -200 }, r, 0);
+    expect(e.active(s)).toEqual([0]);
+    expect(() => e.move(s, 0, { t: 'counter', give: [], want: [3], money: 99999 }, r, 0)).toThrow();
+    e.move(s, 0, { t: 'answer', yes: true }, r, 0);
+    expect([s.owner[3], s.money, s.turn, e.active(s)]).toEqual([0, [1300, 1700], 0, [0]]);
+
+    // Der Computer nennt einen Preis, den er selbst annehmen würde, und feilscht nicht endlos
+    const b = start();
+    e.move(b, 0, { t: 'offer', to: 1, give: [], want: [3], money: 1 }, r, 0);
+    const m = e.auto(b, 1, r);
+    expect(m).toMatchObject({ t: 'counter', give: [3], want: [] });
+    expect(m.money).toBeLessThan(-1);
+    e.move(b, 1, m, r, 0);
+    e.move(b, 0, { t: 'counter', give: [], want: [3], money: 1 }, r, 0);
+    expect(e.auto(b, 1, r)).toEqual({ t: 'answer', yes: false });
+    const c = start();
+    e.move(c, 0, { t: 'offer', to: 1, give: [], want: [3], money: -m.money }, r, 0);
+    expect(e.auto(c, 1, r)).toEqual({ t: 'answer', yes: true });
+
+    for (let k = 0; k < 4; k++) e.move(b, k % 2 ? 0 : 1, { t: 'counter', give: k % 2 ? [] : [3], want: k % 2 ? [3] : [], money: 0 }, r, 0);
+    expect(e.view(b, 0).canCounter).toBe(false);
+    expect(() => e.move(b, 1, { t: 'counter', give: [3], want: [], money: 0 }, r, 0)).toThrow();
+  });
+
+  it('Minensuche: ohne Raten lösbar, Minen bleiben geheim', () => {
+    const start = 7 * 16 + 8;
+    const numbers = layMines(16, 14, 36, start, seeded(4));
+    expect(numbers.filter((v) => v === 9)).toHaveLength(36);
+    expect(numbers[start]).toBe(0);
+    expect(solvable(numbers, 16, 14, start)).toBe(true);
+    const e = engineOf('mines');
+    const s = e.setup(2, cleanOptions(e, {}), seeded(2), 0);
+    const v = e.view(s, 0);
+    expect(v.answer).toBeNull();
+    expect(v.shown).not.toContain(9);
+    expect(v.numbers).toBeUndefined();
+    s.numbers.forEach((n: number, i: number) => {
+      if (n !== 9 && s.done[0] === null) e.move(s, 0, { t: 'open', i }, seeded(1), 5000);
+    });
+    expect(s.done).toEqual([5000, null]);
+    e.move(s, 1, { t: 'open', i: s.numbers.indexOf(9) }, seeded(1), 100);
+    expect(e.result(s)).toEqual({ winners: [0], reason: 'Field cleared' });
+  });
+
+  it('Blocksturz: volle Reihen, falsche Plätze werden abgelehnt', () => {
+    const f = newBlocksField();
+    const seed = 3;
+    const kind = blockAt(seed, 0);
+    expect(new Set(range(9).map((n) => blockAt(seed, n))).size).toBe(9);
+    let y = 0;
+    while (blockFits(f, kind, 0, 0, y + 1)) y++;
+    expect(lockBlock(f, seed, 0, 0, y - 1)).toBe(false); // schwebt
+    // unterste Reihe bis auf den Stein füllen
+    const mine = blockCells(kind, 0).filter(([, dy]) => y + dy === 17).map(([dx]) => dx);
+    for (let x = 0; x < BLOCKS_W; x++) if (!mine.includes(x)) f.cells[17 * BLOCKS_W + x] = 1;
+    expect(lockBlock(f, seed, 0, 0, y)).toBe(true);
+    expect(f.lines).toBe(1);
+    expect(f.score).toBe(105);
+    const e = engineOf('blocks');
+    const s = e.setup(1, cleanOptions(e, { minutes: 3 }), seeded(1), 0);
+    expect(() => e.move(s, 0, { t: 'put', from: 0, p: [[0, 0, 0]] }, seeded(1), 0)).toThrow();
+    e.move(s, 0, { t: 'start' }, seeded(1), 1000);
+    expect(e.deadline!(s)).toBe(181_000);
+    expect(e.tick!(s, 181_000, seeded(1))).toBe(true);
+    expect(e.result(s)!.scores).toEqual([0]);
+  });
+
+  it('Bit-Battle: Aufgaben stimmen, zu viele Zeilen beenden das Spiel', () => {
+    for (const level of ['easy', 'medium', 'hard'] as const) {
+      for (let n = 0; n < 300; n++) {
+        const q = bitTask(9, n, 'ipv4', level);
+        if (q.kind === 'bits') expect(Number(q.text)).toBe(q.answer);
+        if (q.kind === 'decimal') expect(parseInt(q.text, 2)).toBe(q.answer);
+        const [ip, prefix] = q.text.split('/');
+        const mask = (p: number) => (p ? (0xffffffff << (32 - p)) >>> 0 : 0);
+        if (q.kind === 'mask') {
+          const p = Number(prefix.split(' ')[0]);
+          const at = prefix.split('= ')[1].split('.').indexOf('?');
+          expect((mask(p) >>> (24 - 8 * at)) & 255).toBe(q.answer);
+        }
+        const host = Number(ip.split('.')[3]);
+        if (q.kind === 'network') expect((host & mask(Number(prefix))) >>> 0).toBe(q.answer);
+        if (q.kind === 'broadcast') expect(host | (~mask(Number(prefix)) & 255)).toBe(q.answer);
+        if (q.kind === 'hosts') expect(q.answer).toBe({ 25: 126, 26: 62, 27: 30, 28: 14, 29: 6, 30: 2 }[Number(prefix)]);
+      }
+    }
+    const e = engineOf('bitbattle');
+    const s = e.setup(1, cleanOptions(e, { mode: 'binary', level: 'hard' }), seeded(1), 0);
+    e.move(s, 0, { t: 'start' }, seeded(1), 1000);
+    const q = bitTask(s.seed, 0, 'binary', 'hard');
+    e.move(s, 0, { t: 'solve', id: 0, a: q.answer + 1 }, seeded(1), 1100);
+    expect(s.runs[0].solved).toBe(0);
+    e.move(s, 0, { t: 'solve', id: 0, a: q.answer }, seeded(1), 1200);
+    expect(s.runs[0].score).toBe(10);
+    const end = e.deadline!(s)!;
+    expect(e.tick!(s, end - 1, seeded(1))).toBe(false);
+    expect(e.tick!(s, end, seeded(1))).toBe(true);
+    expect(e.result(s)).toMatchObject({ scores: [10] });
+  });
+
+  it('Flipper: Server zählt die Punkte aus den Tastendrücken', () => {
+    const e = engineOf('pinball');
+    const s = e.setup(1, cleanOptions(e, { balls: 1 }), seeded(1), 0);
+    expect(() => e.move(s, 0, { t: 'ball', ball: 0, keys: '' }, seeded(1), 0)).toThrow();
+    expect(() => e.move(s, 0, { t: 'ball', ball: 0, keys: '1.9' }, seeded(1), 0)).toThrow();
+    // zweimal abschießen: Nach dem ersten Verlust rettet der Kugelretter
+    const shots = range(20).map(() => '8c.4,46.0').join(',');
+    e.move(s, 0, { t: 'ball', ball: 0, keys: shots }, seeded(1), 0);
+    expect(e.result(s)!.scores![0]).toBeGreaterThan(0);
+  });
+
+  it('Flipper: jeder Tisch lässt sich spielen, alte Spielstände behalten die Polarstation', () => {
+    const e = engineOf('pinball');
+    const shots = range(20).map(() => '8c.4,46.0').join(',');
+    for (const table of e.options!.table) {
+      const s = e.setup(1, cleanOptions(e, { balls: 3, table }), seeded(1), 0);
+      expect(s.seats[0].table.layout).toBe(table);
+      e.move(s, 0, { t: 'ball', ball: 0, keys: shots }, seeded(1), 0);
+      const t = s.seats[0].table;
+      expect(t.score).toBeGreaterThan(0);
+      expect(JSON.parse(JSON.stringify(t))).toEqual(t);
+    }
+    const s = e.setup(1, cleanOptions(e, { balls: 3, table: 'polar' }), seeded(1), 0);
+    s.seats[0].table = { score: 40, mult: 2, lanes: [false, true, false], targets: Array(6).fill(false) };
+    e.move(s, 0, { t: 'ball', ball: 0, keys: shots }, seeded(1), 0);
+    expect(s.seats[0].table.score).toBeGreaterThan(40);
+  });
+
+  for (const table of Object.keys(PINBALL_TABLES)) {
+    it(`Flipper-Tisch ${table}: alles erreichbar, keine Falle, Server rechnet gleich`, () => {
+      const l = pinballLayout(table);
+      const rng = seeded(11);
+      const seen = new Set<string>();
+      let stuck = 0;
+      for (let n = 0; n < 60; n++) {
+        const start = newPinballTable(table);
+        const b = newPinballBall(start);
+        const rec = new PinballRecorder();
+        const until = [0, 0];
+        while (!b.over) {
+          let keys = b.lane && b.y >= 640 && !b.vy && b.charge < 120 + n ? 4 : 0;
+          l.flippers.forEach((f, i) => {
+            const [tx, ty] = flipperTip(b, i);
+            const k = ((b.x - f.x) * (tx - f.x) + (b.y - f.y) * (ty - f.y)) / (f.len * f.len);
+            const d = Math.hypot(b.x - f.x - (tx - f.x) * k, b.y - f.y - (ty - f.y) * k);
+            if (k > 0.35 && k < 1.1 && d < 20 && b.tick > until[f.side] + 20 && rng.int(6) === 0) until[f.side] = b.tick + 40;
+          });
+          for (const side of [0, 1]) if (b.tick < until[side]) keys |= 1 << side;
+          const slow = b.slow;
+          stepPinball(b, rec.push(b.tick, keys));
+          if (slow >= 480 && !b.slow) stuck++;
+          b.hits.forEach((h) => seen.add(h));
+          if (b.x < 5 || b.x > 395 || b.y < 0) throw new Error(`Kugel außerhalb: ${b.x}/${b.y}`);
+        }
+        if (n < 10) expect(pinballTableOf(replayPinball(start, rec.toString())!)).toEqual(pinballTableOf(b));
+      }
+      const parts = [...l.bumpers.map((_, i) => `b${i}`), ...l.ramps.map((_, i) => `r${i}`), ...l.holes.map((_, i) => `h${i}`), ...l.spinners.map((_, i) => `w${i}`), ...l.lanes.map((_, i) => `l${i}`), ...newPinballTable(table).targets.map((_, i) => `t${i}`)];
+      expect(parts.filter((x) => !seen.has(x))).toEqual([]);
+      expect(stuck).toBeLessThan(10);
+    });
+  }
+
+  it('Billard: gerader Stoß versenkt die Kugel, keine Kugel verschwindet', () => {
+    const balls = range(16).map((i) => ({ x: 0, y: 0, on: i < 2 }));
+    balls[0] = { x: 300, y: 250, on: true };
+    balls[1] = { x: 150, y: 125, on: true };
+    const r = simulate(balls, Math.atan2(-125, -150), 0.6);
+    expect(r.first).toBe(1);
+    expect(r.pocketed).toContain(1);
+  });
+});
+
+describe('Mini-Games: nichts Verdecktes verraten', () => {
+  const rng = seeded(5);
+  const start = (id: string, n: number, o = {}) => {
+    const e = engineOf(id);
+    return { e, s: e.setup(n, cleanOptions(e, o), rng, 0) };
+  };
+  it('Handkarten und Decks', () => {
+    for (const id of ['poker', 'colors', 'stacks', 'stages', 'elevens']) {
+      const { e, s } = start(id, 3);
+      const v = e.view(s, 1);
+      if (id !== 'poker') expect(v.hands).toBeUndefined();
+      expect(Array.isArray(v.deck)).toBe(false);
+      if (id !== 'poker') expect(v.hand).toEqual(s.hands[1]);
+      else expect(v.cards[0]).toEqual([null, null]);
+      if (id !== 'poker') expect(e.view(s, null).hand).toEqual([]);
+    }
+  });
+  it('Schiffe, Wort, Antworten, Lösung', () => {
+    const b = start('battleship', 2);
+    b.e.move(b.s, 0, b.e.auto(b.s, 0, rng), rng, 0);
+    expect(b.e.view(b.s, 0).boards[0].ships).toHaveLength(5);
+    expect(b.e.view(b.s, 1).boards[0].ships).toHaveLength(0);
+    const h = start('hangman', 2);
+    h.e.move(h.s, 0, { word: 'Straße' }, rng, 0);
+    expect(h.e.view(h.s, 1).mask).toEqual(Array(7).fill(null));
+    expect(JSON.stringify(h.e.view(h.s, 1))).not.toContain('STRASSE');
+    const c = start('categories', 2);
+    c.e.move(c.s, 0, { t: 'draft', a: ['geheim'] }, rng, 1);
+    expect(JSON.stringify(c.e.view(c.s, 1))).not.toContain('geheim');
+    const su = start('sudoku', 2);
+    expect(su.e.view(su.s, 0).solution).toBeNull();
+    const p = start('pairs', 2);
+    expect(p.e.view(p.s, 0).cards.every((x: any) => x === null)).toBe(true);
+  });
+});
+
+describe('Mini-Games: die fünf Neuen', () => {
+  const run = (e: GameEngine, s: any, now: number, rng = seeded(1)) => {
+    // Zeitlimits abarbeiten wie der Dienst
+    for (let k = 0; k < 200; k++) {
+      const due = e.deadline?.(s);
+      if (!due || due + 1500 > now) return;
+      e.tick!(s, due + 1500, rng);
+    }
+  };
+
+  it('Schlange: verspätete Eingaben zählen noch, die Runde endet von selbst', () => {
+    const e = engineOf('snake');
+    const s = e.setup(2, cleanOptions(e, { rounds: 1 }), seeded(1), 0);
+    e.move(s, 0, { t: 'next' }, seeded(1), 100);
+    e.move(s, 1, { t: 'next' }, seeded(1), 200);
+    expect(s.start).toBe(3700);
+    // Schritt 3 war vor 300 ms, der Server nimmt den Wechsel trotzdem dort an
+    const now = s.start + snakeTime('normal', 3) + 300;
+    e.move(s, 0, { t: 'turn', k: 3, d: 2 }, seeded(1), now);
+    expect(s.turns).toEqual([{ k: 3, s: 0, d: 2 }]);
+    const w = copySnakes(s.base);
+    runSnakes(w, s.turns, 5);
+    // Platz 1 startet in Spalte 3 nach rechts und biegt nach drei Schritten ab
+    expect(w.snakes[0].c[0]).toBe(4 * 30 + 6);
+    run(e, s, now + 60_000);
+    expect(e.result(s)).toBeTruthy();
+  });
+
+  it('Schlange: gleiche Eingaben ergeben gleiche Stände, Computer überleben eine Weile', () => {
+    for (const field of Object.keys(SNAKE_FIELDS)) {
+      const make = () => newSnakeWorld(7, 1, 3, field, true, 'normal');
+      const [a, b] = [make(), make()];
+      expect(a.snakes.flatMap((s) => s.c).some((c) => SNAKE_FIELDS[field].includes(c))).toBe(false);
+      runSnakes(a, [], 150);
+      for (let i = 1; i <= 150; i++) runSnakes(b, [], i);
+      expect(a).toEqual(b);
+      expect(a.snakes.slice(1).some((s) => s.alive && s.score > 0)).toBe(true);
+    }
+    for (const speed of ['slow', 'normal', 'fast']) for (const k of [0, 1, 24, 25, 26, 700, 3000]) expect(snakeTicks(speed, snakeTime(speed, k))).toBe(k);
+  });
+
+  it('Steinbrecher: alle Stufen lassen sich mit einem einfachen Mitspieler schaffen, Pakete sind lückenlos', () => {
+    const r = newBricksRun(3, 9, 'normal');
+    let levels = 0;
+    for (let i = 0; i < 60 * 60 * 40 && !r.over; i++) {
+      const b = [...r.balls].filter((x) => x.vy > 0).sort((p, q) => q.y - p.y)[0] ?? r.balls[0];
+      const before = r.level;
+      stepBricks(r, b.x + ((i >> 6) % 5) * 9 - 18, r.held);
+      r.lives = 9;
+      if (r.level > before) levels++;
+    }
+    expect(r.won).toBe(true);
+    expect(levels).toBe(BRICKS_LEVELS.length - 1);
+    for (const l of BRICKS_LEVELS) expect(l.length <= 12 && l.every((row) => row.length === 10)).toBe(true);
+
+    const e = engineOf('bricks');
+    const s = e.setup(1, cleanOptions(e, {}), seeded(1), 0);
+    const keys = Array.from({ length: 100 }, (_, i) => bricksInput(100 + i, i === 20)).join('');
+    e.move(s, 0, { t: 'run', from: 0, keys: keys.slice(0, 120) }, seeded(1), 0);
+    e.move(s, 0, { t: 'run', from: 40, keys: keys.slice(80) }, seeded(1), 0);
+    expect(s.seats[0].run.tick).toBe(100);
+    const whole = newBricksRun(s.seats[0].run.seed, 3, 'normal');
+    replayBricks(whole, keys);
+    expect(s.seats[0].run).toEqual(whole);
+    expect(() => e.move(s, 0, { t: 'run', from: 120, keys }, seeded(1), 0)).toThrow();
+    expect(() => e.move(s, 0, { t: 'run', from: 100, keys: '!!' }, seeded(1), 0)).toThrow();
+  });
+
+  it('Kabelsalat: immer lösbar, verbunden wird über beide Seiten', () => {
+    const rng = seeded(4);
+    for (const w of [5, 7, 9, 11]) {
+      const { router, solved, field } = newCables(w, w, (n) => rng.int(n));
+      expect(cableLit(solved, w, router).every(Boolean)).toBe(true);
+      expect(cablesMissing(field, w, router)).toBeGreaterThan(0);
+      field.forEach((v, i) => expect(cableEnds(v)).toBe(cableEnds(solved[i])));
+    }
+    const e = engineOf('cables');
+    const s = e.setup(1, cleanOptions(e, { size: 'small' }), seeded(5), 0);
+    const { solved } = newCables(5, 5, ((r) => (n: number) => r.int(n))(seeded(5)));
+    let clicks = 0;
+    solved.forEach((v, i) => {
+      while (s.fields[0][i] !== v && s.done[0] === null) {
+        const back = cableTurn(s.fields[0][i], true) === v;
+        e.move(s, 0, { t: 'turn', i, back }, seeded(1), 5000);
+        clicks++;
+      }
+    });
+    expect(e.result(s)?.winners).toEqual([0]);
+    expect(clicks).toBeLessThanOrEqual(s.par);
+  });
+
+  it('Malen und Raten: Wort bleibt geheim, Umlaute und Tippfehler, Punkte', () => {
+    expect(sameWord('Haengematte', 'Hängematte')).toBe(true);
+    expect(sameWord('hangematte ', 'Hängematte')).toBe(true);
+    expect(sameWord('U Boot', 'U-Boot')).toBe(true);
+    expect(sameWord('', '-')).toBe(false);
+    expect(nearWord('Rakette', 'Rakete')).toBe(true);
+    expect(nearWord('Rakte', 'Rakete')).toBe(true);
+    expect(nearWord('Rakelle', 'Rakete')).toBe(false);
+    const e = engineOf('drawing');
+    const rng = seeded(2);
+    const s = e.setup(3, cleanOptions(e, { rounds: 1 }), rng, 0);
+    for (const i of [0, 1, 2]) e.move(s, i, { t: 'next' }, rng, 0);
+    expect(e.view(s, 1).choice).toBeNull();
+    e.move(s, 0, { t: 'word', i: 1 }, rng, 0);
+    const word = s.word;
+    e.move(s, 0, { t: 'line', i: 0, at: 0, c: 1, w: 1, p: 'AAAABBBB' }, rng, 0);
+    e.move(s, 0, { t: 'line', i: 0, at: 4, c: 1, w: 1, p: 'BBBBCCCC' }, rng, 0);
+    expect(s.strokes[0].p).toBe('AAAABBBBCCCC');
+    expect(() => e.move(s, 1, { t: 'line', i: 0, at: 0, c: 1, w: 1, p: 'AAAA' }, rng, 0)).toThrow();
+    for (const v of [1, 2, null]) expect(JSON.stringify(e.view(s, v))).not.toContain(word);
+    e.move(s, 1, { t: 'guess', x: word + 'x' }, rng, 0);
+    expect(e.view(s, 1).guesses[0].k).toBe('near');
+    expect(e.view(s, 2).guesses[0].k).toBe('no');
+    e.move(s, 1, { t: 'guess', x: word.toUpperCase() }, rng, 40_000);
+    expect(JSON.stringify(e.view(s, 2).word)).toBe('null');
+    expect(e.view(s, 1).word).toBe(word);
+    run(e, s, 90_000, rng);
+    expect(s.gained).toEqual([40, 70, 0]);
+    expect(e.view(s, 2).word).toBe(word);
+    run(e, s, 10_000_000, rng);
+    expect(e.result(s)?.scores?.length).toBe(3);
+  });
+
+  it('Quizduell: Lösung erst nach der Antwort, schnelle Antworten zählen mehr', () => {
+    const e = engineOf('quizduel');
+    for (const topic of QUIZ_TOPICS) for (const lang of ['de', 'en']) for (const q of builtInQuestions(topic, lang)) expect([q.q, new Set(q.o).size]).toEqual([q.q, 4]);
+    const rng = seeded(3);
+    const s = e.setup(2, cleanOptions(e, { topic: 'it' }), rng, 0);
+    expect(e.view(s, 0).item).toBeNull();
+    for (const i of [0, 1]) e.move(s, i, { t: 'next' }, rng, 0);
+    expect(e.view(s, 0).item).not.toHaveProperty('c');
+    e.move(s, 0, { t: 'pick', at: 0, a: s.items[0].c }, rng, 5000);
+    expect(e.view(s, 1).picks).toBeNull();
+    e.move(s, 1, { t: 'pick', at: 0, a: [(s.items[0].c[0] + 1) % 4] }, rng, 6000);
+    expect(s.score).toEqual([175, 0]);
+    expect(e.view(s, 1).item.c).toEqual(s.items[0].c);
+    run(e, s, 10_000_000, rng);
+    expect(e.result(s)?.winners).toEqual([0]);
+    expect(() => e.setup(1, cleanOptions(e, { topic: 'pages' }), rng, 0)).toThrow();
+  });
+
+  it('Quizduell: liest Auswahlfragen, Lernkarten und Vokabeln aus Seiten', () => {
+    const opt = (text: string, correct = false) => ({ id: text, text, correct });
+    const items = quizItemsOf({
+      type: 'doc',
+      content: [
+        { type: 'columnList', content: [{ type: 'quiz', attrs: { questions: [
+          { id: 'a', text: 'Eins?', options: [opt('ja', true), opt('nein')], explanation: 'Darum' },
+          { id: 'b', text: 'Zwei?', multiple: true, options: [opt('x'), opt('y', true), opt('z', true)] },
+          { id: 'c', text: 'Lösung verborgen', options: [opt('x'), opt('y')] },
+        ] } }] },
+        { type: 'flashcards', attrs: { cards: ['A', 'B', 'C'].map((x) => ({ id: x, front: x, back: 'zu ' + x })) } },
+        { type: 'flashcards', attrs: { cards: [{ id: 'x', front: 'allein', back: 'keine Auswahl' }] } },
+        { type: 'vocab', attrs: { entries: [{ id: '1', term: 'house', answer: 'Haus' }, { id: '2', term: 'tree', answer: 'Baum' }] } },
+      ],
+    });
+    expect(items.map((i) => [i.q, i.o.length, i.c])).toEqual([['Eins?', 2, [0]], ['Zwei?', 3, [0, 1]], ['A', 3, [0]], ['B', 3, [0]], ['C', 3, [0]], ['house', 2, [0]], ['tree', 2, [0]]]);
+    expect(items[0].e).toBe('Darum');
+    const e = engineOf('quizduel');
+    const s = e.setup(1, cleanOptions(e, { topic: 'pages', pages: 'abc' }), seeded(1), 0, items);
+    const two = s.items.find((i: any) => i.q === 'Zwei?');
+    expect(two.c.map((k: number) => two.o[k]).sort()).toEqual(['y', 'z']);
+  });
+});
+
+describe('Mini-Games: die zehn Neuen', () => {
+  const make = (id: string, n: number, o: any = {}, seed = 1) => {
+    const e = engineOf(id);
+    return { e, s: e.setup(n, cleanOptions(e, o), seeded(seed), 0) };
+  };
+
+  it('2048: gleiche Zahlen verschmelzen einmal, doppelte Pakete zählen nicht doppelt', () => {
+    const r: MergeRun = { size: 4, cells: [1, 1, 1, 1, 2, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0], n: 0, score: 0, over: false };
+    expect(mergeMove(r, 3, 5)!.moves).toContainEqual({ from: 3, to: 1 });
+    expect(r.cells.slice(0, 2)).toEqual([2, 2]);
+    expect(r.cells.slice(4, 6)).toEqual([2, 2]);
+    expect(r.score).toBe(12);
+    const full: MergeRun = { size: 3, cells: [1, 2, 1, 2, 1, 2, 1, 2, 1], n: 0, score: 0, over: false };
+    for (const d of range(4)) expect(mergeMove(full, d, 1)).toBeNull();
+
+    const { e, s } = make('merge', 2);
+    const local = newMergeRun(s.seed, 4);
+    let d = '';
+    for (let i = 0; d.length < 12; i++) if (mergeMove(local, i % 4, s.seed)) d += MERGE_DIRS[i % 4];
+    e.move(s, 0, { t: 'go', from: 0, d: d.slice(0, 8) }, seeded(1), 0);
+    e.move(s, 0, { t: 'go', from: 5, d: d.slice(5) }, seeded(1), 0);
+    expect(s.seats[0].run).toEqual(local);
+    expect(() => e.move(s, 0, { t: 'go', from: 20, d: 'U' }, seeded(1), 0)).toThrow();
+  });
+
+  it('Kistenschieber: jede Stufe ist lösbar, der Richtwert stimmt', () => {
+    for (const [pack, levels] of Object.entries(CRATE_LEVELS)) {
+      expect(levels.length).toBeGreaterThanOrEqual(10);
+      levels.forEach((level, i) => {
+        const f = runCrates(level, CRATE_SOLUTIONS[pack][i])!;
+        expect(crateSolved(f)).toBe(true);
+        expect(crateSolved(runCrates(level, '')!)).toBe(false);
+        expect(CRATE_PAR[pack][i]).toBe(CRATE_SOLUTIONS[pack][i].length);
+      });
+    }
+    const { e, s } = make('crates', 2, { count: 3 });
+    const best = CRATE_SOLUTIONS[s.pack];
+    e.move(s, 0, { t: 'steps', at: 0, steps: best[s.levels[0]].slice(0, 3), save: true }, seeded(1), 10);
+    expect(e.view(s, 0).steps).toHaveLength(3);
+    expect(e.view(s, 1).steps).toBe('');
+    s.levels.forEach((l: number, i: number) => e.move(s, 0, { t: 'steps', at: i, steps: best[l] }, seeded(1), 100));
+    expect(() => e.move(s, 1, { t: 'steps', at: 0, steps: 'uuuuuuuuuuuu' }, seeded(1), 100)).toThrow();
+    e.move(s, 1, { t: 'steps', at: 0, steps: best[s.levels[0]] }, seeded(1), 50);
+    e.move(s, 1, { t: 'giveup' }, seeded(1), 60);
+    expect(e.result(s)).toMatchObject({ winners: [0], scores: [3, 1] });
+  });
+
+  it('Farbcode: Treffer mit doppelten Farben, Code bleibt geheim', () => {
+    expect(compareCode([1, 1, 2, 3], [1, 2, 1, 1])).toEqual({ hit: 1, near: 2 });
+    expect(compareCode([0, 0, 0, 1], [1, 1, 1, 0])).toEqual({ hit: 0, near: 2 });
+    const { e, s } = make('codebreaker', 2, { rounds: 1 });
+    const [code] = s.codes;
+    const other = code.map((c: number) => (c + 1) % 6);
+    e.move(s, 0, { c: other }, seeded(1), 0);
+    e.move(s, 0, { c: code }, seeded(1), 0);
+    expect(e.view(s, 0).codes[0]).toEqual(code);
+    expect(e.view(s, 1).codes[0]).toBeNull();
+    // Versuche anderer nur ohne Farben
+    expect(e.view(s, 1).seats[0].tries[0][1]).toEqual({ hit: 4, near: 0 });
+    for (let k = 0; k < CODE_TRIES; k++) e.move(s, 1, { c: other }, seeded(1), 0);
+    expect(e.result(s)).toMatchObject({ winners: [0], scores: [9, 0] });
+  });
+
+  it('Fünf Würfel: Punkte aller Felder und Bonus', () => {
+    expect(range(13).map((f) => diceScore([3, 3, 3, 5, 5], f))).toEqual([0, 0, 9, 0, 10, 0, 19, 0, 25, 0, 0, 0, 19]);
+    expect(diceScore([1, 2, 3, 4, 6], 9)).toBe(30);
+    expect(diceScore([1, 2, 3, 4, 6], 10)).toBe(0);
+    expect(diceScore([2, 3, 4, 5, 6], 10)).toBe(40);
+    expect(diceScore([4, 4, 4, 4, 4], 11)).toBe(50);
+    expect(diceTotal([3, 6, 9, 12, 15, 18, null, null, null, null, null, null, null])).toEqual({ upper: 63, bonus: 35, total: 98 });
+    const { e, s } = make('fivedice', 1);
+    e.move(s, 0, { t: 'roll' }, seeded(1), 0);
+    const [a] = s.dice;
+    e.move(s, 0, { t: 'roll', keep: [true, false, false, false, false] }, seeded(5), 0);
+    expect(s.dice[0]).toBe(a);
+    e.move(s, 0, { t: 'roll' }, seeded(6), 0);
+    expect(() => e.move(s, 0, { t: 'roll' }, seeded(7), 0)).toThrow();
+    // Der Computer kommt auf ordentliche Ergebnisse
+    const points = range(6).map((i) => playout(e, 2, {}, i + 1).s.sheets.map((x: any) => diceTotal(x).total)).flat();
+    expect(points.reduce((x, y) => x + y, 0) / points.length).toBeGreaterThan(170);
+  });
+
+  it('Reversi: Startzüge, Aussetzen, starker Computer schlägt den leichten', () => {
+    const { e, s } = make('reversi', 2);
+    expect(reversiMoves(s.board, 0).sort((a, b) => a - b)).toEqual([19, 26, 37, 44]);
+    expect(() => e.move(s, 0, { i: 0 }, seeded(1), 0)).toThrow();
+    let won = 0;
+    for (const seed of range(6)) {
+      const g = make('reversi', 2).s;
+      const rng = seeded(seed + 1);
+      while (!e.result(g)) {
+        const seat = e.active(g)[0];
+        g.level = seat === seed % 2 ? 'medium' : 'easy';
+        e.move(g, seat, e.auto(g, seat, rng), rng, 0);
+      }
+      if (e.result(g)!.winners[0] === seed % 2) won++;
+    }
+    expect(won).toBeGreaterThanOrEqual(5);
+  });
+
+  it('Käsekästchen: wer schließt, ist noch einmal dran', () => {
+    const { e, s } = make('dots', 2, { size: 4 });
+    const [top, bottom, left, right] = dotsAround(4, 5);
+    for (const x of [top, bottom, left]) e.move(s, s.turn, { e: x }, seeded(1), 0);
+    const turn = s.turn;
+    expect(e.auto(s, turn, seeded(1))).toEqual({ e: right });
+    e.move(s, turn, { e: right }, seeded(1), 0);
+    expect(s.boxes[5]).toBe(turn);
+    expect(s.turn).toBe(turn);
+    expect(() => e.move(s, turn, { e: right }, seeded(1), 0)).toThrow();
+  });
+
+  it('Minigolf: jede Bahn ist in Par zu schaffen, der Ball bleibt auf der Bahn', () => {
+    const rng = seeded(4);
+    for (const h of GOLF_HOLES) {
+      let from: [number, number][] = [h.tee];
+      let strokes = 0;
+      for (let holed = false; !holed && strokes < 5; strokes++) {
+        const next: [number, number][] = [];
+        const tries = Math.max(12, Math.floor(1500 / from.length));
+        for (const f of from) {
+          for (let k = 0; k < tries && !holed; k++) {
+            const r = golfShot(h, f, { dx: rng.int(2001) - 1000, dy: rng.int(2000) - 1000, p: 1 + rng.int(100), t: rng.int(500) });
+            if (r.x < 20 || r.x > GOLF_W - 20 || r.y < 20 || r.y > GOLF_H - 20) throw new Error(`${h.name}: Ball ist draußen`);
+            if (r.holed) holed = true;
+            else if (!r.wet && next.length < 150) next.push([r.x, r.y]);
+          }
+        }
+        from = next;
+      }
+      expect(strokes).toBeLessThanOrEqual(h.par);
+    }
+    const { e, s } = make('golf', 2, { holes: 3 });
+    e.move(s, 0, { t: 'shot', hole: 0, n: 0, dx: 0, dy: 1000, p: 30, k: 0 }, seeded(1), 0);
+    expect(s.seats[0].strokes).toBe(1);
+    expect(() => e.move(s, 0, { t: 'shot', hole: 0, n: 0, dx: 0, dy: 1000, p: 30, k: 0 }, seeded(1), 0)).toThrow();
+  });
+
+  it('Subnetz-Rennen: Lösungen stimmen, Fehler kosten Zeit', () => {
+    const t = (x: any) => ({ kind: 'info', n: 0, k: 0, ask: ['network', 'broadcast', 'first', 'last', 'hosts', 'mask', 'prefix'], ...x });
+    expect(subnetSolution(t({ ip: '192.168.10.77', prefix: 26 }))).toEqual({
+      network: '192.168.10.64', broadcast: '192.168.10.127', first: '192.168.10.65', last: '192.168.10.126', hosts: '62', mask: '255.255.255.192', prefix: '26',
+    });
+    expect(subnetSolution(t({ ip: '172.16.77.5', prefix: 20 }))).toMatchObject({ network: '172.16.64.0', broadcast: '172.16.79.255', mask: '255.255.240.0', hosts: '4094' });
+    expect(subnetSolution(t({ kind: 'split', ip: '10.0.0.0', prefix: 24, n: 4, k: 3, ask: ['prefix', 'subnet', 'hosts'] }))).toEqual({ prefix: '26', subnet: '10.0.0.128', hosts: '62' });
+    expect(subnetSame('network', ' 10.0.00.0/24', '10.0.0.0')).toBe(true);
+    expect(subnetSame('prefix', '/26', '26')).toBe(true);
+    expect(subnetSame('hosts', '4.094', '4094')).toBe(true);
+    for (const level of ['easy', 'medium', 'hard']) {
+      for (const seed of range(40)) {
+        const { s } = make('subnets', 1, { level, count: 10 }, seed);
+        for (const task of s.tasks) {
+          for (const [f, v] of Object.entries(subnetSolution(task))) expect(f === 'hosts' ? Number(v) >= 2 : f === 'prefix' ? Number(v) <= 30 : subnetSame(f as any, v, v!)).toBe(true);
+          if (task.kind === 'fit') expect(2 ** (32 - task.prefix) - 2 >= task.n && 2 ** (31 - task.prefix) - 2 < task.n).toBe(true);
+          if (task.kind === 'split') expect(subnetSolution({ ...task, k: 1 }).subnet).toBe(task.ip);
+        }
+      }
+    }
+    const { e, s } = make('subnets', 2, { count: 3 });
+    expect(e.view(s, 0).tasks).toEqual([]);
+    e.move(s, 0, { t: 'start' }, seeded(1), 1000);
+    expect(e.view(s, 0)).toMatchObject({ tasks: [s.tasks[0]], solutions: [] });
+    e.move(s, 0, { t: 'check', at: 0, a: {} }, seeded(1), 2000);
+    expect(s.seats[0].wrong).toEqual(s.tasks[0].ask);
+    range(3).forEach((at) => e.move(s, 0, { t: 'check', at, a: subnetSolution(s.tasks[at]) }, seeded(1), 5000));
+    expect(s.seats[0].done).toBe(4000 + 10_000);
+    e.move(s, 1, { t: 'giveup' }, seeded(1), 6000);
+    expect(e.result(s)!.winners).toEqual([0]);
+  });
+
+  it('Port-Alarm: Pakete kommen durch, falsche Auswahl kostet ein Leben, falsches Tippen nicht', () => {
+    for (const level of ['easy', 'medium', 'hard'] as const) {
+      const list = portList(level);
+      for (const n of range(60)) {
+        const x = portTask(9, n, level);
+        expect(list).toContainEqual([x.name, x.port]);
+        expect(new Set(x.options).size).toBe(4);
+        expect(x.options).toContain(x.port);
+        for (const mode of ['pick', 'type'] as const) expect(portSpawn(n + 1, mode, level)).toBeGreaterThan(portSpawn(n, mode, level));
+      }
+    }
+    const { e, s } = make('ports', 1);
+    e.move(s, 0, { t: 'start' }, seeded(1), 1000);
+    const task = portTask(s.seed, 0, 'easy');
+    e.move(s, 0, { t: 'answer', n: 0, port: task.port }, seeded(1), 2000);
+    e.move(s, 0, { t: 'answer', n: 0, port: task.port }, seeded(1), 2100);
+    expect(s.runs[0]).toMatchObject({ solved: 1, lives: 5 });
+    e.move(s, 0, { t: 'answer', n: 1, port: portTask(s.seed, 1, 'easy').options.find((p) => p !== portTask(s.seed, 1, 'easy').port) }, seeded(1), 1000 + portSpawn(1, 'pick', 'easy') + 10);
+    expect(s.runs[0].lives).toBe(4);
+    const end = e.deadline!(s)!;
+    e.tick!(s, end + 1500, seeded(1));
+    expect(s.done[0]).toBe(true);
+    expect(s.missed[0]).toEqual([1, 2, 3, 4, 5]);
+    const typed = make('ports', 1, { mode: 'type' });
+    typed.e.move(typed.s, 0, { t: 'start' }, seeded(1), 1000);
+    typed.e.move(typed.s, 0, { t: 'answer', n: 0, port: 1 }, seeded(1), 1500);
+    expect(typed.s.runs[0]).toMatchObject({ lives: 5, gone: [] });
+  });
+
+  it('Tipp-Rennen: Text erst nach dem Start, falscher oder zu schneller Text wird abgelehnt', () => {
+    const { e, s } = make('typing', 2, { rounds: 1, length: 'short' });
+    e.move(s, 0, { t: 'next' }, seeded(1), 0);
+    expect(e.view(s, 0).text).toBe('');
+    e.move(s, 1, { t: 'next' }, seeded(1), 0);
+    const text: string = s.text;
+    const at = s.start;
+    expect(() => e.move(s, 0, { t: 'type', from: 0, text, errors: 0, ms: 2000 }, seeded(1), at + 2000)).toThrow();
+    expect(() => e.move(s, 0, { t: 'type', from: 0, text: 'x' + text.slice(1, 5), errors: 0, ms: 5000 }, seeded(1), at + 5000)).toThrow();
+    e.move(s, 0, { t: 'type', from: 0, text: text.slice(0, 20), errors: 2, ms: 5000 }, seeded(1), at + 5000);
+    e.move(s, 0, { t: 'type', from: 10, text: text.slice(10), errors: 2, ms: 30_000 }, seeded(1), at + 30_400);
+    expect(s.runs[0].ms).toBe(30_000);
+    e.tick!(s, e.deadline!(s)! + 1500, seeded(1));
+    const r = e.result(s)!;
+    expect(r.winners).toEqual([0]);
+    expect(r.scores![1]).toBe(0);
+    for (const [lang, topics] of Object.entries(TYPING_TEXTS)) for (const x of Object.values(topics).flat()) expect(x).toMatch(lang === 'de' ? /^[A-Za-zÄÖÜäöüß0-9 ,.-]+$/ : /^[A-Za-z0-9 ,.-]+$/);
+  });
+});
+
+describe('Mini-Games: eigene Würfel', () => {
+  const own = (id: string, n = 2) => {
+    const e = engineOf(id);
+    return { e, s: e.setup(n, cleanOptions(e, { dice: 'own' }), seeded(2), 0) };
+  };
+  const roll = (e: GameEngine, s: any, dice?: unknown) => e.move(s, e.active(s)[0], { t: 'roll', dice }, seeded(1), 0);
+
+  it('Ludo, Gipfelsturm und Häusermeer übernehmen das Ergebnis', () => {
+    const ludo = own('ludo');
+    for (const bad of [[7], [0], [1.5], ['3'], [1, 2], 6, null]) expect(() => roll(ludo.e, ludo.s, bad)).toThrow();
+    roll(ludo.e, ludo.s, [6]);
+    expect(ludo.s.die).toBe(6);
+    const storm = own('barricade');
+    roll(storm.e, storm.s, [4]);
+    expect(storm.s.shown.die).toBe(4);
+    const estate = own('estate');
+    roll(estate.e, estate.s, [3, 2]);
+    expect(estate.s.dice).toEqual([3, 2]);
+    expect(estate.s.pos[0]).toBe(5);
+  });
+
+  it('Fünf Würfel: nur die nicht festgehaltenen werden eingegeben', () => {
+    const { e, s } = own('fivedice', 1);
+    roll(e, s, [6, 1, 6, 2, 3]);
+    expect(() => e.move(s, 0, { t: 'roll', keep: [true, false, true, false, false], dice: [6, 6] }, seeded(1), 0)).toThrow();
+    e.move(s, 0, { t: 'roll', keep: [true, false, true, false, false], dice: [6, 4, 5] }, seeded(1), 0);
+    expect(s.dice).toEqual([6, 6, 6, 4, 5]);
+  });
+
+  it('Backgammon wartet vor jedem Wurf, auch nach einem ohne Zug', () => {
+    const { e, s } = own('backgammon');
+    expect(s.wait).toBe(true);
+    expect(() => e.move(s, s.turn, { from: 5, die: 1 }, seeded(1), 0)).toThrow();
+    const first = s.turn;
+    roll(e, s, [3, 3]);
+    expect(s.left).toEqual([3, 3, 3, 3]);
+    while (s.turn === first) {
+      const m = e.view(s, first).legal[0];
+      e.move(s, first, { from: m.from, die: m.die }, seeded(1), 0);
+    }
+    expect(s.wait).toBe(true);
+    const blocked = own('backgammon').s;
+    blocked.turn = 0;
+    blocked.bar = [1, 0];
+    for (let i = 18; i < 24; i++) blocked.points[i] = -2;
+    roll(e, blocked, [2, 5]);
+    expect(blocked).toMatchObject({ turn: 1, wait: true, left: [] });
+  });
+
+  it('Weltenreich: eigener Wurf und der der anderen Person', () => {
+    const { e, s } = own('conquest');
+    const seat = s.turn;
+    Object.assign(s, { phase: 'attack', left: 0 });
+    const from = s.owner.findIndex((o: number, l: number) => o === seat && WORLDS[s.map].borders[l].some((x: number) => s.owner[x] !== seat));
+    const to = WORLDS[s.map].borders[from].find((x: number) => s.owner[x] !== seat)!;
+    s.army[from] = 5;
+    s.army[to] = 4;
+    e.move(s, seat, { t: 'attack', from, to, dice: [2, 6, 5], foe: [5, 5] }, seeded(1), 0);
+    expect(s.dice).toMatchObject({ a: [6, 5, 2], d: [5, 5] });
+    expect([s.army[from], s.army[to]]).toEqual([4, 3]);
+    e.move(s, seat, { t: 'attack', from, to, dice: [1, 1, 1] }, seeded(1), 0);
+    expect(s.dice.a).toEqual([1, 1, 1]);
+    expect(s.dice.d).toHaveLength(2);
+  });
+
+  it('ohne die Einstellung zählt nur der Wurf der App', () => {
+    const e = engineOf('ludo');
+    const s = e.setup(2, cleanOptions(e, {}), seeded(2), 0);
+    const same = JSON.parse(JSON.stringify(s));
+    e.move(s, s.turn, { t: 'roll', dice: [6] }, seeded(9), 0);
+    e.move(same, same.turn, { t: 'roll' }, seeded(9), 0);
+    expect(s).toEqual(same);
+  });
+});
+
+describe('Mini-Games: die neun Neuen', () => {
+  const make = (id: string, n: number, o: any = {}, seed = 1) => {
+    const e = engineOf(id);
+    return { e, s: e.setup(n, cleanOptions(e, o), seeded(seed), 0) as any };
+  };
+
+  it('Blackjack: Werte, Verdoppeln, Teilen, Auszahlung, Bank zieht bis 17', () => {
+    const [A, K, N, F] = [12, 11, 7, 3]; // Ass, König, Neun, Fünf
+    expect(blackjackValue([A, K])).toEqual({ n: 21, soft: true });
+    expect(blackjackValue([A, A, N])).toEqual({ n: 21, soft: true });
+    expect(blackjackValue([A, K, N])).toEqual({ n: 20, soft: false });
+    // Der Schuh wird von hinten gegeben
+    const round = (cards: number[], moves: any[], bet = 100) => {
+      const { e, s } = make('blackjack', 1);
+      s.shoe = [...Array(100).fill(0), ...[...cards].reverse()];
+      e.move(s, 0, { t: 'bet', n: bet }, seeded(1), 0);
+      if (!s.pause) expect(JSON.stringify(e.view(s, 0).dealer[1])).toBe('null');
+      for (const m of moves) e.move(s, 0, m, seeded(1), 0);
+      expect(s.pause).toBeTruthy();
+      return s;
+    };
+    expect(round([A, K, N, K], []).stacks[0]).toBe(650);
+    expect(round([K, K, N, K], [{ t: 'stand' }]).stacks[0]).toBe(600);
+    expect(round([K, N, K, F, K], [{ t: 'stand' }]).stacks[0]).toBe(600);
+    expect(round([K, F, K, N, K], [{ t: 'hit' }]).stacks[0]).toBe(400);
+    expect(round([F, 4, K, N, K], [{ t: 'double' }]).stacks[0]).toBe(700);
+    const split = round([N, N, K, N, K, K], [{ t: 'split' }, { t: 'stand' }, { t: 'stand' }]);
+    expect(split.hands[0]).toHaveLength(2);
+    expect(split.stacks[0]).toBe(500);
+    expect(round([K, K, A, K], []).stacks[0]).toBe(400);
+    const { e, s } = make('blackjack', 1);
+    for (const n of [0, 15, 510, -10]) expect(() => e.move(s, 0, { t: 'bet', n }, seeded(1), 0)).toThrow();
+  });
+
+  it('Kraterschlacht: Gelände, Fahren, Treffer, Computer trifft', () => {
+    for (const land of ['hills', 'mountains', 'flat']) {
+      for (const seed of range(20)) {
+        const w = newCraterWorld(seed, 6, land);
+        const xs = w.tanks.map((t) => t.x).sort((a, b) => a - b);
+        expect(xs[0] >= 20 && xs[5] <= 980 && xs.every((x, i) => !i || x - xs[i - 1] > 60)).toBe(true);
+        const by = driveCrater(w, 0, 90) - w.tanks[0].x;
+        expect(by >= 0 && by <= 90).toBe(true);
+      }
+    }
+    const w = newCraterWorld(1, 2, 'flat');
+    const before = [...w.ground];
+    const r = craterShot(w, { s: 0, dx: 0, dy: -1000, p: 30, w: 'shell', boost: 100 });
+    expect(r.blasts).toHaveLength(1);
+    expect(r.hurt[0]).toBeGreaterThan(20);
+    expect(w.ground).not.toEqual(before);
+    const d = newCraterWorld(1, 2, 'flat');
+    craterShot(d, { s: 0, dx: 700, dy: -700, p: 40, w: 'dirt', boost: 100 });
+    expect(Math.min(...d.ground.map((g, i) => g - before[i]))).toBeLessThan(-30);
+    expect(d.tanks.map((t) => t.hp)).toEqual([100, 100]);
+    // Vorrat ist begrenzt, und die Partie endet nicht erst durch die Obergrenze
+    const { e, s } = make('craters', 2);
+    s.ammo[s.turn][1] = 0;
+    expect(() => e.move(s, s.turn, { t: 'shot', w: 'heavy', dx: 1, dy: -5, p: 50 }, seeded(1), 0)).toThrow();
+    const turns = range(8).map((i) => playout(e, 2, {}, i + 1).s.n);
+    expect(turns.reduce((a, b) => a + b, 0) / 8).toBeLessThan(24);
+    expect(turns.reduce((a, b) => a + b, 0) / 8).toBeGreaterThan(4);
+    expect(copyCraters(w)).toEqual(w);
+  });
+
+  it('Lückenfüller: Reihen verschwinden, Ende stimmt, doppelte Pakete zählen nicht', () => {
+    for (const s of GAP_SHAPES) expect(s.every(([x, y]) => x >= 0 && y >= 0 && x < 5 && y < 5)).toBe(true);
+    const r = newGapsRun(1);
+    r.cells = r.cells.map((_, i) => (i < 7 ? 1 : 0));
+    r.hand = [GAP_SHAPES.findIndex((s) => s.length === 1), 0, 0];
+    expect(gapPlace(r, 1, [0, 7])!.gone).toHaveLength(8);
+    expect(r.cells.every((c) => !c)).toBe(true);
+    let total = 0;
+    for (const seed of range(20)) {
+      const g = newGapsRun(seed);
+      while (!g.over) {
+        // Einfacher Mitspieler: erster Platz, der etwas löscht, sonst der erste
+        const all = range(3).flatMap((h) => (g.hand[h] === null ? [] : range(GAPS_N * GAPS_N).map((at): [number, number] => [h, at])));
+        const ok = all.filter((x) => gapPlace(structuredClone(g), seed, x));
+        const best = ok.find((x) => gapPlace(structuredClone(g), seed, x)!.gone.length) ?? ok[0];
+        gapPlace(g, seed, best);
+        if (g.n > 300) break;
+      }
+      total += g.n;
+      if (g.over) expect(g.hand.some((h) => h !== null && gapFits(g.cells, h))).toBe(false);
+    }
+    expect(total / 20).toBeGreaterThan(9);
+    const { e, s } = make('gaps', 1);
+    const at = range(64).find((i) => gapPlace(structuredClone(s.seats[0].run), s.seed, [0, i]))!;
+    e.move(s, 0, { t: 'go', from: 0, q: [[0, at]] }, seeded(1), 0);
+    e.move(s, 0, { t: 'go', from: 0, q: [[0, at]] }, seeded(1), 0);
+    expect(s.seats[0].run.n).toBe(1);
+    expect(() => e.move(s, 0, { t: 'go', from: 1, q: [[0, at]] }, seeded(1), 0)).toThrow();
+    expect(() => e.move(s, 0, { t: 'go', from: 1, q: [[1, -1]] }, seeded(1), 0)).toThrow();
+  });
+
+  it('Wasser sortieren: jede Aufgabe ist lösbar, ein Glas mehr kostet Zeit', () => {
+    for (const colors of Object.values(WATER_COLORS)) {
+      for (const seed of range(12)) {
+        const t = newWater(seed, colors);
+        expect(t.flat().filter((c) => c === 0)).toHaveLength(4);
+        expect(waterDone(runWater(t, solveWater(t)!)!)).toBe(true);
+      }
+    }
+    const { e, s } = make('water', 2, { count: 1 });
+    const sol = solveWater(s.levels[0])!;
+    e.move(s, 0, { t: 'steps', at: 0, steps: '++' + sol }, seeded(1), 5000);
+    expect(s.seats[0].done).toBe(35_000);
+    expect(() => e.move(s, 1, { t: 'steps', at: 0, steps: '++++' }, seeded(1), 5000)).toThrow();
+    e.move(s, 1, { t: 'steps', at: 0, steps: sol }, seeded(1), 9000);
+    expect(e.result(s)!.winners).toEqual([1]);
+  });
+
+  it('Grenzgänger: umrundetes Gebiet zählt, Spuren sind verwundbar, Computer spielen mit', () => {
+    const w = newLandWorld(3, 2, 0, 'normal', 60);
+    w.own.fill(0);
+    const at = (x: number, y: number) => y * 44 + x;
+    for (const y of [9, 10, 11]) for (const x of [9, 10, 11]) w.own[at(x, y)] = 1;
+    w.own[at(40, 20)] = 2;
+    Object.assign(w.runners[0], { p: at(10, 10), d: 1 });
+    Object.assign(w.runners[1], { p: at(40, 20), d: -1 });
+    const go = (s: string) => [...s].forEach((c) => stepLand(w, { 0: 'URDL'.indexOf(c) }));
+    go('RRRRDDDDLLLL');
+    expect(landCounts(w)[0]).toBe(9);
+    go('UUUU');
+    expect(w.runners[0].trail).toEqual([]);
+    expect(landCounts(w)[0]).toBeGreaterThan(20);
+    expect(w.own[at(12, 12)]).toBe(1);
+    // Die eigene Spur kreuzen
+    go('UUURRULD');
+    expect(w.runners[0].alive).toBe(false);
+    const { e, s } = make('land', 1, { minutes: 1, computers: 3 });
+    e.move(s, 0, { t: 'next' }, seeded(5), 1000);
+    const game = structuredClone(s.base);
+    runLand(game, [], game.end);
+    const share = landCounts(game);
+    expect(landOver(game)).toBe(true);
+    expect(Math.max(...share.slice(1))).toBeGreaterThan(100);
+    // Der Server kommt mit Pausen zum selben Ergebnis
+    let now = 0;
+    for (let k = 0; k < 100 && !s.over; k++) {
+      now = e.deadline!(s)! + 1500;
+      e.tick!(s, now, seeded(1));
+    }
+    expect(s.over).toBe(true);
+    expect(s.base).toEqual(game);
+  });
+
+  it('Hardware Defence: Bauen, Wellen, einfacher Aufbau schafft leicht und mittel, ohne Geräte nicht', () => {
+    for (const [map, line] of Object.entries(DEFENSE_MAPS)) {
+      expect(line.every(([x, y], i) => !i || x === line[i - 1][0] || y === line[i - 1][1])).toBe(true);
+      const road = defenseRoad(map);
+      const play = (level: string, smart: boolean) => {
+        const r = newDefenseRun(map, level, 15);
+        const spots = range(DEFENSE_W * DEFENSE_H)
+          .filter((c) => !road.has(c))
+          .map((c) => ({ c, n: [...road].filter((p) => (p % DEFENSE_W - (c % DEFENSE_W)) ** 2 + (Math.floor(p / DEFENSE_W) - Math.floor(c / DEFENSE_W)) ** 2 <= 5).length }))
+          .sort((a, b) => b.n - a.n || a.c - b.c);
+        const order = ['firewall', 'firewall', 'fan', 'scanner', 'firewall', 'psu', 'antenna', 'scanner'] as const;
+        while (!r.over) {
+          const acts: DefenseAct[] = [];
+          const test = structuredClone(r);
+          for (let more = smart; more; ) {
+            more = false;
+            const k = order[test.towers.length % order.length];
+            const up = test.towers.find((t) => t.lv < 3 && test.money >= upgradeCost(t.k, t.lv));
+            const act: DefenseAct | null =
+              test.towers.length < 8 || !up ? (test.money >= TOWERS[k].cost && test.towers.length < 14 ? [-1, 'b', spots.find((x) => !test.towers.some((t) => t.c === x.c))!.c, k] : null) : [-1, 'u', up.c];
+            if (act && defenseAct(test, act)) {
+              acts.push(act);
+              more = true;
+            }
+          }
+          expect(playDefenseWave(r, acts)).toBe(true);
+        }
+        return r;
+      };
+      expect(play('medium', false).wave).toBeLessThan(5);
+      const won = Object.fromEntries(['easy', 'medium', 'hard'].map((l) => [l, play(l, true)]));
+      if (process.env.SHOW) console.log(map, Object.entries(won).map(([l, r]) => `${l}: Welle ${r.wave}, Leben ${r.lives}, Punkte ${r.score}`).join(' | '));
+      expect(won.easy.wave).toBe(15);
+      expect(won.medium.wave).toBeGreaterThanOrEqual(12);
+    }
+    // Eingaben während der Welle zählen im richtigen Schritt, unmögliche werden abgelehnt
+    const r = newDefenseRun('board', 'medium', 10);
+    expect(defenseAct(r, [-1, 'b', [...defenseRoad('board')][0], 'firewall'])).toBe(false);
+    expect(defenseAct(r, [-1, 'b', 0, 'constructor' as any])).toBe(false);
+    const a = structuredClone(r);
+    startDefenseWave(a);
+    while (!(a.t === 40 && defenseAct(a, [40, 'b', 35, 'firewall'])) || a.t === 40) if (stepDefense(a)) break;
+    while (a.wave === 0 && !a.over) stepDefense(a);
+    expect(playDefenseWave(r, [[40, 'b', 35, 'firewall']])).toBe(true);
+    expect(r).toEqual(a);
+    expect(playDefenseWave(r, [[99_999, 'b', 0, 'firewall']])).toBe(false);
+  });
+
+  it('Seifenblasen: Bahn endet immer auf einem freien Feld, Felder sind zu schaffen', () => {
+    const cleared: Record<string, number> = { easy: 0, medium: 0, hard: 0 };
+    for (const level of Object.keys(cleared)) {
+      for (const seed of range(8)) {
+        const r = newBubblesRun(seed, level);
+        while (!r.over) {
+          const all = range(41).map((k): [number, number] => [(k - 20) * 45, -400]);
+          // Mitspieler: der Schuss mit den meisten Punkten
+          let best: [number, number] = all[20];
+          let top = -1;
+          for (const m of all) {
+            const c = structuredClone(r);
+            const p = bubblePath(c, ...m)!;
+            expect(c.rows[p.y]?.[p.x] ?? 0).toBe(0);
+            bubbleStep(c, seed, level, 1, m);
+            const v = c.score * 10 + (BUBBLES_ROWS - p.y);
+            if (v > top) [top, best] = [v, m];
+          }
+          expect(bubbleStep(r, seed, level, 1, best)).toBeTruthy();
+          expect(r.rows.length).toBeLessThanOrEqual(BUBBLES_ROWS + 1);
+        }
+        if (r.field) cleared[level]++;
+      }
+    }
+    if (process.env.SHOW) console.log('Seifenblasen geschafft von 8:', cleared);
+    expect(cleared.easy).toBeGreaterThanOrEqual(6);
+    expect(cleared.medium).toBeGreaterThanOrEqual(3);
+    const r = newBubblesRun(1, 'easy');
+    expect(bubbleStep(r, 1, 'easy', 1, [100, 5])).toBeNull();
+    expect(bubbleStep(r, 1, 'easy', 1, [0, 0])).toBeNull();
+  });
+
+  it('Geheimschrift: Text bleibt geheim, Fehler und Tipps zählen', () => {
+    for (const lang of Object.values(CIPHER_TEXTS)) for (const t of Object.values(lang).flat()) expect(t).toMatch(/^[A-Za-zÄÖÜäöüß ,]+$/);
+    const { e, s } = make('cipher', 2, { rounds: 1, errors: 3 });
+    expect(e.view(s, 0).cells).toEqual([]);
+    for (const i of [0, 1]) e.move(s, i, { t: 'start' }, seeded(1), 1000);
+    const p = s.puzzles[0];
+    const v = e.view(s, 0);
+    expect(Object.keys(v.known)).toHaveLength(p.given.length);
+    expect(JSON.stringify(v)).not.toContain(p.text);
+    const left = range(p.letters.length).map((i) => i + 1).filter((n) => !p.given.includes(n));
+    e.move(s, 0, { t: 'hint', at: 0, n: left[0] }, seeded(1), 2000);
+    for (const n of left.slice(1)) e.move(s, 0, { t: 'guess', at: 0, n, c: p.letters[n - 1] }, seeded(1), 6000);
+    expect(s.seats[0]).toMatchObject({ solved: [true], done: 5000 + 30_000 });
+    expect(e.view(s, 0).texts).toEqual([p.text]);
+    expect(e.view(s, 1).texts).toEqual([]);
+    const bad = p.letters[left[0] - 1] === 'A' ? 'B' : 'A';
+    for (let k = 0; k < 3; k++) e.move(s, 1, { t: 'guess', at: 0, n: left[0], c: bad }, seeded(1), 7000);
+    expect(s.seats[1].solved).toEqual([false]);
+    expect(e.result(s)!.winners).toEqual([0]);
+  });
+
+  it('Planetenschwarm: faire Karten, Schiffe gehen nicht verloren, Computer bringen das Spiel zu Ende', () => {
+    for (const size of ['small', 'medium', 'large']) {
+      for (const n of [2, 3, 4, 5, 6]) {
+        for (const seed of range(6)) {
+          const w = newPlanetWorld(seed, n, 0, size, 'medium');
+          expect(planetTotals(w)).toEqual(range(n).map(() => ({ planets: 1, ships: 60 })));
+          expect(w.planets.every((p) => p.x - p.r > 0 && p.y - p.r > 0 && p.x + p.r < 1000 && p.y + p.r < 620)).toBe(true);
+          expect(w.planets.length).toBeGreaterThan(n + 1);
+        }
+      }
+    }
+    const w = newPlanetWorld(1, 2, 0, 'medium', 'medium');
+    const [from] = w.planets.flatMap((p, i) => (p.s === 0 ? [i] : []));
+    runPlanets(w, [{ k: 0, s: 0, from: [from], to: 0, p: 50 }, { k: 0, s: 1, from: [from], to: 0, p: 50 }], 1);
+    expect(w.fleets).toHaveLength(1);
+    expect(planetTotals(w)[0].ships).toBe(60);
+    // Nur Computer: endet, bevor die Zeit um ist
+    const ends = range(6).map((seed) => {
+      const g = newPlanetWorld(seed, 1, 2, 'medium', 'hard');
+      g.humans = 0;
+      let t = 0;
+      while (g.gone.filter((_, s) => planetTotals(g)[s].planets).length > 1 && t < 6000) {
+        // Ohne Menschen gilt das Spiel als vorbei, darum einzeln weiterrechnen
+        stepPlanets(g, []);
+        t = g.tick;
+      }
+      return t;
+    });
+    expect(ends.filter((t) => t < 6000).length).toBeGreaterThanOrEqual(4);
+    const { e, s } = make('planets', 2, { computers: 0 });
+    for (const i of [0, 1]) e.move(s, i, { t: 'next' }, seeded(2), 0);
+    expect(() => e.move(s, 0, { t: 'turn', k: 5, from: [0], to: 999, p: 50 }, seeded(1), 5000)).toThrow();
+    e.move(s, 1, { t: 'giveup' }, seeded(1), 6000);
+    expect(planetsOver(s.base)).toBe(true);
+    expect(e.result(s)!.winners).toEqual([0]);
+  });
+});

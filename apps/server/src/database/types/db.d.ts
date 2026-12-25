@@ -984,6 +984,24 @@ export interface Lt4ChatMembers {
   lastReadAt: Timestamp | null;
 }
 
+export interface Lt4ChatGames {
+  id: Generated<string>;
+  workspaceId: string;
+  conversationId: string;
+  messageId: string | null;
+  game: string;
+  options: Json;
+  status: Generated<string>;
+  seats: Json;
+  state: Json | null;
+  seq: Generated<number>;
+  turnMinutes: Generated<number>;
+  result: Json | null;
+  createdBy: string | null;
+  createdAt: Generated<Timestamp>;
+  turnAt: Generated<Timestamp>;
+}
+
 export interface Lt4ChatFiles {
   id: Generated<string>;
   workspaceId: string;
@@ -994,6 +1012,38 @@ export interface Lt4ChatFiles {
   mimeType: string;
   fileSize: Int8;
   storagePath: string;
+  createdAt: Generated<Timestamp>;
+}
+
+export interface Lt4CallSounds {
+  id: Generated<string>;
+  workspaceId: string;
+  userId: string;
+  name: string;
+  emoji: string;
+  fileSize: number;
+  storagePath: string;
+  createdAt: Generated<Timestamp>;
+}
+
+export interface Lt4CallRooms {
+  id: Generated<string>;
+  conversationId: string;
+  name: string;
+  maxPeople: number | null;
+  afkMinutes: number | null;
+  createdAt: Generated<Timestamp>;
+}
+
+export interface Lt4GifFavorites {
+  id: Generated<string>;
+  userId: string;
+  gifKey: string;
+  title: string;
+  url: string;
+  width: number;
+  height: number;
+  previewUrl: string;
   createdAt: Generated<Timestamp>;
 }
 
@@ -1066,6 +1116,33 @@ export interface Lt4PageNotes {
   guestPasswordId: string | null;
 }
 
+// LT4-Fork: Hausaufgaben-Kalender
+export interface Lt4Homework {
+  id: Generated<string>;
+  workspaceId: string;
+  kind: string;
+  title: string;
+  subject: string | null;
+  color: string;
+  description: string | null;
+  dueDate: ColumnType<Date, Date | string, Date | string>;
+  dueTime: string | null;
+  groupId: string | null;
+  spaceId: string | null;
+  pageId: string | null;
+  creatorId: string | null;
+  announcedAt: Timestamp | null;
+  createdAt: Generated<Timestamp>;
+  updatedAt: Generated<Timestamp>;
+}
+
+export interface Lt4HomeworkState {
+  homeworkId: string;
+  userId: string;
+  doneAt: Timestamp | null;
+  remindedAt: Timestamp | null;
+}
+
 // LT4-Fork: Push-Benachrichtigungen
 export interface Lt4PushVapid {
   id: number;
@@ -1127,6 +1204,22 @@ export interface Lt4PollVotes {
   userId: string;
   choices: Generated<Json>;
   anonymous: Generated<boolean>;
+  createdAt: Generated<Timestamp>;
+  updatedAt: Generated<Timestamp>;
+}
+
+export interface Lt4CompetenceRatings {
+  id: Generated<string>;
+  workspaceId: string;
+  pageId: string;
+  competenceId: string;
+  userId: string;
+  kind: string;
+  rowId: string;
+  levelId: string | null;
+  comment: string | null;
+  ratedOn: Timestamp;
+  ratedBy: string | null;
   createdAt: Generated<Timestamp>;
   updatedAt: Generated<Timestamp>;
 }
@@ -1464,17 +1557,24 @@ export interface DB {
   lt4CircuitChips: Lt4CircuitChips;
   lt4PrintTemplates: Lt4PrintTemplates;
   lt4Attendance: Lt4Attendance;
+  lt4CompetenceRatings: Lt4CompetenceRatings;
   lt4PushVapid: Lt4PushVapid;
   lt4PushDevices: Lt4PushDevices;
   lt4Friendships: Lt4Friendships;
   lt4ChatMessages: Lt4ChatMessages;
   lt4ChatConversations: Lt4ChatConversations;
   lt4ChatMembers: Lt4ChatMembers;
+  lt4CallRooms: Lt4CallRooms;
+  lt4CallSounds: Lt4CallSounds;
   lt4ChatFiles: Lt4ChatFiles;
+  lt4ChatGames: Lt4ChatGames;
   lt4ChatPollVotes: Lt4ChatPollVotes;
   lt4UserBlocks: Lt4UserBlocks;
+  lt4GifFavorites: Lt4GifFavorites;
   lt4FriendNotes: Lt4FriendNotes;
   lt4PageNotes: Lt4PageNotes;
+  lt4Homework: Lt4Homework;
+  lt4HomeworkState: Lt4HomeworkState;
   lt4ShareGuestPasswords: Lt4ShareGuestPasswords;
   lt4StorageTargets: Lt4StorageTargets;
   lt4ExternalFiles: Lt4ExternalFiles;

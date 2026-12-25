@@ -2,6 +2,7 @@
 // API des Datei-Managers (/api/lt4-files/*).
 import api from "@/lib/api-client";
 import { saveAs } from "file-saver";
+import { post } from "@/lt4/common/request";
 
 export type FileKind =
   | "image"
@@ -90,11 +91,6 @@ export interface IFileListParams {
   order?: "asc" | "desc";
   limit?: number;
   offset?: number;
-}
-
-async function post<T>(url: string, body?: unknown): Promise<T> {
-  const req = await api.post<T>(url, body);
-  return req.data;
 }
 
 export const listFiles = (params: IFileListParams) =>

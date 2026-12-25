@@ -25,11 +25,7 @@ import {
   previewHistoryCleanup,
   runHistoryCleanup,
 } from "./page-history-cleanup-service";
-
-const errorMessage = (err: any) => {
-  const msg = err?.response?.data?.message ?? err?.message;
-  return Array.isArray(msg) ? msg.join(", ") : msg;
-};
+import { errorMessage } from "@/lt4/common/request";
 
 export const MODE_HELP: Record<CleanupMode, string> = {
   all: "Delete every version older than the chosen age.",

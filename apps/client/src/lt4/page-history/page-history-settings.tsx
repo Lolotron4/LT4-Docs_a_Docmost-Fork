@@ -30,11 +30,7 @@ import {
   getHistoryOverview,
   updateAutoCleanup,
 } from "./page-history-cleanup-service";
-
-const errorMessage = (err: any) => {
-  const msg = err?.response?.data?.message ?? err?.message;
-  return Array.isArray(msg) ? msg.join(", ") : msg;
-};
+import { errorMessage } from "@/lt4/common/request";
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (

@@ -78,6 +78,7 @@ import {
   Whiteboard,
   Poll,
   Seating,
+  Competence,
   Freetext,
   VoiceAnswer,
   Flashcards,
@@ -85,6 +86,7 @@ import {
   Matching,
   Timer,
   MinecraftStatus,
+  CommandBlock,
   MusicPlayer,
   Plot,
   Geometry,
@@ -98,6 +100,8 @@ import {
   Network,
   Periodic,
   Mindmap,
+  Noteblock,
+  Redstone,
   DateNode,
   TransclusionSource,
   TransclusionReference,
@@ -129,32 +133,8 @@ import MathBlockView from "@/features/editor/components/math/math-block.tsx";
 import ImageView from "@/features/editor/components/image/image-view.tsx";
 import CalloutView from "@/features/editor/components/callout/callout-view.tsx";
 import StatusView from "@/features/editor/components/status/status-view.tsx";
-import ClozeView from "@/lt4/cloze/cloze-view";
-import QuizView from "@/lt4/quiz/quiz-view";
-import WhiteboardView from "@/lt4/whiteboard/whiteboard-view";
-import PollView from "@/lt4/poll/poll-view";
-import SeatingView from "@/lt4/seating/seating-view";
-import FreetextView from "@/lt4/freetext/freetext-view";
-import VoiceView from "@/lt4/voice/voice-view";
-import FlashcardsView from "@/lt4/flashcards/flashcards-view";
-import VocabView from "@/lt4/vocab/vocab-view";
-import MatchingView from "@/lt4/matching/matching-view";
-import TimerView from "@/lt4/timer/timer-view";
-import MinecraftStatusView from "@/lt4/minecraft-status/minecraft-status-view";
-import MusicPlayerView from "@/lt4/music/music-player-view";
-import PlotView from "@/lt4/plot/plot-view";
-import GeometryView from "@/lt4/geometry/geometry-view";
-import CodeRunView from "@/lt4/code-run/code-run-view";
-import MathTaskView from "@/lt4/mathtask/mathtask-view";
-import ChemEqView from "@/lt4/science/chemeq-view";
-import MoleculeView from "@/lt4/science/molecule-view";
-import PhysCalcView from "@/lt4/science/physcalc-view";
-import CircuitView from "@/lt4/circuit/circuit-view";
-import WordHuntView from "@/lt4/wordhunt/wordhunt-view";
-import NetworkView from "@/lt4/network/network-view";
-import PeriodicBlock from "@/lt4/science/periodic-block";
-import MindmapView from "@/lt4/mindmap/mindmap-view";
 import DateView from "@/features/editor/components/date/date-view";
+import { lazyBlockView } from "@/lt4/components/lazy-block-view";
 import { Lt4TaskHighlight } from "@/lt4/tasks/task-highlight";
 import VideoView from "@/features/editor/components/video/video-view.tsx";
 import AudioView from "@/features/editor/components/audio/audio-view.tsx";
@@ -203,6 +183,37 @@ import { countWords } from "alfaaz";
 import AutoJoiner from "@/features/editor/extensions/autojoiner.ts";
 import GlobalDragHandle from "@/features/editor/extensions/drag-handle.ts";
 import { CleanStyles } from "@/features/editor/extensions/clean-styles.ts";
+
+// LT4: Block-Ansichten erst laden, wenn eine Seite sie braucht
+const ClozeView = lazyBlockView(() => import("@/lt4/cloze/cloze-view"));
+const QuizView = lazyBlockView(() => import("@/lt4/quiz/quiz-view"));
+const WhiteboardView = lazyBlockView(() => import("@/lt4/whiteboard/whiteboard-view"));
+const PollView = lazyBlockView(() => import("@/lt4/poll/poll-view"));
+const SeatingView = lazyBlockView(() => import("@/lt4/seating/seating-view"));
+const FreetextView = lazyBlockView(() => import("@/lt4/freetext/freetext-view"));
+const VoiceView = lazyBlockView(() => import("@/lt4/voice/voice-view"));
+const FlashcardsView = lazyBlockView(() => import("@/lt4/flashcards/flashcards-view"));
+const VocabView = lazyBlockView(() => import("@/lt4/vocab/vocab-view"));
+const MatchingView = lazyBlockView(() => import("@/lt4/matching/matching-view"));
+const TimerView = lazyBlockView(() => import("@/lt4/timer/timer-view"));
+const MinecraftStatusView = lazyBlockView(() => import("@/lt4/minecraft-status/minecraft-status-view"));
+const MusicPlayerView = lazyBlockView(() => import("@/lt4/music/music-player-view"));
+const PlotView = lazyBlockView(() => import("@/lt4/plot/plot-view"));
+const GeometryView = lazyBlockView(() => import("@/lt4/geometry/geometry-view"));
+const CodeRunView = lazyBlockView(() => import("@/lt4/code-run/code-run-view"));
+const MathTaskView = lazyBlockView(() => import("@/lt4/mathtask/mathtask-view"));
+const ChemEqView = lazyBlockView(() => import("@/lt4/science/chemeq-view"));
+const MoleculeView = lazyBlockView(() => import("@/lt4/science/molecule-view"));
+const PhysCalcView = lazyBlockView(() => import("@/lt4/science/physcalc-view"));
+const CircuitView = lazyBlockView(() => import("@/lt4/circuit/circuit-view"));
+const WordHuntView = lazyBlockView(() => import("@/lt4/wordhunt/wordhunt-view"));
+const NetworkView = lazyBlockView(() => import("@/lt4/network/network-view"));
+const PeriodicBlock = lazyBlockView(() => import("@/lt4/science/periodic-block"));
+const MindmapView = lazyBlockView(() => import("@/lt4/mindmap/mindmap-view"));
+const RedstoneBlock = lazyBlockView(() => import("@/lt4/redstone/redstone-block"));
+const CommandBlockView = lazyBlockView(() => import("@/lt4/command-block/command-block-view"));
+const NoteblockBlock = lazyBlockView(() => import("@/lt4/noteblock/noteblock-block"));
+const CompetenceView = lazyBlockView(() => import("@/lt4/competence/competence-view"));
 
 const lowlight = createLowlight(common);
 lowlight.register("mermaid", plaintext);
@@ -525,6 +536,9 @@ export const mainExtensions = [
     view: PollView,
   }),
   // LT4: Sitzplan & Anwesenheit
+  Competence.configure({
+    view: CompetenceView,
+  }),
   Seating.configure({
     view: SeatingView,
   }),
@@ -556,6 +570,10 @@ export const mainExtensions = [
   MinecraftStatus.configure({
     view: MinecraftStatusView,
   }),
+  // LT4: Minecraft-Befehle mit Vorschlägen und Prüfung (Kette von Befehlsblöcken)
+  CommandBlock.configure({
+    view: CommandBlockView,
+  }),
   // LT4: Musik-Player mit Wiedergabeliste (Dateien + Web-Streams)
   MusicPlayer.configure({
     view: MusicPlayerView,
@@ -586,10 +604,14 @@ export const mainExtensions = [
   WordHunt.configure({ view: WordHuntView }),
   // LT4: Netzwerk-Simulator (v1.34.0)
   Network.configure({ view: NetworkView }),
+  // LT4: Redstone-Simulator (2D/3D)
+  Redstone.configure({ view: RedstoneBlock }),
   // LT4: Mindmap zum gemeinsamen Ideensammeln (live über das Seiten-Dokument)
   Mindmap.configure({
     view: MindmapView,
   }),
+  // LT4: Notenblock-Musik (v1.40.0)
+  Noteblock.configure({ view: NoteblockBlock }),
   TemplatePlaceholder,
   Lt4TaskHighlight,
   DateNode.configure({ locale: () => i18n.resolvedLanguage || "en-US" }).extend({

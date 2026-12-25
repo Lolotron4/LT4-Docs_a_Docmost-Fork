@@ -50,6 +50,8 @@ import { CircuitChipController } from './circuit/circuit-chip.controller';
 import { CircuitChipService } from './circuit/circuit-chip.service';
 import { SeatingController } from './seating/seating.controller';
 import { SeatingService } from './seating/seating.service';
+import { CompetenceController } from './competence/competence.controller';
+import { CompetenceService } from './competence/competence.service';
 import { FreetextController } from './freetext/freetext.controller';
 import { FreetextService } from './freetext/freetext.service';
 import { PeerReviewController } from './peer-review/peer-review.controller';
@@ -104,6 +106,7 @@ import { WebhookController } from './webhooks/webhook.controller';
 import { WebhookService } from './webhooks/webhook.service';
 import { WebhookDispatcherService } from './webhooks/webhook-dispatcher.service';
 import { BackupController } from './backup/backup.controller';
+import { BackupSetupController } from './backup/backup-setup.controller';
 import { ExternalStorageController } from './external-storage/external-storage.controller';
 import { ExternalStorageService } from './external-storage/external-storage.service';
 import { ExternalStorageRouter } from './external-storage/external-storage.router';
@@ -120,9 +123,20 @@ import { Lt4MusicModule } from './music/music.module';
 import { Lt4GuestWriteModule } from './guest-write/guest-write.module';
 import { Lt4PageNotesModule } from './page-notes/page-notes.module';
 import { Lt4PushModule } from './push/push.module';
+import { GamesController } from './games/games.controller';
+import { GamesService } from './games/games.service';
+import { QuizPagesService } from './games/quiz-pages.service';
+import { SoundController } from './friends/sound.controller';
+import { SoundService } from './friends/sound.service';
+import { RoomController } from './friends/room.controller';
+import { RoomService } from './friends/room.service';
+import { CallMusicController } from './friends/call-music.controller';
+import { CallMusicService } from './friends/call-music.service';
 import { FriendsController } from './friends/friends.controller';
 import { FriendsService } from './friends/friends.service';
 import { ChatService } from './friends/chat.service';
+import { CallService } from './friends/call.service';
+import { CallGateway } from './friends/call.gateway';
 import { ChatFilesService } from './friends/chat-files.service';
 import { GifService } from './friends/gif.service';
 import { ChatNotificationService } from './friends/chat-notification.service';
@@ -131,13 +145,16 @@ import { FileManagerController } from './file-manager/file-manager.controller';
 import { FileManagerService } from './file-manager/file-manager.service';
 import { MusicLibraryController } from './music/music-library.controller';
 import { MusicLibraryService } from './music/music-library.service';
+import { HomeworkController } from './homework/homework.controller';
+import { HomeworkService } from './homework/homework.service';
+import { HomeworkReminderService } from './homework/homework-reminder.service';
 import { PrintTemplateController } from './print-template/print-template.controller';
 import { PrintTemplateService } from './print-template/print-template.service';
 
 @Module({
   imports: [TokenModule, AuthModule, PageModule, AttachmentModule, SpaceModule, PageAccessModule, NotificationModule, Lt4IntegrationsModule, Lt4McpModule, CollaborationModule, WorkspaceModule, GroupModule, Lt4MinecraftModule, Lt4MusicModule, Lt4PushModule, Lt4PageNotesModule, Lt4GuestWriteModule],
-  controllers: [PagePermissionController, MfaController, JoinCodeController, SessionNameController, SsoController, BaseController, AiController, TemplateController, PersonalSpaceController, AnnouncementController, ApiKeyController, DocxExportController, PageVerificationController, ReadConfirmationController, AuditLogController, SecuritySettingsController, LoginGuardController, AccountLoginController, AttachmentSearchController, LdapController, RoleController, AssignmentController, PageStatsController, PageHistoryCleanupController, WebhookController, BackupController, TaskController, ScimController, ScimSettingsController, ClozeController, FreetextController, VoiceController, PeerReviewController, GradesController, FlashcardsController, PollController, LearningPathController, SeatingController, ExamController, CodeTaskController, CircuitChipController, PagePolicyController, EditTimeoutController, FriendsController, FileManagerController, MusicLibraryController, ExternalStorageController, PrintTemplateController, OfficeConvertController],
-  providers: [PagePermissionService, MfaService, LoginGuardService, AccountLoginService, JoinCodeService, SsoProviderService, SsoAuthService, BaseService, AiService, TemplateService, TemplateAccessService, PersonalSpaceService, AnnouncementService, ApiKeyService, DocxExportService, PageVerificationService, PageVerificationSchedulerService, ReadConfirmationService, ImportImageStoreService, DocxImportService, PdfImportService, AttachmentIndexService, LdapService, RoleService, AssignmentService, PageStatsService, PageHistoryCleanupService, WebhookService, WebhookDispatcherService, BackupService, TaskService, TaskReminderService, ScimService, ScimTokenService, ScimAuthGuard, StorageCheckService, ClozeService, FreetextService, VoiceService, VoiceGradeSource, PeerReviewService, FreetextGradeSource, GradeSourceRegistry, ClozeGradeSource, SolutionGuardService, GradesService, FlashcardsService, PollService, LearningPathService, SeatingService, ExamService, CodeTaskService, CodeTaskGradeSource, CircuitChipService, PagePolicyService, EditTimeoutService, FriendsService, ChatService, ChatFilesService, GifService, ChatNotificationService, ChatLinksService, FileManagerService, MusicLibraryService, ExternalStorageRouter, ExternalStorageService, PrintTemplateService],
+  controllers: [PagePermissionController, MfaController, JoinCodeController, SessionNameController, SsoController, BaseController, AiController, TemplateController, PersonalSpaceController, AnnouncementController, ApiKeyController, DocxExportController, PageVerificationController, ReadConfirmationController, AuditLogController, SecuritySettingsController, LoginGuardController, AccountLoginController, AttachmentSearchController, LdapController, RoleController, AssignmentController, PageStatsController, PageHistoryCleanupController, WebhookController, BackupController, BackupSetupController, TaskController, HomeworkController, ScimController, ScimSettingsController, ClozeController, FreetextController, VoiceController, PeerReviewController, GradesController, FlashcardsController, PollController, LearningPathController, SeatingController, ExamController, CodeTaskController, CircuitChipController, PagePolicyController, EditTimeoutController, FriendsController, FileManagerController, MusicLibraryController, ExternalStorageController, PrintTemplateController, OfficeConvertController, CompetenceController, GamesController, SoundController, RoomController, CallMusicController],
+  providers: [PagePermissionService, MfaService, LoginGuardService, AccountLoginService, JoinCodeService, SsoProviderService, SsoAuthService, BaseService, AiService, TemplateService, TemplateAccessService, PersonalSpaceService, AnnouncementService, ApiKeyService, DocxExportService, PageVerificationService, PageVerificationSchedulerService, ReadConfirmationService, ImportImageStoreService, DocxImportService, PdfImportService, AttachmentIndexService, LdapService, RoleService, AssignmentService, PageStatsService, PageHistoryCleanupService, WebhookService, WebhookDispatcherService, BackupService, TaskService, TaskReminderService, HomeworkService, HomeworkReminderService, ScimService, ScimTokenService, ScimAuthGuard, StorageCheckService, ClozeService, FreetextService, VoiceService, VoiceGradeSource, PeerReviewService, FreetextGradeSource, GradeSourceRegistry, ClozeGradeSource, SolutionGuardService, GradesService, FlashcardsService, PollService, LearningPathService, SeatingService, ExamService, CodeTaskService, CodeTaskGradeSource, CircuitChipService, PagePolicyService, EditTimeoutService, FriendsService, ChatService, ChatFilesService, GifService, ChatNotificationService, ChatLinksService, FileManagerService, MusicLibraryService, ExternalStorageRouter, ExternalStorageService, PrintTemplateService, CompetenceService, CallService, CallGateway, GamesService, QuizPagesService, SoundService, RoomService, CallMusicService],
   exports: [MfaService, TemplateAccessService, GradeSourceRegistry],
 })
 export class Lt4Module {}

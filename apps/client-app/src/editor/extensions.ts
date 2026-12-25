@@ -20,6 +20,7 @@ import {
   Whiteboard,
   Poll,
   Seating,
+  Competence,
   Freetext,
   VoiceAnswer,
   Flashcards,
@@ -27,6 +28,7 @@ import {
   Matching,
   Timer,
   MinecraftStatus,
+  CommandBlock,
   MusicPlayer,
   Plot,
   Geometry,
@@ -37,6 +39,8 @@ import {
   PhysCalc,
   Periodic,
   Mindmap,
+  Noteblock,
+  Redstone,
   Circuit,
   WordHunt,
   Network,
@@ -80,6 +84,7 @@ import QuizView from "./quiz-view";
 import WhiteboardView from "./whiteboard-view";
 import PollView from "./poll-view";
 import SeatingView from "./seating-view";
+import CompetenceView from "./competence-view";
 import FreetextView from "./freetext-view";
 import VoiceView from "./voice-view";
 import FlashcardsView from "./flashcards-view";
@@ -87,6 +92,7 @@ import VocabView from "./vocab-view";
 import MatchingView from "./matching-view";
 import TimerView from "./timer-view";
 import MinecraftStatusView from "./minecraft-status-view";
+import CommandBlockView from "../../../client/src/lt4/command-block/command-block-view";
 import MusicPlayerView from "./music-player-view";
 import PlotView from "./plot-view";
 import GeometryView from "./geometry-view";
@@ -94,6 +100,8 @@ import CodeRunView from "./code-run-view";
 import MathTaskView from "./mathtask-view";
 import { ChemEqView, MoleculeView, PeriodicView, PhysCalcView } from "./science-views";
 import MindmapView from "./mindmap-view";
+import NoteblockView from "./noteblock-view";
+import RedstoneBlock from "../../../client/src/lt4/redstone/redstone-block";
 import CircuitView from "./circuit-view";
 import WordHuntView from "./wordhunt-view";
 import NetworkView from "./network-view";
@@ -150,6 +158,7 @@ export function buildExtensions(opts: { placeholder?: string } = {}) {
     Whiteboard.configure({ view: WhiteboardView }),
     Poll.configure({ view: PollView }),
     Seating.configure({ view: SeatingView }),
+    Competence.configure({ view: CompetenceView }),
     Freetext.configure({ view: FreetextView }),
     VoiceAnswer.configure({ view: VoiceView }),
     Flashcards.configure({ view: FlashcardsView }),
@@ -157,6 +166,7 @@ export function buildExtensions(opts: { placeholder?: string } = {}) {
     Matching.configure({ view: MatchingView }),
     Timer.configure({ view: TimerView }),
     MinecraftStatus.configure({ view: MinecraftStatusView }),
+    CommandBlock.configure({ view: CommandBlockView }),
     MusicPlayer.configure({ view: MusicPlayerView }),
     Plot.configure({ view: PlotView }),
     Geometry.configure({ view: GeometryView }),
@@ -167,6 +177,8 @@ export function buildExtensions(opts: { placeholder?: string } = {}) {
     PhysCalc.configure({ view: PhysCalcView }),
     Periodic.configure({ view: PeriodicView }),
     Mindmap.configure({ view: MindmapView }),
+    Noteblock.configure({ view: NoteblockView }),
+    Redstone.configure({ view: RedstoneBlock }),
     Circuit.configure({ view: CircuitView }),
     WordHunt.configure({ view: WordHuntView }),
     Network.configure({ view: NetworkView }),

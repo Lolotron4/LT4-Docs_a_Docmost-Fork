@@ -17,6 +17,7 @@ import { AttachmentRepo } from '@docmost/db/repos/attachment/attachment.repo';
 import { PageAccessService } from '../../core/page/page-access/page-access.service';
 import { AttachmentService } from '../../core/attachment/services/attachment.service';
 import { hasPermission } from '../roles/role-store';
+import { findPageOrFail } from '../common/page-guards';
 
 export type PrintTemplateScope = 'private' | 'workspace' | 'page';
 
@@ -38,11 +39,7 @@ export class PrintTemplateService {
   }
 
   private async findPage(pageId: string, user: User) {
-    const page = await this.pageRepo.findById(pageId);
-    if (!page || page.deletedAt || page.workspaceId !== user.workspaceId) {
-      throw new NotFoundException('Page not found');
-    }
-    return page;
+    return await findPageOrFail(this.pageRepo, pageId, user);
   }
 
   /** null = Seite nicht einsehbar (z. B. gesperrt während einer Prüfung) */

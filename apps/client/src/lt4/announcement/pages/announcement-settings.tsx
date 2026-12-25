@@ -37,6 +37,7 @@ import {
   listAnnouncements,
   updateAnnouncement,
 } from "../services/announcement-service";
+import { errorMessage } from "@/lt4/common/request";
 
 const COLORS: { value: AnnouncementColor; label: string }[] = [
   { value: "blue", label: "Blue (info)" },
@@ -45,11 +46,6 @@ const COLORS: { value: AnnouncementColor; label: string }[] = [
   { value: "red", label: "Red (important)" },
   { value: "gray", label: "Gray" },
 ];
-
-const errorMessage = (err: any) => {
-  const msg = err?.response?.data?.message ?? err?.message;
-  return Array.isArray(msg) ? msg.join(", ") : msg;
-};
 
 /** ISO -> Wert für <input type="datetime-local"> in lokaler Zeit. */
 function toLocalInput(iso?: string | null): string {

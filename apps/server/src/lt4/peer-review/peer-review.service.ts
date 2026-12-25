@@ -31,6 +31,7 @@ import {
   type PeerVisibility,
 } from '@docmost/editor-ext';
 import { FreetextService } from '../freetext/freetext.service';
+import { findPageOrFail } from '../common/page-guards';
 
 export const PEER_REVIEW_NOTIFICATION = 'lt4.peer_review';
 
@@ -91,10 +92,7 @@ export class PeerReviewService {
   ) {}
 
   private async loadPage(pageId: string, user: User): Promise<Page> {
-    const page = await this.pageRepo.findById(pageId, { includeContent: true });
-    if (!page || page.deletedAt || page.workspaceId !== user.workspaceId) {
-      throw new NotFoundException('Page not found');
-    }
+    const page = await findPageOrFail(this.pageRepo, pageId, user, true);
     await this.pageAccessService.validateCanView(page, user);
     return page;
   }

@@ -34,6 +34,9 @@ import { PageAccessService } from '../../core/page/page-access/page-access.servi
 import { GradeBlock, GradeResult, GradeSourceRegistry } from '../grades/grade-source';
 import { DEFAULT_GRADE_SCALE, collectNodes, sanitizeScale } from '../grades/grades.service';
 import { statsFor } from '../learning-path/learning-path-rules';
+import { PageChainLoader, pageChainLoader } from '../common/page-chain';
+import { TtlCache, cachedFor } from '../common/ttl-cache';
+import { canEditPage, findPageOrFail } from '../common/page-guards';
 import { ExamAccess, ExamGate, ExamLockedException, setExamGate } from './exam-gate';
 import {
   EXAM_MAX_EXTRA_MIN,
@@ -86,10 +89,10 @@ export class ExamService implements ExamGate, OnModuleInit, OnModuleDestroy {
   private spaces = new Set<string>();
   private reloadTimer: NodeJS.Timeout | null = null;
   private finalizeTimer: NodeJS.Timeout | null = null;
-  private attemptCache = new Map<string, { at: number; value: Promise<AttemptRow | null> }>();
-  private memberCache = new Map<string, { at: number; value: Promise<boolean> }>();
-  private exemptCache = new Map<string, { at: number; value: Promise<boolean> }>();
-  private lockCache = new Map<string, { at: number; value: Promise<ExamAccess | null> }>();
+  private attemptCache: TtlCache<AttemptRow | null> = new Map();
+  private memberCache: TtlCache<boolean> = new Map();
+  private exemptCache: TtlCache<boolean> = new Map();
+  private lockCache: TtlCache<ExamAccess | null> = new Map();
 
   constructor(
     @InjectKysely() private readonly db: KyselyDB,
@@ -153,21 +156,6 @@ export class ExamService implements ExamGate, OnModuleInit, OnModuleDestroy {
     }
   }
 
-  private cached<T>(map: Map<string, { at: number; value: Promise<T> }>, key: string, ttl: number, fn: () => Promise<T>) {
-    const now = Date.now();
-    const hit = map.get(key);
-    if (hit && now - hit.at < ttl) return hit.value;
-    const value = fn().catch((err) => {
-      map.delete(key);
-      throw err;
-    });
-    map.set(key, { at: now, value });
-    if (map.size > 5000) {
-      for (const [k, v] of map) if (now - v.at >= ttl) map.delete(k);
-    }
-    return value;
-  }
-
   // ---------------------------------------------------------------------------
   // Hilfen
   // ---------------------------------------------------------------------------
@@ -179,7 +167,7 @@ export class ExamService implements ExamGate, OnModuleInit, OnModuleDestroy {
 
   /** Ausgenommen (Lehrkraft) = darf die Prüfung auch verwalten. */
   isExempt(exam: ExamDef, userId: string): Promise<boolean> {
-    return this.cached(
+    return cachedFor(
       this.exemptCache,
       `${exam.id}:${exam.settings.includeWriters ? 1 : 0}:${userId}`,
       MEMBER_TTL_MS,
@@ -200,7 +188,7 @@ export class ExamService implements ExamGate, OnModuleInit, OnModuleDestroy {
 
   /** Nimmt die Person teil? (sieht die Prüfungsseite und ist nicht ausgenommen) */
   private isParticipant(exam: ExamDef, userId: string): Promise<boolean> {
-    return this.cached(this.memberCache, `${exam.id}:${userId}`, MEMBER_TTL_MS, async () => {
+    return cachedFor(this.memberCache, `${exam.id}:${userId}`, MEMBER_TTL_MS, async () => {
       const roles = await this.spaceMemberRepo.getUserSpaceRoles(userId, exam.spaceId);
       if (!roles?.length) return false;
       const canAccess = await this.pagePermissionRepo.canUserAccessPage(userId, exam.pageId);
@@ -210,7 +198,7 @@ export class ExamService implements ExamGate, OnModuleInit, OnModuleDestroy {
   }
 
   private attemptOf(exam: ExamDef, userId: string): Promise<AttemptRow | null> {
-    return this.cached(this.attemptCache, `${exam.id}:${userId}`, ATTEMPT_TTL_MS, async () => {
+    return cachedFor(this.attemptCache, `${exam.id}:${userId}`, ATTEMPT_TTL_MS, async () => {
       const row = await this.db
         .selectFrom('lt4ExamAttempts')
         .select(['userId', 'startedAt', 'submittedAt', 'submitKind', 'extraMinutes'])
@@ -227,21 +215,6 @@ export class ExamService implements ExamGate, OnModuleInit, OnModuleDestroy {
           }
         : null;
     });
-  }
-
-  /** Seite selbst und alle Vorfahren, von unten nach oben. */
-  private async chainOf(pageId: string): Promise<string[]> {
-    const rows = await sql<{ id: string; depth: number }>`
-      WITH RECURSIVE chain AS (
-        SELECT id, parent_page_id, 0 AS depth FROM pages WHERE id = ${pageId}
-        UNION ALL
-        SELECT p.id, p.parent_page_id, c.depth + 1
-        FROM pages p JOIN chain c ON p.id = c.parent_page_id
-        WHERE c.depth < 50
-      )
-      SELECT id, depth FROM chain ORDER BY depth
-    `.execute(this.db);
-    return rows.rows.map((r) => r.id);
   }
 
   /** Prüfungen, die gerade andere Seiten sperren können. */
@@ -262,11 +235,15 @@ export class ExamService implements ExamGate, OnModuleInit, OnModuleDestroy {
   // Sperrprüfung (ExamGate)
   // ---------------------------------------------------------------------------
 
-  accessFor(userId: string, page: { id: string; spaceId: string }): Promise<ExamAccess | null> {
+  accessFor(
+    userId: string,
+    page: { id: string; spaceId: string },
+    chainOf: PageChainLoader = pageChainLoader(this.db, [page.id]),
+  ): Promise<ExamAccess | null> {
     const inExamSpace = this.spaces.has(page.spaceId);
     const lockers = this.lockingExams();
     if (!inExamSpace && !lockers.length) return Promise.resolve(null);
-    return this.cached(this.lockCache, `${userId}:${page.id}`, LOCK_TTL_MS, async () => {
+    return cachedFor(this.lockCache, `${userId}:${page.id}`, LOCK_TTL_MS, async () => {
       if (inExamSpace) {
         const own = this.byPage.get(page.id);
         if (own && !own.releasedAt) {
@@ -288,7 +265,7 @@ export class ExamService implements ExamGate, OnModuleInit, OnModuleDestroy {
         }
         if (!own) {
           // Unterseiten einer Prüfung bleiben bis zur Freigabe gesperrt
-          const chain = await this.chainOf(page.id);
+          const chain = await chainOf(page.id);
           for (let k = 1; k < chain.length; k++) {
             const exam = this.byPage.get(chain[k]);
             if (!exam || exam.releasedAt) continue;
@@ -320,8 +297,12 @@ export class ExamService implements ExamGate, OnModuleInit, OnModuleDestroy {
     const locked = new Set<string>();
     if ((!this.spaces.size && !this.lockingExams().length) || !pageIds.length) return locked;
     const pages = await this.db.selectFrom('pages').select(['id', 'spaceId']).where('id', 'in', pageIds).execute();
+    const chainOf = pageChainLoader(
+      this.db,
+      pages.filter((p) => this.spaces.has(p.spaceId)).map((p) => p.id),
+    );
     for (const p of pages) {
-      if (await this.accessFor(userId, p)) locked.add(p.id);
+      if (await this.accessFor(userId, p, chainOf)) locked.add(p.id);
     }
     return locked;
   }
@@ -376,6 +357,7 @@ export class ExamService implements ExamGate, OnModuleInit, OnModuleDestroy {
           .where('examId', '=', exam.id)
           .where('submittedAt', 'is', null)
           .execute();
+        let changed = false;
         let stillRunning = examStatus(exam, now) === 'running';
         for (const a of open) {
           const end = personalEnd(exam, { extraMinutes: a.extraMinutes });
@@ -388,6 +370,7 @@ export class ExamService implements ExamGate, OnModuleInit, OnModuleDestroy {
               .where('submittedAt', 'is', null)
               .execute();
             await this.submitFreetextDrafts(exam.pageId, a.userId);
+            changed = true;
           } else {
             stillRunning = true;
           }
@@ -396,8 +379,9 @@ export class ExamService implements ExamGate, OnModuleInit, OnModuleDestroy {
           await this.submitFreetextDrafts(exam.pageId);
           await this.db.updateTable('lt4Exams').set({ finalizedAt: now }).where('id', '=', exam.id).execute();
           exam.finalizedAt = now;
+          changed = true;
         }
-        this.clearCaches();
+        if (changed) this.clearCaches();
       }
     } catch (err) {
       this.logger.warn(`Automatische Abgabe fehlgeschlagen: ${(err as Error)?.message}`);
@@ -410,11 +394,7 @@ export class ExamService implements ExamGate, OnModuleInit, OnModuleDestroy {
 
   private async loadPage(pageId: string, user: User, withContent = false): Promise<Page> {
     // Seiten-ID oder Slug-ID
-    const page = await this.pageRepo.findById(pageId, { includeContent: withContent });
-    if (!page || page.deletedAt || page.workspaceId !== user.workspaceId) {
-      throw new NotFoundException('Page not found');
-    }
-    return page;
+    return await findPageOrFail(this.pageRepo, pageId, user, withContent);
   }
 
   /** Seite ansehen dürfen – Prüfungssperren zählen hier nicht. */
@@ -427,13 +407,8 @@ export class ExamService implements ExamGate, OnModuleInit, OnModuleDestroy {
     }
   }
 
-  private async canEditPage(page: Page, user: User) {
-    try {
-      await this.pageAccessService.validateCanEdit(page, user);
-      return true;
-    } catch {
-      return false;
-    }
+  private canEditPage(page: Page, user: User) {
+    return canEditPage(this.pageAccessService, page, user);
   }
 
   private async assertCanManage(page: Page, exam: ExamDef | null, user: User) {
@@ -531,7 +506,7 @@ export class ExamService implements ExamGate, OnModuleInit, OnModuleDestroy {
     let exam = this.byPage.get(page.id) ?? null;
     if (!exam) {
       // Unterseite einer Prüfung?
-      const chain = await this.chainOf(page.id);
+      const chain = await pageChainLoader(this.db, [page.id])(page.id);
       const parent = chain.slice(1).map((id) => this.byPage.get(id)).find((e) => e && !e.releasedAt);
       if (parent && !(await this.isExempt(parent, user.id))) {
         return { exam: null, parentExam: { pageId: parent.pageId, status: examStatus(parent) }, serverNow };

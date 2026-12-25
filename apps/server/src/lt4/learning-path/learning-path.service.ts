@@ -31,6 +31,9 @@ import { findHighestUserSpaceRole } from '@docmost/db/repos/space/utils';
 import { PageAccessService } from '../../core/page/page-access/page-access.service';
 import { GradeBlock, GradeResult, GradeSourceRegistry } from '../grades/grade-source';
 import { collectNodes } from '../grades/grades.service';
+import { PageChainLoader, pageChainLoader } from '../common/page-chain';
+import { TtlCache, cachedFor } from '../common/ttl-cache';
+import { canEditPage, findPageOrFail } from '../common/page-guards';
 import {
   LearningPathGate,
   LearningPathLock,
@@ -78,6 +81,7 @@ const EXEMPT_TTL_MS = 30_000;
 const LOCK_TTL_MS = 2_000;
 const MAX_STEPS = 100;
 const MAX_PEOPLE = 1000;
+const MAX_CACHED_PAGES = 2000;
 
 @Injectable()
 export class LearningPathService implements LearningPathGate, OnModuleInit, OnModuleDestroy {
@@ -85,9 +89,10 @@ export class LearningPathService implements LearningPathGate, OnModuleInit, OnMo
   private byParent = new Map<string, PathDef>();
   private spaces = new Set<string>();
   private timer: NodeJS.Timeout | null = null;
-  private stateCache = new Map<string, { at: number; value: Promise<PathEvaluation> }>();
-  private exemptCache = new Map<string, { at: number; value: Promise<boolean> }>();
-  private lockCache = new Map<string, { at: number; value: Promise<LearningPathLock | null> }>();
+  private stateCache: TtlCache<PathEvaluation> = new Map();
+  private exemptCache: TtlCache<boolean> = new Map();
+  private lockCache: TtlCache<LearningPathLock | null> = new Map();
+  private blockCache = new Map<string, { version: string; blocks: GradeBlock[] }>();
 
   constructor(
     @InjectKysely() private readonly db: KyselyDB,
@@ -147,39 +152,9 @@ export class LearningPathService implements LearningPathGate, OnModuleInit, OnMo
     this.lockCache.clear();
   }
 
-  private cached<T>(map: Map<string, { at: number; value: Promise<T> }>, key: string, ttl: number, fn: () => Promise<T>) {
-    const now = Date.now();
-    const hit = map.get(key);
-    if (hit && now - hit.at < ttl) return hit.value;
-    const value = fn().catch((err) => {
-      map.delete(key);
-      throw err;
-    });
-    map.set(key, { at: now, value });
-    if (map.size > 5000) {
-      for (const [k, v] of map) if (now - v.at >= ttl) map.delete(k);
-    }
-    return value;
-  }
-
   // ---------------------------------------------------------------------------
   // Hilfen
   // ---------------------------------------------------------------------------
-
-  /** Seite selbst und alle Vorfahren, von unten nach oben. */
-  private async chainOf(pageId: string): Promise<string[]> {
-    const rows = await sql<{ id: string; depth: number }>`
-      WITH RECURSIVE chain AS (
-        SELECT id, parent_page_id, 0 AS depth FROM pages WHERE id = ${pageId}
-        UNION ALL
-        SELECT p.id, p.parent_page_id, c.depth + 1
-        FROM pages p JOIN chain c ON p.id = c.parent_page_id
-        WHERE c.depth < 50
-      )
-      SELECT id, depth FROM chain ORDER BY depth
-    `.execute(this.db);
-    return rows.rows.map((r) => r.id);
-  }
 
   /** Nächster Lernpfad oberhalb einer Seite (oder an ihr). */
   private findRelation(chain: string[]): {
@@ -203,7 +178,7 @@ export class LearningPathService implements LearningPathGate, OnModuleInit, OnMo
 
   /** Ausgenommen vom Pfad (Lehrkraft) = darf ihn auch verwalten. */
   isExempt(path: PathDef, userId: string): Promise<boolean> {
-    return this.cached(this.exemptCache, `${path.id}:${userId}`, EXEMPT_TTL_MS, async () => {
+    return cachedFor(this.exemptCache, `${path.id}:${userId}`, EXEMPT_TTL_MS, async () => {
       if (path.createdById === userId) return true;
       const wsRole = await this.workspaceRole(userId);
       if (wsRole === 'owner' || wsRole === 'admin') return true;
@@ -220,15 +195,47 @@ export class LearningPathService implements LearningPathGate, OnModuleInit, OnMo
   private async loadSteps(path: PathDef): Promise<StepMeta[]> {
     const pages = await this.db
       .selectFrom('pages')
-      .select(['id', 'slugId', 'title', 'icon', 'content'])
+      // xmin ändert sich bei jeder Änderung der Zeile
+      .select(['id', 'slugId', 'title', 'icon', sql<string>`xmin::text`.as('version')])
       .where('parentPageId', '=', path.pageId)
       .where('deletedAt', 'is', null)
       .orderBy('position', (ob) => ob.collate('C').asc())
       .limit(MAX_STEPS)
       .execute();
+    const blocks = await this.blocksOf(pages);
+    return pages.map((p) => ({
+      pageId: p.id,
+      slugId: p.slugId,
+      title: p.title,
+      icon: p.icon,
+      rule: path.settings.steps[p.id] ?? path.settings.defaultRule,
+      blocks: blocks.get(p.id) ?? [],
+    }));
+  }
+
+  /**
+   * Aufgaben-Blöcke der Seiten. Der (oft große) Inhalt wird nur gelesen und
+   * durchsucht, wenn sich die Seite seit dem letzten Mal geändert hat.
+   */
+  private async blocksOf(pages: { id: string; version: string }[]): Promise<Map<string, GradeBlock[]>> {
+    const out = new Map<string, GradeBlock[]>();
+    const stale: string[] = [];
+    for (const p of pages) {
+      const hit = this.blockCache.get(p.id);
+      if (hit?.version === p.version) out.set(p.id, hit.blocks);
+      else stale.push(p.id);
+    }
+    if (!stale.length) return out;
+
+    const rows = await this.db
+      .selectFrom('pages')
+      .select(['id', 'content', sql<string>`xmin::text`.as('version')])
+      .where('id', 'in', stale)
+      .execute();
     const byType = this.registry.byNodeType();
     const types = new Set(byType.keys());
-    return pages.map((p) => {
+    if (this.blockCache.size + rows.length > MAX_CACHED_PAGES) this.blockCache.clear();
+    for (const p of rows) {
       const blocks: GradeBlock[] = [];
       const seen = new Set<string>();
       for (const node of collectNodes(p.content, types)) {
@@ -237,15 +244,10 @@ export class LearningPathService implements LearningPathGate, OnModuleInit, OnMo
         seen.add(block.blockId);
         blocks.push(block);
       }
-      return {
-        pageId: p.id,
-        slugId: p.slugId,
-        title: p.title,
-        icon: p.icon,
-        rule: path.settings.steps[p.id] ?? path.settings.defaultRule,
-        blocks,
-      };
-    });
+      this.blockCache.set(p.id, { version: p.version, blocks });
+      out.set(p.id, blocks);
+    }
+    return out;
   }
 
   /** Freischaltung für mehrere Personen auf einmal berechnen. */
@@ -257,12 +259,29 @@ export class LearningPathService implements LearningPathGate, OnModuleInit, OnMo
       return { steps, users };
     }
 
+    const groupRows = await this.db
+      .selectFrom('groupUsers')
+      .select(['userId', 'groupId'])
+      .where('userId', 'in', userIds)
+      .execute();
+    const groupsOf = new Map<string, Set<string>>();
+    for (const g of groupRows) {
+      const set = groupsOf.get(g.userId) ?? new Set<string>();
+      set.add(g.groupId);
+      groupsOf.set(g.userId, set);
+    }
+
+    // Für wenige Personen nur deren Antworten laden und bewerten
+    const scopeKeys =
+      userIds.length <= 20
+        ? [...userIds.map((id) => `u:${id}`), ...new Set(groupRows.map((g) => `g:${g.groupId}`))]
+        : undefined;
     const allBlocks = steps.flatMap((s) => s.blocks);
     const results: GradeResult[] = [];
     for (const source of this.registry.all()) {
       const own = allBlocks.filter((b) => b.source === source.id);
       if (!own.length) continue;
-      results.push(...(await source.results({ workspaceId: path.workspaceId, blocks: own })));
+      results.push(...(await source.results({ workspaceId: path.workspaceId, blocks: own, scopeKeys })));
     }
     const resultsByPage = new Map<string, GradeResult[]>();
     for (const r of results) {
@@ -279,18 +298,6 @@ export class LearningPathService implements LearningPathGate, OnModuleInit, OnMo
       .execute();
     const flags = new Set(progress.map((p) => `${p.userId}:${p.pageId}:${p.kind}`));
 
-    const groupRows = await this.db
-      .selectFrom('groupUsers')
-      .select(['userId', 'groupId'])
-      .where('userId', 'in', userIds)
-      .execute();
-    const groupsOf = new Map<string, Set<string>>();
-    for (const g of groupRows) {
-      const set = groupsOf.get(g.userId) ?? new Set<string>();
-      set.add(g.groupId);
-      groupsOf.set(g.userId, set);
-    }
-
     for (const userId of userIds) {
       const groupIds = groupsOf.get(userId) ?? new Set<string>();
       const inputs: StepInput[] = steps.map((s) => ({
@@ -306,7 +313,7 @@ export class LearningPathService implements LearningPathGate, OnModuleInit, OnMo
   }
 
   private userEvaluation(path: PathDef, userId: string) {
-    return this.cached(this.stateCache, `${path.id}:${userId}`, STATE_TTL_MS, () => this.evaluate(path, [userId]));
+    return cachedFor(this.stateCache, `${path.id}:${userId}`, STATE_TTL_MS, () => this.evaluate(path, [userId]));
   }
 
   /** Frisch berechnen (Anzeige für die Person selbst) und den Cache auffrischen. */
@@ -322,10 +329,14 @@ export class LearningPathService implements LearningPathGate, OnModuleInit, OnMo
   // Sperrprüfung (LearningPathGate)
   // ---------------------------------------------------------------------------
 
-  lockFor(userId: string, page: { id: string; spaceId: string }): Promise<LearningPathLock | null> {
+  lockFor(
+    userId: string,
+    page: { id: string; spaceId: string },
+    chainOf: PageChainLoader = pageChainLoader(this.db, [page.id]),
+  ): Promise<LearningPathLock | null> {
     if (!this.spaces.has(page.spaceId)) return Promise.resolve(null);
-    return this.cached(this.lockCache, `${userId}:${page.id}`, LOCK_TTL_MS, async () => {
-      const chain = await this.chainOf(page.id);
+    return cachedFor(this.lockCache, `${userId}:${page.id}`, LOCK_TTL_MS, async () => {
+      const chain = await chainOf(page.id);
       for (let k = 1; k < chain.length; k++) {
         const path = this.byParent.get(chain[k]);
         if (!path || !path.enabled) continue;
@@ -351,8 +362,12 @@ export class LearningPathService implements LearningPathGate, OnModuleInit, OnMo
       .where('id', 'in', pageIds)
       .where('spaceId', 'in', [...this.spaces])
       .execute();
+    const chainOf = pageChainLoader(
+      this.db,
+      pages.map((p) => p.id),
+    );
     for (const p of pages) {
-      if (await this.lockFor(userId, p)) locked.add(p.id);
+      if (await this.lockFor(userId, p, chainOf)) locked.add(p.id);
     }
     return locked;
   }
@@ -361,12 +376,8 @@ export class LearningPathService implements LearningPathGate, OnModuleInit, OnMo
   // Endpunkte
   // ---------------------------------------------------------------------------
 
-  private async loadPage(pageId: string, user: User): Promise<Page> {
-    const page = await this.pageRepo.findById(pageId);
-    if (!page || page.deletedAt || page.workspaceId !== user.workspaceId) {
-      throw new NotFoundException('Page not found');
-    }
-    return page;
+  private loadPage(pageId: string, user: User): Promise<Page> {
+    return findPageOrFail(this.pageRepo, pageId, user);
   }
 
   /** Seite ansehen dürfen – die Lernpfad-Sperre selbst zählt hier nicht. */
@@ -379,13 +390,8 @@ export class LearningPathService implements LearningPathGate, OnModuleInit, OnMo
     }
   }
 
-  private async canEditPage(page: Page, user: User) {
-    try {
-      await this.pageAccessService.validateCanEdit(page, user);
-      return true;
-    } catch {
-      return false;
-    }
+  private canEditPage(page: Page, user: User) {
+    return canEditPage(this.pageAccessService, page, user);
   }
 
   private stepView(meta: StepMeta, input?: StepInput, state?: StepState) {
@@ -410,7 +416,7 @@ export class LearningPathService implements LearningPathGate, OnModuleInit, OnMo
   async pageState(pageId: string, user: User) {
     const page = await this.loadPage(pageId, user);
     await this.validateViewIgnoringPath(page, user);
-    const chain = await this.chainOf(page.id);
+    const chain = await pageChainLoader(this.db, [page.id])(page.id);
     const rel = this.findRelation(chain);
     if (!rel) return { path: null };
     const { path } = rel;

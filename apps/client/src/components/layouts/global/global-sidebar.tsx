@@ -13,6 +13,7 @@ import {
   IconChecklist,
   IconClockExclamation,
   IconInbox,
+  IconCalendarEvent,
   IconCloudDown,
   IconTransform,
   IconSchool,
@@ -42,6 +43,7 @@ import { useHasFeature } from "@/lt4/hooks/use-feature";
 import { Feature } from "@/lt4/features";
 import { useUpgradeLabel } from "@/lt4/hooks/use-upgrade-label";
 import { useTaskCounts } from "@/lt4/tasks/task-service";
+import { useHomeworkCounts } from "@/lt4/homework/homework-service";
 import { useGradeSpaces } from "@/lt4/grades/grades-service";
 import { useDeleteRequestCount } from "@/lt4/page-policy/page-policy";
 import { IconTrashX } from "@tabler/icons-react";
@@ -58,6 +60,8 @@ export default function GlobalSidebar() {
   const upgradeLabel = useUpgradeLabel();
   // LT4: Aufgaben-Zähler (fällig/überfällig rot, sonst offene grau)
   const { data: taskCounts } = useTaskCounts();
+  // LT4: offene Hausaufgaben der nächsten 7 Tage, rot = bis morgen
+  const { data: homeworkCounts } = useHomeworkCounts();
   // LT4: Notenübersicht nur, wenn man in mindestens einem Bereich Noten sehen darf
   const { data: gradeSpaces } = useGradeSpaces();
   const hasGrades = (gradeSpaces?.items?.length ?? 0) > 0;
@@ -86,6 +90,16 @@ export default function GlobalSidebar() {
         ? { count: taskCounts.due, color: "red" }
         : taskCounts?.open
           ? { count: taskCounts.open, color: "gray" }
+          : null,
+    },
+    {
+      label: "Homework calendar",
+      icon: IconCalendarEvent,
+      path: "/homework",
+      badge: homeworkCounts?.due
+        ? { count: homeworkCounts.due, color: "red" }
+        : homeworkCounts?.open
+          ? { count: homeworkCounts.open, color: "gray" }
           : null,
     },
     {

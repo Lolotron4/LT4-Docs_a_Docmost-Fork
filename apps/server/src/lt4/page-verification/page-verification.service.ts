@@ -9,7 +9,6 @@ import {
   Inject,
   Injectable,
   Logger,
-  NotFoundException,
 } from '@nestjs/common';
 import { InjectKysely } from 'nestjs-kysely';
 import { InjectQueue } from '@nestjs/bullmq';
@@ -33,6 +32,7 @@ import {
   IAuditService,
 } from '../../integrations/audit/audit.service';
 import { AuditEvent, AuditResource } from '../../common/events/audit-events';
+import { canEditPage, findPageOrFail } from '../common/page-guards';
 
 export type VerificationType = 'expiring' | 'qms';
 export type PeriodUnit = 'day' | 'week' | 'month' | 'year';
@@ -113,10 +113,7 @@ export class PageVerificationService {
   // ---------- Hilfen ----------
 
   private async loadPage(pageId: string, user: User): Promise<Page> {
-    const page = await this.pageRepo.findById(pageId);
-    if (!page || page.deletedAt || page.workspaceId !== user.workspaceId) {
-      throw new NotFoundException('Page not found');
-    }
+    const page = await findPageOrFail(this.pageRepo, pageId, user);
     await this.pageAccessService.validateCanView(page, user, { lt4AllowExam: true });
     return page;
   }
@@ -126,13 +123,8 @@ export class PageVerificationService {
     return ability.can(SpaceCaslAction.Manage, SpaceCaslSubject.Settings);
   }
 
-  private async canEdit(page: Page, user: User): Promise<boolean> {
-    try {
-      await this.pageAccessService.validateCanEdit(page, user);
-      return true;
-    } catch {
-      return false;
-    }
+  private canEdit(page: Page, user: User) {
+    return canEditPage(this.pageAccessService, page, user);
   }
 
   private async findVerification(pageId: string) {

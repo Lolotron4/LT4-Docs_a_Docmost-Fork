@@ -39,8 +39,9 @@ import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { AuthUser } from '../../common/decorators/auth-user.decorator';
 import { FileInterceptor } from '../../common/interceptors/file.interceptor';
 import { User } from '@docmost/db/types/entity.types';
-import { FriendsService, MAX_NOTE_LENGTH, MESSAGE_POLICIES, MessagePolicy } from './friends.service';
+import { CALL_POLICIES, CallPolicy, FriendsService, MAX_NOTE_LENGTH, MESSAGE_POLICIES, MessagePolicy } from './friends.service';
 import { ChatService, MAX_GROUP_NAME, MAX_MESSAGE_LENGTH } from './chat.service';
+import { CallService } from './call.service';
 import { ChatFilesService } from './chat-files.service';
 import { GifService } from './gif.service';
 import { ChatLinksService, MAX_PAGE_LINKS } from './chat-links.service';
@@ -50,8 +51,10 @@ import {
   GIF_RATINGS,
   GifProvider,
   GifRating,
+  MAX_CALL_PEOPLE,
   MAX_FILE_MB,
   MAX_FILE_RULES,
+  MIN_CALL_PEOPLE,
   MIN_FILE_MB,
 } from './chat-settings';
 
@@ -146,6 +149,33 @@ class MemberDto extends ConversationDto {
   userId: string;
 }
 
+class GifFavoriteDto {
+  @IsString()
+  @MaxLength(1000)
+  url: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  previewUrl?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  title?: string;
+
+  @IsOptional()
+  @IsNumber()
+  width?: number;
+
+  @IsOptional()
+  @IsNumber()
+  height?: number;
+
+  @IsBoolean()
+  favorite: boolean;
+}
+
 class GifSearchDto {
   @IsOptional()
   @IsString()
@@ -204,6 +234,17 @@ class ChatSettingsDto {
 
   @IsOptional()
   @IsBoolean()
+  gamesEnabled?: boolean;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(100)
+  @IsString({ each: true })
+  @MaxLength(30, { each: true })
+  disabledGames?: string[];
+
+  @IsOptional()
+  @IsBoolean()
   groupsEnabled?: boolean;
 
   @IsOptional()
@@ -225,6 +266,47 @@ class ChatSettingsDto {
   @IsString({ each: true })
   @MaxLength(64, { each: true })
   blockExemptRoles?: string[];
+
+  @IsOptional()
+  @IsBoolean()
+  callsEnabled?: boolean;
+
+  @IsOptional()
+  @IsInt()
+  @Min(MIN_CALL_PEOPLE)
+  @Max(MAX_CALL_PEOPLE)
+  callMaxParticipants?: number;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  callStunUrls?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  callTurnUrls?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  callTurnSecret?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  callRelayOnly?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  soundboardEnabled?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  screenShareEnabled?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  callMusicEnabled?: boolean;
 }
 
 class FileRuleDto {
@@ -242,6 +324,11 @@ class FileRuleDto {
 class MessagePolicyDto {
   @IsIn(MESSAGE_POLICIES)
   messagePolicy: MessagePolicy;
+}
+
+class CallPolicyDto {
+  @IsIn(CALL_POLICIES)
+  callPolicy: CallPolicy;
 }
 
 class ConfirmLinksDto {
@@ -280,6 +367,7 @@ export class FriendsController {
     private readonly files: ChatFilesService,
     private readonly gifs: GifService,
     private readonly links: ChatLinksService,
+    private readonly calls: CallService,
   ) {}
 
   // ------------------------------------------------------------- Freunde
@@ -339,6 +427,12 @@ export class FriendsController {
   }
 
   @HttpCode(HttpStatus.OK)
+  @Post('privacy/calls')
+  setCallPolicy(@Body() dto: CallPolicyDto, @AuthUser() user: User) {
+    return this.friends.setCallPolicy(user, dto.callPolicy);
+  }
+
+  @HttpCode(HttpStatus.OK)
   @Post('privacy/links')
   setConfirmLinks(@Body() dto: ConfirmLinksDto, @AuthUser() user: User) {
     return this.friends.setConfirmLinks(user, dto.confirmLinks);
@@ -383,6 +477,21 @@ export class FriendsController {
     // Kürzere Speicherdauer sofort anwenden
     await this.chat.cleanup(user.workspaceId);
     return result;
+  }
+
+  @HttpCode(HttpStatus.OK)
+  @Post('settings/ice')
+  testIce(@AuthUser() user: User) {
+    return this.friends.testIce(user);
+  }
+
+  // ----------------------------------------------------------- Voice-Chat
+
+  /** Laufende Anrufe; alles Weitere läuft über WebSocket (call.gateway.ts). */
+  @HttpCode(HttpStatus.OK)
+  @Post('call/active')
+  activeCalls(@AuthUser() user: User) {
+    return this.calls.active(user);
   }
 
   // ------------------------------------------------------------------ Chat
@@ -582,6 +691,18 @@ export class FriendsController {
   @Post('gif/search')
   gifSearch(@Body() dto: GifSearchDto, @AuthUser() user: User) {
     return this.gifs.search(user, dto.query ?? '', dto.offset ?? 0);
+  }
+
+  @HttpCode(HttpStatus.OK)
+  @Post('gif/favorites')
+  gifFavorites(@AuthUser() user: User) {
+    return this.gifs.favorites(user);
+  }
+
+  @HttpCode(HttpStatus.OK)
+  @Post('gif/favorites/set')
+  setGifFavorite(@Body() dto: GifFavoriteDto, @AuthUser() user: User) {
+    return this.gifs.setFavorite(user, dto, dto.favorite);
   }
 
   @Get('gif/media')

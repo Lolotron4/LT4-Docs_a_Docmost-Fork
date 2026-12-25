@@ -45,6 +45,11 @@
 #   LT4_PUSH_ENABLED  false schaltet Push-Benachrichtigungen ab (Standard true, docs/lt4/push.md)
 #   LT4_CHAT_RETENTION_DAYS  Standard-Speicherdauer der Chat-Nachrichten in Tagen (30). Admins
 #                  können sie unter Einstellungen > Freunde und Chat ändern (docs/lt4/freunde-chat.md)
+#   LT4_STUN_URLS  STUN-Server für den Voice-Chat (Standard stun:stun.cloudflare.com:3478, none = keiner)
+#   LT4_TURN_URLS / LT4_TURN_SECRET  Eigener TURN-Server für den Voice-Chat, wenn Netze direkte
+#                  Verbindungen blockieren. Mit COMPOSE_PROFILES=turn läuft coturn hier im Stack,
+#                  z. B. LT4_TURN_URLS=turn:turn.example.de:3478 (Anleitung: docs/lt4/voice-chat.md).
+#                  LT4_TURN_EXTERNAL_IP: öffentliche IP, falls die automatische Erkennung scheitert
 #   LT4_VAPID_PUBLIC_KEY / LT4_VAPID_PRIVATE_KEY  Eigene VAPID-Schlüssel für Web Push. Leer = beim
 #                  ersten Gebrauch automatisch erzeugt und in der Datenbank gespeichert.
 #   LT4_VAPID_SUBJECT  Kontakt für die Push-Dienste (mailto:… oder https://…), Standard APP_URL
@@ -109,6 +114,9 @@ services:
       ALLOWED_PRIVATE_NETWORKS: ${ALLOWED_PRIVATE_NETWORKS:-none}
       LT4_PUSH_ENABLED: ${LT4_PUSH_ENABLED:-true}
       LT4_CHAT_RETENTION_DAYS: ${LT4_CHAT_RETENTION_DAYS:-30}
+      LT4_STUN_URLS: ${LT4_STUN_URLS:-}
+      LT4_TURN_URLS: ${LT4_TURN_URLS:-}
+      LT4_TURN_SECRET: ${LT4_TURN_SECRET:-}
       LT4_VAPID_PUBLIC_KEY: ${LT4_VAPID_PUBLIC_KEY:-}
       LT4_VAPID_PRIVATE_KEY: ${LT4_VAPID_PRIVATE_KEY:-}
       LT4_VAPID_SUBJECT: ${LT4_VAPID_SUBJECT:-}
@@ -181,6 +189,54 @@ services:
     restart: unless-stopped
     networks:
       - lt4-internal
+
+  # Optional (COMPOSE_PROFILES=turn): TURN-Server für den Voice-Chat. Braucht offene Ports
+  # 3478 (TCP+UDP) und 49160-49200 (UDP). Private Netze sind als Ziel gesperrt, damit niemand
+  # über TURN interne Geräte erreicht. Ohne LT4_TURN_SECRET startet er nicht.
+  turn:
+    profiles: ["turn"]
+    image: ${LT4_TURN_IMAGE:-coturn/coturn:4}
+    container_name: ${CONTAINER_TURN_NAME:-docmost-lt4-test1-turn}
+    network_mode: host
+    environment:
+      LT4_TURN_SECRET: ${LT4_TURN_SECRET:-}
+      LT4_TURN_EXTERNAL_IP: ${LT4_TURN_EXTERNAL_IP:-}
+    # Eigener Start statt des Skripts im Image: das wertet Sonderzeichen im Geheimnis aus
+    # und startet auch ohne Geheimnis (dann könnte jeder den Server benutzen).
+    entrypoint:
+      - sh
+      - -c
+      - |
+        [ -n "$$LT4_TURN_SECRET" ] || { echo "LT4_TURN_SECRET fehlt"; sleep 30; exit 1; }
+        ip="$${LT4_TURN_EXTERNAL_IP:-$$(detect-external-ip)}"
+        [ -n "$$ip" ] || { echo "Oeffentliche IP nicht gefunden, LT4_TURN_EXTERNAL_IP setzen"; sleep 30; exit 1; }
+        exec turnserver --static-auth-secret="$$LT4_TURN_SECRET" --external-ip="$$ip" "$$@"
+      - turn
+    command:
+      - -n
+      - --log-file=stdout
+      - --use-auth-secret
+      - --realm=lt4-docs
+      - --fingerprint
+      - --no-cli
+      - --no-tls
+      - --no-dtls
+      - --no-multicast-peers
+      - --min-port=49160
+      - --max-port=49200
+      - --user-quota=24
+      - --denied-peer-ip=0.0.0.0-0.255.255.255
+      - --denied-peer-ip=10.0.0.0-10.255.255.255
+      - --denied-peer-ip=100.64.0.0-100.127.255.255
+      - --denied-peer-ip=127.0.0.0-127.255.255.255
+      - --denied-peer-ip=169.254.0.0-169.254.255.255
+      - --denied-peer-ip=172.16.0.0-172.31.255.255
+      - --denied-peer-ip=192.168.0.0-192.168.255.255
+      - --denied-peer-ip=::1
+      - --denied-peer-ip=::ffff:0.0.0.0-::ffff:255.255.255.255
+      - --denied-peer-ip=fc00::-fdff:ffff:ffff:ffff:ffff:ffff:ffff:ffff
+      - --denied-peer-ip=fe80::-febf:ffff:ffff:ffff:ffff:ffff:ffff:ffff
+    restart: unless-stopped
 
   db:
     image: ${POSTGRES_IMAGE:-postgres:18}

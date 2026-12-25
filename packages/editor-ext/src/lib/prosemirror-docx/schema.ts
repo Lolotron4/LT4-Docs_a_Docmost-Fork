@@ -35,6 +35,7 @@ import {
   pollVisibleOptions,
 } from '../poll/poll-utils';
 import { normalizeSeatingAttrs, seatingToPlainText } from '../seating/seating-utils';
+import { competenceToPlainText, normalizeCompetenceAttrs } from '../competence/competence-utils';
 import { formatFreetextPoints, freetextMaxPoints } from '../freetext/freetext-utils';
 import { voiceToPlainText } from '../voice-answer/voice-answer-utils';
 import { flashcardUsableCards, normalizeFlashcards } from '../flashcards/flashcards-utils';
@@ -42,6 +43,7 @@ import { normalizeVocabEntries, vocabUsableEntries } from '../vocab/vocab-utils'
 import { matchingTask, matchingToPlainLines } from '../matching/matching-utils';
 import { timerToPlainText } from '../timer/timer-utils';
 import { mcStatusToPlainText } from '../minecraft-status/minecraft-status-utils';
+import { mcCommandLines, normalizeMcEntries } from '../command-block/command-block-utils';
 import { plotToPlainText } from '../plot/plot-utils';
 import { geometryToPlainText } from '../geometry/geometry-utils';
 import { CODE_RUN_LANGUAGE_LABEL, codeRunBlocksSummary, normalizeCodeRunLanguage } from '../code-run/code-run-utils';
@@ -51,9 +53,11 @@ import { moleculeToPlainText } from '../science/molecule-utils';
 import { physCalcToPlainText } from '../science/physcalc-utils';
 import { wordHuntToPlainLines } from '../wordhunt/wordhunt-utils';
 import { circuitToPlainText } from '../circuit/circuit-model';
+import { redstoneToPlainText } from '../redstone/redstone-model';
 import { networkToPlainText } from '../network/network-model';
 import { periodicToPlainText } from '../science/periodic';
 import { mindmapToLines } from '../mindmap/mindmap-utils';
+import { noteblockToPlainText } from '../noteblock/noteblock-utils';
 import { musicPlayerToPlainText, normalizeMusicTrack } from '../music-player/music-player-utils';
 
 export type DocxImageResolver = OptionsAsync['getImageBuffer'];
@@ -387,6 +391,14 @@ export const defaultAsyncNodes: NodeSerializerAsync = {
       state.closeBlock(node);
     });
   },
+  // LT4: Kompetenzraster als Textzeilen (ohne Einschätzungen)
+  competence(state, node) {
+    const lines = competenceToPlainText(normalizeCompetenceAttrs(node.attrs)).split('\n');
+    lines.forEach((line, i) => {
+      state.text(line, i === 0 ? { bold: true } : undefined);
+      state.closeBlock(node);
+    });
+  },
   // LT4: Umfrage als Liste der Optionen (ohne Stimmen)
   poll(state, node) {
     const a = normalizePollAttrs(node.attrs);
@@ -497,6 +509,11 @@ export const defaultAsyncNodes: NodeSerializerAsync = {
       state.closeBlock(node);
     });
   },
+  // LT4: Notenblock-Musik als Zeile mit Titel, Tempo und Instrumenten
+  noteblock(state, node) {
+    state.text(noteblockToPlainText(node.attrs as any), { bold: true });
+    state.closeBlock(node);
+  },
   // LT4: Geometrie-Block als Zeile mit den Objekten
   geometry(state, node) {
     state.text(geometryToPlainText(node.attrs as any), { bold: true });
@@ -553,6 +570,10 @@ export const defaultAsyncNodes: NodeSerializerAsync = {
     state.text(circuitToPlainText(node.attrs as any), { bold: true });
     state.closeBlock(node);
   },
+  redstone(state, node) {
+    state.text(redstoneToPlainText(node.attrs as any), { bold: true });
+    state.closeBlock(node);
+  },
   network(state, node) {
     state.text(networkToPlainText(node.attrs as any), { bold: true });
     state.closeBlock(node);
@@ -590,6 +611,18 @@ export const defaultAsyncNodes: NodeSerializerAsync = {
   minecraftStatus(state, node) {
     state.text(mcStatusToPlainText(node.attrs as any), { bold: true });
     state.closeBlock(node);
+  },
+  // LT4: Minecraft-Befehle: Titel, dann je Befehlsblock Art/Notiz und der Befehl
+  commandBlock(state, node) {
+    const a = node.attrs as any;
+    state.text(`${a.title || 'Befehlsblöcke'} (Java ${a.version})`, { bold: true });
+    state.closeBlock(node);
+    for (const l of mcCommandLines(normalizeMcEntries(a.entries))) {
+      state.text(l.label, { italics: true });
+      state.closeBlock(node);
+      if (l.command) state.text(l.command, { font: { name: 'Courier New' } } as any);
+      state.closeBlock(node);
+    }
   },
   pageBreak(state, node) {
     state.closeBlock(node, { pageBreakBefore: true });

@@ -1,5 +1,5 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
-import api from "@/lib/api-client";
+import { post } from "@/lt4/common/request";
 
 export interface IJoinLink {
   id: string;
@@ -28,11 +28,6 @@ export interface IJoinRegister {
   email?: string;
   username?: string;
   password: string;
-}
-
-async function post<T>(url: string, body?: unknown): Promise<T> {
-  const req = await api.post<T>(url, body);
-  return req.data;
 }
 
 export const listJoinLinks = () => post<{ items: IJoinLink[] }>("/join-links/list");

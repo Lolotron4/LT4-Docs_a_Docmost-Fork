@@ -71,8 +71,10 @@ export function pushCategoryOf(type: string): PushCategory {
     case 'page.user_mention':
       return 'mentions';
     case 'lt4.chat_message':
+    case 'lt4.call':
     case 'lt4.friend_request':
     case 'lt4.friend_accepted':
+    case 'lt4.game_turn':
       return 'chat';
     case 'comment.created':
     case 'comment.resolved':
@@ -81,9 +83,11 @@ export function pushCategoryOf(type: string): PushCategory {
       return 'pageUpdates';
     case 'lt4.task_assigned':
     case 'lt4.task_due':
+    case 'lt4.homework':
       return 'tasks';
     case 'lt4.freetext_feedback':
     case 'lt4.code_feedback':
+    case 'lt4.competence_feedback':
     case 'lt4.peer_review':
       return 'feedback';
     case 'lt4.read_requested':
@@ -160,6 +164,7 @@ const T: Record<Lang, Record<string, string>> = {
     'lt4.freetext_feedback': '{name} hat deine Antwort bewertet',
     'lt4.freetext_feedback.returned': '{name} hat deine Antwort zur Überarbeitung zurückgegeben',
     'lt4.code_feedback': '{name} hat dein Programm geprüft',
+    'lt4.competence_feedback': '{name} hat dir eine Rückmeldung zum Kompetenzraster gegeben',
     'lt4.code_feedback.returned': '{name} hat dein Programm zur Überarbeitung zurückgegeben',
     'lt4.peer_review.assigned': '{name} bittet dich, Antworten anderer zu bewerten',
     'lt4.peer_review.assigned.noactor': 'Du sollst Antworten anderer bewerten',
@@ -167,13 +172,24 @@ const T: Record<Lang, Record<string, string>> = {
     'lt4.peer_review.noactor': 'Du hast Feedback bekommen',
     'lt4.chat_message': '{name} hat dir geschrieben',
     'lt4.chat_message.group': '{name} hat in „{group}“ geschrieben',
+    'lt4.call': '{name} ruft dich an',
     'lt4.friend_request': '{name} möchte mit dir befreundet sein',
     'lt4.friend_accepted': '{name} hat deine Freundschaftsanfrage angenommen',
+    'lt4.game_turn': 'Du bist in einem Spiel am Zug',
     'lt4.task_assigned': '{name} hat dir eine Aufgabe zugewiesen',
     'lt4.task_assigned.noactor': 'Dir wurde eine Aufgabe zugewiesen',
     'lt4.task_due.overdue': 'Eine Aufgabe ist überfällig',
     'lt4.task_due.today': 'Eine Aufgabe ist heute fällig',
     'lt4.task_due': 'Eine Aufgabe ist morgen fällig',
+    'lt4.homework.new.homework': '{name} hat eine Hausaufgabe eingetragen',
+    'lt4.homework.new.exam': '{name} hat eine Klassenarbeit eingetragen',
+    'lt4.homework.new.event': '{name} hat einen Termin eingetragen',
+    'lt4.homework.moved.homework': '{name} hat eine Hausaufgabe verschoben',
+    'lt4.homework.moved.exam': '{name} hat eine Klassenarbeit verschoben',
+    'lt4.homework.moved.event': '{name} hat einen Termin verschoben',
+    'lt4.homework.reminder.homework': 'Hausaufgabe noch offen',
+    'lt4.homework.reminder.exam': 'Bald ist eine Klassenarbeit',
+    'lt4.homework.reminder.event': 'Bald ist ein Termin',
     'siem_destination.failing': 'SIEM-Ziel {dest} meldet Fehler',
     'siem_destination.disabled': 'SIEM-Ziel {dest} wurde abgeschaltet',
     'siem_destination.recovered': 'SIEM-Ziel {dest} läuft wieder',
@@ -201,6 +217,7 @@ const T: Record<Lang, Record<string, string>> = {
     'page.verification_expired': 'Page verification has expired',
     'lt4.read_requested': '{name} asked you to confirm that you have read a page',
     'lt4.freetext_feedback': '{name} graded your answer',
+    'lt4.competence_feedback': '{name} gave you feedback on your competence grid',
     'lt4.freetext_feedback.returned': '{name} returned your answer for revision',
     'lt4.code_feedback': '{name} checked your program',
     'lt4.code_feedback.returned': '{name} returned your program for revision',
@@ -210,13 +227,24 @@ const T: Record<Lang, Record<string, string>> = {
     'lt4.peer_review.noactor': 'You received peer feedback',
     'lt4.chat_message': '{name} sent you a message',
     'lt4.chat_message.group': '{name} wrote in “{group}”',
+    'lt4.call': '{name} is calling you',
     'lt4.friend_request': '{name} wants to be your friend',
     'lt4.friend_accepted': '{name} accepted your friend request',
+    'lt4.game_turn': 'It is your turn in a game',
     'lt4.task_assigned': '{name} assigned a task to you',
     'lt4.task_assigned.noactor': 'A task was assigned to you',
     'lt4.task_due.overdue': 'A task is overdue',
     'lt4.task_due.today': 'A task is due today',
     'lt4.task_due': 'A task is due tomorrow',
+    'lt4.homework.new.homework': '{name} added homework',
+    'lt4.homework.new.exam': '{name} added a test',
+    'lt4.homework.new.event': '{name} added an event',
+    'lt4.homework.moved.homework': '{name} moved homework to another day',
+    'lt4.homework.moved.exam': '{name} moved a test to another day',
+    'lt4.homework.moved.event': '{name} moved an event to another day',
+    'lt4.homework.reminder.homework': 'Homework still open',
+    'lt4.homework.reminder.exam': 'A test is coming up',
+    'lt4.homework.reminder.event': 'An event is coming up',
     'siem_destination.failing': 'SIEM destination {dest} is failing',
     'siem_destination.disabled': 'SIEM destination {dest} was disabled',
     'siem_destination.recovered': 'SIEM destination {dest} recovered',
@@ -246,11 +274,29 @@ function messageKey(type: string, data: Record<string, any>, hasActor: boolean):
       return data.conversationKind === 'group' ? 'lt4.chat_message.group' : type;
     case 'lt4.task_assigned':
       return hasActor ? type : 'lt4.task_assigned.noactor';
+    case 'lt4.homework':
+      return `lt4.homework.${data.event}.${data.kind}`;
     case 'lt4.task_due':
       return data.kind === 'overdue' ? 'lt4.task_due.overdue' : data.kind === 'today' ? 'lt4.task_due.today' : type;
     default:
       return type;
   }
+}
+
+/** Ohne Seite: Fach und Aufgabe als Überschrift, damit man die App nicht öffnen muss. */
+function homeworkText(body: string, data: Record<string, any>, lang: Lang): PushText {
+  const title = [data.subject, data.title].filter((v) => typeof v === 'string' && v).join(': ');
+  const [y, m, d] = String(data.dueDate ?? '').split('-').map(Number);
+  const day = new Date(Date.UTC(y, m - 1, d));
+  const date = Number.isNaN(day.getTime())
+    ? ''
+    : day.toLocaleDateString(lang === 'de' ? 'de-DE' : 'en-GB', {
+        weekday: 'short',
+        day: 'numeric',
+        month: 'numeric',
+        timeZone: 'UTC',
+      });
+  return { title: (title || 'LT4-Docs').slice(0, 120), body: (date ? `${body} (${date})` : body).slice(0, 240) };
 }
 
 export function renderPushText(input: PushTextInput): PushText {
@@ -265,6 +311,7 @@ export function renderPushText(input: PushTextInput): PushText {
     .replace('{dest}', String(data.destinationName ?? ''))
     .replace('{file}', String(data.fileName ?? ''))
     .replace('{count}', String(data.importedRows ?? ''));
+  if (input.type === 'lt4.homework') return homeworkText(body, data, pushLang(input.locale));
   const title = input.pageTitle !== null ? input.pageTitle.trim() || t.untitled : 'LT4-Docs';
   return { title: title.slice(0, 120), body: body.slice(0, 240) };
 }

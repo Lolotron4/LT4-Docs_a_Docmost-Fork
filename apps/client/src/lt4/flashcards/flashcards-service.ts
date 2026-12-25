@@ -1,10 +1,10 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
-import api from "@/lib/api-client";
 import {
   type FlashcardProgress,
   type FlashcardStats,
   normalizeFlashcardProgress,
 } from "@docmost/editor-ext";
+import { post } from "@/lt4/common/request";
 
 export interface IFlashcardsMine {
   deckId: string;
@@ -39,11 +39,6 @@ export interface IFlashcardsResults {
   people: IFlashcardsPerson[];
   cards: IFlashcardsCardStats[];
   missing: { id: string; name: string | null }[];
-}
-
-async function post<T>(url: string, body?: unknown): Promise<T> {
-  const req = await api.post<T>(url, body);
-  return req.data;
 }
 
 export const getMyFlashcards = (pageId: string) =>

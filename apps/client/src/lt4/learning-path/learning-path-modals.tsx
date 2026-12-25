@@ -1,5 +1,5 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
-// Lernpfade: Einstellungen, Fortschritt der Lernenden, Menüeintrag, Schloss in der Seitenleiste.
+// Lernpfade: Dialoge für Einstellungen und Fortschritt der Lernenden.
 import { useEffect, useMemo, useState } from "react";
 import {
   Alert,
@@ -25,7 +25,7 @@ import { modals } from "@mantine/modals";
 import { notifications } from "@mantine/notifications";
 import { IconCheck, IconKey, IconLock, IconRefresh, IconRoute, IconSearch } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
-import { useAtom, useSetAtom } from "jotai";
+import { useAtom } from "jotai";
 import { useTranslation } from "react-i18next";
 import { CustomAvatar } from "@/components/ui/custom-avatar";
 import {
@@ -42,8 +42,6 @@ import {
   resetLearningPath,
   saveLearningPath,
   setLearningPathUnlock,
-  useLearningPathPageState,
-  useLearningPathSpaceState,
 } from "./learning-path-service";
 import { learningPathModalAtom, stepTitle } from "./learning-path-ui";
 
@@ -63,49 +61,6 @@ export function LearningPathModals() {
       {modal?.kind === "progress" && <ProgressModal pathId={modal.pathId} onClose={close} />}
     </>
   );
-}
-
-/** Eintrag im Seitenmenü "…". */
-export function LearningPathMenuItem({ pageId, readOnly }: { pageId?: string; readOnly: boolean }) {
-  const { t } = useTranslation();
-  const setModal = useSetAtom(learningPathModalAtom);
-  const { data } = useLearningPathPageState(pageId);
-  if (!pageId) return null;
-  const path = data?.path;
-  // Auf einem Schritt öffnet der Eintrag die Einstellungen der Startseite
-  const target = path && data?.role !== "start" ? path.parent.id : pageId;
-  const allowed = path ? !!data?.canManage : !readOnly;
-  if (!allowed) return null;
-  return (
-    <Menu.Item leftSection={<IconRoute size={16} />} onClick={() => setModal({ kind: "settings", pageId: target })}>
-      {path ? t("Learning path settings") : t("Create learning path")}
-    </Menu.Item>
-  );
-}
-
-/** Schloss / Haken hinter dem Seitentitel in der Seitenleiste. */
-export function LearningPathTreeIcon({ pageId, spaceId }: { pageId: string; spaceId?: string }) {
-  const { t } = useTranslation();
-  const { data } = useLearningPathSpaceState(spaceId);
-  if (!data) return null;
-  if (data.locked.includes(pageId)) {
-    return (
-      <Tooltip label={t("Locked in the learning path")} withArrow>
-        <IconLock size={13} style={{ flexShrink: 0, marginLeft: 4, opacity: 0.6 }} aria-label={t("Locked")} />
-      </Tooltip>
-    );
-  }
-  if (data.passed.includes(pageId)) {
-    return <IconCheck size={13} color="var(--mantine-color-green-6)" style={{ flexShrink: 0, marginLeft: 4 }} aria-label={t("Completed")} />;
-  }
-  if (data.parents.includes(pageId)) {
-    return (
-      <Tooltip label={t("Learning path")} withArrow>
-        <IconRoute size={13} style={{ flexShrink: 0, marginLeft: 4, opacity: 0.6 }} aria-label={t("Learning path")} />
-      </Tooltip>
-    );
-  }
-  return null;
 }
 
 function RuleEditor({

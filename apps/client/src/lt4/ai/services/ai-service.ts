@@ -1,5 +1,5 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
-import api from "@/lib/api-client";
+import { post } from "@/lt4/common/request";
 
 export type AiProvider = "anthropic" | "openai" | "google";
 export const AI_PROVIDERS: AiProvider[] = ["anthropic", "openai", "google"];
@@ -45,11 +45,6 @@ export interface IAiSettingsInput {
   access?: "all" | "restricted";
   allowedGroupIds?: string[];
   allowedUserIds?: string[];
-}
-
-async function post<T>(url: string, body?: unknown): Promise<T> {
-  const req = await api.post<T>(url, body);
-  return req.data;
 }
 
 export const getAiSettings = () => post<IAiSettings>("/ai/settings");
