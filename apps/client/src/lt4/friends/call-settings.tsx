@@ -20,6 +20,7 @@ import { testIceServers } from "./call-test";
 export interface CallSettingsForm {
   callsEnabled: boolean;
   callMaxParticipants: number;
+  soundboardEnabled: boolean;
   callStunUrls: string;
   callTurnUrls: string;
   callRelayOnly: boolean;
@@ -106,6 +107,14 @@ export function CallSettings({
             clampBehavior="strict"
             value={form.callMaxParticipants}
             onChange={(v) => onChange({ callMaxParticipants: Number(v) })}
+          />
+          <Switch
+            label={t("Allow soundboard")}
+            description={t(
+              "Everyone in a voice chat can play short sounds. Each person can mute the soundboard for themselves.",
+            )}
+            checked={form.soundboardEnabled}
+            onChange={(e) => onChange({ soundboardEnabled: e.currentTarget.checked })}
           />
           <TextInput
             label={t("STUN server")}

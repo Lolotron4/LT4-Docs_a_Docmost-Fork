@@ -37,14 +37,23 @@ export interface ISignal {
   candidate?: RTCIceCandidateInit;
 }
 
+/** Sound vom Soundboard; eingebaute (Kennung "b:…") haben keinen Namen dabei. */
+export interface ICallSound {
+  id: string;
+  name?: string;
+  emoji?: string;
+}
+
 export type CallEvent =
   | { type: "ring"; ring: IRing }
   | { type: "ringEnd"; callId: string }
   | { type: "call"; conversationId: string; callId: string; call: ICall | null }
   | { type: "left"; callId: string; reason: LeftReason }
-  | { type: "signal"; callId: string; from: string; data: ISignal };
+  | { type: "signal"; callId: string; from: string; data: ISignal }
+  | { type: "sound"; callId: string; from: string; sound: ICallSound };
 
 export interface JoinReply {
+  soundboard: boolean;
   peerId: string;
   call: ICall;
   ice: { iceServers: RTCIceServer[]; iceTransportPolicy: RTCIceTransportPolicy };

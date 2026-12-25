@@ -15,6 +15,7 @@ import {
   Select,
   Slider,
   Stack,
+  Switch,
   Text,
   Tooltip,
   UnstyledButton,
@@ -45,6 +46,7 @@ import { ICallParticipant } from "./call-types";
 import { activeChatAtom, friendsDrawerAtom } from "./friends-atoms";
 import { errorText, openDirectChat } from "./friends-service";
 import { formatDuration } from "./chat-message";
+import { SoundboardButton } from "./call-soundboard";
 import classes from "./call.module.css";
 
 type T = (key: string, options?: Record<string, unknown>) => string;
@@ -202,6 +204,7 @@ function CallBar() {
   const deafened = useCallState((s) => s.deafened);
   const listenOnly = useCallState((s) => s.listenOnly);
   const myPeerId = useCallState((s) => s.myPeerId);
+  const soundboard = useCallState((s) => s.soundboard);
   const [collapsed, setCollapsed] = useState(false);
   const [settings, setSettings] = useState(false);
   const setChat = useSetAtom(activeChatAtom);
@@ -316,6 +319,7 @@ function CallBar() {
               {deafened ? <IconHeadphonesOff size={18} /> : <IconHeadphones size={18} />}
             </ActionIcon>
           </Tooltip>
+          {soundboard && phase === "active" && <SoundboardButton />}
           <Tooltip label={t("Open chat")} withArrow>
             <ActionIcon
               size={36}
@@ -352,6 +356,9 @@ function Person({ p, self }: { p: ICallParticipant; self?: boolean }) {
   const speaking = useCallState((s) => s.speaking.includes(self ? "me" : p.peerId)) && !p.muted;
   const link = useCallState((s) => s.peers[p.peerId]);
   const volume = useCallState((s) => s.prefs.volumes[p.userId] ?? 1);
+  const sounding = useCallState((s) => s.sounding[p.peerId]);
+  const boardMuted = useCallState((s) => !!s.prefs.mutedBoards[p.userId]);
+  const soundboard = useCallState((s) => s.soundboard);
   const status = self
     ? null
     : p.lost
@@ -382,6 +389,11 @@ function Person({ p, self }: { p: ICallParticipant; self?: boolean }) {
           </Text>
         )}
       </Box>
+      {sounding && (
+        <span className={classes.sounding} aria-hidden>
+          {sounding}
+        </span>
+      )}
       {p.deafened ? (
         <IconHeadphonesOff size={15} color="var(--mantine-color-red-6)" aria-label={t("Sound off")} />
       ) : (
@@ -401,7 +413,7 @@ function Person({ p, self }: { p: ICallParticipant; self?: boolean }) {
               {volume === 0 ? <IconVolumeOff size={15} /> : <IconVolume size={15} />}
             </ActionIcon>
           </Menu.Target>
-          <Menu.Dropdown p="sm" w={200}>
+          <Menu.Dropdown p="sm" w={220}>
             <Text size="xs" mb={6}>
               {t("Volume of {{name}}", { name: p.name ?? "?" })}
             </Text>
@@ -411,6 +423,15 @@ function Person({ p, self }: { p: ICallParticipant; self?: boolean }) {
               label={(v) => `${v} %`}
               thumbLabel={t("Volume of {{name}}", { name: p.name ?? "?" })}
             />
+            {soundboard && (
+              <Switch
+                mt="sm"
+                size="xs"
+                label={t("Mute this person's soundboard")}
+                checked={boardMuted}
+                onChange={(e) => callEngine.setBoardMuted(p.userId, e.currentTarget.checked)}
+              />
+            )}
           </Menu.Dropdown>
         </Menu>
       )}

@@ -7,12 +7,15 @@ import api from "@/lib/api-client";
 import type { NoiseFilter } from "./call-noise";
 import { CallPeer } from "./call-peer";
 import { playJoin, playLeave, SpeechMeter, startDialTone, startRingtone } from "./call-audio";
-import { CallEvent, ICall, IRing, JoinReply, LeftReason, PeerState } from "./call-types";
+import { CallSounds, soundEmoji } from "./call-sounds";
+import { CallEvent, ICall, ICallSound, IRing, JoinReply, LeftReason, PeerState } from "./call-types";
 
 const EVENT = "lt4:call";
 const PREFS_KEY = "lt4-call-prefs";
 /** So lange ohne Server-Verbindung, dann endet das Gespräch auch hier. */
 const OFFLINE_LIMIT_MS = 20_000;
+/** So lange steht das Emoji eines Sounds neben dem Namen. */
+const SOUND_SHOWN_MS = 2500;
 
 /** Mit wem bzw. in welcher Gruppe gesprochen wird (Anzeige und Rücksprung in den Chat). */
 export interface CallTarget {
@@ -37,6 +40,10 @@ interface Prefs {
   micId: string;
   speakerId: string;
   noise: NoiseMode;
+  /** Soundboard: Lautstärke 0–1, für alle stumm, einzelne Personen stumm */
+  soundVolume: number;
+  soundsMuted: boolean;
+  mutedBoards: Record<string, boolean>;
   /** Lautstärke pro Person, 0–1 */
   volumes: Record<string, number>;
 }
@@ -54,6 +61,10 @@ export interface CallState {
   offline: boolean;
   /** der starke Filter läuft hier nicht, der des Browsers springt ein */
   noiseFallback: boolean;
+  /** Soundboard von Admins erlaubt */
+  soundboard: boolean;
+  /** gerade gedrückter Sound pro Person (peerId -> Emoji) */
+  sounding: Record<string, string>;
   speaking: string[];
   peers: Record<string, PeerState>;
   ring: IRing | null;
@@ -63,7 +74,15 @@ export interface CallState {
 }
 
 function loadPrefs(): Prefs {
-  const empty: Prefs = { micId: "", speakerId: "", noise: "strong", volumes: {} };
+  const empty: Prefs = {
+    micId: "",
+    speakerId: "",
+    noise: "strong",
+    soundVolume: 0.6,
+    soundsMuted: false,
+    mutedBoards: {},
+    volumes: {},
+  };
   try {
     return { ...empty, ...JSON.parse(localStorage.getItem(PREFS_KEY) ?? "{}") };
   } catch {
@@ -87,6 +106,8 @@ const IDLE = {
   listenOnly: false,
   offline: false,
   noiseFallback: false,
+  soundboard: false,
+  sounding: {},
   speaking: [],
   peers: {},
 } satisfies Partial<CallState>;
@@ -105,6 +126,8 @@ class CallEngine {
   /** zählt bei jedem Mikrofonwechsel und beim Auflegen hoch: nur der letzte Stand gilt */
   private micTurn = 0;
   private meter = new SpeechMeter((speaking) => this.set({ speaking }));
+  private sounds = new CallSounds();
+  private soundTimers = new Map<string, number>();
   private stopRing: (() => void) | null = null;
   private stopDial: (() => void) | null = null;
   private offlineTimer: number | undefined;
@@ -202,8 +225,63 @@ class CallEngine {
         if (e.data.description?.type === "offer") this.peer(e.from, false).receive(e.data);
         else this.peers.get(e.from)?.receive(e.data);
         break;
+      case "sound":
+        if (this.state.call?.id === e.callId) this.onSound(e.from, e.sound);
+        break;
     }
   };
+
+  // --------------------------------------------------------- Soundboard
+
+  /** Sound an alle; abgespielt wird er überall erst, wenn der Server ihn meldet. */
+  async playSound(id: string) {
+    try {
+      await this.request({ op: "sound", id });
+    } catch (err) {
+      this.notice({ error: (err as Error).message });
+    }
+  }
+
+  private onSound(from: string, sound: ICallSound) {
+    const userId = this.state.call?.participants.find((p) => p.peerId === from)?.userId;
+    if (!userId) return;
+    this.showSound(from, soundEmoji(sound));
+    const { deafened, prefs } = this.state;
+    if (deafened || prefs.soundsMuted || prefs.mutedBoards[userId]) return;
+    void this.sounds.play(sound.id, from, prefs.volumes[userId] ?? 1);
+  }
+
+  private showSound(peerId: string, emoji: string) {
+    window.clearTimeout(this.soundTimers.get(peerId));
+    this.set({ sounding: { ...this.state.sounding, [peerId]: emoji } });
+    this.soundTimers.set(
+      peerId,
+      window.setTimeout(() => {
+        const { [peerId]: _gone, ...sounding } = this.state.sounding;
+        this.set({ sounding });
+      }, SOUND_SHOWN_MS),
+    );
+  }
+
+  setSoundVolume(soundVolume: number) {
+    // Am Regler gezogen: dann will man auch etwas hören
+    this.savePrefs({ soundVolume, soundsMuted: soundVolume === 0 });
+    this.applyVolumes();
+  }
+
+  setSoundsMuted(soundsMuted: boolean) {
+    const { soundVolume } = this.state.prefs;
+    this.savePrefs({ soundsMuted, soundVolume: !soundsMuted && !soundVolume ? 0.6 : soundVolume });
+    this.applyVolumes();
+  }
+
+  /** Nur das Soundboard einer Person stumm, ihre Stimme bleibt hörbar. */
+  setBoardMuted(userId: string, muted: boolean) {
+    const { [userId]: _old, ...rest } = this.state.prefs.mutedBoards;
+    this.savePrefs({ mutedBoards: muted ? { ...rest, [userId]: true } : rest });
+    const peerId = this.state.call?.participants.find((p) => p.userId === userId)?.peerId;
+    if (muted && peerId) this.sounds.stop(peerId);
+  }
 
   private onCall(conversationId: string, callId: string, call: ICall | null) {
     const known = this.state.calls[conversationId];
@@ -426,11 +504,14 @@ class CallEngine {
       phase: "active",
       myPeerId: res.peerId,
       call: res.call,
+      soundboard: res.soundboard,
       calls: { ...this.state.calls, [conversationId]: res.call },
     });
     // Während des Wartens stumm geschaltet? Der Server kennt nur den alten Stand.
     if (this.state.muted !== muted || this.state.deafened !== deafened) this.sendState();
     for (const p of res.call.participants) if (p.peerId !== res.peerId) this.peer(p.peerId, true);
+    this.applyVolumes();
+    if (this.state.prefs.speakerId) this.applySpeaker(this.sounds.audio);
     this.updateDialTone();
   }
 
@@ -461,6 +542,7 @@ class CallEngine {
     this.micTurn += 1;
     this.useMic(null);
     this.meter.stop();
+    this.sounds.stopAll();
     this.set({ ...IDLE });
     this.updateDialTone();
     playLeave();
@@ -574,6 +656,8 @@ class CallEngine {
       peer.audio.volume = (userId ? this.state.prefs.volumes[userId] : undefined) ?? 1;
       peer.audio.muted = this.state.deafened;
     }
+    const { soundVolume, soundsMuted } = this.state.prefs;
+    this.sounds.setVolume(this.state.deafened || soundsMuted ? 0 : soundVolume);
   }
 
   get canPickSpeaker() {
@@ -589,6 +673,7 @@ class CallEngine {
   setSpeaker(speakerId: string) {
     this.savePrefs({ speakerId });
     this.peers.forEach((p) => this.applySpeaker(p.audio));
+    this.applySpeaker(this.sounds.audio);
   }
 }
 

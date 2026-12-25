@@ -30,6 +30,22 @@ Man ist immer nur in einem Gespräch und dort mit einem Tab. Tritt man in einem 
 oder auf einem anderen Gerät bei, wandert das Gespräch dorthin. Neuladen der Seite beendet
 die Teilnahme. Bricht die Verbindung kurz ab, verbindet sich der Browser von selbst neu.
 
+### Soundboard
+
+Der Knopf mit der Note in der Gesprächsleiste öffnet kurze Sounds für alle im Gespräch: 12
+fertige und bis zu 30 eigene pro Person.
+
+- **Stummschalten**: Der Lautsprecher oben im Soundboard schaltet alle Sounds für einen selbst
+  stumm, der Regler daneben stellt die Lautstärke ein. Stimmen bleiben unverändert.
+- **Nur eine Person stumm**: Lautsprecher neben ihrem Namen > **Soundboard dieser Person stumm**.
+- Beides gilt nur für einen selbst und bleibt im Browser gespeichert. „Ton aus“ schaltet auch
+  das Soundboard aus.
+- Ein Emoji neben dem Namen zeigt, wer gerade einen Sound abspielt.
+- **Eigener Sound**: „Neu“, Audiodatei wählen, bei längeren Dateien den Ausschnitt (höchstens
+  10 Sekunden) einstellen, Name und Symbol wählen. Abspielen kann ihn nur, wer ihn angelegt hat.
+- Gegen Spam: höchstens 8 Sounds in 10 Sekunden, pro Person läuft immer nur einer. Alle Sounds
+  werden auf eine ähnliche Lautstärke gebracht.
+
 ### Rauschunterdrückung
 
 Im Zahnrad der Gesprächsleiste, für das eigene Mikrofon und pro Browser gespeichert:
@@ -59,6 +75,7 @@ aus der Gruppe entfernt wird, fliegt sofort aus dem Gespräch.
 | --- | --- |
 | Voice-Chat erlauben (Ausschalten beendet laufende Gespräche) | an |
 | Personen pro Gruppen-Voice-Chat (2–16) | 8 |
+| Soundboard erlauben | an |
 | STUN-Server | `stun:stun.cloudflare.com:3478` |
 | TURN-Server und TURN-Geheimnis | keiner |
 | Immer den TURN-Server verwenden | aus |
@@ -110,7 +127,8 @@ LT4_STUN_URLS=stun:<Domain oder öffentliche IP>:3478
 - Verschlüsselt (WebRTC, DTLS-SRTP), keine Aufzeichnung, der LT4-Server bekommt keinen Ton.
 - Bei direkter Verbindung können Teilnehmende technisch die IP-Adresse der anderen
   herausfinden. **Immer den TURN-Server verwenden** verhindert das.
-- Gespeichert wird nur der Eintrag im Chat (wer, wann, wie lange); er wird mit den Nachrichten
+- Eigene Sounds liegen auf dem LT4-Server, bis man sie löscht.
+- Vom Gespräch gespeichert wird nur der Eintrag im Chat (wer, wann, wie lange); er wird mit den Nachrichten
   nach der eingestellten Dauer gelöscht.
 
 ## Grenzen
@@ -125,12 +143,17 @@ LT4_STUN_URLS=stun:<Domain oder öffentliche IP>:3478
 
 - Server `apps/server/src/lt4/friends`: `call.service.ts` (Zustand im Speicher, Rechte,
   Klingeln), `call.gateway.ts` (WebSocket-Befehle `lt4:call`), `call-ice.ts` (STUN/TURN).
-  Keine Migration. Ausgelegt auf eine App-Instanz.
+  Ausgelegt auf eine App-Instanz.
 - Client `apps/client/src/lt4/friends`: `call-engine.ts` (Zustand außerhalb von React),
   `call-peer.ts` (eine WebRTC-Verbindung), `call-noise.ts` (starker Rauschfilter),
   `call-audio.ts`, `call-ui.tsx`.
 - Starker Filter: GTCRN als WebAssembly aus `@sapphi-red/web-noise-suppressor` (MIT), wird erst
   beim ersten Gespräch geladen (rund 200 KB) und liegt auf dem eigenen Server.
 - Jeder Browser verbindet sich mit jedem (Mesh). Wer dazukommt, schickt die Angebote.
+- Soundboard: `sound.service.ts`/`sound.controller.ts`, im Client `call-sounds.ts` (fertige Sounds
+  per Web Audio erzeugt, keine Audiodateien), `call-soundboard.tsx`, `sound-file.ts`. Der Server
+  meldet nur den Knopfdruck, jeder Browser spielt selbst ab. Eigene Sounds: Tabelle
+  `lt4_call_sounds` (Migration `20261222T100000`), Dateien unter `<workspace>/lt4-sounds/`. Laden
+  darf sie nur, wer gerade mit der Person im selben Gespräch ist.
 - Eintrag im Chat: Nachricht `system` mit `event: "call"`. Glocke: Typ `lt4.call`.
 - Einstellungen: `workspaces.settings.lt4Chat.call*`, `users.settings.lt4Friends.callPolicy`.

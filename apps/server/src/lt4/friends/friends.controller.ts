@@ -268,6 +268,10 @@ class ChatSettingsDto {
   @IsOptional()
   @IsBoolean()
   callRelayOnly?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  soundboardEnabled?: boolean;
 }
 
 class FileRuleDto {
