@@ -175,6 +175,11 @@ Nicht möglich ist das, sobald ein zweiter Mensch mitspielt, nach dem Aufgeben u
 Grenzgänger, Planetenschwarm, Hardware Defence) sowie bei Minigolf, Farbcode knacken, Subnetz-Rennen, Blackjack und
 Geheimschrift. Kistenschieber, Wasser sortieren und Solitär haben eigene Knöpfe auf dem Spielfeld.
 
+### Nach dem Spiel
+
+**Noch einmal spielen** startet dasselbe Spiel mit denselben Einstellungen neu. **Was anderes spielen?** öffnet daneben
+die Spielauswahl für denselben Chat, ohne dass du das Fenster schließen musst.
+
 ### Abwesende Mitspielende
 
 Beim Einladen wird eine Bedenkzeit pro Zug gewählt (5 Minuten, 1 Stunde oder 1 Tag). Ist sie um, können

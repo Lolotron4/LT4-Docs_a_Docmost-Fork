@@ -10,10 +10,11 @@ import { useTranslation } from "react-i18next";
 import { CustomAvatar } from "@/components/ui/custom-avatar";
 import { userAtom } from "@/features/user/atoms/current-user-atom.ts";
 import { formattedDate } from "@/lib/time.ts";
-import { errorText } from "../friends/friends-service";
+import { errorText, useFriendsOverview } from "../friends/friends-service";
 import { AudioControl } from "./audio-control";
 import { BoardProps } from "./board-types";
 import { gameInfo } from "./catalog";
+import { GamePicker } from "./game-picker";
 import { useStateSounds } from "./game-sound";
 import { IGame, IGameState, useCreateGame, useGame, useGameAction, useMove, useUndo } from "./games-service";
 import { useGameLabel, useOptionText, useResultText, useSeatName } from "./game-names";
@@ -71,11 +72,14 @@ export default function GameWindow({ id, onOpen, onClose }: { id: string; onOpen
   const { t } = useTranslation();
   const query = useGame(id);
   const small = useMediaQuery("(max-width: 800px)");
-  // Solange das Tonmenü offen ist, schließt Escape nur das Menü
+  // Solange das Tonmenü oder die Spielauswahl offen ist, schließt Escape nur diese
   const [menu, setMenu] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const status = query.data?.game.status;
+  const chat = useFriendsOverview(status === "finished" || status === "cancelled").data?.chat;
   const label = useGameLabel()(query.data?.game.game ?? "");
   return (
-    <Modal.Root opened onClose={onClose} size={1120} yOffset="2dvh" fullScreen={small} zIndex={350} closeOnClickOutside={false} closeOnEscape={!menu}>
+    <Modal.Root opened onClose={onClose} size={1120} yOffset="2dvh" fullScreen={small} zIndex={350} closeOnClickOutside={false} closeOnEscape={!menu && !picking}>
       <Modal.Overlay />
       <Modal.Content>
         <Modal.Header>
@@ -87,17 +91,23 @@ export default function GameWindow({ id, onOpen, onClose }: { id: string; onOpen
         </Modal.Header>
         <Modal.Body>
           {query.data ? (
-            <Content key={id} state={query.data} fetchedAt={query.dataUpdatedAt} onOpen={onOpen} />
+            <Content key={id} state={query.data} fetchedAt={query.dataUpdatedAt} onOpen={onOpen} onPick={chat?.gamesEnabled ? () => setPicking(true) : undefined} />
           ) : (
             <Center mih={200}>{query.isError ? <Text c="red">{t(errorText(query.error))}</Text> : <Loader />}</Center>
           )}
         </Modal.Body>
       </Modal.Content>
+      {query.data && (
+        <GamePicker
+          opened={picking} onClose={() => setPicking(false)} conversationId={query.data.game.conversationId}
+          disabledGames={chat?.disabledGames ?? []} onCreated={() => {}}
+        />
+      )}
     </Modal.Root>
   );
 }
 
-function Content({ state, fetchedAt, onOpen }: { state: IGameState; fetchedAt: number; onOpen: (id: string) => void }) {
+function Content({ state, fetchedAt, onOpen, onPick }: { state: IGameState; fetchedAt: number; onOpen: (id: string) => void; onPick?: () => void }) {
   const { t, i18n } = useTranslation();
   const { game, seat, view } = state;
   useStateSounds(state);
@@ -141,7 +151,7 @@ function Content({ state, fetchedAt, onOpen }: { state: IGameState; fetchedAt: n
     <div className={classes.layout}>
       <div className={classes.board}>
         <Stack gap="sm">
-          <Status state={state} myTurn={myTurn} nameOf={nameOf} onOpen={onOpen} />
+          <Status state={state} myTurn={myTurn} nameOf={nameOf} onOpen={onOpen} onPick={onPick} />
           {game.status === "open" || !view ? (
             <Lobby game={game} seat={seat} meId={me?.id} />
           ) : Board ? (
@@ -194,7 +204,9 @@ function Content({ state, fetchedAt, onOpen }: { state: IGameState; fetchedAt: n
   );
 }
 
-function Status({ state, myTurn, nameOf, onOpen }: { state: IGameState; myTurn: boolean; nameOf: (s: number) => string; onOpen: (id: string) => void }) {
+function Status({ state, myTurn, nameOf, onOpen, onPick }: {
+  state: IGameState; myTurn: boolean; nameOf: (s: number) => string; onOpen: (id: string) => void; onPick?: () => void;
+}) {
   const { t } = useTranslation();
   const { game, seat } = state;
   const me = useAtomValue(userAtom);
@@ -216,7 +228,12 @@ function Status({ state, myTurn, nameOf, onOpen }: { state: IGameState; myTurn: 
             <Text fw={700} size="lg">{game.result?.winners.length ? "🏆 " : ""}{result}</Text>
             {game.result?.reason && <Text size="sm" c="dimmed">{t(game.result.reason)}</Text>}
           </div>
-          {seat !== null && <Button size="xs" loading={create.isPending} onClick={again}>{t("Play once more")}</Button>}
+          {seat !== null && (
+            <Group gap="xs">
+              <Button size="xs" loading={create.isPending} onClick={again}>{t("Play once more")}</Button>
+              {onPick && <Button size="xs" variant="default" onClick={onPick}>{t("Play something else?")}</Button>}
+            </Group>
+          )}
         </Group>
       </Paper>
     );
