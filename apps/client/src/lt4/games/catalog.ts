@@ -130,7 +130,10 @@ export const GAMES: GameInfo[] = [
   },
   {
     id: "pinball", name: "Pinball", icon: "🕹️", about: "Keep the ball in play and collect points", players: [1, 8], bots: false, search: "flipper pinball",
-    options: [{ key: "balls", label: "Balls per person", values: [v(3), v(5), v(1)] }],
+    options: [
+      { key: "table", label: "Pinball table", values: [v("space", "Outer space"), v("jungle", "Jungle temple"), v("neon", "Neon city"), v("volcano", "Volcano"), v("ocean", "Deep sea"), v("polar", "Polar station")] },
+      { key: "balls", label: "Balls per person", values: [v(3), v(5), v(1)] },
+    ],
   },
   {
     id: "blocks", name: "Block Rush", icon: "🧱", about: "Stack falling blocks into full rows", players: [1, 8], bots: false, search: "tetris blocksturz bloecke blöcke",
