@@ -9,6 +9,7 @@ import { copySnakes, runSnakes, SNAKE_FIELDS, SNAKE_H, SNAKE_W, SnakeDir, snakes
 import { BoardProps } from "../board-types";
 import { SEAT_COLORS } from "../catalog";
 import { PauseBar, ReadyScreen, SeatChips } from "../parts";
+import { playSound } from "../game-sound";
 import classes from "../games.module.css";
 
 const CELL = 24;
@@ -101,6 +102,8 @@ function Arena({ view, seat, move, clockOffset, game, name, onScore }: BoardProp
     el.height = SNAKE_H * CELL * px;
     let id = 0;
     let scores = "";
+    let seen = { tick: -1, score: 0, alive: true };
+    let second = 0;
     const loop = () => {
       id = requestAnimationFrame(loop);
       const { view: v, seat: s, name: nameAt } = state.current;
@@ -122,6 +125,17 @@ function Arena({ view, seat, move, clockOffset, game, name, onScore }: BoardProp
         onScore(w.snakes.map((x) => x.score));
       }
       if (s !== null) setDead(!w.snakes[s].alive);
+      const wait = Math.ceil(-ms / 1000);
+      if (wait !== second && state.current.running && ms < 200) playSound(wait > 0 ? "count" : "go");
+      second = Math.max(0, wait);
+      if (s !== null && w.tick > seen.tick) {
+        const { alive, score } = w.snakes[s];
+        if (seen.tick >= 0) {
+          if (seen.alive && !alive) playSound("crash");
+          else if (alive && score > seen.score) playSound(score - seen.score >= 50 ? "powerup" : "eat");
+        }
+        seen = { tick: w.tick, score, alive };
+      }
     };
     id = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(id);

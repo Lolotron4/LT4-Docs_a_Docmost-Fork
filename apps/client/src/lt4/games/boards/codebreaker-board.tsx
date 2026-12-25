@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { BoardProps } from "../board-types";
 import { useDirections } from "../use-directions";
 import { SeatChips } from "../parts";
+import { playSound, useSoundOn } from "../game-sound";
 import classes from "../games.module.css";
 
 const PEGS: [string, string, string][] = [
@@ -42,12 +43,14 @@ export function CodebreakerBoard({ view, game, seat, myTurn, busy, move, nameOf 
   const [at, setAt] = useState(0);
   const put = (c: number) => {
     if (!myTurn) return;
+    playSound("tick");
     const next = draft.map((v, i) => (i === at ? c : v));
     setDraft(next);
     // Weiter zum nächsten leeren Platz
     const free = range(length).map((k) => (at + 1 + k) % length).find((k) => next[k] === null);
     if (free !== undefined) setAt(free);
   };
+  useSoundOn(tries.length, (n, old) => n > old && "place");
   const full = draft.every((v) => v !== null);
   const submit = () => {
     if (!full || busy) return;

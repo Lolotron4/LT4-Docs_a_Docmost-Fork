@@ -8,6 +8,7 @@ import { BoardProps } from "../board-types";
 import { isTyping } from "../use-directions";
 import { formatClock, SeatChips, useNow } from "../parts";
 import { StartScreen } from "./arcade-boards";
+import { playSound, useSoundOn } from "../game-sound";
 import classes from "../games.module.css";
 
 // ------------------------------------------------------------- Subnetz-Rennen
@@ -78,6 +79,7 @@ function SubnetForm({ view, seat, busy, move, task }: BoardProps & { task: Task 
   const wrong = (f: string) => me.wrong.includes(f) && !changed.has(f);
   const ready = task.ask.every((f) => a[f]?.trim());
   const checked = me.wrong.length > 0;
+  useSoundOn(me.wrong, (n) => n.length > 0 && "error");
   return (
     <Paper withBorder p="md" radius="md" maw={560} mx="auto" w="100%">
       <form onSubmit={(e) => { e.preventDefault(); if (!ready || busy) return; setChanged(new Set()); move({ t: "check", at: me.at, a }); }}>
@@ -173,6 +175,7 @@ function PortPlay({ view, seat, move, clockOffset }: BoardProps) {
     const task = portTask(seed, n, level);
     if (!right && mode === "type") return false;
     sent.current.set(n, { port, at });
+    playSound(right ? "good" : "error");
     setRun(r);
     setChosen(null);
     setNote({ ok: right, text: `${task.name} = ${task.port}` });
@@ -183,7 +186,10 @@ function PortPlay({ view, seat, move, clockOffset }: BoardProps) {
     if (!text) return;
     const port = Number(text);
     const n = open.find((x) => portTask(seed, x, level).port === port);
-    if (n === undefined) setNote({ ok: false, text: t("No packet needs port {{n}}.", { n: port }) });
+    if (n === undefined) {
+      setNote({ ok: false, text: t("No packet needs port {{n}}.", { n: port }) });
+      playSound("error");
+    }
     else answer(n, port);
     setText("");
   };

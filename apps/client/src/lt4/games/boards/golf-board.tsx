@@ -9,6 +9,7 @@ import { BoardProps } from "../board-types";
 import { SEAT_COLORS } from "../catalog";
 import { SeatDot } from "../parts";
 import { isTyping } from "../use-directions";
+import { playSound } from "../game-sound";
 import classes from "../games.module.css";
 
 /** So weit ziehen ergibt volle Stärke */
@@ -75,7 +76,7 @@ export function GolfBoard({ view, game, seat, myTurn, busy, move, nameOf }: Boar
   const svg = useRef<SVGSVGElement>(null);
   const ball = useRef<SVGGElement>(null);
   const movers = useRef<(SVGRectElement | null)[]>([]);
-  const anim = useRef<{ r: GolfResult; t0: number } | null>(null);
+  const anim = useRef<{ r: GolfResult; t0: number; heard: number; ended: boolean } | null>(null);
   const [rolling, setRolling] = useState(false);
   const hole = GOLF_HOLES[shown.hole];
   // Neuer Stand vom Server, sobald der Ball liegt; eine Ablehnung setzt ihn zurück
@@ -96,6 +97,16 @@ export function GolfBoard({ view, game, seat, myTurn, busy, move, nameOf }: Boar
         const k = tick - a.t0;
         const end = a.r.path.length - 1;
         const [x, y] = a.r.path[Math.max(0, Math.min(k, end))];
+        // Knick in der Bahn: Bande getroffen
+        for (; a.heard < Math.min(k, end); a.heard++) {
+          const [p, q, r] = [a.heard - 1, a.heard, a.heard + 1].map((i) => a.r.path[Math.max(0, i)]);
+          if ((q[0] - p[0]) * (r[0] - q[0]) < -0.05 || (q[1] - p[1]) * (r[1] - q[1]) < -0.05) playSound("stick");
+        }
+        if (k >= end && !a.ended) {
+          a.ended = true;
+          if (a.r.holed) playSound("hole");
+          else if (a.r.wet) playSound("splash");
+        }
         ball.current?.setAttribute("transform", `translate(${x},${y})${k >= end && a.r.holed ? " scale(0.7)" : ""}`);
         if (k >= end) {
           setNote(a.r.holed ? t("In the hole!") : a.r.wet ? t("Splash! One penalty stroke.") : "");
@@ -123,7 +134,8 @@ export function GolfBoard({ view, game, seat, myTurn, busy, move, nameOf }: Boar
     if (!ready || a.p < 1) return;
     const k = Math.floor((performance.now() * GOLF_HZ) / 1000) % 1_000_000;
     const shot = { dx: Math.round(Math.cos(a.angle) * 1000), dy: Math.round(Math.sin(a.angle) * 1000), p: Math.round(a.p) };
-    anim.current = { r: golfShot(hole, shown.ball, { ...shot, t: k }), t0: k };
+    anim.current = { r: golfShot(hole, shown.ball, { ...shot, t: k }), t0: k, heard: 1, ended: false };
+    playSound("golf");
     setRolling(true);
     setShown((s) => ({ ...s, strokes: s.strokes + 1 }));
     move({ t: "shot", hole: shown.hole, n: shown.strokes, ...shot, k });

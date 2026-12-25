@@ -9,6 +9,7 @@ import { SEAT_COLORS } from "../catalog";
 import { PauseBar, ReadyScreen, SeatDot } from "../parts";
 import { isTyping } from "../use-directions";
 import { useLiveWorld } from "../use-live-world";
+import { playSound } from "../game-sound";
 import classes from "../games.module.css";
 
 type C = CanvasRenderingContext2D;
@@ -176,9 +177,18 @@ function Space(p: BoardProps & { name: (i: number) => string }) {
     const c = el.getContext("2d")!;
     let id = 0;
     let shown = "";
+    let seen = { tick: -1, own: [] as number[] };
     const loop = () => {
       id = requestAnimationFrame(loop);
       const { w, part, ms } = advance();
+      if (w.tick > seen.tick) {
+        const own = w.planets.map((q) => q.s);
+        if (seat !== null && seen.tick >= 0) {
+          if (own.some((s, i) => s === seat && seen.own[i] !== seat)) playSound("claim");
+          if (own.some((s, i) => s !== seat && seen.own[i] === seat)) playSound("hurt");
+        }
+        seen = { tick: w.tick, own };
+      }
       pick.current.from = pick.current.from.filter((i) => w.planets[i].s === seat);
       c.setTransform(px, 0, 0, px, 0, 0);
       paint(c, w, part, ms, seat, pick.current);
@@ -206,7 +216,10 @@ function Space(p: BoardProps & { name: (i: number) => string }) {
   };
   const send = (to: number) => {
     const from = pick.current.from.filter((i) => i !== to);
-    if (from.length) push({ from, to, p: Number(share) });
+    if (from.length) {
+      push({ from, to, p: Number(share) });
+      playSound("launch");
+    }
     pick.current = { from: [], at: null, over: null };
   };
   const all = () => {
@@ -243,6 +256,7 @@ function Space(p: BoardProps & { name: (i: number) => string }) {
           const { from } = pick.current;
           // Umschalt behält beim Rahmen die bisherige Auswahl
           drag.current = { start: i, mine, fresh: mine && !from.includes(i!), moved: false, at, keep: e.shiftKey ? from : [] };
+          if (mine) playSound("tick");
           if (mine && !from.includes(i!)) pick.current = { from: [...from, i!], at: null, over: null };
         }}
         onPointerMove={(e) => {

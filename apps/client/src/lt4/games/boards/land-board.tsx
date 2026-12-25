@@ -10,6 +10,7 @@ import { SEAT_COLORS } from "../catalog";
 import { formatClock, PauseBar, ReadyScreen, SeatDot } from "../parts";
 import { useDirections } from "../use-directions";
 import { useLiveWorld } from "../use-live-world";
+import { playSound } from "../game-sound";
 import classes from "../games.module.css";
 
 const S = 20;
@@ -111,6 +112,7 @@ function Arena(p: BoardProps & { name: (i: number) => string }) {
     const c = el.getContext("2d")!;
     let id = 0;
     let shown = "";
+    let seen: { tick: number; cells: number; alive: boolean; kills: number } | null = null;
     const loop = () => {
       id = requestAnimationFrame(loop);
       const { w, before, ms, part } = advance();
@@ -120,6 +122,14 @@ function Arena(p: BoardProps & { name: (i: number) => string }) {
       const next = { cells: landCounts(w), left, out: seat !== null && !w.runners[seat].alive };
       if (JSON.stringify(next) !== shown) setInfo(next);
       shown = JSON.stringify(next);
+      if (seat !== null && w.tick > (seen?.tick ?? -1)) {
+        const { alive, kills } = w.runners[seat];
+        const cells = next.cells[seat];
+        if (seen?.alive && !alive) playSound("crash");
+        else if (seen && kills > seen.kills) playSound("take");
+        else if (seen?.alive && cells > seen.cells) playSound("claim");
+        seen = { tick: w.tick, cells, alive, kills };
+      }
     };
     id = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(id);

@@ -11,11 +11,12 @@ import { CustomAvatar } from "@/components/ui/custom-avatar";
 import { userAtom } from "@/features/user/atoms/current-user-atom.ts";
 import { formattedDate } from "@/lib/time.ts";
 import { errorText } from "../friends/friends-service";
+import { AudioControl } from "./audio-control";
 import { BoardProps } from "./board-types";
 import { gameInfo } from "./catalog";
+import { useStateSounds } from "./game-sound";
 import { IGame, IGameState, useCreateGame, useGame, useGameAction, useMove, useUndo } from "./games-service";
 import { useGameLabel, useOptionText, useResultText, useSeatName } from "./game-names";
-import { MusicControl } from "./music-control";
 import { SeatDot } from "./parts";
 import { RULES } from "./rules";
 import { CheckersBoard, ChessBoard, Connect4Board, MillBoard, TicTacToeBoard } from "./boards/classic-boards";
@@ -70,7 +71,7 @@ export default function GameWindow({ id, onOpen, onClose }: { id: string; onOpen
   const { t } = useTranslation();
   const query = useGame(id);
   const small = useMediaQuery("(max-width: 800px)");
-  // Solange das Musikmenü offen ist, schließt Escape nur das Menü
+  // Solange das Tonmenü offen ist, schließt Escape nur das Menü
   const [menu, setMenu] = useState(false);
   const label = useGameLabel()(query.data?.game.game ?? "");
   return (
@@ -80,7 +81,7 @@ export default function GameWindow({ id, onOpen, onClose }: { id: string; onOpen
         <Modal.Header>
           <Modal.Title fw={600}>{query.data ? `${label.icon} ${label.name}` : t("Game")}</Modal.Title>
           <Group gap={4} wrap="nowrap" ml="auto">
-            {query.data && <MusicControl game={query.data.game.game} opened={menu} setOpened={setMenu} />}
+            {query.data && <AudioControl game={query.data.game.game} opened={menu} setOpened={setMenu} />}
             <Modal.CloseButton aria-label={t("Close")} />
           </Group>
         </Modal.Header>
@@ -99,6 +100,7 @@ export default function GameWindow({ id, onOpen, onClose }: { id: string; onOpen
 function Content({ state, fetchedAt, onOpen }: { state: IGameState; fetchedAt: number; onOpen: (id: string) => void }) {
   const { t, i18n } = useTranslation();
   const { game, seat, view } = state;
+  useStateSounds(state);
   const me = useAtomValue(userAtom);
   const nameOf = useSeatName(game);
   const move = useMove(game.id);

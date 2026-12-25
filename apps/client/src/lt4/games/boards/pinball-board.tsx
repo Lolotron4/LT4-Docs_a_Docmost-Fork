@@ -10,6 +10,7 @@ import {
 import { BoardProps } from "../board-types";
 import { SeatChips } from "../parts";
 import { PINBALL_THEMES, PinballTheme, themeBackdrop } from "./pinball-themes";
+import { playSound } from "../game-sound";
 import classes from "../games.module.css";
 
 const W = 400;
@@ -248,6 +249,7 @@ function Play({ view, seat, busy, move }: BoardProps) {
     let shownScore = b.score;
     let clear = 0;
     let done = `${b.mission}/${b.progress}`;
+    let held = 0;
     const loop = (now: number) => {
       // Hakt der Browser, läuft die Kugel langsamer weiter statt zu springen
       rest = Math.min(rest + ((now - last) / 1000) * PINBALL_HZ, 14);
@@ -256,9 +258,14 @@ function Play({ view, seat, busy, move }: BoardProps) {
       for (const k of pressed.current.values()) keys |= k;
       while (rest >= 1 && !b.over) {
         rest--;
+        const { charge } = b;
         stepPinball(b, rec.push(b.tick, keys));
+        if (charge && !b.charge) playSound("launch");
+        if (keys & (KEY_LEFT | KEY_RIGHT) & ~held) playSound("flipper");
+        held = keys;
         for (const h of b.hits) {
           glow.set(h, now + 120);
+          playSound(h === "mission" ? "done" : texts[h] ? "powerup" : h[0] === "b" ? "bumper" : "ping", 1 + (h.charCodeAt(1) % 5) * 0.06);
           if (texts[h]) {
             setMessage(texts[h].replace("{{n}}", String(b.mult)));
             clear = now + 2000;
@@ -277,6 +284,7 @@ function Play({ view, seat, busy, move }: BoardProps) {
       }
       paint(c, b, glow, look);
       if (b.over) {
+        playSound("hurt");
         setResult(rec.toString());
         sendRef.current(rec.toString());
       } else id = requestAnimationFrame(loop);

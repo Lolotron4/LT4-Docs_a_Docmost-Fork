@@ -5,6 +5,7 @@ import { Button, Group, Paper, Progress, Stack, Text } from "@mantine/core";
 import { useTranslation } from "react-i18next";
 import { BoardProps } from "../board-types";
 import { PauseBar, ReadyScreen, SeatChips, SeatDot, useNow } from "../parts";
+import { playSound, useSoundOn } from "../game-sound";
 import classes from "../games.module.css";
 
 export function QuizBoard(p: BoardProps) {
@@ -17,6 +18,7 @@ export function QuizBoard(p: BoardProps) {
   const item = view.item;
   const pick = (i: number) => {
     if (!asking || i >= item.o.length) return;
+    playSound("tick");
     if (item.multi) setChosen((x) => (x.includes(i) ? x.filter((k) => k !== i) : [...x, i]));
     else if (!chosen.length) {
       setChosen([i]);
@@ -34,6 +36,7 @@ export function QuizBoard(p: BoardProps) {
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   }, []);
+  useSoundOn(`${view.phase}|${view.at}`, () => !!item?.c && seat !== null && (view.gained[seat] > 0 ? "good" : "error"));
   if (view.phase === "ready") {
     return <ReadyScreen {...p}>{t("{{n}} questions. Choose the right answer, quick answers count more.", { n: view.count })}</ReadyScreen>;
   }

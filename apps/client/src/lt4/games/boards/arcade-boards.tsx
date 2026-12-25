@@ -11,6 +11,7 @@ import {
 } from "@docmost/editor-ext";
 import { BoardProps } from "../board-types";
 import { formatClock, SeatChips, useNow } from "../parts";
+import { playSound } from "../game-sound";
 import classes from "../games.module.css";
 
 const range = (n: number) => Array.from({ length: n }, (_, i) => i);
@@ -116,7 +117,10 @@ function BlocksPlay({ view, seat, busy, move, clockOffset }: BoardProps) {
   const lock = useCallback(() => {
     const s = g.current!;
     const { rot, x, y } = s.b;
+    const { lines } = s.f;
     if (!lockBlock(s.f, seed, rot, x, y)) return;
+    if (s.f.lines > lines) playSound("line", 0.85 + (s.f.lines - lines) * 0.15);
+    else playSound("place", 0.8);
     s.put.push([rot, x, y]);
     s.b = { rot: 0, x: BLOCKS_START_X, y: 0 };
     s.fell = performance.now();
@@ -138,6 +142,7 @@ function BlocksPlay({ view, seat, busy, move, clockOffset }: BoardProps) {
       s.b = next;
       s.rest = null;
       if (dy) s.fell = performance.now();
+      if (turn) playSound("rotate");
       draw();
       return true;
     }
@@ -146,6 +151,7 @@ function BlocksPlay({ view, seat, busy, move, clockOffset }: BoardProps) {
   const drop = useCallback(() => {
     if (g.current!.ended || live.current.paused) return;
     while (shift(0, 1));
+    playSound("drop");
     lock();
     draw();
   }, [lock, shift]);
@@ -289,6 +295,7 @@ function BitPlay({ view, seat, move, clockOffset }: BoardProps) {
     if (!solveBits(r, id, a, Date.now() + clockOffset, seed, mode, level)) return false;
     solved.current.set(id, a);
     setRun(r);
+    playSound("good");
     move({ t: "solve", id, a });
     // Weiter mit der nächsten Zahl zum Eintippen
     window.setTimeout(() => box.current?.querySelector<HTMLInputElement>("input")?.focus(), 30);
@@ -327,7 +334,10 @@ function BitRow({ task, onSolve }: { task: BitTask; onSolve: (a: number) => bool
     if (v === task.answer) onSolve(v);
   };
   const submit = () => {
-    if (text.trim() && !onSolve(Number(text))) setWrong(true);
+    if (text.trim() && !onSolve(Number(text))) {
+      setWrong(true);
+      playSound("error");
+    }
   };
   const question: Record<string, string> = {
     mask: t("Mask"), network: t("Network address, last octet"), broadcast: t("Broadcast address, last octet"), hosts: t("Usable hosts"),

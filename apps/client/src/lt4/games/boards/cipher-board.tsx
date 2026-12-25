@@ -7,6 +7,7 @@ import { BoardProps } from "../board-types";
 import { isTyping } from "../use-directions";
 import { formatClock, SeatChips, useNow } from "../parts";
 import { StartScreen } from "./arcade-boards";
+import { useSoundOn } from "../game-sound";
 import classes from "../games.module.css";
 
 const ROWS: Record<string, string[]> = { de: ["QWERTZUIOPÜ", "ASDFGHJKLÖÄ", "YXCVBNM"], en: ["QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"] };
@@ -42,6 +43,11 @@ export function CipherBoard({ view, game, seat, myTurn, busy, move, nameOf, cloc
     after.current = null;
     setPicked(known[a.n] ? a.next : a.n);
   }, [view]); // eslint-disable-line react-hooks/exhaustive-deps
+  useSoundOn(`${me?.errors ?? 0}|${Object.keys(known).length}|${me?.round}`, (now, old) => {
+    const [a, b] = [old.split("|").map(Number), now.split("|").map(Number)];
+    if (a[2] !== b[2]) return null;
+    return b[0] > a[0] ? "error" : b[1] > a[1] ? "good" : null;
+  });
   const live = useRef({ guess, open, at });
   live.current = { guess, open, at };
   useEffect(() => {
