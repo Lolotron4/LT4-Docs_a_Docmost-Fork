@@ -31,6 +31,7 @@
     "@mantine/notifications": "9.8.0",
     "@mantine/schedule": "9.8.0",
     "@mantine/spotlight": "9.8.0",
+    "@sapphi-red/web-noise-suppressor": "0.4.2",
     "@slidoapp/emoji-mart": "5.8.7",
     "@slidoapp/emoji-mart-data": "1.2.4",
     "@slidoapp/emoji-mart-react": "1.1.5",

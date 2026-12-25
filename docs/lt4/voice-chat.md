@@ -24,11 +24,25 @@ Die Leiste links unten (am Handy oben) bleibt beim Seitenwechsel stehen:
 - **Mikrofon** stummschalten, **Ton aus** (nichts hören, nicht sprechen), Chat öffnen, auflegen.
 - Grüner Ring: diese Person spricht gerade. Rote Zeichen: stumm bzw. Ton aus.
 - Lautsprecher neben einem Namen: Lautstärke dieser Person, nur für einen selbst.
-- Zahnrad: Mikrofon und (in Chrome/Edge/Firefox) Lautsprecher auswählen.
+- Zahnrad: Mikrofon, Rauschunterdrückung und (in Chrome/Edge/Firefox) Lautsprecher auswählen.
 
 Man ist immer nur in einem Gespräch und dort mit einem Tab. Tritt man in einem anderen Tab
 oder auf einem anderen Gerät bei, wandert das Gespräch dorthin. Neuladen der Seite beendet
 die Teilnahme. Bricht die Verbindung kurz ab, verbindet sich der Browser von selbst neu.
+
+### Rauschunterdrückung
+
+Im Zahnrad der Gesprächsleiste, für das eigene Mikrofon und pro Browser gespeichert:
+
+| Stufe | Wirkung |
+| --- | --- |
+| **Stark** (Standardeinstellung) | Entfernt Lüfter, Tastaturklicks und andere plötzliche Geräusche. Die Stimme verliert dabei etwas Höhen (über 8 kHz). |
+| **Standard** | Filter des Browsers: gegen gleichmäßiges Rauschen, lässt Tastaturklicks durch. |
+| **Aus** | Kein Filter, gut für Musik und Instrumente. |
+
+„Stark“ rechnet im eigenen Browser, der Ton geht dafür an keinen Dienst. Es verzögert den Ton
+um rund 30 ms. Kann ein Browser den Filter nicht ausführen, läuft von selbst „Standard“ und
+das Fenster weist darauf hin. Stimmen anderer Personen im Raum filtert keine der Stufen heraus.
 
 ## Wer darf mich anrufen?
 
@@ -113,7 +127,10 @@ LT4_STUN_URLS=stun:<Domain oder öffentliche IP>:3478
   Klingeln), `call.gateway.ts` (WebSocket-Befehle `lt4:call`), `call-ice.ts` (STUN/TURN).
   Keine Migration. Ausgelegt auf eine App-Instanz.
 - Client `apps/client/src/lt4/friends`: `call-engine.ts` (Zustand außerhalb von React),
-  `call-peer.ts` (eine WebRTC-Verbindung), `call-audio.ts`, `call-ui.tsx`.
+  `call-peer.ts` (eine WebRTC-Verbindung), `call-noise.ts` (starker Rauschfilter),
+  `call-audio.ts`, `call-ui.tsx`.
+- Starker Filter: GTCRN als WebAssembly aus `@sapphi-red/web-noise-suppressor` (MIT), wird erst
+  beim ersten Gespräch geladen (rund 200 KB) und liegt auf dem eigenen Server.
 - Jeder Browser verbindet sich mit jedem (Mesh). Wer dazukommt, schickt die Angebote.
 - Eintrag im Chat: Nachricht `system` mit `event: "call"`. Glocke: Typ `lt4.call`.
 - Einstellungen: `workspaces.settings.lt4Chat.call*`, `users.settings.lt4Friends.callPolicy`.

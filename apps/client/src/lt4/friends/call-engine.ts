@@ -4,6 +4,7 @@
 import { useSyncExternalStore } from "react";
 import type { Socket } from "socket.io-client";
 import api from "@/lib/api-client";
+import type { NoiseFilter } from "./call-noise";
 import { CallPeer } from "./call-peer";
 import { playJoin, playLeave, SpeechMeter, startDialTone, startRingtone } from "./call-audio";
 import { CallEvent, ICall, IRing, JoinReply, LeftReason, PeerState } from "./call-types";
@@ -29,9 +30,13 @@ export type CallNotice =
   | "microphoneDenied"
   | { error: string };
 
+/** strong = eigener Filter, browser = Filter des Browsers, off = unverändert */
+export type NoiseMode = "strong" | "browser" | "off";
+
 interface Prefs {
   micId: string;
   speakerId: string;
+  noise: NoiseMode;
   /** Lautstärke pro Person, 0–1 */
   volumes: Record<string, number>;
 }
@@ -47,6 +52,8 @@ export interface CallState {
   listenOnly: boolean;
   /** Verbindung zum Server gerade weg */
   offline: boolean;
+  /** der starke Filter läuft hier nicht, der des Browsers springt ein */
+  noiseFallback: boolean;
   speaking: string[];
   peers: Record<string, PeerState>;
   ring: IRing | null;
@@ -56,12 +63,18 @@ export interface CallState {
 }
 
 function loadPrefs(): Prefs {
-  const empty: Prefs = { micId: "", speakerId: "", volumes: {} };
+  const empty: Prefs = { micId: "", speakerId: "", noise: "strong", volumes: {} };
   try {
     return { ...empty, ...JSON.parse(localStorage.getItem(PREFS_KEY) ?? "{}") };
   } catch {
     return empty;
   }
+}
+
+interface OpenedMic {
+  mic: MediaStream;
+  filter: NoiseFilter | null;
+  noiseFallback: boolean;
 }
 
 const IDLE = {
@@ -73,6 +86,7 @@ const IDLE = {
   deafened: false,
   listenOnly: false,
   offline: false,
+  noiseFallback: false,
   speaking: [],
   peers: {},
 } satisfies Partial<CallState>;
@@ -85,6 +99,11 @@ class CallEngine {
   private peers = new Map<string, CallPeer>();
   private ice: RTCConfiguration = {};
   private mic: MediaStream | null = null;
+  private filter: NoiseFilter | null = null;
+  /** was die anderen hören: das Mikrofon, ggf. gefiltert */
+  private outgoing: MediaStream | null = null;
+  /** zählt bei jedem Mikrofonwechsel und beim Auflegen hoch: nur der letzte Stand gilt */
+  private micTurn = 0;
   private meter = new SpeechMeter((speaking) => this.set({ speaking }));
   private stopRing: (() => void) | null = null;
   private stopDial: (() => void) | null = null;
@@ -228,13 +247,23 @@ class CallEngine {
 
   // ----------------------------------------------------------- Mikrofon
 
-  private async openMic(deviceId: string): Promise<MediaStream | "none" | "denied"> {
-    const audio = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
+  /** Mikrofon öffnen, bei Bedarf samt Rauschfilter. */
+  private async openMic(deviceId: string): Promise<OpenedMic | "none" | "denied"> {
+    const { noise } = this.state.prefs;
+    const filter = noise === "strong" ? await this.openFilter() : null;
+    const audio = {
+      echoCancellation: true,
+      // Nicht doppelt filtern, das macht Stimmen dumpf
+      noiseSuppression: noise !== "off" && !filter,
+      autoGainControl: true,
+    };
     try {
-      return await navigator.mediaDevices.getUserMedia({
+      const mic = await navigator.mediaDevices.getUserMedia({
         audio: deviceId ? { ...audio, deviceId: { exact: deviceId } } : audio,
       });
+      return { mic, filter, noiseFallback: noise === "strong" && !filter };
     } catch (err) {
+      filter?.close();
       const name = (err as DOMException)?.name;
       // Gespeichertes Gerät nicht mehr da: Standardmikrofon
       if (deviceId && (name === "OverconstrainedError" || name === "NotFoundError")) {
@@ -244,30 +273,75 @@ class CallEngine {
     }
   }
 
-  private useMic(stream: MediaStream | null) {
+  private async openFilter(): Promise<NoiseFilter | null> {
+    try {
+      const { NoiseFilter } = await import("./call-noise");
+      return await NoiseFilter.create();
+    } catch (err) {
+      console.warn("[lt4-call] noise filter", err);
+      return null;
+    }
+  }
+
+  private discard({ mic, filter }: OpenedMic) {
+    mic.getTracks().forEach((t) => t.stop());
+    filter?.close();
+  }
+
+  private useMic(opened: OpenedMic | null) {
     this.mic?.getTracks().forEach((t) => {
       t.onended = null;
       t.stop();
     });
-    this.mic = stream;
+    this.filter?.close();
+    this.mic = opened?.mic ?? null;
+    this.filter = opened?.filter ?? null;
+    this.outgoing = this.mic;
+    let noiseFallback = opened?.noiseFallback ?? false;
+    if (this.mic && this.filter) {
+      try {
+        this.outgoing = this.filter.connect(this.mic);
+      } catch (err) {
+        // Manche Browser können ein Mikrofon mit anderer Abtastrate nicht filtern
+        console.warn("[lt4-call] noise filter", err);
+        this.filter.close();
+        this.filter = null;
+        noiseFallback = true;
+        void this.mic
+          .getAudioTracks()[0]
+          ?.applyConstraints({
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true,
+          })
+          .catch(() => undefined);
+      }
+    }
+    this.set({ noiseFallback });
     this.meter.remove("me");
-    const track = stream?.getAudioTracks()[0] ?? null;
+    const track = this.mic?.getAudioTracks()[0];
     if (track) {
       track.enabled = !this.state.muted;
       // Headset abgezogen: mit dem Standardmikrofon weiter
       track.onended = () => void this.setMic("");
-      this.meter.add("me", stream!);
+      this.meter.add("me", this.outgoing!);
     }
-    this.peers.forEach((p) => p.setTrack(track));
+    this.peers.forEach((p) => p.setTrack(this.outgoingTrack));
+  }
+
+  private get outgoingTrack() {
+    return this.outgoing?.getAudioTracks()[0] ?? null;
   }
 
   async setMic(micId: string) {
     this.savePrefs({ micId });
     if (this.state.phase === "idle") return;
-    const run = this.run;
+    const turn = ++this.micTurn;
+    // Erst schließen: Chrome übernimmt sonst die Filter-Einstellung des noch offenen Mikrofons
+    this.useMic(null);
     const res = await this.openMic(micId);
-    if (run !== this.run) {
-      if (typeof res !== "string") res.getTracks().forEach((t) => t.stop());
+    if (turn !== this.micTurn) {
+      if (typeof res !== "string") this.discard(res);
       return;
     }
     const ok = typeof res !== "string";
@@ -275,6 +349,12 @@ class CallEngine {
     if (!ok) this.notice(res === "denied" ? "microphoneDenied" : "noMicrophone");
     this.set({ listenOnly: !ok });
     if (!ok) this.setMuted(true);
+  }
+
+  setNoise(noise: NoiseMode) {
+    this.savePrefs({ noise });
+    // Zuhörende nicht nach dem Mikrofon fragen
+    if (!this.state.listenOnly) void this.setMic(this.state.prefs.micId);
   }
 
   private savePrefs(patch: Partial<Prefs>) {
@@ -302,12 +382,16 @@ class CallEngine {
     }
     const run = ++this.run;
     this.set({ ...IDLE, phase: "joining", target });
+    const turn = ++this.micTurn;
     const mic = await this.openMic(this.state.prefs.micId);
     if (run !== this.run) {
-      if (typeof mic !== "string") mic.getTracks().forEach((t) => t.stop());
+      if (typeof mic !== "string") this.discard(mic);
       return;
     }
-    if (typeof mic === "string") {
+    if (turn !== this.micTurn) {
+      // Schon beim Verbinden umgestellt: der spätere Wechsel setzt das Mikrofon
+      if (typeof mic !== "string") this.discard(mic);
+    } else if (typeof mic === "string") {
       this.notice(mic === "denied" ? "microphoneDenied" : "noMicrophone");
       this.set({ listenOnly: true, muted: true });
     } else {
@@ -374,6 +458,7 @@ class CallEngine {
     this.run += 1;
     window.clearTimeout(this.offlineTimer);
     for (const id of [...this.peers.keys()]) this.dropPeer(id);
+    this.micTurn += 1;
     this.useMic(null);
     this.meter.stop();
     this.set({ ...IDLE });
@@ -410,7 +495,7 @@ class CallEngine {
   private peer(id: string, caller: boolean): CallPeer {
     const existing = this.peers.get(id);
     if (existing) return existing;
-    const peer: CallPeer = new CallPeer(caller, this.ice, this.mic?.getAudioTracks()[0] ?? null, {
+    const peer: CallPeer = new CallPeer(caller, this.ice, this.outgoingTrack, {
       signal: (data) => {
         this.request({ op: "signal", to: id, data }).catch(() => undefined);
       },
