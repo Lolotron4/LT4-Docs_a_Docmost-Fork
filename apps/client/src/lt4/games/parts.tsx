@@ -1,6 +1,6 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 // Gemeinsame Bausteine der Spielbretter: Würfel, Punktetafel, Pause zwischen Runden.
-import { ReactNode, useEffect, useState } from "react";
+import { ReactNode, useEffect, useRef, useState } from "react";
 import { Badge, Button, Group, Paper, Stack, Text } from "@mantine/core";
 import { useTranslation } from "react-i18next";
 import { BoardProps } from "./board-types";
@@ -24,8 +24,59 @@ export function Die({ n, size = 44, color, faded }: { n: number; size?: number; 
   );
 }
 
+/** Spielt die Runde mit echten Würfeln? */
+export const ownDice = (game: BoardProps["game"]) => game.options?.dice === "own";
+
+/** Ergebnis echter Würfel antippen oder mit den Ziffern eingeben. Ein einzelner Würfel gilt sofort, mehrere nach „Übernehmen“. */
+export function DiceEntry({ count, busy, onRoll, label }: { count: number; busy: boolean; onRoll: (dice?: number[]) => void; label?: string }) {
+  const { t } = useTranslation();
+  const [dice, setDice] = useState<number[]>([]);
+  const add = (n: number) => {
+    if (busy || dice.length >= count) return;
+    if (count === 1) onRoll([n]);
+    else setDice([...dice, n]);
+  };
+  const submit = () => {
+    if (busy || !dice.length || dice.length < count) return;
+    setDice([]);
+    onRoll(dice);
+  };
+  const live = useRef(add);
+  live.current = add;
+  useEffect(() => {
+    const down = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || (e.target as HTMLElement | null)?.closest?.("input, textarea, select, [contenteditable=true]")) return;
+      if (/^[1-6]$/.test(e.key)) live.current(Number(e.key));
+      else if (e.key === "Backspace") setDice((d) => d.slice(0, -1));
+      else return;
+      e.preventDefault();
+    };
+    window.addEventListener("keydown", down);
+    return () => window.removeEventListener("keydown", down);
+  }, []);
+  return (
+    <Stack gap={6} align="center" data-dice-entry>
+      <Text size="sm" fw={600}>{label ?? (count === 1 ? t("Roll your die and tap the result.") : t("Roll your {{n}} dice and tap the results.", { n: count }))}</Text>
+      {count > 1 && (
+        <Group gap={6} mih={34} aria-live="polite">
+          {dice.map((n, i) => (
+            <button key={i} type="button" className={classes.dieButton} onClick={() => setDice((d) => d.filter((_, j) => j !== i))} aria-label={t("Remove {{n}}", { n })}><Die n={n} size={32} color="#2f9e44" /></button>
+          ))}
+          {dice.length < count ? <Text size="xs" c="dimmed">{dice.length}/{count}</Text> : <Button size="xs" autoFocus loading={busy} onClick={submit}>{t("Use this result")}</Button>}
+        </Group>
+      )}
+      <Group gap={6} justify="center">
+        {[1, 2, 3, 4, 5, 6].map((n) => (
+          <button key={n} type="button" className={classes.dieButton} disabled={busy || dice.length >= count} onClick={(e) => { e.currentTarget.blur(); add(n); }} aria-label={String(n)} data-enter={n}><Die n={n} size={42} /></button>
+        ))}
+      </Group>
+      <Button size="compact-xs" variant="subtle" color="gray" disabled={busy} onClick={() => { setDice([]); onRoll(); }}>{t("Let the app roll")}</Button>
+    </Stack>
+  );
+}
+
 /** Würfel mit Knopf für Laufspiele. */
-export function DiceBar({ view, myTurn, busy, move, nameOf }: BoardProps) {
+export function DiceBar({ view, game, myTurn, busy, move, nameOf }: BoardProps) {
   const { t } = useTranslation();
   const shown = view.shown;
   return (
@@ -36,11 +87,11 @@ export function DiceBar({ view, myTurn, busy, move, nameOf }: BoardProps) {
           <Text size="sm">{nameOf(shown.seat)}</Text>
         </Group>
       )}
-      {myTurn && view.die === null && !view.place && (
+      {myTurn && view.die === null && !view.place && (ownDice(game) ? <DiceEntry count={1} busy={busy} onRoll={(dice) => move({ t: "roll", dice })} /> : (
         <Button onClick={() => move({ t: "roll" })} loading={busy} size="md" data-autofocus>
           🎲 {t("Roll the dice")}
         </Button>
-      )}
+      ))}
     </Group>
   );
 }

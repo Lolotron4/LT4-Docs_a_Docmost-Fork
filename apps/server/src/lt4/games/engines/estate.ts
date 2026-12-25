@@ -1,7 +1,7 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 // "Häusermeer": Grundstücke kaufen, bebauen, tauschen und Miete kassieren. Eigenes Brett mit 32 Feldern,
 // eigene Namen, Preise und Ereignisse.
-import { best, fail, GameEngine, index, log, LogEntry, pick, range, Rng, shuffle } from '../types';
+import { DICE_OPTION, best, fail, GameEngine, index, log, LogEntry, pick, range, Rng, shuffle, rollDice } from '../types';
 
 export interface Field {
   kind: 'start' | 'street' | 'station' | 'event' | 'tax' | 'site' | 'park' | 'detour';
@@ -84,6 +84,8 @@ interface Offer {
   n?: number;
 }
 export interface EstateState {
+  /** eigene Würfel: Ergebnisse werden eingegeben */
+  own?: boolean;
   money: number[];
   pos: number[];
   /** verbleibende Pausenzüge */
@@ -259,9 +261,10 @@ export const estate: GameEngine<EstateState> = {
   min: 2,
   max: 6,
   bots: true,
-  options: { rounds: [30, 15, 50, 0] },
+  options: { rounds: [30, 15, 50, 0], dice: DICE_OPTION },
   setup(n, o, rng) {
     const s: EstateState = {
+      own: o.dice === 'own',
       money: Array(n).fill(START_MONEY), pos: Array(n).fill(0), wait: Array(n).fill(0), out: Array(n).fill(false),
       owner: Array(N).fill(-1), houses: Array(N).fill(0), deck: shuffle(range(CARDS.length), rng), turn: 0, phase: 'roll', dice: null,
       doubles: 0, offer: null, offers: 0, card: null, round: 0, rounds: Number(o.rounds), over: null, log: [],
@@ -292,7 +295,7 @@ export const estate: GameEngine<EstateState> = {
     switch (m?.t) {
       case 'roll': {
         if (s.phase !== 'roll') fail();
-        const dice = [rng.int(6) + 1, rng.int(6) + 1];
+        const dice = rollDice(2, rng, s.own, m.dice);
         const double = dice[0] === dice[1];
         s.dice = dice;
         s.card = null;

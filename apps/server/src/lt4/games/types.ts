@@ -93,6 +93,18 @@ export function index(v: unknown, max: number): number {
   return v as number;
 }
 
+/** Einstellung für Würfelspiele: Die App würfelt oder alle würfeln selbst und geben das Ergebnis ein. */
+export const DICE_OPTION = ['app', 'own'];
+/**
+ * n Würfel. Mit eigenen Würfeln gilt das eingegebene Ergebnis; fehlt es (Computer, oder jemand hat gerade
+ * keinen Würfel da), würfelt die App.
+ */
+export function rollDice(n: number, rng: Rng, own: boolean | undefined, given: unknown): number[] {
+  if (!own || given === undefined) return range(n).map(() => rng.int(6) + 1);
+  if (!Array.isArray(given) || given.length !== n || given.some((d) => !Number.isInteger(d) || d < 1 || d > 6)) fail('Enter a number from 1 to 6 for each die');
+  return [...(given as number[])];
+}
+
 const LOG_SIZE = 40;
 export function log(s: { log: LogEntry[] }, seat: number | null, k: string, v?: LogEntry['v']) {
   s.log.push(v ? { s: seat, k, v } : { s: seat, k });

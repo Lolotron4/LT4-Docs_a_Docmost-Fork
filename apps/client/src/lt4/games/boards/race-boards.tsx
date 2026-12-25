@@ -5,7 +5,7 @@ import { Group, Stack, Text } from "@mantine/core";
 import { useTranslation } from "react-i18next";
 import { BoardProps } from "../board-types";
 import { SEAT_COLORS } from "../catalog";
-import { DiceBar, Die, SeatChips } from "../parts";
+import { DiceBar, DiceEntry, Die, SeatChips } from "../parts";
 import classes from "../games.module.css";
 
 const range = (n: number) => Array.from({ length: n }, (_, i) => i);
@@ -24,7 +24,7 @@ const clickable = (on: boolean, fn: () => void, label: string) =>
 
 const BAR = 24;
 const OFF = 25;
-export function BackgammonBoard({ view, seat, move }: BoardProps) {
+export function BackgammonBoard({ view, seat, myTurn, busy, move }: BoardProps) {
   const { t } = useTranslation();
   const [from, setFrom] = useState<number | null>(null);
   const legal: { from: number; die: number; to: number }[] = view.legal;
@@ -57,6 +57,8 @@ export function BackgammonBoard({ view, seat, move }: BoardProps) {
   const moved = new Set<number>((view.last as { to: number }[]).map((m) => m.to));
   return (
     <Stack gap="xs">
+      {/* Über dem Brett, damit man es ohne Scrollen sieht */}
+      {view.wait && myTurn && <DiceEntry count={2} busy={busy} onRoll={(dice) => move({ t: "roll", dice })} />}
       <svg viewBox="0 0 610 420" className={classes.svg}>
         <rect width={610} height={420} rx={10} fill="#5c3b22" />
         <rect x={10} y={10} width={250} height={400} fill="#e9d3a9" />

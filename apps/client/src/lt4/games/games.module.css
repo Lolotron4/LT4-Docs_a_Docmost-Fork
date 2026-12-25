@@ -750,6 +750,21 @@ button.peg {
   border-style: solid;
 }
 
+.dieButton {
+  border: 0;
+  background: none;
+  padding: 0;
+  line-height: 0;
+  border-radius: 9px;
+  cursor: pointer;
+}
+.dieButton:hover:not(:disabled) {
+  filter: brightness(0.92);
+}
+.dieButton:focus-visible {
+  outline: 3px solid var(--mantine-primary-color-filled);
+}
+
 /* Reversi, Käsekästchen */
 .flip {
   animation: lt4Flip 320ms ease-out;

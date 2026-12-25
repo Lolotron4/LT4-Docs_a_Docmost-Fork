@@ -5,12 +5,23 @@ import { Badge, Button, Checkbox, Group, NumberInput, Slider, Stack, Text } from
 import { useTranslation } from "react-i18next";
 import { BoardProps } from "../board-types";
 import { SEAT_COLORS } from "../catalog";
-import { Die, SeatChips } from "../parts";
+import { DiceEntry, Die, SeatChips, ownDice } from "../parts";
 import classes from "../games.module.css";
 
 const range = (n: number) => Array.from({ length: n }, (_, i) => i);
 const REGION_COLORS = ["#4dabf7", "#69db7c", "#ffd43b", "#ff922b", "#da77f2", "#38d9a9", "#ff8787", "#ced4da"];
 const SYMBOLS = ["⚔️", "🐎", "🏹"];
+
+/** Angriff mit echten Würfeln: erst der eigene Wurf, dann der der angegriffenen Person. Für Computer würfelt die App. */
+function OwnFight({ attack, defend, foe, busy, onRoll }: { attack: number; defend: number; foe: string; busy: boolean; onRoll: (m: { dice?: number[]; foe?: number[] }) => void }) {
+  const { t } = useTranslation();
+  const [dice, setDice] = useState<{ d?: number[] } | null>(null);
+  return dice ? (
+    <DiceEntry key="foe" count={defend} busy={busy} label={t("Dice of {{name}}: tap {{n}} results.", { name: foe, n: defend })} onRoll={(d) => { setDice(null); onRoll({ dice: dice.d, foe: d }); }} />
+  ) : (
+    <DiceEntry key="own" count={attack} busy={busy} label={t("Attack: tap {{n}} results.", { n: attack })} onRoll={(d) => (defend ? setDice({ d }) : onRoll({ dice: d }))} />
+  );
+}
 
 export function ConquestBoard({ view, game, seat, myTurn, busy, move, nameOf }: BoardProps) {
   const { t } = useTranslation();
@@ -137,8 +148,12 @@ export function ConquestBoard({ view, game, seat, myTurn, busy, move, nameOf }: 
           {phase === "place" && view.left > 1 && <NumberInput w={80} size="xs" min={1} max={view.left} value={n} onChange={(v) => setN(Number(v) || 1)} aria-label={t("Armies")} />}
           {phase === "attack" && from !== null && to !== null && (
             <>
-              <Button size="xs" loading={busy} onClick={() => move({ t: "attack", from, to })}>{t("Attack once")}</Button>
-              <Button size="xs" color="red" loading={busy} onClick={() => move({ t: "attack", from, to, all: true })}>{t("Attack until decided")}</Button>
+              {ownDice(game) ? (
+                <OwnFight key={`${from}-${to}-${view.army[from]}-${view.army[to]}`} attack={Math.min(3, view.army[from] - 1)} defend={game.seats[view.owner[to]].bot ? 0 : Math.min(2, view.army[to])} foe={nameOf(view.owner[to])} busy={busy} onRoll={(x) => move({ t: "attack", from, to, ...x })} />
+              ) : (
+                <Button size="xs" loading={busy} onClick={() => move({ t: "attack", from, to })}>{t("Attack once")}</Button>
+              )}
+              <Button size="xs" color="red" loading={busy} onClick={() => move({ t: "attack", from, to, all: true })}>{ownDice(game) ? t("App rolls until decided") : t("Attack until decided")}</Button>
             </>
           )}
           {(phase === "occupy" || (phase === "move" && from !== null && to !== null)) && (

@@ -871,3 +871,78 @@ describe('Mini-Games: die zehn Neuen', () => {
     for (const [lang, topics] of Object.entries(TYPING_TEXTS)) for (const x of Object.values(topics).flat()) expect(x).toMatch(lang === 'de' ? /^[A-Za-zÄÖÜäöüß0-9 ,.-]+$/ : /^[A-Za-z0-9 ,.-]+$/);
   });
 });
+
+describe('Mini-Games: eigene Würfel', () => {
+  const own = (id: string, n = 2) => {
+    const e = engineOf(id);
+    return { e, s: e.setup(n, cleanOptions(e, { dice: 'own' }), seeded(2), 0) };
+  };
+  const roll = (e: GameEngine, s: any, dice?: unknown) => e.move(s, e.active(s)[0], { t: 'roll', dice }, seeded(1), 0);
+
+  it('Ludo, Gipfelsturm und Häusermeer übernehmen das Ergebnis', () => {
+    const ludo = own('ludo');
+    for (const bad of [[7], [0], [1.5], ['3'], [1, 2], 6, null]) expect(() => roll(ludo.e, ludo.s, bad)).toThrow();
+    roll(ludo.e, ludo.s, [6]);
+    expect(ludo.s.die).toBe(6);
+    const storm = own('barricade');
+    roll(storm.e, storm.s, [4]);
+    expect(storm.s.shown.die).toBe(4);
+    const estate = own('estate');
+    roll(estate.e, estate.s, [3, 2]);
+    expect(estate.s.dice).toEqual([3, 2]);
+    expect(estate.s.pos[0]).toBe(5);
+  });
+
+  it('Fünf Würfel: nur die nicht festgehaltenen werden eingegeben', () => {
+    const { e, s } = own('fivedice', 1);
+    roll(e, s, [6, 1, 6, 2, 3]);
+    expect(() => e.move(s, 0, { t: 'roll', keep: [true, false, true, false, false], dice: [6, 6] }, seeded(1), 0)).toThrow();
+    e.move(s, 0, { t: 'roll', keep: [true, false, true, false, false], dice: [6, 4, 5] }, seeded(1), 0);
+    expect(s.dice).toEqual([6, 6, 6, 4, 5]);
+  });
+
+  it('Backgammon wartet vor jedem Wurf, auch nach einem ohne Zug', () => {
+    const { e, s } = own('backgammon');
+    expect(s.wait).toBe(true);
+    expect(() => e.move(s, s.turn, { from: 5, die: 1 }, seeded(1), 0)).toThrow();
+    const first = s.turn;
+    roll(e, s, [3, 3]);
+    expect(s.left).toEqual([3, 3, 3, 3]);
+    while (s.turn === first) {
+      const m = e.view(s, first).legal[0];
+      e.move(s, first, { from: m.from, die: m.die }, seeded(1), 0);
+    }
+    expect(s.wait).toBe(true);
+    const blocked = own('backgammon').s;
+    blocked.turn = 0;
+    blocked.bar = [1, 0];
+    for (let i = 18; i < 24; i++) blocked.points[i] = -2;
+    roll(e, blocked, [2, 5]);
+    expect(blocked).toMatchObject({ turn: 1, wait: true, left: [] });
+  });
+
+  it('Weltenreich: eigener Wurf und der der anderen Person', () => {
+    const { e, s } = own('conquest');
+    const seat = s.turn;
+    Object.assign(s, { phase: 'attack', left: 0 });
+    const from = s.owner.findIndex((o: number, l: number) => o === seat && WORLDS[s.map].borders[l].some((x: number) => s.owner[x] !== seat));
+    const to = WORLDS[s.map].borders[from].find((x: number) => s.owner[x] !== seat)!;
+    s.army[from] = 5;
+    s.army[to] = 4;
+    e.move(s, seat, { t: 'attack', from, to, dice: [2, 6, 5], foe: [5, 5] }, seeded(1), 0);
+    expect(s.dice).toMatchObject({ a: [6, 5, 2], d: [5, 5] });
+    expect([s.army[from], s.army[to]]).toEqual([4, 3]);
+    e.move(s, seat, { t: 'attack', from, to, dice: [1, 1, 1] }, seeded(1), 0);
+    expect(s.dice.a).toEqual([1, 1, 1]);
+    expect(s.dice.d).toHaveLength(2);
+  });
+
+  it('ohne die Einstellung zählt nur der Wurf der App', () => {
+    const e = engineOf('ludo');
+    const s = e.setup(2, cleanOptions(e, {}), seeded(2), 0);
+    const same = JSON.parse(JSON.stringify(s));
+    e.move(s, s.turn, { t: 'roll', dice: [6] }, seeded(9), 0);
+    e.move(same, same.turn, { t: 'roll' }, seeded(9), 0);
+    expect(s).toEqual(same);
+  });
+});

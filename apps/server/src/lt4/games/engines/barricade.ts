@@ -1,6 +1,6 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 // "Gipfelsturm": Eigene Figuren durch die Sperren zum Gipfel bringen. Eigenes Spielbrett.
-import { best, fail, GameEngine, index, log, LogEntry, pick, range } from '../types';
+import { best, DICE_OPTION, fail, GameEngine, index, log, LogEntry, pick, range, rollDice } from '../types';
 
 // o = Feld, B = Feld mit Sperrstein, G = Ziel. Waagerecht/senkrecht benachbarte Felder sind verbunden.
 const MAP = [
@@ -38,6 +38,8 @@ const DIST = (() => {
 })();
 
 export interface BarricadeState {
+  /** eigene Würfel: Ergebnisse werden eingegeben */
+  own?: boolean;
   /** Feld je Figur, -1 = im Lager */
   pawns: number[][];
   /** So viele eigene Figuren müssen auf den Gipfel (fehlt in alten Spielständen: 1) */
@@ -95,9 +97,10 @@ export const barricade: GameEngine<BarricadeState> = {
   min: 2,
   max: 4,
   bots: true,
-  options: { pawns: [1, 2, 3, 5] },
+  options: { pawns: [1, 2, 3, 5], dice: DICE_OPTION },
   setup(n, o, rng) {
     const s: BarricadeState = {
+      own: o.dice === 'own',
       pawns: range(n).map(() => Array(PAWNS).fill(-1)), need: Number(o.pawns),
       start: (n === 2 ? [0, 3] : range(n)).map((i) => ENTRY[i]),
       barriers: range(FIELDS.length).filter((i) => FIELDS[i].c === 'B'),
@@ -117,7 +120,7 @@ export const barricade: GameEngine<BarricadeState> = {
     }
     if (s.die === null) {
       if (m?.t !== 'roll') fail('Roll the dice first');
-      const die = rng.int(6) + 1;
+      const [die] = rollDice(1, rng, s.own, m.dice);
       s.shown = { seat, die };
       if (moves(s, seat, die).length) s.die = die;
       else {
