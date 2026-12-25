@@ -21,6 +21,7 @@ import { EventName } from '../../common/events/event.contants';
 import { NotificationService } from '../../core/notification/notification.service';
 import { WsGateway } from '../../ws/ws.gateway';
 import { hasPermission } from '../roles/role-store';
+import { isExamChatLocked } from '../exam/exam-gate';
 
 export const CHAT_MESSAGE_TYPE = 'lt4.chat_message';
 export const FRIEND_REQUEST_TYPE = 'lt4.friend_request';
@@ -115,6 +116,8 @@ export class ChatNotificationService implements OnModuleDestroy {
       if (!hasPermission({ id: r.userId, role: r.role, workspaceId: r.workspaceId } as any, 'friends')) {
         continue;
       }
+      // In der Prüfung keine Meldung; der Zähler im Freunde-Menü stimmt danach trotzdem
+      if (await isExamChatLocked(r.userId)) continue;
       // Neue ID beim Aktualisieren: die Glocke sortiert nach ID (uuid v7 = Zeit),
       // created_at bleibt, damit gekoppelte Apps nicht mehrfach melden.
       const res = await sql<{ id: string; inserted: boolean }>`

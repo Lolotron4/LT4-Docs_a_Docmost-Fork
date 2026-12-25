@@ -24,6 +24,19 @@ export class TargetIdDto {
   targetId: string;
 }
 
+export class HostKeyDto {
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(255)
+  host: string;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(65535)
+  port?: number;
+}
+
 export class SaveTargetDto {
   @IsOptional()
   @IsUUID()

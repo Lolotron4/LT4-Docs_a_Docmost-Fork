@@ -21,6 +21,7 @@ import {
 } from '@nestjs/common';
 import { FastifyReply } from 'fastify';
 import * as fs from 'node:fs';
+import { basename } from 'node:path';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { AuthUser } from '../../common/decorators/auth-user.decorator';
 import { FileInterceptor } from '../../common/interceptors/file.interceptor';
@@ -30,7 +31,7 @@ import { AUDIT_SERVICE, IAuditService } from '../../integrations/audit/audit.ser
 import { AuditEvent, AuditEventType, AuditResource } from '../../common/events/audit-events';
 import { hasPermission } from '../roles/role-store';
 import { BackupService } from './backup.service';
-import { CreateDto, ID_PATTERN, IdDto, RestoreDto, SettingsDto } from './backup.dto';
+import { CreateDto, ID_PATTERN, IdDto, PasswordDto, RestoreDto, SettingsDto } from './backup.dto';
 import { receiveBackupUpload } from './backup-upload';
 import { RequireSessionAuth } from '../../common/decorators/require-session-auth.decorator';
 
@@ -53,9 +54,11 @@ export class BackupController {
 
   private async overview() {
     const settings = await this.backups.getSettings();
+    const { passwordEnc: _secret, ...visible } = settings;
     return {
       backups: await this.backups.list(),
-      settings,
+      settings: visible,
+      password: this.backups.passwordState(settings),
       nextRun: this.backups.nextRun(settings),
       status: this.backups.getStatus(),
       filesSupported: this.backups.filesSupported,
@@ -67,7 +70,7 @@ export class BackupController {
     this.auditService.log({
       event,
       resourceType: AuditResource.BACKUP,
-      metadata: { ...(id ? { fileName: `${id}.tar.gz` } : {}), ...metadata },
+      metadata: { ...(id ? { fileName: basename(this.backups.filePath(id)) } : {}), ...metadata },
     });
   }
 
@@ -95,7 +98,8 @@ export class BackupController {
         includeFiles: dto.includeFiles ?? true,
         createdBy: user.name || user.email,
       });
-      this.log(AuditEvent.BACKUP_CREATED, id);
+      const encrypted = this.backups.passwordState(await this.backups.getSettings()) !== 'none';
+      this.log(AuditEvent.BACKUP_CREATED, null, { fileName: basename(this.backups.newFilePath(id, encrypted)) });
       return { id, status: this.backups.getStatus() };
     } catch (err: any) {
       throw new ConflictException(err?.message);
@@ -129,13 +133,24 @@ export class BackupController {
     return this.overview();
   }
 
+  /** Sicherungspasswort setzen, ändern oder entfernen. Gilt für neue Sicherungen. */
+  @HttpCode(HttpStatus.OK)
+  @Post('password')
+  async setPassword(@Body() dto: PasswordDto, @Req() req: any) {
+    this.assertAllowed(req);
+    await this.backups.setPassword(dto.password);
+    this.log(AuditEvent.BACKUP_SETTINGS_UPDATED, null, { password: dto.password ? 'set' : 'removed' });
+    return this.overview();
+  }
+
   @HttpCode(HttpStatus.OK)
   @Post('delete')
   async remove(@Body() dto: IdDto, @Req() req: any) {
     this.assertAllowed(req);
     if (!(await this.backups.find(dto.id))) throw new NotFoundException();
+    const fileName = basename(this.backups.filePath(dto.id));
     await this.backups.remove(dto.id);
-    this.log(AuditEvent.BACKUP_DELETED, dto.id);
+    this.log(AuditEvent.BACKUP_DELETED, null, { fileName });
     return this.overview();
   }
 
@@ -144,22 +159,25 @@ export class BackupController {
   async restore(@Body() dto: RestoreDto, @Req() req: any) {
     const user = this.assertAllowed(req);
     if (!(await this.backups.find(dto.id))) throw new NotFoundException();
+    let password: string | null;
     try {
       await this.backups.assertRestorable(dto.id);
+      password = await this.backups.unlock(dto.id, dto.password);
     } catch (err: any) {
       throw new BadRequestException(err?.message ?? 'Invalid backup');
     }
+    const fileName = basename(this.backups.filePath(dto.id));
     try {
       this.backups.startRestore(
         dto.id,
-        { restoreFiles: dto.restoreFiles ?? true, createdBy: user.name || user.email },
+        { restoreFiles: dto.restoreFiles ?? true, createdBy: user.name || user.email, password },
         // Landet im Audit-Log des wiederhergestellten Stands
         () =>
           this.auditService.logWithContext(
             {
               event: AuditEvent.BACKUP_RESTORED,
               resourceType: AuditResource.BACKUP,
-              metadata: { fileName: `${dto.id}.tar.gz`, restoredBy: user.name || user.email },
+              metadata: { fileName, restoredBy: user.name || user.email },
             },
             { workspaceId: user.workspaceId, actorType: 'system' },
           ),
@@ -179,7 +197,7 @@ export class BackupController {
     const file = this.backups.filePath(id);
     this.log(AuditEvent.BACKUP_DOWNLOADED, id);
     res.headers({
-      'Content-Type': 'application/gzip',
+      'Content-Type': info.encrypted ? 'application/octet-stream' : 'application/gzip',
       'Content-Length': String(info.size),
       'Content-Disposition': `attachment; filename="${info.fileName}"`,
       'Cache-Control': 'no-store',

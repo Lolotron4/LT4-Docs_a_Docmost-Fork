@@ -193,6 +193,11 @@ laufen über den Server (`/api/lt4-friends/gif/*`), der Anbieter sieht also wede
 der Schüler noch, wer chattet. Erlaubt sind nur Bilder von giphy.com/klipy.com, höchstens
 15 MB. Der Server braucht dafür Internetzugang (ggf. `HTTPS_PROXY`).
 
+### Während einer Prüfung
+
+Wer gerade eine Prüfung schreibt, kann Chat, Anrufe und Spiele nicht nutzen (abschaltbar pro Prüfung, siehe
+[Prüfungsmodus](pruefungsmodus.md)). Neue Nachrichten bleiben erhalten und erscheinen danach.
+
 ## Rechte
 
 | Recht | Bedeutung | Standard |

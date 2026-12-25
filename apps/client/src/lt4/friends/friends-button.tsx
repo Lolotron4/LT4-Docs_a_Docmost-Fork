@@ -1,16 +1,22 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 // Symbol "Freunde" in der Kopfzeile mit Zähler (ungelesene Nachrichten +
 // Freundschaftsanfragen). Öffnet das Freunde-Menü als Seitenleiste.
-import { Suspense, useEffect } from "react";
+import { Suspense, useEffect, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
-import { ActionIcon, Center, Drawer, Group, Indicator, Loader, Text, Tooltip } from "@mantine/core";
-import { IconUsers } from "@tabler/icons-react";
+import { ActionIcon, Center, Drawer, Group, Indicator, Loader, Stack, Text, Tooltip } from "@mantine/core";
+import { IconLock, IconUsers } from "@tabler/icons-react";
 import { useAtom } from "jotai";
+import { useQueryClient } from "@tanstack/react-query";
+import { GAME_KEY, MY_GAMES_KEY } from "../games/games-service";
 import { useTranslation } from "react-i18next";
 import useUserRole from "@/hooks/use-user-role.tsx";
 import { notifications } from "@mantine/notifications";
 import {
+  CHAT_KEY,
+  CONVERSATIONS_KEY,
   errorText,
+  FRIENDS_OVERVIEW_KEY,
+  FRIENDS_SUMMARY_KEY,
   IChatFeatures,
   openDirectChat,
   useConversations,
@@ -22,6 +28,7 @@ import { useFriendsSocket } from "./use-friends-socket";
 import type { ChatPerson } from "./friends-panel";
 import { useOpenChat } from "./use-open-chat";
 import { GameHost } from "../games/game-host";
+import { useMyActiveExams } from "../exam/exam-watcher";
 import classes from "./friends.module.css";
 import { lazyWithPrefetch } from "@/lib/lazy-prefetch.ts";
 
@@ -50,10 +57,25 @@ export function FriendsButton() {
   const enabled = can("friends");
   const [opened, setOpened] = useAtom(friendsDrawerAtom);
   const [chat, setChat] = useAtom(activeChatAtom);
+  // Während der eigenen Prüfung gesperrt (der Server lehnt dann auch alles ab)
+  const { data: exams } = useMyActiveExams();
+  const locked = !!exams?.exams.some((e) => e.lockChat);
   const { data: summary } = useFriendsSummary();
   const overview = useFriendsOverview(enabled && opened);
-  const conversations = useConversations(enabled && opened);
+  const conversations = useConversations(enabled && opened && !locked);
   useFriendsSocket(enabled);
+
+  // Nach der Prüfung nachladen, was inzwischen kam
+  const queryClient = useQueryClient();
+  const wasLocked = useRef(false);
+  useEffect(() => {
+    if (wasLocked.current && !locked) {
+      for (const key of [FRIENDS_SUMMARY_KEY, FRIENDS_OVERVIEW_KEY, CONVERSATIONS_KEY, CHAT_KEY, GAME_KEY, MY_GAMES_KEY]) {
+        void queryClient.invalidateQueries({ queryKey: [key] });
+      }
+    }
+    wasLocked.current = locked;
+  }, [locked, queryClient]);
 
   // Aus einer Push-Meldung: /home?lt4chat=<Unterhaltung> oder ?lt4chat=friends
   const openChat = useOpenChat();
@@ -148,7 +170,17 @@ export function FriendsButton() {
             </Center>
           }
         >
-          {chat ? (
+          {locked ? (
+            <Stack align="center" gap="xs" p="xl">
+              <IconLock size={32} />
+              <Text fw={600} ta="center">
+                {t("Locked during your exam")}
+              </Text>
+              <Text size="sm" c="dimmed" ta="center">
+                {t("Chat, calls and games are available again when you have submitted or the time is up. New messages are kept until then.")}
+              </Text>
+            </Stack>
+          ) : chat ? (
             <ChatPanel
               key={chat.conversationId}
               chat={chat}
@@ -177,7 +209,7 @@ export function FriendsButton() {
           )}
         </Suspense>
       </Drawer>
-      <GameHost />
+      {!locked && <GameHost />}
     </>
   );
 }

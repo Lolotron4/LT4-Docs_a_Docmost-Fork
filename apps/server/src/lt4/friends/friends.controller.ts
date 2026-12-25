@@ -37,6 +37,7 @@ import {
 import { FastifyReply, FastifyRequest } from 'fastify';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { AuthUser } from '../../common/decorators/auth-user.decorator';
+import { AllowedInExam, ExamChatGuard } from '../exam/exam-chat.guard';
 import { FileInterceptor } from '../../common/interceptors/file.interceptor';
 import { User } from '@docmost/db/types/entity.types';
 import { CALL_POLICIES, CallPolicy, FriendsService, MAX_NOTE_LENGTH, MESSAGE_POLICIES, MessagePolicy } from './friends.service';
@@ -317,7 +318,7 @@ class YoutubeDto {
   id: string;
 }
 
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, ExamChatGuard)
 @Controller('lt4-friends')
 export class FriendsController {
   private readonly logger = new Logger(FriendsController.name);
@@ -334,12 +335,14 @@ export class FriendsController {
   // ------------------------------------------------------------- Freunde
 
   @HttpCode(HttpStatus.OK)
+  @AllowedInExam()
   @Post('summary')
   summary(@AuthUser() user: User) {
     return this.friends.summary(user);
   }
 
   @HttpCode(HttpStatus.OK)
+  @AllowedInExam()
   @Post('overview')
   overview(@AuthUser() user: User) {
     return this.friends.overview(user);
@@ -358,42 +361,49 @@ export class FriendsController {
   }
 
   @HttpCode(HttpStatus.OK)
+  @AllowedInExam()
   @Post('accept')
   accept(@Body() dto: UserIdDto, @AuthUser() user: User) {
     return this.friends.accept(user, dto.userId);
   }
 
   @HttpCode(HttpStatus.OK)
+  @AllowedInExam()
   @Post('remove')
   remove(@Body() dto: UserIdDto, @AuthUser() user: User) {
     return this.friends.remove(user, dto.userId);
   }
 
   @HttpCode(HttpStatus.OK)
+  @AllowedInExam()
   @Post('hidden')
   hidden(@Body() dto: HiddenDto, @AuthUser() user: User) {
     return this.friends.setHidden(user, dto.hidden);
   }
 
   @HttpCode(HttpStatus.OK)
+  @AllowedInExam()
   @Post('privacy')
   privacy(@AuthUser() user: User) {
     return this.friends.privacy(user);
   }
 
   @HttpCode(HttpStatus.OK)
+  @AllowedInExam()
   @Post('privacy/policy')
   setPolicy(@Body() dto: MessagePolicyDto, @AuthUser() user: User) {
     return this.friends.setMessagePolicy(user, dto.messagePolicy);
   }
 
   @HttpCode(HttpStatus.OK)
+  @AllowedInExam()
   @Post('privacy/calls')
   setCallPolicy(@Body() dto: CallPolicyDto, @AuthUser() user: User) {
     return this.friends.setCallPolicy(user, dto.callPolicy);
   }
 
   @HttpCode(HttpStatus.OK)
+  @AllowedInExam()
   @Post('privacy/links')
   setConfirmLinks(@Body() dto: ConfirmLinksDto, @AuthUser() user: User) {
     return this.friends.setConfirmLinks(user, dto.confirmLinks);
@@ -406,18 +416,21 @@ export class FriendsController {
   }
 
   @HttpCode(HttpStatus.OK)
+  @AllowedInExam()
   @Post('block')
   block(@Body() dto: UserIdDto, @AuthUser() user: User) {
     return this.friends.block(user, dto.userId);
   }
 
   @HttpCode(HttpStatus.OK)
+  @AllowedInExam()
   @Post('unblock')
   unblock(@Body() dto: UserIdDto, @AuthUser() user: User) {
     return this.friends.unblock(user, dto.userId);
   }
 
   @HttpCode(HttpStatus.OK)
+  @AllowedInExam()
   @Post('monitor')
   monitor(@AuthUser() user: User) {
     return this.friends.monitor(user);
@@ -426,12 +439,14 @@ export class FriendsController {
   // --------------------------------------------------------- Einstellungen
 
   @HttpCode(HttpStatus.OK)
+  @AllowedInExam()
   @Post('settings')
   settings(@AuthUser() user: User) {
     return this.friends.getChatSettings(user);
   }
 
   @HttpCode(HttpStatus.OK)
+  @AllowedInExam()
   @Post('settings/update')
   async updateSettings(@Body() dto: ChatSettingsDto, @AuthUser() user: User) {
     const result = await this.friends.updateChatSettings(user, dto);
@@ -441,6 +456,7 @@ export class FriendsController {
   }
 
   @HttpCode(HttpStatus.OK)
+  @AllowedInExam()
   @Post('settings/ice')
   testIce(@AuthUser() user: User) {
     return this.friends.testIce(user);

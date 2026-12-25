@@ -14,6 +14,7 @@ import {
   Menu,
   Modal,
   NumberInput,
+  PasswordInput,
   Select,
   Stack,
   Switch,
@@ -25,6 +26,7 @@ import {
   IconAlertTriangle,
   IconDots,
   IconDownload,
+  IconLock,
   IconRestore,
   IconTrash,
   IconUpload,
@@ -42,7 +44,9 @@ import useUserRole from "@/hooks/use-user-role.tsx";
 import { formatFullDateTime } from "@/lib/time.ts";
 import api from "@/lib/api-client";
 import { errorMessage, post } from "@/lt4/common/request";
+import { BackupPasswordCard, PasswordState } from "./backup-password";
 import {
+  BACKUP_ACCEPT,
   BackupKind,
   BackupStatus,
   formatSize,
@@ -59,6 +63,7 @@ type Backup = {
   originalCreatedAt?: string | null;
   size: number;
   includesFiles: boolean;
+  encrypted: boolean;
   createdBy: string | null;
   postgresVersion: string | null;
   docmostVersion: string | null;
@@ -77,11 +82,13 @@ type Settings = {
   includeFiles: boolean;
   lastScheduledAt: string | null;
   lastError: string | null;
+  externalTargetId: string | null;
 };
 
-type Overview = {
+export type Overview = {
   backups: Backup[];
   settings: Settings;
+  password: PasswordState;
   nextRun: string | null;
   status: BackupStatus;
   filesSupported: boolean;
@@ -111,6 +118,7 @@ export default function BackupSettings() {
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const [restoreTarget, setRestoreTarget] = useState<Backup | null>(null);
   const [restoreFiles, setRestoreFiles] = useState(true);
+  const [restorePassword, setRestorePassword] = useState("");
   const [understood, setUnderstood] = useState(false);
   const [restoring, setRestoring] = useState(false);
   const [restartPhase, setRestartPhase] = useState<null | "restarting">(null);
@@ -136,7 +144,7 @@ export default function BackupSettings() {
     if (!status) return;
     if (prevState.current === "backup" && status.state === "idle") {
       if (status.error) {
-        notifications.show({ color: "red", message: `${t("Backup failed")}: ${status.error}` });
+        notifications.show({ color: "red", message: `${t("Backup failed")}: ${t(status.error)}` });
       } else {
         notifications.show({ message: t("Backup created") });
       }
@@ -153,7 +161,7 @@ export default function BackupSettings() {
         notifications.show({
           color: "red",
           autoClose: false,
-          message: `${t("Restore failed. Nothing was changed.")} ${status.error}`,
+          message: `${t("Restore failed. Nothing was changed.")} ${t(status.error)}`,
         });
       } else {
         setRestartPhase("restarting");
@@ -253,6 +261,7 @@ export default function BackupSettings() {
     setRestoreTarget(b);
     setRestoreFiles(b.includesFiles);
     setUnderstood(false);
+    setRestorePassword("");
   };
 
   const startRestore = async () => {
@@ -261,6 +270,7 @@ export default function BackupSettings() {
       await post("/lt4-backups/restore", {
         id: restoreTarget.id,
         restoreFiles: restoreTarget.includesFiles && restoreFiles,
+        password: (restoreTarget.encrypted && restorePassword) || undefined,
         confirm: "RESTORE",
       });
       setRestoring(true);
@@ -325,7 +335,7 @@ export default function BackupSettings() {
             <input
               ref={fileInput}
               type="file"
-              accept=".tar.gz,.tgz,application/gzip"
+              accept={BACKUP_ACCEPT}
               hidden
               onChange={(e) => {
                 const f = e.currentTarget.files?.[0];
@@ -431,7 +441,7 @@ export default function BackupSettings() {
             )}
             {data?.settings.lastError && (
               <Alert color="red" icon={<IconAlertTriangle size={18} />}>
-                {t("Last automatic backup failed")}: {data.settings.lastError}
+                {t("Last automatic backup failed")}: {t(data.settings.lastError)}
               </Alert>
             )}
             <Group justify="flex-end">
@@ -441,6 +451,14 @@ export default function BackupSettings() {
             </Group>
           </Stack>
         </Card>
+      )}
+
+      {data && (
+        <BackupPasswordCard
+          state={data.password}
+          external={!!data.settings.externalTargetId}
+          onSaved={(res) => queryClient.setQueryData(["lt4-backups"], res)}
+        />
       )}
 
       <Text fw={600} mb="xs">
@@ -482,6 +500,13 @@ export default function BackupSettings() {
                     <Badge variant="light" color={KIND_LABEL[b.kind]?.color ?? "gray"}>
                       {t(KIND_LABEL[b.kind]?.label ?? b.kind)}
                     </Badge>
+                    {b.encrypted && (
+                      <Tooltip label={t("Can only be opened with the backup password")}>
+                        <Badge variant="light" color="gray" ml={4} leftSection={<IconLock size={12} />}>
+                          {t("Encrypted")}
+                        </Badge>
+                      </Tooltip>
+                    )}
                     {b.external && (
                       <Tooltip label={t("Copy on external storage")}>
                         <Badge variant="light" color="teal" ml={4} leftSection={<IconCloudUpload size={12} />}>
@@ -592,6 +617,20 @@ export default function BackupSettings() {
               disabled={!restoreTarget.includesFiles || !data?.filesSupported}
               onChange={(e) => setRestoreFiles(e.currentTarget.checked)}
             />
+            {restoreTarget.encrypted && (
+              <PasswordInput
+                label={t("Backup password")}
+                description={
+                  data?.password === "set"
+                    ? t("Leave empty to use the password saved here. Only needed if the backup was made with another one.")
+                    : t("This backup is encrypted. Enter the password that was set when it was created.")
+                }
+                value={restorePassword}
+                onChange={(e) => setRestorePassword(e.currentTarget.value)}
+                autoComplete="off"
+                maxLength={200}
+              />
+            )}
             <Checkbox
               label={t("I understand that the current data will be replaced")}
               checked={understood}
@@ -604,7 +643,7 @@ export default function BackupSettings() {
               <Button
                 color="red"
                 leftSection={<IconRestore size={16} />}
-                disabled={!understood}
+                disabled={!understood || (restoreTarget.encrypted && data?.password !== "set" && !restorePassword)}
                 onClick={startRestore}
               >
                 {t("Restore now")}

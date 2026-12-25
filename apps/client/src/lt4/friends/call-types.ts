@@ -30,7 +30,7 @@ export interface IRing {
   caller: { id: string; name: string | null; avatarUrl: string | null };
 }
 
-export type LeftReason = "ended" | "declined" | "missed" | "moved" | "noAccess";
+export type LeftReason = "ended" | "declined" | "missed" | "moved" | "noAccess" | "exam";
 
 export interface ISignal {
   description?: RTCSessionDescriptionInit;

@@ -30,6 +30,7 @@ import { chatSettingsFromWorkspace, defaultRetentionDays } from './chat-settings
 import { isAllowedGifUrl } from './gif.service';
 import { gameSummaries } from '../games/game-summary';
 import { ChatNotificationService } from './chat-notification.service';
+import { filterExamChatOpen } from '../exam/exam-gate';
 
 export const CHAT_WS_EVENT = 'lt4:chat';
 export const MAX_MESSAGE_LENGTH = 2000;
@@ -217,9 +218,11 @@ export class ChatService implements OnModuleInit, OnModuleDestroy {
   async emit(conversationId: string, payload: Record<string, unknown>, extraUserIds: string[] = []) {
     const server = this.ws.server;
     if (!server) return;
-    const ids = new Set([...(await this.memberIds(conversationId)), ...extraUserIds]);
-    if (!ids.size) return;
-    server.to([...ids].map((id) => `user-${id}`)).emit(CHAT_WS_EVENT, { conversationId, ...payload });
+    const all = new Set([...(await this.memberIds(conversationId)), ...extraUserIds]);
+    // Wer gerade eine Prüfung schreibt, lädt alles danach neu
+    const ids = await filterExamChatOpen(all);
+    if (!ids.length) return;
+    server.to(ids.map((id) => `user-${id}`)).emit(CHAT_WS_EVENT, { conversationId, ...payload });
   }
 
   /**

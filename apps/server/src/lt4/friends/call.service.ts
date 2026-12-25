@@ -31,12 +31,15 @@ import { FriendsService, LT4_CHAT_ACCESS_CHANGED } from './friends.service';
 import { ChatService } from './chat.service';
 import { ChatNotificationService } from './chat-notification.service';
 import { iceConfig } from './call-ice';
+import { assertExamChatOpen, filterExamChatOpen, isExamChatLocked } from '../exam/exam-gate';
 
 export const CALL_WS_EVENT = 'lt4:call';
 export const RING_MS = 45_000;
 /** So lange bleibt der Platz frei, wenn die Verbindung kurz abreißt. */
 export const RECONNECT_MS = 12_000;
 const RECHECK_MS = 30_000;
+/** So schnell endet ein Gespräch, wenn für jemanden eine Prüfung beginnt */
+const EXAM_CHECK_MS = 5_000;
 const JOIN_LIMIT = { max: 20, windowMs: 60_000 };
 const SIGNAL_LIMIT = { max: 600, windowMs: 10_000 };
 const MAX_SIGNAL_CHARS = 64_000;
@@ -59,7 +62,7 @@ interface Participant {
 }
 
 type Outcome = 'ended' | 'missed' | 'declined';
-type LeaveReason = 'ended' | 'declined' | 'missed' | 'moved' | 'noAccess';
+type LeaveReason = 'ended' | 'declined' | 'missed' | 'moved' | 'noAccess' | 'exam';
 
 interface Call {
   id: string;
@@ -103,6 +106,7 @@ export class CallService implements OnModuleInit, OnModuleDestroy {
   private calls = new Map<string, Call>();
   private rates = new Map<string, number[]>();
   private timer: NodeJS.Timeout | null = null;
+  private examTimer: NodeJS.Timeout | null = null;
 
   constructor(
     private readonly ws: WsGateway,
@@ -120,10 +124,13 @@ export class CallService implements OnModuleInit, OnModuleDestroy {
       }
     }, RECHECK_MS);
     this.timer.unref?.();
+    this.examTimer = setInterval(() => void this.checkExams(), EXAM_CHECK_MS);
+    this.examTimer.unref?.();
   }
 
   onModuleDestroy() {
     if (this.timer) clearInterval(this.timer);
+    if (this.examTimer) clearInterval(this.examTimer);
     for (const call of this.calls.values()) {
       if (call.ringTimer) clearTimeout(call.ringTimer);
       for (const p of call.participants.values()) if (p.lost) clearTimeout(p.lost);
@@ -199,9 +206,10 @@ export class CallService implements OnModuleInit, OnModuleDestroy {
     try {
       const ids = new Set(await this.chat.memberIds(call.conversationId));
       for (const p of call.participants.values()) ids.add(p.userId);
+      const open = await filterExamChatOpen(ids);
       // Inzwischen beendet? Dann hat end() den aktuellen Stand schon verschickt.
       if (!ended && this.calls.get(call.conversationId) !== call) return;
-      this.toUsers(ids, {
+      this.toUsers(open, {
         type: 'call',
         conversationId: call.conversationId,
         callId: call.id,
@@ -218,6 +226,7 @@ export class CallService implements OnModuleInit, OnModuleDestroy {
   async join(userId: string, workspaceId: string, socket: CallSocket, input: JoinInput) {
     this.limit(`join:${userId}`, JOIN_LIMIT);
     const user = await this.loadUser(userId, workspaceId);
+    await assertExamChatOpen(userId);
     const conv = await this.chat.access(user, input.conversationId);
     const settings = await this.friends.chatSettings(workspaceId);
     if (!settings.callsEnabled) throw new ForbiddenException('Voice calls are turned off');
@@ -229,6 +238,10 @@ export class CallService implements OnModuleInit, OnModuleDestroy {
       ring = await this.friends.callable(user, others, kind);
       if (kind === 'direct' && !ring.length) {
         throw new ForbiddenException('This person does not accept calls');
+      }
+      ring = await filterExamChatOpen(ring);
+      if (kind === 'direct' && !ring.length) {
+        throw new ForbiddenException('This person is taking an exam right now');
       }
     }
 
@@ -429,6 +442,27 @@ export class CallService implements OnModuleInit, OnModuleDestroy {
 
   // -------------------------------------------------------- Rechte prüfen
 
+  /** Beginnt für jemanden eine Prüfung mit gesperrtem Chat, endet das Gespräch für die Person. */
+  private async checkExams() {
+    for (const call of [...this.calls.values()]) {
+      const ids = new Set([...[...call.participants.values()].map((p) => p.userId), ...call.ringing]);
+      for (const id of ids) {
+        try {
+          if (await isExamChatLocked(id)) this.kick(call, id, 'exam');
+        } catch (err) {
+          this.logger.warn(`Exam check failed: ${(err as Error).message}`);
+        }
+      }
+    }
+  }
+
+  private kick(call: Call, userId: string, reason: LeaveReason) {
+    this.stopRinging(call, [userId]);
+    for (const p of [...call.participants.values()]) {
+      if (p.userId === userId) this.removeParticipant(call, p, reason);
+    }
+  }
+
   /** Wer die Unterhaltung nicht mehr nutzen darf, fliegt aus dem Anruf. */
   @OnEvent(LT4_CHAT_ACCESS_CHANGED)
   async recheck(e?: { workspaceId?: string }) {
@@ -445,10 +479,7 @@ export class CallService implements OnModuleInit, OnModuleDestroy {
         } catch (err) {
           // Nur klare Absagen zählen, kein kurzer Datenbankfehler
           if (!(err instanceof ForbiddenException || err instanceof NotFoundException)) continue;
-          this.stopRinging(call, [id]);
-          for (const p of [...call.participants.values()]) {
-            if (p.userId === id) this.removeParticipant(call, p, 'noAccess');
-          }
+          this.kick(call, id, 'noAccess');
         }
       }
     }
