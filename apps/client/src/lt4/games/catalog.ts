@@ -7,6 +7,10 @@ export interface OptionDef {
   values?: { value: string | number | boolean; label: string }[];
   /** Freitext */
   text?: { placeholder: string; max: number };
+  /** Seiten aussuchen (Kennungen mit Komma getrennt), höchstens so viele */
+  pages?: number;
+  /** nur zeigen, wenn eine andere Einstellung passt */
+  when?: (options: Record<string, string | number | boolean>) => boolean;
 }
 export interface GameInfo {
   id: string;
@@ -138,6 +142,52 @@ export const GAMES: GameInfo[] = [
   {
     id: "blocks", name: "Block Rush", icon: "🧱", about: "Stack falling blocks into full rows", players: [1, 8], bots: false, search: "tetris blocksturz bloecke blöcke",
     options: [{ key: "minutes", label: "Playing time", values: [v(0, "Until the field is full"), v(3, "3 minutes"), v(5, "5 minutes")] }],
+  },
+  {
+    id: "drawing", name: "Draw and Guess", icon: "🎨", about: "One person draws, the others guess the word", players: [2, 8], bots: false, search: "malen und raten montagsmaler skribbl pictionary zeichnen",
+    options: [
+      { key: "words", label: "Words to draw", values: [v("mixed", "Mixed"), v("it", "IT and technology")] },
+      { key: "rounds", label: "Pictures per person", values: [v(2), v(1), v(3)] },
+      { key: "limit", label: "Time per picture", values: [v(80, "80 seconds"), v(60, "1 minute"), v(120, "2 minutes")] },
+      { key: "lang", label: "Language", values: [v("de", "German"), v("en", "English")] },
+    ],
+  },
+  {
+    id: "snake", name: "Snake", icon: "🐍", about: "Eat, grow and do not crash, all on one field", players: [1, 8], bots: false, search: "schlange snake slither tron",
+    options: [
+      { key: "computers", label: "Computer snakes", values: [v(0, "None"), v(1), v(2), v(3)] },
+      { key: "field", label: "Obstacles", values: [v("empty", "None"), v("stones", "Stones"), v("rooms", "Four rooms"), v("maze", "Hedges")] },
+      { key: "walls", label: "Edge of the field", values: YES_NO("Walls: touching them ends the round", "Open: you come back in on the other side") },
+      { key: "speed", label: "Speed", values: [v("normal", "Medium"), v("slow", "Slow"), v("fast", "Fast")] },
+      { key: "rounds", label: "Rounds (alone always one)", values: [v(3), v(1), v(5)] },
+    ],
+  },
+  {
+    id: "bricks", name: "Brick Breaker", icon: "🏓", about: "Smash all bricks with ball and paddle, ten levels", players: [1, 8], bots: false, search: "steinbrecher breakout arkanoid brick breaker",
+    options: [
+      { key: "lives", label: "Lives", values: [v(3), v(5), v(1)] },
+      { key: "speed", label: "Speed", values: [v("normal", "Medium"), v("slow", "Slow"), v("fast", "Fast")] },
+    ],
+  },
+  {
+    id: "quizduel", name: "Quiz Duel", icon: "❓", about: "Questions against the clock, also from your own pages", players: [1, 8], bots: true, search: "quizduell quiz kahoot trivial wer wird millionär lernkarten auswahlfragen",
+    options: [
+      {
+        key: "topic", label: "Questions",
+        values: [v("mixed", "Mixed"), v("it", "IT and networks"), v("general", "General knowledge"), v("science", "Math and science"), v("pages", "From my pages")],
+      },
+      { key: "pages", label: "Pages with quiz questions, flashcards or vocabulary", pages: 5, when: (o) => o.topic === "pages" },
+      { key: "count", label: "Number of questions", values: [v(10), v(5), v(15), v(20)] },
+      { key: "limit", label: "Time per question", values: [v(20, "20 seconds"), v(10, "10 seconds"), v(30, "30 seconds"), v(60, "1 minute")] },
+      { key: "lang", label: "Language", values: [v("de", "German"), v("en", "English")], when: (o) => o.topic !== "pages" },
+    ],
+  },
+  {
+    id: "cables", name: "Cable Clutter", icon: "🔌", about: "Turn cables until all devices reach the router", players: [1, 8], bots: false, search: "kabelsalat netwalk rohre pipes netzwerk lf5",
+    options: [
+      { key: "size", label: "Board size", values: [v("medium", "7 × 7"), v("small", "5 × 5"), v("large", "9 × 9"), v("huge", "11 × 11")] },
+      { key: "mode", label: "Game mode", values: [v("race", "Race: same puzzle for everyone"), v("coop", "Together on one board")] },
+    ],
   },
   {
     id: "bitbattle", name: "Bit Battle", icon: "💡", about: "Binary numbers and IPv4 against the clock (LF5)", players: [1, 8], bots: false, search: "binary game cisco binär binaer ipv4 lf5 lernfeld 5 subnetz bitbattle",

@@ -5,3 +5,6 @@ export * from "./blocks";
 export * from "./bits";
 export * from "./pinball";
 export * from "./pinball-tables";
+export * from "./snake";
+export * from "./bricks";
+export * from "./cables";
