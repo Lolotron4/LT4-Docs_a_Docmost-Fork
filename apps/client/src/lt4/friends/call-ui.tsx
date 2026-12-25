@@ -40,7 +40,7 @@ import { socketAtom } from "@/features/websocket/atoms/socket-atom";
 import { userAtom } from "@/features/user/atoms/current-user-atom.ts";
 import { CustomAvatar } from "@/components/ui/custom-avatar.tsx";
 import useUserRole from "@/hooks/use-user-role.tsx";
-import { callEngine, CallNotice, CallTarget, useCallState } from "./call-engine";
+import { callEngine, CallNotice, CallTarget, NoiseMode, useCallState } from "./call-engine";
 import { ICallParticipant } from "./call-types";
 import { activeChatAtom, friendsDrawerAtom } from "./friends-atoms";
 import { errorText, openDirectChat } from "./friends-service";
@@ -422,6 +422,8 @@ function AudioSettings({ opened, onClose }: { opened: boolean; onClose: () => vo
   const { t } = useTranslation();
   const micId = useCallState((s) => s.prefs.micId);
   const speakerId = useCallState((s) => s.prefs.speakerId);
+  const noise = useCallState((s) => s.prefs.noise);
+  const noiseFallback = useCallState((s) => s.noiseFallback);
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
 
   useEffect(() => {
@@ -445,6 +447,12 @@ function AudioSettings({ opened, onClose }: { opened: boolean; onClose: () => vo
   const known = (kind: MediaDeviceKind, id: string) =>
     options(kind).some((o) => o.value === id) ? id : "";
 
+  const noiseHint: Record<NoiseMode, string> = {
+    strong: t("Also removes keyboard clicks and other sudden noises."),
+    browser: t("Removes steady noise such as fans. Voices sound the most natural."),
+    off: t("Good for music and instruments. Others hear all background noise."),
+  };
+
   return (
     <Modal opened={opened} onClose={onClose} title={t("Audio settings")} size="sm" zIndex={430}>
       <Stack gap="md">
@@ -456,6 +464,26 @@ function AudioSettings({ opened, onClose }: { opened: boolean; onClose: () => vo
           allowDeselect={false}
           comboboxProps={{ zIndex: 440 }}
         />
+        <Box>
+          <Select
+            label={t("Noise suppression")}
+            description={noiseHint[noise]}
+            data={[
+              { value: "strong", label: t("Strong") },
+              { value: "browser", label: t("Standard") },
+              { value: "off", label: t("Off") },
+            ]}
+            value={noise}
+            onChange={(v) => v && callEngine.setNoise(v as NoiseMode)}
+            allowDeselect={false}
+            comboboxProps={{ zIndex: 440 }}
+          />
+          {noiseFallback && (
+            <Text size="xs" c="orange" mt={4}>
+              {t("“Strong” does not work in this browser. The standard filter is used instead.")}
+            </Text>
+          )}
+        </Box>
         {callEngine.canPickSpeaker ? (
           <Select
             label={t("Speaker or headphones")}
