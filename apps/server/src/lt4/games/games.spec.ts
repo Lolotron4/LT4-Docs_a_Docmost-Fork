@@ -28,6 +28,13 @@ import { reversiMoves } from './engines/reversi';
 import { subnetSame, subnetSolution } from './engines/subnets';
 import { TYPING_TEXTS } from './engines/typing-texts';
 import { CRATE_SOLUTIONS } from './crate-solutions';
+import {
+  bubblePath, BUBBLES_ROWS, bubbleStep, copyCraters, craterShot, DEFENSE_H, DEFENSE_MAPS, DEFENSE_W, DefenseAct, defenseAct, defenseRoad, driveCrater, GAP_SHAPES, gapFits, gapPlace, GAPS_N, landCounts, landOver,
+  newBubblesRun, newCraterWorld, newDefenseRun, newGapsRun, newLandWorld, newPlanetWorld, newWater, planetsOver, planetTotals, playDefenseWave, runLand, runPlanets, runWater,
+  solveWater, startDefenseWave, stepDefense, stepLand, stepPlanets, TOWERS, upgradeCost, WATER_COLORS, waterDone,
+} from '@docmost/editor-ext';
+import { blackjackValue } from './engines/blackjack';
+import { CIPHER_TEXTS } from './engines/cipher-texts';
 import { quizItemsOf } from './quiz-pages.service';
 
 function seeded(seed: number): Rng {
@@ -944,5 +951,291 @@ describe('Mini-Games: eigene Würfel', () => {
     e.move(s, s.turn, { t: 'roll', dice: [6] }, seeded(9), 0);
     e.move(same, same.turn, { t: 'roll' }, seeded(9), 0);
     expect(s).toEqual(same);
+  });
+});
+
+describe('Mini-Games: die neun Neuen', () => {
+  const make = (id: string, n: number, o: any = {}, seed = 1) => {
+    const e = engineOf(id);
+    return { e, s: e.setup(n, cleanOptions(e, o), seeded(seed), 0) as any };
+  };
+
+  it('Blackjack: Werte, Verdoppeln, Teilen, Auszahlung, Bank zieht bis 17', () => {
+    const [A, K, N, F] = [12, 11, 7, 3]; // Ass, König, Neun, Fünf
+    expect(blackjackValue([A, K])).toEqual({ n: 21, soft: true });
+    expect(blackjackValue([A, A, N])).toEqual({ n: 21, soft: true });
+    expect(blackjackValue([A, K, N])).toEqual({ n: 20, soft: false });
+    // Der Schuh wird von hinten gegeben
+    const round = (cards: number[], moves: any[], bet = 100) => {
+      const { e, s } = make('blackjack', 1);
+      s.shoe = [...Array(100).fill(0), ...[...cards].reverse()];
+      e.move(s, 0, { t: 'bet', n: bet }, seeded(1), 0);
+      if (!s.pause) expect(JSON.stringify(e.view(s, 0).dealer[1])).toBe('null');
+      for (const m of moves) e.move(s, 0, m, seeded(1), 0);
+      expect(s.pause).toBeTruthy();
+      return s;
+    };
+    expect(round([A, K, N, K], []).stacks[0]).toBe(650);
+    expect(round([K, K, N, K], [{ t: 'stand' }]).stacks[0]).toBe(600);
+    expect(round([K, N, K, F, K], [{ t: 'stand' }]).stacks[0]).toBe(600);
+    expect(round([K, F, K, N, K], [{ t: 'hit' }]).stacks[0]).toBe(400);
+    expect(round([F, 4, K, N, K], [{ t: 'double' }]).stacks[0]).toBe(700);
+    const split = round([N, N, K, N, K, K], [{ t: 'split' }, { t: 'stand' }, { t: 'stand' }]);
+    expect(split.hands[0]).toHaveLength(2);
+    expect(split.stacks[0]).toBe(500);
+    expect(round([K, K, A, K], []).stacks[0]).toBe(400);
+    const { e, s } = make('blackjack', 1);
+    for (const n of [0, 15, 510, -10]) expect(() => e.move(s, 0, { t: 'bet', n }, seeded(1), 0)).toThrow();
+  });
+
+  it('Kraterschlacht: Gelände, Fahren, Treffer, Computer trifft', () => {
+    for (const land of ['hills', 'mountains', 'flat']) {
+      for (const seed of range(20)) {
+        const w = newCraterWorld(seed, 6, land);
+        const xs = w.tanks.map((t) => t.x).sort((a, b) => a - b);
+        expect(xs[0] >= 20 && xs[5] <= 980 && xs.every((x, i) => !i || x - xs[i - 1] > 60)).toBe(true);
+        const by = driveCrater(w, 0, 90) - w.tanks[0].x;
+        expect(by >= 0 && by <= 90).toBe(true);
+      }
+    }
+    const w = newCraterWorld(1, 2, 'flat');
+    const before = [...w.ground];
+    const r = craterShot(w, { s: 0, dx: 0, dy: -1000, p: 30, w: 'shell', boost: 100 });
+    expect(r.blasts).toHaveLength(1);
+    expect(r.hurt[0]).toBeGreaterThan(20);
+    expect(w.ground).not.toEqual(before);
+    const d = newCraterWorld(1, 2, 'flat');
+    craterShot(d, { s: 0, dx: 700, dy: -700, p: 40, w: 'dirt', boost: 100 });
+    expect(Math.min(...d.ground.map((g, i) => g - before[i]))).toBeLessThan(-30);
+    expect(d.tanks.map((t) => t.hp)).toEqual([100, 100]);
+    // Vorrat ist begrenzt, und die Partie endet nicht erst durch die Obergrenze
+    const { e, s } = make('craters', 2);
+    s.ammo[s.turn][1] = 0;
+    expect(() => e.move(s, s.turn, { t: 'shot', w: 'heavy', dx: 1, dy: -5, p: 50 }, seeded(1), 0)).toThrow();
+    const turns = range(8).map((i) => playout(e, 2, {}, i + 1).s.n);
+    expect(turns.reduce((a, b) => a + b, 0) / 8).toBeLessThan(24);
+    expect(turns.reduce((a, b) => a + b, 0) / 8).toBeGreaterThan(4);
+    expect(copyCraters(w)).toEqual(w);
+  });
+
+  it('Lückenfüller: Reihen verschwinden, Ende stimmt, doppelte Pakete zählen nicht', () => {
+    for (const s of GAP_SHAPES) expect(s.every(([x, y]) => x >= 0 && y >= 0 && x < 5 && y < 5)).toBe(true);
+    const r = newGapsRun(1);
+    r.cells = r.cells.map((_, i) => (i < 7 ? 1 : 0));
+    r.hand = [GAP_SHAPES.findIndex((s) => s.length === 1), 0, 0];
+    expect(gapPlace(r, 1, [0, 7])!.gone).toHaveLength(8);
+    expect(r.cells.every((c) => !c)).toBe(true);
+    let total = 0;
+    for (const seed of range(20)) {
+      const g = newGapsRun(seed);
+      while (!g.over) {
+        // Einfacher Mitspieler: erster Platz, der etwas löscht, sonst der erste
+        const all = range(3).flatMap((h) => (g.hand[h] === null ? [] : range(GAPS_N * GAPS_N).map((at): [number, number] => [h, at])));
+        const ok = all.filter((x) => gapPlace(structuredClone(g), seed, x));
+        const best = ok.find((x) => gapPlace(structuredClone(g), seed, x)!.gone.length) ?? ok[0];
+        gapPlace(g, seed, best);
+        if (g.n > 300) break;
+      }
+      total += g.n;
+      if (g.over) expect(g.hand.some((h) => h !== null && gapFits(g.cells, h))).toBe(false);
+    }
+    expect(total / 20).toBeGreaterThan(9);
+    const { e, s } = make('gaps', 1);
+    const at = range(64).find((i) => gapPlace(structuredClone(s.seats[0].run), s.seed, [0, i]))!;
+    e.move(s, 0, { t: 'go', from: 0, q: [[0, at]] }, seeded(1), 0);
+    e.move(s, 0, { t: 'go', from: 0, q: [[0, at]] }, seeded(1), 0);
+    expect(s.seats[0].run.n).toBe(1);
+    expect(() => e.move(s, 0, { t: 'go', from: 1, q: [[0, at]] }, seeded(1), 0)).toThrow();
+    expect(() => e.move(s, 0, { t: 'go', from: 1, q: [[1, -1]] }, seeded(1), 0)).toThrow();
+  });
+
+  it('Wasser sortieren: jede Aufgabe ist lösbar, ein Glas mehr kostet Zeit', () => {
+    for (const colors of Object.values(WATER_COLORS)) {
+      for (const seed of range(12)) {
+        const t = newWater(seed, colors);
+        expect(t.flat().filter((c) => c === 0)).toHaveLength(4);
+        expect(waterDone(runWater(t, solveWater(t)!)!)).toBe(true);
+      }
+    }
+    const { e, s } = make('water', 2, { count: 1 });
+    const sol = solveWater(s.levels[0])!;
+    e.move(s, 0, { t: 'steps', at: 0, steps: '++' + sol }, seeded(1), 5000);
+    expect(s.seats[0].done).toBe(35_000);
+    expect(() => e.move(s, 1, { t: 'steps', at: 0, steps: '++++' }, seeded(1), 5000)).toThrow();
+    e.move(s, 1, { t: 'steps', at: 0, steps: sol }, seeded(1), 9000);
+    expect(e.result(s)!.winners).toEqual([1]);
+  });
+
+  it('Grenzgänger: umrundetes Gebiet zählt, Spuren sind verwundbar, Computer spielen mit', () => {
+    const w = newLandWorld(3, 2, 0, 'normal', 60);
+    w.own.fill(0);
+    const at = (x: number, y: number) => y * 44 + x;
+    for (const y of [9, 10, 11]) for (const x of [9, 10, 11]) w.own[at(x, y)] = 1;
+    w.own[at(40, 20)] = 2;
+    Object.assign(w.runners[0], { p: at(10, 10), d: 1 });
+    Object.assign(w.runners[1], { p: at(40, 20), d: -1 });
+    const go = (s: string) => [...s].forEach((c) => stepLand(w, { 0: 'URDL'.indexOf(c) }));
+    go('RRRRDDDDLLLL');
+    expect(landCounts(w)[0]).toBe(9);
+    go('UUUU');
+    expect(w.runners[0].trail).toEqual([]);
+    expect(landCounts(w)[0]).toBeGreaterThan(20);
+    expect(w.own[at(12, 12)]).toBe(1);
+    // Die eigene Spur kreuzen
+    go('UUURRULD');
+    expect(w.runners[0].alive).toBe(false);
+    const { e, s } = make('land', 1, { minutes: 1, computers: 3 });
+    e.move(s, 0, { t: 'next' }, seeded(5), 1000);
+    const game = structuredClone(s.base);
+    runLand(game, [], game.end);
+    const share = landCounts(game);
+    expect(landOver(game)).toBe(true);
+    expect(Math.max(...share.slice(1))).toBeGreaterThan(100);
+    // Der Server kommt mit Pausen zum selben Ergebnis
+    let now = 0;
+    for (let k = 0; k < 100 && !s.over; k++) {
+      now = e.deadline!(s)! + 1500;
+      e.tick!(s, now, seeded(1));
+    }
+    expect(s.over).toBe(true);
+    expect(s.base).toEqual(game);
+  });
+
+  it('Hardware Defence: Bauen, Wellen, einfacher Aufbau schafft leicht und mittel, ohne Geräte nicht', () => {
+    for (const [map, line] of Object.entries(DEFENSE_MAPS)) {
+      expect(line.every(([x, y], i) => !i || x === line[i - 1][0] || y === line[i - 1][1])).toBe(true);
+      const road = defenseRoad(map);
+      const play = (level: string, smart: boolean) => {
+        const r = newDefenseRun(map, level, 15);
+        const spots = range(DEFENSE_W * DEFENSE_H)
+          .filter((c) => !road.has(c))
+          .map((c) => ({ c, n: [...road].filter((p) => (p % DEFENSE_W - (c % DEFENSE_W)) ** 2 + (Math.floor(p / DEFENSE_W) - Math.floor(c / DEFENSE_W)) ** 2 <= 5).length }))
+          .sort((a, b) => b.n - a.n || a.c - b.c);
+        const order = ['firewall', 'firewall', 'fan', 'scanner', 'firewall', 'psu', 'antenna', 'scanner'] as const;
+        while (!r.over) {
+          const acts: DefenseAct[] = [];
+          const test = structuredClone(r);
+          for (let more = smart; more; ) {
+            more = false;
+            const k = order[test.towers.length % order.length];
+            const up = test.towers.find((t) => t.lv < 3 && test.money >= upgradeCost(t.k, t.lv));
+            const act: DefenseAct | null =
+              test.towers.length < 8 || !up ? (test.money >= TOWERS[k].cost && test.towers.length < 14 ? [-1, 'b', spots.find((x) => !test.towers.some((t) => t.c === x.c))!.c, k] : null) : [-1, 'u', up.c];
+            if (act && defenseAct(test, act)) {
+              acts.push(act);
+              more = true;
+            }
+          }
+          expect(playDefenseWave(r, acts)).toBe(true);
+        }
+        return r;
+      };
+      expect(play('medium', false).wave).toBeLessThan(5);
+      const won = Object.fromEntries(['easy', 'medium', 'hard'].map((l) => [l, play(l, true)]));
+      if (process.env.SHOW) console.log(map, Object.entries(won).map(([l, r]) => `${l}: Welle ${r.wave}, Leben ${r.lives}, Punkte ${r.score}`).join(' | '));
+      expect(won.easy.wave).toBe(15);
+      expect(won.medium.wave).toBeGreaterThanOrEqual(12);
+    }
+    // Eingaben während der Welle zählen im richtigen Schritt, unmögliche werden abgelehnt
+    const r = newDefenseRun('board', 'medium', 10);
+    expect(defenseAct(r, [-1, 'b', [...defenseRoad('board')][0], 'firewall'])).toBe(false);
+    expect(defenseAct(r, [-1, 'b', 0, 'constructor' as any])).toBe(false);
+    const a = structuredClone(r);
+    startDefenseWave(a);
+    while (!(a.t === 40 && defenseAct(a, [40, 'b', 35, 'firewall'])) || a.t === 40) if (stepDefense(a)) break;
+    while (a.wave === 0 && !a.over) stepDefense(a);
+    expect(playDefenseWave(r, [[40, 'b', 35, 'firewall']])).toBe(true);
+    expect(r).toEqual(a);
+    expect(playDefenseWave(r, [[99_999, 'b', 0, 'firewall']])).toBe(false);
+  });
+
+  it('Seifenblasen: Bahn endet immer auf einem freien Feld, Felder sind zu schaffen', () => {
+    const cleared: Record<string, number> = { easy: 0, medium: 0, hard: 0 };
+    for (const level of Object.keys(cleared)) {
+      for (const seed of range(8)) {
+        const r = newBubblesRun(seed, level);
+        while (!r.over) {
+          const all = range(41).map((k): [number, number] => [(k - 20) * 45, -400]);
+          // Mitspieler: der Schuss mit den meisten Punkten
+          let best: [number, number] = all[20];
+          let top = -1;
+          for (const m of all) {
+            const c = structuredClone(r);
+            const p = bubblePath(c, ...m)!;
+            expect(c.rows[p.y]?.[p.x] ?? 0).toBe(0);
+            bubbleStep(c, seed, level, 1, m);
+            const v = c.score * 10 + (BUBBLES_ROWS - p.y);
+            if (v > top) [top, best] = [v, m];
+          }
+          expect(bubbleStep(r, seed, level, 1, best)).toBeTruthy();
+          expect(r.rows.length).toBeLessThanOrEqual(BUBBLES_ROWS + 1);
+        }
+        if (r.field) cleared[level]++;
+      }
+    }
+    if (process.env.SHOW) console.log('Seifenblasen geschafft von 8:', cleared);
+    expect(cleared.easy).toBeGreaterThanOrEqual(6);
+    expect(cleared.medium).toBeGreaterThanOrEqual(3);
+    const r = newBubblesRun(1, 'easy');
+    expect(bubbleStep(r, 1, 'easy', 1, [100, 5])).toBeNull();
+    expect(bubbleStep(r, 1, 'easy', 1, [0, 0])).toBeNull();
+  });
+
+  it('Geheimschrift: Text bleibt geheim, Fehler und Tipps zählen', () => {
+    for (const lang of Object.values(CIPHER_TEXTS)) for (const t of Object.values(lang).flat()) expect(t).toMatch(/^[A-Za-zÄÖÜäöüß ,]+$/);
+    const { e, s } = make('cipher', 2, { rounds: 1, errors: 3 });
+    expect(e.view(s, 0).cells).toEqual([]);
+    for (const i of [0, 1]) e.move(s, i, { t: 'start' }, seeded(1), 1000);
+    const p = s.puzzles[0];
+    const v = e.view(s, 0);
+    expect(Object.keys(v.known)).toHaveLength(p.given.length);
+    expect(JSON.stringify(v)).not.toContain(p.text);
+    const left = range(p.letters.length).map((i) => i + 1).filter((n) => !p.given.includes(n));
+    e.move(s, 0, { t: 'hint', at: 0, n: left[0] }, seeded(1), 2000);
+    for (const n of left.slice(1)) e.move(s, 0, { t: 'guess', at: 0, n, c: p.letters[n - 1] }, seeded(1), 6000);
+    expect(s.seats[0]).toMatchObject({ solved: [true], done: 5000 + 30_000 });
+    expect(e.view(s, 0).texts).toEqual([p.text]);
+    expect(e.view(s, 1).texts).toEqual([]);
+    const bad = p.letters[left[0] - 1] === 'A' ? 'B' : 'A';
+    for (let k = 0; k < 3; k++) e.move(s, 1, { t: 'guess', at: 0, n: left[0], c: bad }, seeded(1), 7000);
+    expect(s.seats[1].solved).toEqual([false]);
+    expect(e.result(s)!.winners).toEqual([0]);
+  });
+
+  it('Planetenschwarm: faire Karten, Schiffe gehen nicht verloren, Computer bringen das Spiel zu Ende', () => {
+    for (const size of ['small', 'medium', 'large']) {
+      for (const n of [2, 3, 4, 5, 6]) {
+        for (const seed of range(6)) {
+          const w = newPlanetWorld(seed, n, 0, size, 'medium');
+          expect(planetTotals(w)).toEqual(range(n).map(() => ({ planets: 1, ships: 60 })));
+          expect(w.planets.every((p) => p.x - p.r > 0 && p.y - p.r > 0 && p.x + p.r < 1000 && p.y + p.r < 620)).toBe(true);
+          expect(w.planets.length).toBeGreaterThan(n + 1);
+        }
+      }
+    }
+    const w = newPlanetWorld(1, 2, 0, 'medium', 'medium');
+    const [from] = w.planets.flatMap((p, i) => (p.s === 0 ? [i] : []));
+    runPlanets(w, [{ k: 0, s: 0, from: [from], to: 0, p: 50 }, { k: 0, s: 1, from: [from], to: 0, p: 50 }], 1);
+    expect(w.fleets).toHaveLength(1);
+    expect(planetTotals(w)[0].ships).toBe(60);
+    // Nur Computer: endet, bevor die Zeit um ist
+    const ends = range(6).map((seed) => {
+      const g = newPlanetWorld(seed, 1, 2, 'medium', 'hard');
+      g.humans = 0;
+      let t = 0;
+      while (g.gone.filter((_, s) => planetTotals(g)[s].planets).length > 1 && t < 6000) {
+        // Ohne Menschen gilt das Spiel als vorbei, darum einzeln weiterrechnen
+        stepPlanets(g, []);
+        t = g.tick;
+      }
+      return t;
+    });
+    expect(ends.filter((t) => t < 6000).length).toBeGreaterThanOrEqual(4);
+    const { e, s } = make('planets', 2, { computers: 0 });
+    for (const i of [0, 1]) e.move(s, i, { t: 'next' }, seeded(2), 0);
+    expect(() => e.move(s, 0, { t: 'turn', k: 5, from: [0], to: 999, p: 50 }, seeded(1), 5000)).toThrow();
+    e.move(s, 1, { t: 'giveup' }, seeded(1), 6000);
+    expect(planetsOver(s.base)).toBe(true);
+    expect(e.result(s)!.winners).toEqual([0]);
   });
 });

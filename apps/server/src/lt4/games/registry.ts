@@ -43,12 +43,22 @@ import { golf } from './engines/golf';
 import { subnets } from './engines/subnets';
 import { ports } from './engines/ports';
 import { typing } from './engines/typing';
+import { blackjack } from './engines/blackjack';
+import { craters } from './engines/craters';
+import { gaps } from './engines/gaps';
+import { water } from './engines/water';
+import { land } from './engines/land';
+import { defense } from './engines/defense';
+import { bubbles } from './engines/bubbles';
+import { cipher } from './engines/cipher';
+import { planets } from './engines/planets';
 
 export const GAMES: GameEngine[] = [
   chess, checkers, mill, backgammon, barricade, conquest, pool, connect4, ludo, battleship,
   pairs, poker, colors, stacks, stages, solitaire, elevens, categories, hangman, sudoku,
   tictactoe, estate, mines, pinball, blocks, bitbattle, drawing, snake, bricks, quizduel, cables,
   merge, crates, codebreaker, fivedice, reversi, dots, golf, subnets, ports, typing,
+  blackjack, craters, gaps, water, land, defense, bubbles, cipher, planets,
 ];
 const byId = new Map(GAMES.map((g) => [g.id, g]));
 export const GAME_IDS = GAMES.map((g) => g.id);

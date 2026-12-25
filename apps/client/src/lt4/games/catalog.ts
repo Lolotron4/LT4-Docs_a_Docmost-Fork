@@ -249,6 +249,69 @@ export const GAMES: GameInfo[] = [
     ],
   },
   {
+    id: "blackjack", name: "Blackjack", icon: "🂡", about: "Get closer to 21 than the dealer, with play chips", players: [1, 6], bots: true, search: "blackjack black jack 17 und 4 siebzehn und vier 21 einundzwanzig",
+    options: [{ key: "chips", label: "Starting chips", values: [v(500), v(200), v(1000)] }, { key: "hands", label: "Hands", values: [v(10), v(5), v(20)] }],
+  },
+  {
+    id: "craters", name: "Crater Clash", icon: "💥", about: "Aim over the hills and blast craters into the ground", players: [2, 6], bots: true, search: "worms shellshock live kraterschlacht artillerie panzer gorillas scorched earth",
+    options: [
+      { key: "land", label: "Terrain", values: [v("hills", "Hills"), v("mountains", "Mountains"), v("flat", "Flat")] },
+      { key: "wind", label: "Wind", values: [v("normal", "Medium"), v("none", "No wind"), v("strong", "Strong")] },
+      ROUNDS,
+    ],
+  },
+  {
+    id: "gaps", name: "Gap Filler", icon: "🟧", about: "Place shapes and clear full rows and columns", players: [1, 8], bots: false, search: "block buster blockbuster block blast woodoku lückenfüller lueckenfueller blockpuzzle",
+    options: [{ key: "limit", label: "The game ends", values: [v(0, "When no shape fits any more"), v(30, "After 30 shapes (short)"), v(60, "After 60 shapes")] }],
+  },
+  {
+    id: "water", name: "Sort the Water", icon: "🧪", about: "Pour until each glass has only one color", players: [1, 8], bots: false, search: "watersort water sort wasser sortieren farben gläser reagenzglas",
+    options: [{ key: "level", label: "Difficulty", values: [v("easy", "Easy: 5 colors"), v("medium", "Medium: 8 colors"), v("hard", "Hard: 11 colors")] }, { key: "count", label: "Number of levels", values: [v(3), v(1), v(5)] }],
+  },
+  {
+    id: "land", name: "Border Runner", icon: "🚩", about: "Walk around land and make it yours", players: [1, 8], bots: false, search: "land.io landio paper.io splix grenzgänger grenzgaenger gebiet erobern",
+    options: [
+      { key: "computers", label: "Computer players", values: [v(3), v(0, "None"), v(1), v(2), v(5)] },
+      { key: "minutes", label: "Playing time", values: [v(2, "2 minutes"), v(1, "1 minute"), v(3, "3 minutes"), v(5, "5 minutes")] },
+      { key: "speed", label: "Speed", values: [v("normal", "Medium"), v("slow", "Slow"), v("fast", "Fast")] },
+      { key: "rounds", label: "Rounds", values: [v(1), v(3)] },
+    ],
+  },
+  {
+    id: "defense", name: "Hardware Defence", icon: "🛡️", about: "Protect the server from bugs, worms and trojans", players: [1, 8], bots: false, search: "hardware defence defense tower defence turm verteidigung td",
+    options: [
+      { key: "map", label: "Circuit board", values: [v("board", "Mainboard"), v("rack", "Server rack (long track)"), v("spiral", "Spiral")] },
+      { key: "level", label: "Difficulty", values: [v("medium", "Medium"), v("easy", "Easy"), v("hard", "Hard")] },
+      { key: "waves", label: "Waves", values: [v(15), v(10, "10 (short)"), v(25, "25 (long)")] },
+    ],
+  },
+  {
+    id: "bubbles", name: "Soap Bubbles", icon: "🫧", about: "Shoot bubbles, three of a color pop", players: [1, 8], bots: false, search: "bubble shooter puzzle bobble seifenblasen kugeln",
+    options: [
+      { key: "level", label: "Difficulty", values: [v("medium", "Medium: 5 colors"), v("easy", "Easy: 4 colors"), v("hard", "Hard: 6 colors")] },
+      { key: "fields", label: "Fields to clear", values: [v(2), v(1), v(4)] },
+    ],
+  },
+  {
+    id: "cipher", name: "Secret Script", icon: "🕵️", about: "Each number is a letter: decode the sentence", players: [1, 8], bots: false, search: "cryptogram crytogram kryptogramm letters and numbers geheimschrift zahlen buchstaben",
+    options: [
+      { key: "topic", label: "Texts", values: [v("mixed", "Mixed"), v("sayings", "Sayings"), v("it", "IT and technology")] },
+      { key: "level", label: "Difficulty", values: [v("easy", "Easy: almost half of the letters given"), v("medium", "Medium: a quarter given"), v("hard", "Hard: hardly any given")] },
+      { key: "errors", label: "Mistakes per text", values: [v(3), v(5), v(0, "Any number, 10 seconds each")] },
+      { key: "rounds", label: "Number of texts", values: [v(1), v(3), v(5)] },
+      { key: "lang", label: "Language", values: [v("de", "German"), v("en", "English")] },
+    ],
+  },
+  {
+    id: "planets", name: "Planet Swarm", icon: "🪐", about: "Send ships and conquer planets, all at the same time", players: [1, 6], bots: false, search: "galcon 2 planetenschwarm weltraum planeten erobern schiffe",
+    options: [
+      { key: "computers", label: "Computer players (alone at least one)", values: [v(1), v(0, "None"), v(2), v(3)] },
+      { key: "level", label: "Strength of the computer", values: [v("medium", "Medium"), v("easy", "Easy"), v("hard", "Hard")] },
+      { key: "size", label: "Number of planets", values: [v("medium", "Medium"), v("small", "Few"), v("large", "Many")] },
+      { key: "rounds", label: "Rounds", values: [v(1), v(3)] },
+    ],
+  },
+  {
     id: "bitbattle", name: "Bit Battle", icon: "💡", about: "Binary numbers and IPv4 against the clock (LF5)", players: [1, 8], bots: false, search: "binary game cisco binär binaer ipv4 lf5 lernfeld 5 subnetz bitbattle",
     options: [
       { key: "mode", label: "Tasks", values: [v("ipv4", "IPv4: masks, networks and binary numbers"), v("binary", "Only binary numbers")] },
