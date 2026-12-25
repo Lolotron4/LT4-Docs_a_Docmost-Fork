@@ -7,7 +7,7 @@
         <a href="docs/lt4"><strong>Anleitungen</strong></a> |
         <a href="https://github.com/Lolotron4/Docmost-LT4-Fork/releases/tag/client-latest"><strong>Client-App herunterladen</strong></a>
     </p>
-    <p><b>LT4-Docs v1.40.0</b> · basiert auf Docmost v0.98.0 · Client-App v0.26.0</p>
+    <p><b>LT4-Docs v1.40.1</b> · basiert auf Docmost v0.98.0 · Client-App v0.26.0</p>
 </div>
 <br />
 
@@ -22,6 +22,13 @@ Dazu kommen eigene Funktionen, vor allem für den Einsatz in der Schule (Übunge
 für private Notizen und für kleine Teams wie ein Minecraft-Serverteam.
 
 Die Versionsnummer von LT4-Docs steht in den Einstellungen unter der Docmost-Version.
+
+## Neu in v1.40.1
+
+- **Sicherungen mit Passwort verschlüsseln**: Unter Einstellungen > Sicherungen ein Passwort setzen, dann sind alle neuen Sicherungen verschlüsselt, auch geplante und Kopien auf externem Speicher. Sicherungen von anderen Servern werden beim Einspielen geprüft, übernommen werden nur ihre Daten ([Anleitung](docs/lt4/sicherungen.md#sicherungspasswort))
+- **Chat-Sperre in Prüfungen**: Chat, Anrufe und Mini-Games sind für Lernende gesperrt, solange sie eine Prüfung schreiben. Pro Prüfung abschaltbar, neue Nachrichten erscheinen danach ([Anleitung](docs/lt4/pruefungsmodus.md))
+- **Externer Speicher**: SFTP-Server werden an ihrem Schlüssel wiedererkannt, Hinweis bei Adressen ohne Verschlüsselung. Das Ziel für Sicherungen kann nur ändern, wer auch Sicherungen verwalten darf ([Anleitung](docs/lt4/externer-speicher.md#server-schlüssel-bei-sftp))
+- **Datei-Manager und Duplizieren** richten sich jetzt auch nach Prüfungen und Lernpfaden
 
 ## Neu in v1.40.0
 

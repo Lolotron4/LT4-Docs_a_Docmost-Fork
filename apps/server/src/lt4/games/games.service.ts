@@ -24,6 +24,7 @@ import { GameEngine, GameError, GameResult, Rng } from './types';
 import { canUndo, forgetUndo, moveWithUndo, undoCount, undoMove, undoRng } from './undo';
 import { GameRow, gamesOf, Seat, summarize } from './game-summary';
 import { QuizPagesService } from './quiz-pages.service';
+import { isExamChatLocked } from '../exam/exam-gate';
 
 export const GAME_TURN_TYPE = 'lt4.game_turn';
 export const TURN_MINUTES = [5, 60, 1440];
@@ -215,7 +216,7 @@ export class GamesService implements OnModuleInit, OnModuleDestroy {
       .where('conversationId', '=', g.conversationId)
       .where('userId', '=', userId)
       .executeTakeFirst();
-    if (!member) return;
+    if (!member || (await isExamChatLocked(userId))) return;
     const open = await this.db
       .selectFrom('notifications')
       .select('id')

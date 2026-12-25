@@ -12,6 +12,7 @@ import {
   FileButton,
   Group,
   Loader,
+  PasswordInput,
   Progress,
   Radio,
   ScrollArea,
@@ -19,7 +20,7 @@ import {
   Text,
   Title,
 } from "@mantine/core";
-import { IconAlertTriangle, IconArrowLeft, IconRestore, IconUpload } from "@tabler/icons-react";
+import { IconAlertTriangle, IconArrowLeft, IconLock, IconRestore, IconUpload } from "@tabler/icons-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import api from "@/lib/api-client";
@@ -27,6 +28,7 @@ import APP_ROUTE from "@/lib/app-route.ts";
 import { formatFullDateTime } from "@/lib/time.ts";
 import { errorMessage, post } from "@/lt4/common/request";
 import {
+  BACKUP_ACCEPT,
   BackupKind,
   BackupStatus,
   formatSize,
@@ -42,6 +44,7 @@ type SetupBackup = {
   createdAt: string;
   size: number;
   includesFiles: boolean;
+  encrypted: boolean;
 };
 
 type SetupOverview = { backups: SetupBackup[]; filesSupported: boolean };
@@ -54,6 +57,7 @@ export default function SetupRestore({ onBack }: { onBack: () => void }) {
   const queryClient = useQueryClient();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [restoreFiles, setRestoreFiles] = useState(true);
+  const [password, setPassword] = useState("");
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const [phase, setPhase] = useState<"choose" | "restoring" | "restarting">("choose");
   const [step, setStep] = useState<string | null>(null);
@@ -121,6 +125,7 @@ export default function SetupRestore({ onBack }: { onBack: () => void }) {
         backups: [uploaded, ...(old?.backups ?? [])],
       }));
       setSelectedId(uploaded.id);
+      setPassword("");
       setRestoreFiles(true);
     } catch (err: any) {
       // 413 ohne Text von uns: der Reverse-Proxy hat abgelehnt
@@ -144,6 +149,7 @@ export default function SetupRestore({ onBack }: { onBack: () => void }) {
       await post("/lt4-backups/setup/restore", {
         id: selected.id,
         restoreFiles: canRestoreFiles && restoreFiles,
+        password: selected.encrypted ? password : undefined,
         confirm: "RESTORE",
       });
       setStep("check");
@@ -182,7 +188,7 @@ export default function SetupRestore({ onBack }: { onBack: () => void }) {
       </Title>
       <Text size="sm" c="dimmed">
         {t(
-          "Upload a backup (.tar.gz) from Settings > Backups. It brings back all pages, members and settings. You then sign in with an account from the backup.",
+          "Upload a backup (.tar.gz or .lt4backup) from Settings > Backups. It brings back all pages, members and settings. You then sign in with an account from the backup.",
         )}
       </Text>
 
@@ -192,7 +198,7 @@ export default function SetupRestore({ onBack }: { onBack: () => void }) {
         </Alert>
       )}
 
-      <FileButton onChange={upload} accept=".tar.gz,.tgz,.gz,application/gzip">
+      <FileButton onChange={upload} accept={BACKUP_ACCEPT}>
         {(props) => (
           <Button
             {...props}
@@ -216,6 +222,7 @@ export default function SetupRestore({ onBack }: { onBack: () => void }) {
           value={selectedId}
           onChange={(id) => {
             setSelectedId(id);
+            setPassword("");
             setRestoreFiles(true);
           }}
         >
@@ -237,6 +244,11 @@ export default function SetupRestore({ onBack }: { onBack: () => void }) {
                       <Badge mt={4} size="sm" variant="light" color={KIND_LABEL[b.kind]?.color ?? "gray"}>
                         {t(KIND_LABEL[b.kind]?.label ?? b.kind)}
                       </Badge>
+                      {b.encrypted && (
+                        <Badge mt={4} ml={4} size="sm" variant="light" color="gray" leftSection={<IconLock size={10} />}>
+                          {t("Encrypted")}
+                        </Badge>
+                      )}
                     </div>
                   </Group>
                 </Radio.Card>
@@ -257,7 +269,22 @@ export default function SetupRestore({ onBack }: { onBack: () => void }) {
             disabled={!canRestoreFiles}
             onChange={(e) => setRestoreFiles(e.currentTarget.checked)}
           />
-          <Button leftSection={<IconRestore size={16} />} disabled={uploading} onClick={restore} fullWidth>
+          {selected.encrypted && (
+            <PasswordInput
+              label={t("Backup password")}
+              description={t("This backup is encrypted. Enter the password that was set when it was created.")}
+              value={password}
+              onChange={(e) => setPassword(e.currentTarget.value)}
+              autoComplete="off"
+              maxLength={200}
+            />
+          )}
+          <Button
+            leftSection={<IconRestore size={16} />}
+            disabled={uploading || (selected.encrypted && !password)}
+            onClick={restore}
+            fullWidth
+          >
             {t("Restore now")}
           </Button>
         </>

@@ -9,6 +9,7 @@ import { User, Workspace } from '@docmost/db/types/entity.types';
 import { ExternalStorageService } from './external-storage.service';
 import {
   BulkMoveDto,
+  HostKeyDto,
   ListFilesDto,
   MoveFilesDto,
   SaveTargetDto,
@@ -68,6 +69,15 @@ export class ExternalStorageController {
   @Post('targets/test')
   test(@AuthUser() user: User, @AuthWorkspace() workspace: Workspace, @Body() dto: TargetIdDto) {
     return this.storage.test(user, workspace, dto.targetId);
+  }
+
+  /** Fingerabdruck eines SFTP-Servers, damit ihn die Person vor dem Speichern bestätigt. */
+  @UseGuards(JwtAuthGuard)
+  @RequireSessionAuth()
+  @HttpCode(HttpStatus.OK)
+  @Post('targets/host-key')
+  hostKey(@AuthUser() user: User, @Body() dto: HostKeyDto) {
+    return this.storage.hostKey(user, dto);
   }
 
   @UseGuards(JwtAuthGuard)

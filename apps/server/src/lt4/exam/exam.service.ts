@@ -219,9 +219,13 @@ export class ExamService implements ExamGate, OnModuleInit, OnModuleDestroy {
 
   /** Prüfungen, die gerade andere Seiten sperren können. */
   private lockingExams(now = new Date()): ExamDef[] {
+    return this.runningExams(now).filter((e) => e.settings.lockScope !== 'none');
+  }
+
+  /** Prüfungen, die gerade für mindestens eine Person laufen können. */
+  private runningExams(now = new Date()): ExamDef[] {
     const out: ExamDef[] = [];
     for (const exam of this.byPage.values()) {
-      if (exam.settings.lockScope === 'none') continue;
       if (!exam.startsAt || exam.releasedAt || exam.endedAt || !exam.endsAt) continue;
       if (now < exam.startsAt) continue;
       // Zusatzzeit höchstens EXAM_MAX_EXTRA_MIN
@@ -305,6 +309,15 @@ export class ExamService implements ExamGate, OnModuleInit, OnModuleDestroy {
       if (await this.accessFor(userId, p, chainOf)) locked.add(p.id);
     }
     return locked;
+  }
+
+  async chatLocked(userId: string): Promise<boolean> {
+    for (const exam of this.runningExams()) {
+      if (!exam.settings.lockChat) continue;
+      if (!(await this.isParticipant(exam, userId))) continue;
+      if (participantPhase(exam, await this.attemptOf(exam, userId)) === 'active') return true;
+    }
+    return false;
   }
 
   /**
@@ -547,7 +560,7 @@ export class ExamService implements ExamGate, OnModuleInit, OnModuleDestroy {
       exam: {
         ...this.examView(exam),
         // Lernende sehen nur, was sie brauchen
-        settings: { durationMin: exam.settings.durationMin, instructions: exam.settings.instructions, lockScope: exam.settings.lockScope },
+        settings: { durationMin: exam.settings.durationMin, instructions: exam.settings.instructions, lockScope: exam.settings.lockScope, lockChat: exam.settings.lockChat },
       },
       role: 'participant',
       canManage: false,
@@ -567,6 +580,7 @@ export class ExamService implements ExamGate, OnModuleInit, OnModuleDestroy {
       title: string | null;
       spaceSlug: string;
       lockScope: string;
+      lockChat: boolean;
       endsAt: Date | null;
     }[] = [];
     for (const exam of this.byPage.values()) {
@@ -591,6 +605,7 @@ export class ExamService implements ExamGate, OnModuleInit, OnModuleDestroy {
         title: page.title,
         spaceSlug: page.spaceSlug,
         lockScope: exam.settings.lockScope,
+        lockChat: exam.settings.lockChat,
         endsAt: personalEnd(exam, attempt),
       });
     }
