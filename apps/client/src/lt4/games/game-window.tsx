@@ -21,6 +21,9 @@ import { BackgammonBoard, BarricadeBoard, LudoBoard } from "./boards/race-boards
 import { BattleshipBoard, ConquestBoard, PairsBoard, PoolBoard } from "./boards/table-boards";
 import { ColorsBoard, ElevensBoard, PokerBoard, SolitaireBoard, StacksBoard, StagesBoard } from "./boards/card-boards";
 import { CategoriesBoard, HangmanBoard, SudokuBoard } from "./boards/word-boards";
+import { BitBattleBoard, BlocksBoard, MinesBoard } from "./boards/arcade-boards";
+import { EstateBoard } from "./boards/estate-board";
+import { PinballBoard } from "./boards/pinball-board";
 import classes from "./games.module.css";
 
 const BOARDS: Record<string, (p: BoardProps) => ReactNode> = {
@@ -29,6 +32,7 @@ const BOARDS: Record<string, (p: BoardProps) => ReactNode> = {
   conquest: ConquestBoard, pool: PoolBoard, battleship: BattleshipBoard, pairs: PairsBoard,
   poker: PokerBoard, colors: ColorsBoard, stacks: StacksBoard, stages: StagesBoard, elevens: ElevensBoard, solitaire: SolitaireBoard,
   categories: CategoriesBoard, hangman: HangmanBoard, sudoku: SudokuBoard,
+  estate: EstateBoard, mines: MinesBoard, pinball: PinballBoard, blocks: BlocksBoard, bitbattle: BitBattleBoard,
 };
 
 /** Deutsche Kürzel der Schachfiguren (Felder sind immer klein geschrieben). */

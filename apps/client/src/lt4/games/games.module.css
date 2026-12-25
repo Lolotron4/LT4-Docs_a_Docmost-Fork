@@ -208,7 +208,6 @@
 }
 .sudoku {
   display: grid;
-  grid-template-columns: repeat(9, 1fr);
   width: min(100%, 520px, calc(100dvh - 290px));
   min-width: 280px;
   margin: 0 auto;
@@ -224,6 +223,15 @@
   padding: 0;
   cursor: pointer;
   position: relative;
+}
+.sudoku[data-large] {
+  width: min(100%, 640px, calc(100dvh - 290px));
+}
+.sudoku[data-large] .sudokuCell {
+  font-size: clamp(9px, 2.2vw, 18px);
+}
+.sudoku[data-large] .notes {
+  font-size: clamp(5px, 0.8vw, 8px);
 }
 .sudokuCell[data-right] {
   border-right: 3px solid var(--mantine-color-text);
@@ -252,9 +260,143 @@
   position: absolute;
   inset: 1px;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
   font-size: clamp(7px, 1.3vw, 11px);
   font-weight: 400;
   line-height: 1.2;
   color: var(--mantine-color-dimmed);
+}
+
+/* Häusermeer: Mitte des Bretts */
+.estateCenter {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  color: #212529;
+  text-align: center;
+}
+.estateCard {
+  background: #fff;
+  border: 2px solid #f08c00;
+  border-radius: 12px;
+  padding: 14px 20px;
+  max-width: 340px;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+/* Echtzeitspiele */
+.well {
+  display: block;
+  height: min(calc(100dvh - 330px), 620px);
+  min-height: 300px;
+  max-width: 100%;
+}
+.wellSmall {
+  width: 84px;
+}
+.pinball {
+  height: min(calc(100dvh - 300px), 760px);
+  min-height: 380px;
+  aspect-ratio: 400 / 700;
+  border-radius: 14px;
+  touch-action: none;
+  user-select: none;
+}
+.touch {
+  display: none;
+  touch-action: none;
+  user-select: none;
+}
+@media (pointer: coarse) {
+  .touch {
+    display: flex;
+  }
+}
+.bitStack {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 4px;
+  padding: 6px;
+  border-radius: var(--mantine-radius-md);
+  background: light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-6));
+}
+.bitRow,
+.bitHead {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr) 84px;
+  gap: 4px;
+  align-items: center;
+}
+.bitRow {
+  height: 42px;
+}
+.bitHead {
+  font-size: 11px;
+  text-align: center;
+  color: var(--mantine-color-dimmed);
+}
+.bitText {
+  grid-column: 1 / 9;
+  padding: 0 8px;
+}
+.bit {
+  height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  border: 2px solid var(--mantine-primary-color-filled);
+  background: var(--mantine-color-body);
+  color: var(--mantine-color-text);
+  font-size: 18px;
+  font-weight: 700;
+  padding: 0;
+  cursor: pointer;
+}
+.bit[data-fixed] {
+  border-color: light-dark(var(--mantine-color-gray-4), var(--mantine-color-dark-4));
+  cursor: default;
+}
+.bit[data-on] {
+  background: #ffd43b;
+  color: #212529;
+}
+.mines {
+  display: grid;
+  gap: 2px;
+  margin: 0 auto;
+  user-select: none;
+  touch-action: manipulation;
+}
+.mine {
+  aspect-ratio: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: var(--mantine-color-blue-4);
+  font-size: clamp(11px, 2vw, 17px);
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+  -webkit-touch-callout: none;
+}
+.mine:hover {
+  filter: brightness(1.1);
+}
+.mine:focus-visible {
+  outline: 3px solid var(--mantine-color-orange-6);
+}
+.mine[data-open] {
+  background: light-dark(var(--mantine-color-gray-2), #dee2e6);
+}
+.mine[data-hit] {
+  background: var(--mantine-color-red-4);
+}
+.mine[data-wrong] {
+  opacity: 0.45;
 }

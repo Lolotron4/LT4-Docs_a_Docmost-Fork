@@ -1,5 +1,5 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
-// "Rausgeworfen!": Laufspiel mit vier Figuren pro Person auf einem Stern mit
+// "Ludo": Laufspiel mit vier Figuren pro Person auf einem Stern mit
 // 4, 6 oder 8 Armen, für 2 bis 8 Personen.
 import { best, fail, GameEngine, index, log, LogEntry, pick, range } from '../types';
 

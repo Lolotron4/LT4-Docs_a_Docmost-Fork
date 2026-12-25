@@ -1,5 +1,5 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
-// "Farbwirbel": Karten nach Farbe oder Zahl ablegen, Sonderkarten, letzte Karte ansagen.
+// "Buntes Mau-Mau": Karten nach Farbe oder Zahl ablegen, Sonderkarten, letzte Karte ansagen.
 import { best, fail, GameEngine, index, log, LogEntry, newPause, pick, Pause, pauseReady, range, Rng, shuffle, waiting } from '../types';
 
 // Karte = Farbe * 15 + Wert; Farbe 0–3, 4 = Joker. Wert 0–9, 10 Aussetzen, 11 Richtung, 12 +2, 13 Farbwahl, 14 Farbwahl +4

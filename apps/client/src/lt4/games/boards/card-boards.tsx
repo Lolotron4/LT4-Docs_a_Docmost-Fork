@@ -1,5 +1,5 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
-// Bretter der Kartenspiele: Poker, "Farbwirbel", "Stapellauf", "Zehn Etappen", "Elferreihe", Solitär.
+// Bretter der Kartenspiele: Poker, "Buntes Mau-Mau", "Stapel leer!", "Zehn Etappen", "Elferreihe", Solitär.
 import { useEffect, useState } from "react";
 import { Badge, Button, Checkbox, Group, Paper, Slider, Stack, Table, Text } from "@mantine/core";
 import { useTranslation } from "react-i18next";
@@ -72,7 +72,7 @@ export function PokerBoard(p: BoardProps) {
   );
 }
 
-// ------------------------------------------------------------- Farbwirbel
+// ------------------------------------------------------------- Buntes Mau-Mau
 
 const ACTIONS = ["🚫", "⇄", "+2", "✱", "✱+4"];
 const faceOf = (c: number) => ({ color: c >= 60 ? null : Math.floor(c / 15), text: c % 15 < 10 ? String(c % 15) : ACTIONS[(c % 15) - 10] });
@@ -136,7 +136,7 @@ export function ColorsBoard(p: BoardProps) {
   );
 }
 
-// ------------------------------------------------------------- Stapellauf
+// ------------------------------------------------------------- Stapel leer!
 
 const numColor = (n: number) => (n === 0 ? null : n <= 4 ? 1 : n <= 8 ? 2 : 0);
 const NumCard = ({ n, ...p }: { n: number; onClick?: () => void; selected?: boolean; small?: boolean; dim?: boolean }) => <ColorCard color={numColor(n)} text={n === 0 ? "★" : String(n)} {...p} />;
@@ -148,7 +148,7 @@ export function StacksBoard({ view, game, seat, myTurn, move, nameOf }: BoardPro
     if (n === null) return;
     setSel((s) => (s?.from === from && s.i === i ? null : { from, i, n }));
   };
-  const okPile = (k: number) => !!sel && (sel.n === 0 || sel.n === view.build[k].n + 1);
+  const okPile = (k: number) => !!sel && (sel.n === 0 || sel.n === view.build[k].need);
   const me = seat;
   return (
     <Stack gap="xs">
@@ -156,9 +156,14 @@ export function StacksBoard({ view, game, seat, myTurn, move, nameOf }: BoardPro
         <Stack gap="sm">
           <Text size="xs" ta="center">{t("Shared piles")}</Text>
           <Group justify="center" gap="sm">
-            {view.build.map((b: { n: number; joker: boolean }, k: number) => {
+            {view.build.map((b: { n: number; need: number; down: boolean; joker: boolean }, k: number) => {
               const on = myTurn && okPile(k) ? () => move({ from: sel!.from, i: sel!.i, pile: k }) : undefined;
-              return b.n ? <ColorCard key={k} color={numColor(b.n)} text={`${b.n}${b.joker ? "★" : ""}`} onClick={on} selected={!!on} /> : <CardSlot key={k} onClick={on} selected={!!on}>1</CardSlot>;
+              return (
+                <Stack key={k} gap={2} align="center">
+                  {b.n ? <ColorCard color={numColor(b.n)} text={`${b.n}${b.joker ? "★" : ""}`} onClick={on} selected={!!on} /> : <CardSlot onClick={on} selected={!!on}>{b.need}</CardSlot>}
+                  <Text size="10px" aria-label={b.down ? t("Runs from 12 down to 1") : t("Runs from 1 up to 12")}>{b.down ? "12 ↘ 1" : "1 ↗ 12"}</Text>
+                </Stack>
+              );
             })}
           </Group>
           {game.seats.map((_, i) => i !== me && (

@@ -69,6 +69,7 @@ export * from "./lib/minecraft-status";
 export * from "./lib/command-block";
 export * from "./lib/plot";
 export * from "./lib/geometry";
+export * from "./lib/arcade";
 export * from "./lib/code-run";
 export * from "./lib/lt4-field-drag";
 export * from "./lib/mathtask";

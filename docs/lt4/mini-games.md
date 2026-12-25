@@ -1,6 +1,6 @@
 # Mini-Games im Chat (LT4 v1.40.0)
 
-21 Spiele direkt im Chat, mit Freunden, in Gruppen, allein oder gegen den Computer. Alles läuft auf dem
+26 Spiele direkt im Chat, mit Freunden, in Gruppen, allein oder gegen den Computer. Alles läuft auf dem
 eigenen Server, es werden keine fremden Dienste aufgerufen.
 
 ## Spiele
@@ -11,26 +11,45 @@ eigenen Server, es werden keine fremden Dienste aufgerufen.
 | Dame | 2 | ja | |
 | Mühle | 2 | ja | |
 | Backgammon | 2 | ja | |
-| Sperrstein | 2–4 | ja | Malefiz |
-| Weltenreich | 2–6 | ja | Risiko |
+| Gipfelsturm (1, 2, 3 oder 5 Figuren am Gipfel) | 2–4 | ja | Malefiz |
+| Weltenreich (fünf Karten) | 2–6 | ja | Risiko |
 | Pool-Billard (8-Ball) | 2 | ja | |
 | Vier in einer Reihe | 2 | ja | Vier gewinnt |
-| Rausgeworfen! (Brett für 4, 6 oder 8) | 2–8 | ja | Mensch ärgere dich nicht |
+| Ludo (Brett für 4, 6 oder 8) | 2–8 | ja | Mensch ärgere dich nicht |
 | Schiffe versenken | 2 | ja | |
 | Paare finden | 1–8 | ja | Memory |
 | Poker (Texas Hold’em, nur Spielchips) | 2–8 | ja | |
-| Farbwirbel | 2–8 | ja | Uno |
-| Stapellauf | 2–6 | ja | Skip-Bo |
+| Buntes Mau-Mau – Die letzte Karte | 2–8 | ja | Uno |
+| Stapel leer! (drei Stapel-Regeln) | 2–6 | ja | Skip-Bo |
 | Zehn Etappen | 2–6 | ja | Phase 10 |
 | Solitär (auch als Wettrennen) | 1–8 | nein | |
 | Elferreihe | 2–6 | ja | Elfer raus! |
 | Stadt Land Fluss | 2–8 | nein | |
 | Galgenmännchen | 1–8 | ja | |
-| Sudoku (allein, Wettrennen oder gemeinsam) | 1–8 | nein | |
+| Sudoku (4 × 4 bis 16 × 16; allein, Wettrennen oder gemeinsam) | 1–8 | nein | |
 | Tic-Tac-Toe | 2 | ja | |
+| Häusermeer | 2–6 | ja | Monopoly |
+| Minensuche (allein, Wettrennen oder gemeinsam) | 1–8 | nein | Minesweeper |
+| Flipper | 1–8 | nein | Pinball |
+| Blocksturz | 1–8 | nein | Tetris |
+| Bit-Battle (Binärzahlen und IPv4, Lernfeld 5) | 1–8 | nein | Cisco Binary Game |
 
 Bei Markenspielen verwendet LT4-Docs eigene Namen, eigene Grafiken und eigene Regeltexte. Die Suche in
 der Spielauswahl findet sie auch unter dem bekannten Namen.
+
+### Einstellungen einzelner Spiele
+
+- **Gipfelsturm**: Wie viele eigene Figuren auf den Gipfel müssen. Mit allen fünf dauert es sehr lange.
+- **Stapel leer!**: vier Stapel von 1 bis 12, vier von 12 bis 1 oder je zwei.
+- **Weltenreich**: Fünf Reiche (24 Gebiete), Kleines Tal (15), Ringwelt (26), Inselreich (30) und Großer
+  Kontinent (42).
+- **Häusermeer**: 15, 30 oder 50 Runden, dann gewinnt das größte Vermögen, oder bis alle anderen pleite sind
+  (höchstens 150 Runden). Tauschen geht vor und nach dem Würfeln.
+- **Blocksturz**: bis das Feld voll ist oder 3 bzw. 5 Minuten. Mit Zeitlimit gibt es keine Pause.
+- **Bit-Battle**: nur Binärzahlen oder gemischt mit IPv4 (Subnetzmaske, Netzadresse, Broadcast, nutzbare Hosts).
+
+Minensuche, Flipper, Blocksturz und Bit-Battle spielt jede Person für sich, wann sie möchte. Alle haben
+dasselbe Feld, dieselben Steine oder dieselben Aufgaben.
 
 ## Spielen
 
@@ -72,4 +91,9 @@ verschwindet auch das Spiel. Pro Chat sind höchstens 20 offene Spiele möglich.
 - Tabelle `lt4_chat_games` (Migration `20261222T090000-lt4-chat-games`), Spielstand als JSON.
 - Oberfläche: `apps/client/src/lt4/games`, ein Brett pro Spiel in `boards/`, Namen und Einstellungen in
   `catalog.ts`, Regeltexte in `rules.ts`. Das Spielfenster lädt erst beim Öffnen nach.
+- Echtzeitspiele (Flipper, Blocksturz, Bit-Battle): Die Regeln liegen in
+  `packages/editor-ext/src/lib/arcade`, weil Browser und Server denselben Code brauchen. Der Browser spielt
+  flüssig vor und schickt nur Eingaben (Ablageplätze, Lösungen, Tastendrücke). Der Server rechnet sie nach
+  und zählt die Punkte selbst. Beim Flipper wird deshalb jede Kugel mit fester Schrittweite nachgespielt.
+- Neue Karte für Weltenreich: `engines/conquest-maps.ts` und die Auswahl in `catalog.ts`.
 - Neues Spiel ergänzen: Regel-Datei, `registry.ts`, `catalog.ts`, `rules.ts`, Brett und Übersetzungen.

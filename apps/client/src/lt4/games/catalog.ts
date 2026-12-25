@@ -21,6 +21,7 @@ export interface GameInfo {
 }
 const v = (value: string | number | boolean, label = String(value)) => ({ value, label });
 const YES_NO = (yes: string, no: string) => [v(true, yes), v(false, no)];
+const LEVELS = [v("easy", "Easy"), v("medium", "Medium"), v("hard", "Hard")];
 const ROUNDS: OptionDef = { key: "rounds", label: "Rounds", values: [v(1), v(3), v(5)] };
 
 export const GAMES: GameInfo[] = [
@@ -28,15 +29,27 @@ export const GAMES: GameInfo[] = [
   { id: "checkers", name: "Checkers", icon: "⛂", about: "Jump over all enemy pieces", players: [2, 2], bots: true, search: "dame checkers draughts" },
   { id: "mill", name: "Nine Men's Morris", icon: "⊞", about: "Three in a row takes a piece", players: [2, 2], bots: true, search: "mühle muehle mill morris" },
   { id: "backgammon", name: "Backgammon", icon: "🎲", about: "Race your checkers home", players: [2, 2], bots: true, search: "backgammon" },
-  { id: "barricade", name: "Barrier Peak", icon: "⛰️", about: "Climb the summit past the barriers", players: [2, 4], bots: true, search: "malefiz barricade sperrstein" },
+  {
+    id: "barricade", name: "Summit Storm", icon: "⛰️", about: "Climb the summit past the barriers", players: [2, 4], bots: true, search: "malefiz barricade sperrstein gipfelsturm",
+    options: [{ key: "pawns", label: "Pawns needed on the summit", values: [v(1, "1 pawn"), v(2, "2 pawns"), v(3, "3 pawns"), v(5, "All 5 pawns (long)")] }],
+  },
   {
     id: "conquest", name: "World Realm", icon: "🗺️", about: "Conquer territories with armies", players: [2, 6], bots: true, search: "risiko risk weltenreich",
-    options: [{ key: "goal", label: "Goal", values: [v(80, "80 % of the territories"), v(60, "60 % of the territories (short)"), v(100, "The whole world (long)")] }],
+    options: [
+      {
+        key: "map", label: "World map",
+        values: [
+          v("classic", "Five Realms (24 territories)"), v("valley", "Small Valley (15, quick)"), v("ring", "Ring World (26)"),
+          v("islands", "Island Realm (30, many sea routes)"), v("continent", "Great Continent (42, long)"),
+        ],
+      },
+      { key: "goal", label: "Goal", values: [v(80, "80 % of the territories"), v(60, "60 % of the territories (short)"), v(100, "The whole world (long)")] },
+    ],
   },
   { id: "pool", name: "Pool billiards", icon: "🎱", about: "8-ball with real physics", players: [2, 2], bots: true, search: "pool billard billiard 8-ball" },
   { id: "connect4", name: "Four in a Row", icon: "🔴", about: "Drop discs, connect four", players: [2, 2], bots: true, search: "vier gewinnt connect four" },
   {
-    id: "ludo", name: "Kicked Out!", icon: "🏠", about: "Bring all four pawns home", players: [2, 8], bots: true, search: "mensch ärgere dich nicht aergere ludo rausgeworfen",
+    id: "ludo", name: "Ludo", icon: "🏠", about: "Bring all four pawns home", players: [2, 8], bots: true, search: "mensch ärgere dich nicht aergere ludo rausgeworfen",
     options: [{ key: "board", label: "Board size", values: [v("auto", "Fits the number of players"), v(4, "4 colors"), v(6, "6 colors"), v(8, "8 colors")] }],
   },
   {
@@ -58,12 +71,15 @@ export const GAMES: GameInfo[] = [
     ],
   },
   {
-    id: "colors", name: "Color Whirl", icon: "🌀", about: "Match color or number, get rid of your cards", players: [2, 8], bots: true, search: "uno mau mau farbwirbel",
+    id: "colors", name: "Colorful Crazy Eights", icon: "🌀", about: "Match color or number, get rid of your cards", players: [2, 8], bots: true, search: "uno mau mau mau-mau farbwirbel letzte karte",
     options: [ROUNDS, { key: "stack", label: "Penalty cards", values: YES_NO("Can be passed on", "Draw right away") }],
   },
   {
-    id: "stacks", name: "Stack Run", icon: "📚", about: "Empty your stockpile first", players: [2, 6], bots: true, search: "skip-bo skipbo stapellauf",
-    options: [{ key: "size", label: "Stockpile", values: [v(10), v(15), v(20), v(30)] }],
+    id: "stacks", name: "Empty Stack!", icon: "📚", about: "Empty your stockpile first", players: [2, 6], bots: true, search: "skip-bo skipbo stapellauf stapel leer",
+    options: [
+      { key: "size", label: "Stockpile", values: [v(10), v(15), v(20), v(30)] },
+      { key: "piles", label: "Shared piles", values: [v("up", "4 piles from 1 to 12"), v("mixed", "2 piles from 1 to 12, 2 from 12 to 1"), v("down", "4 piles from 12 to 1")] },
+    ],
   },
   {
     id: "stages", name: "Ten Stages", icon: "🏁", about: "Complete stage after stage with sets and runs", players: [2, 6], bots: true, search: "phase 10 zehn etappen",
@@ -93,12 +109,41 @@ export const GAMES: GameInfo[] = [
   {
     id: "sudoku", name: "Sudoku", icon: "🔢", about: "Alone, as a race or together", players: [1, 8], bots: false, search: "sudoku sudoko",
     options: [
-      { key: "level", label: "Difficulty", values: [v("easy", "Easy"), v("medium", "Medium"), v("hard", "Hard")] },
+      { key: "size", label: "Board size", values: [v(9, "9 × 9"), v(4, "4 × 4 (for beginners)"), v(6, "6 × 6"), v(12, "12 × 12"), v(16, "16 × 16")] },
+      { key: "level", label: "Difficulty", values: LEVELS },
       { key: "mode", label: "Game mode", values: [v("race", "Race: same puzzle for everyone"), v("coop", "Together on one board")] },
       { key: "help", label: "Mistakes", values: YES_NO("Show right away", "Do not show") },
     ],
   },
   { id: "tictactoe", name: "Tic-Tac-Toe", icon: "⭕", about: "Three in a row on nine fields", players: [2, 2], bots: true, search: "tictactoe tic tac toe drei gewinnt xo", options: [ROUNDS] },
+  {
+    id: "estate", name: "Sea of Houses", icon: "🏘️", about: "Buy plots, build houses and collect rent", players: [2, 6], bots: true, search: "monopoly häusermeer haeusermeer immobilien straßen",
+    options: [{ key: "rounds", label: "Length", values: [v(30, "30 rounds"), v(15, "15 rounds (short)"), v(50, "50 rounds"), v(0, "Until all others are bankrupt (at most 150 rounds)")] }],
+  },
+  {
+    id: "mines", name: "Mine Search", icon: "💣", about: "Uncover all fields without hitting a mine", players: [1, 8], bots: false, search: "minesweeper minensuche minen",
+    options: [
+      { key: "size", label: "Board size", values: [v("small", "9 × 9, 10 mines"), v("medium", "16 × 14, 36 mines"), v("large", "24 × 16, 75 mines")] },
+      { key: "mode", label: "Game mode", values: [v("race", "Race: same field for everyone"), v("coop", "Together on one board")] },
+      { key: "lives", label: "Mines hit until the end", values: [v(1), v(3)] },
+    ],
+  },
+  {
+    id: "pinball", name: "Pinball", icon: "🕹️", about: "Keep the ball in play and collect points", players: [1, 8], bots: false, search: "flipper pinball",
+    options: [{ key: "balls", label: "Balls per person", values: [v(3), v(5), v(1)] }],
+  },
+  {
+    id: "blocks", name: "Block Rush", icon: "🧱", about: "Stack falling blocks into full rows", players: [1, 8], bots: false, search: "tetris blocksturz bloecke blöcke",
+    options: [{ key: "minutes", label: "Playing time", values: [v(0, "Until the field is full"), v(3, "3 minutes"), v(5, "5 minutes")] }],
+  },
+  {
+    id: "bitbattle", name: "Bit Battle", icon: "💡", about: "Binary numbers and IPv4 against the clock (LF5)", players: [1, 8], bots: false, search: "binary game cisco binär binaer ipv4 lf5 lernfeld 5 subnetz bitbattle",
+    options: [
+      { key: "mode", label: "Tasks", values: [v("ipv4", "IPv4: masks, networks and binary numbers"), v("binary", "Only binary numbers")] },
+      { key: "level", label: "Difficulty", values: LEVELS },
+      { key: "help", label: "Place values (128 64 32 …)", values: YES_NO("Show", "Do not show") },
+    ],
+  },
 ];
 const byId = new Map(GAMES.map((g) => [g.id, g]));
 export const gameInfo = (id: string): GameInfo | undefined => byId.get(id);

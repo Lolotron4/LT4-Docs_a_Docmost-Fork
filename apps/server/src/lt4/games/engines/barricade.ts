@@ -1,5 +1,5 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
-// "Sperrstein": Eigene Figur durch die Sperren zum Gipfel bringen. Eigenes Spielbrett.
+// "Gipfelsturm": Eigene Figuren durch die Sperren zum Gipfel bringen. Eigenes Spielbrett.
 import { best, fail, GameEngine, index, log, LogEntry, pick, range } from '../types';
 
 // o = Feld, B = Feld mit Sperrstein, G = Ziel. Waagerecht/senkrecht benachbarte Felder sind verbunden.
@@ -40,6 +40,8 @@ const DIST = (() => {
 export interface BarricadeState {
   /** Feld je Figur, -1 = im Lager */
   pawns: number[][];
+  /** So viele eigene Figuren müssen auf den Gipfel (fehlt in alten Spielständen: 1) */
+  need?: number;
   start: number[];
   barriers: number[];
   turn: number;
@@ -52,12 +54,14 @@ export interface BarricadeState {
   log: LogEntry[];
 }
 
+const atGoal = (s: BarricadeState, seat: number) => s.pawns[seat].filter((p) => p === GOAL).length;
+
 /** Erreichbare Felder mit genau n Schritten, ohne ein Feld zweimal zu betreten. */
 function reach(s: BarricadeState, seat: number, from: number, n: number): number[] {
   const out = new Set<number>();
   const walk = (at: number, left: number, path: number[]) => {
     if (!left) {
-      if (!s.pawns[seat].includes(at)) out.add(at);
+      if (at === GOAL || !s.pawns[seat].includes(at)) out.add(at);
       return;
     }
     if (s.barriers.includes(at)) return;
@@ -71,7 +75,7 @@ function moves(s: BarricadeState, seat: number, die: number) {
   const seen = new Set<number>();
   return range(PAWNS).flatMap((pawn) => {
     const from = s.pawns[seat][pawn];
-    if (from < 0 && seen.has(-1)) return [];
+    if (from === GOAL || (from < 0 && seen.has(-1))) return [];
     seen.add(from);
     return reach(s, seat, from, die).map((to) => ({ pawn, to }));
   });
@@ -91,9 +95,10 @@ export const barricade: GameEngine<BarricadeState> = {
   min: 2,
   max: 4,
   bots: true,
-  setup(n, _o, rng) {
+  options: { pawns: [1, 2, 3, 5] },
+  setup(n, o, rng) {
     const s: BarricadeState = {
-      pawns: range(n).map(() => Array(PAWNS).fill(-1)),
+      pawns: range(n).map(() => Array(PAWNS).fill(-1)), need: Number(o.pawns),
       start: (n === 2 ? [0, 3] : range(n)).map((i) => ENTRY[i]),
       barriers: range(FIELDS.length).filter((i) => FIELDS[i].c === 'B'),
       turn: rng.int(n), die: null, shown: null, place: false, last: null, over: null, log: [],
@@ -127,7 +132,7 @@ export const barricade: GameEngine<BarricadeState> = {
     s.last = { seat, from: s.pawns[seat][pawn], to };
     s.pawns.forEach((ps, other) =>
       ps.forEach((p, j) => {
-        if (other !== seat && p === to) {
+        if (other !== seat && p === to && to !== GOAL) {
           ps[j] = -1;
           log(s, seat, 'sends a pawn of {{other}} home', { other });
         }
@@ -135,7 +140,14 @@ export const barricade: GameEngine<BarricadeState> = {
     );
     s.pawns[seat][pawn] = to;
     if (to === GOAL) {
-      s.over = { winners: [seat], reason: 'Reached the summit' };
+      const need = s.need ?? 1;
+      const n = atGoal(s, seat);
+      if (n >= need) {
+        s.over = { winners: [seat], reason: need > 1 ? 'All needed pawns are on the summit' : 'Reached the summit' };
+      } else {
+        log(s, seat, 'has {{n}} of {{m}} pawns on the summit', { n, m: need });
+        advance(s);
+      }
       return;
     }
     if (s.barriers.includes(to)) {
@@ -148,16 +160,16 @@ export const barricade: GameEngine<BarricadeState> = {
   },
   view: (s, seat) => ({
     fields: FIELDS.map((f) => [f.x, f.y]), links: LINKS, goal: GOAL, start: s.start,
-    pawns: s.pawns, barriers: s.barriers, turn: s.turn, die: s.die, shown: s.shown, place: s.place,
+    pawns: s.pawns, need: s.need ?? 1, top: s.pawns.map((_, p) => atGoal(s, p)), barriers: s.barriers, turn: s.turn, die: s.die, shown: s.shown, place: s.place,
     last: s.last, log: s.log,
     legal: !s.over && seat === s.turn && s.die !== null && !s.place ? moves(s, s.turn, s.die) : [],
     placeable: !s.over && seat === s.turn && s.place ? placeable(s) : [],
   }),
-  result: (s) => s.over,
+  result: (s) => (s.over && (s.need ?? 1) > 1 ? { ...s.over, scores: s.pawns.map((_, p) => atGoal(s, p)) } : s.over),
   auto(s, seat, rng) {
     if (s.place) {
       // Vor die am weitesten gekommene gegnerische Figur
-      const foes = s.pawns.flatMap((p, o) => (o === seat ? [] : p.filter((x) => x >= 0)));
+      const foes = s.pawns.flatMap((p, o) => (o === seat ? [] : p.filter((x) => x >= 0 && x !== GOAL)));
       const front = foes.sort((a, b) => DIST[a] - DIST[b])[0];
       const opts = placeable(s);
       if (front === undefined) return { place: pick(opts, rng) };
