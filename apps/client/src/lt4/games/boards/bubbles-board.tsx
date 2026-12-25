@@ -9,6 +9,7 @@ import { BoardProps } from "../board-types";
 import { useQueue } from "../use-queue";
 import { isTyping } from "../use-directions";
 import { SeatChips } from "../parts";
+import { playSound } from "../game-sound";
 import classes from "../games.module.css";
 
 const COLORS: [string, string, string][] = [["", "", ""], ["#fa5252", "#c92a2a", "●"], ["#339af0", "#1864ab", "▲"], ["#fcc419", "#e67700", "■"], ["#51cf66", "#2b8a3e", "◆"], ["#cc5de8", "#862e9c", "★"], ["#ff922b", "#d9480f", "✚"]];
@@ -73,6 +74,8 @@ function Mini({ run }: { run: BubblesRun }) {
 }
 
 interface Anim {
+  /** Aufprall schon zu hören */
+  heard?: boolean;
   before: BubblesRun;
   r: BubbleResult;
   t0: number;
@@ -96,9 +99,10 @@ export function BubblesBoard({ view, game, seat, myTurn, busy, move, nameOf }: B
     const r = play(step());
     if (!r) return;
     anim.current = { before, r, t0: performance.now() };
+    playSound("launch", 1.3, 0.7);
     setFlying(true);
   };
-  const swap = () => !anim.current && play(null);
+  const swap = () => !anim.current && play(null) && playSound("tick");
   const keys = useRef({ shoot, swap });
   keys.current = { shoot, swap };
   useEffect(() => {
@@ -163,6 +167,12 @@ export function BubblesBoard({ view, game, seat, myTurn, busy, move, nameOf }: B
         return;
       }
       const after = s - last / FLY;
+      if (!a.heard) {
+        a.heard = true;
+        const n = a.r.popped.length + a.r.dropped.length;
+        for (let i = 0; i < Math.min(n, 7); i++) window.setTimeout(() => playSound("pop", 0.9 + i * 0.12), i * 55);
+        if (!n) playSound("stick");
+      }
       const show = a.r.popped.length ? 0.45 + (a.r.dropped.length ? 0.35 : 0) : 0.06;
       // Übrig bleibt das alte Feld ohne die geplatzten
       const out = new Set([...a.r.popped, ...a.r.dropped].map(([x, y]) => `${Math.round(x)}:${Math.round(y)}`));

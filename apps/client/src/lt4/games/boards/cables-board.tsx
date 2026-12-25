@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { cableEnds, cableLit, cablesMissing, cableTurn } from "@docmost/editor-ext";
 import { BoardProps } from "../board-types";
 import { formatClock, SeatChips, useNow } from "../parts";
+import { playSound, useSoundOn } from "../game-sound";
 import classes from "../games.module.css";
 
 const S = 60;
@@ -41,6 +42,7 @@ export function CablesBoard({ view, game, seat, myTurn, busy, move, nameOf, cloc
   const field = useMemo(() => first.map((m, i) => turned(m, quarters[i])), [first, quarters]);
   const lit = useMemo(() => cableLit(field, view.w, view.router), [field, view.w, view.router]);
   const missing = cablesMissing(field, view.w, view.router);
+  useSoundOn(missing, (n) => !n && "done");
   const lock = (i: number) =>
     setLocked((x) => {
       const n = new Set(x);
@@ -56,6 +58,7 @@ export function CablesBoard({ view, game, seat, myTurn, busy, move, nameOf, cloc
     if (locking) return lock(i);
     if (locked.has(i)) return;
     clicks.current++;
+    playSound("rotate");
     setQuarters((q) => q.map((k, j) => (j === i ? k + (back ? -1 : 1) : k)));
     move({ t: "turn", i, back });
   };

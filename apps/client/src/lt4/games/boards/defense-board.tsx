@@ -12,6 +12,7 @@ import { BoardProps } from "../board-types";
 import { isTyping } from "../use-directions";
 import { SeatChips } from "../parts";
 import { Aim, center, COLOR, Gone, GONE_MS, H, paintBoard, paintEnemy, paintFlow, paintGone, paintRange, paintRunner, paintServer, paintShot, paintTower, S, Shot, SHOT_MS, spot, W } from "./defense-art";
+import { playSound, SoundName } from "../game-sound";
 import classes from "../games.module.css";
 
 const TOWER_NAMES: Record<TowerKind, [string, string]> = {
@@ -22,6 +23,7 @@ const TOWER_NAMES: Record<TowerKind, [string, string]> = {
   psu: ["Power supply", "Lightning jumps to four targets"],
 };
 const ENEMY_NAMES: Record<EnemyKind, string> = { bug: "Bug", spam: "Spam", worm: "Worm", trojan: "Trojan", ransom: "Ransomware" };
+const SHOT_SOUNDS: Record<TowerKind, SoundName> = { firewall: "shot", fan: "shot", scanner: "scan", antenna: "beam", psu: "zap" };
 /** Dasselbe Bild wie auf der Platine, für Knöpfe und Vorschau */
 function Picture({ kind, lv = 1, size }: { kind: TowerKind | EnemyKind; lv?: number; size: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -91,6 +93,7 @@ export function DefenseBoard({ view, game, seat, myTurn, busy, move, nameOf }: B
     const x = [l.on ? l.run.t : -1, ...a] as DefenseAct;
     if (!defenseAct(l.run, x)) return false;
     l.acts.push(x);
+    playSound(a[0] === "b" ? "place" : a[0] === "u" ? "powerup" : "coin");
     if (a[0] !== "s") l.built.set(a[1], performance.now());
     draw();
     return true;
@@ -138,20 +141,26 @@ export function DefenseBoard({ view, game, seat, myTurn, busy, move, nameOf }: B
           const done = stepDefense(l.run, shots);
           for (const s of shots) {
             l.effects.push({ ...s, at: time });
+            playSound(SHOT_SOUNDS[s.k], 1, 0.7);
             const [x, y] = center(s.c);
             const [tx, ty] = spot(s.to[0]);
             l.aims.set(s.c, { angle: Math.atan2(ty - y, tx - x), at: time });
           }
-          if (l.run.lives < lives) l.hurt = time;
+          if (l.run.lives < lives) {
+            l.hurt = time;
+            playSound("hurt");
+          }
           const left = new Set(l.run.enemies.map((e) => e.id));
           for (const [e, { k: what, at: [x, y] }] of was) {
             if (left.has(e)) continue;
             // Wer beim Server ankommt, bringt kein Geld
             const near = Math.hypot(x - goal[0], y - goal[1]) < 6;
+            if (!near) playSound(what === "ransom" ? "boom" : "pop");
             l.gone.push({ x, y, k: what, money: near ? 0 : ENEMIES[what].money, at: time });
           }
           if (done) {
             Object.assign(l, { on: false, sent: true });
+            if (!l.run.over) playSound("done");
             send({ t: "wave", wave, acts: l.acts });
           }
         }

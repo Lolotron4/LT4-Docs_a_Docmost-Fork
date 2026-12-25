@@ -4,7 +4,7 @@ import { composeTune, Note, Tune } from "./music-tunes";
 
 const hertz = (n: number) => 440 * 2 ** ((n - 69) / 12);
 let noise: AudioBuffer | null = null;
-function noiseOf(ctx: BaseAudioContext) {
+export function noiseOf(ctx: BaseAudioContext) {
   if (noise && noise.sampleRate === ctx.sampleRate) return noise;
   noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
   const data = noise.getChannelData(0);

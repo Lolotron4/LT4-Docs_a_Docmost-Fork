@@ -7,6 +7,7 @@ import { runWater, WATER_SIZE, waterAmount, waterDone, waterExtra, waterStep } f
 import { BoardProps } from "../board-types";
 import { useDirections } from "../use-directions";
 import { formatClock, SeatChips, useNow } from "../parts";
+import { playSound } from "../game-sound";
 import classes from "../games.module.css";
 
 const WATER: [string, string][] = [
@@ -60,8 +61,18 @@ export function WaterBoard({ view, game, seat, myTurn, busy, move, nameOf, clock
   const can = myTurn && !done;
   const click = (i: number) => {
     if (!can) return;
-    if (from === null) return void (tubes[i].length && setFrom(i));
+    if (from === null) {
+      if (tubes[i].length) {
+        playSound("tick");
+        setFrom(i);
+      }
+      return;
+    }
     if (from !== i && waterAmount(tubes, from, i)) {
+      const next = runWater(level, steps + waterStep(from, i))!;
+      playSound("pour", 0.8 + tubes[i].length * 0.12);
+      if (waterDone(next)) window.setTimeout(() => playSound("done"), 350);
+      else if (next[i].length === WATER_SIZE && next[i].every((c) => c === next[i][0])) window.setTimeout(() => playSound("good"), 330);
       setSteps(steps + waterStep(from, i));
       setFrom(null);
     } else setFrom(from === i || !tubes[i].length ? null : i);

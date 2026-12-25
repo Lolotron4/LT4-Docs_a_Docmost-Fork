@@ -7,6 +7,7 @@ import { MERGE_DIRS, mergeMove, MergeRun } from "@docmost/editor-ext";
 import { BoardProps } from "../board-types";
 import { useDirections } from "../use-directions";
 import { SeatChips } from "../parts";
+import { playSound } from "../game-sound";
 import classes from "../games.module.css";
 
 const COLORS = ["", "#e7f5ff", "#d0ebff", "#a5d8ff", "#74c0fc", "#4dabf7", "#228be6", "#7048e8", "#9c36b5", "#c2255c", "#e8590c", "#f08c00", "#2f9e44"];
@@ -88,6 +89,8 @@ export function MergeBoard({ view, game, seat, myTurn, busy, move, nameOf }: Boa
       if (twin) Object.assign(twin, { v: twin.v + 1, pop: true });
       else tiles.push({ ...at.get(m.from)!, at: m.to, pop: false });
     }
+    const merged = Math.max(0, ...tiles.filter((x) => x.pop).map((x) => x.v));
+    playSound(merged ? "pop" : "slide", merged ? 0.6 + merged * 0.09 : 1);
     tiles.push({ id: s.next++, at: step.added, v: s.run.cells[step.added], pop: true });
     s.tiles = tiles;
     s.queue += MERGE_DIRS[d];

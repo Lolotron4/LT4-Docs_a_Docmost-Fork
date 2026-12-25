@@ -3,6 +3,7 @@
 // gesicherten Stand weiter, eigene Eingaben gelten sofort.
 import { useCallback, useEffect, useRef } from "react";
 import { BoardProps } from "./board-types";
+import { playSound } from "./game-sound";
 
 interface Input {
   k: number;
@@ -22,6 +23,7 @@ export function useLiveWorld<W extends { tick: number }, I extends Input>(p: Boa
   const offset = useRef(clockOffset);
   // Je schneller die Antwort kam, desto genauer die Uhr: den größten Wert behalten
   offset.current = Math.max(offset.current, clockOffset);
+  const second = useRef(0);
   const live = useRef({ view, move, running: false, g });
   live.current = { view, move, running: game.status === "running" && !view.pause, g };
   useEffect(() => {
@@ -44,6 +46,10 @@ export function useLiveWorld<W extends { tick: number }, I extends Input>(p: Boa
     const w = world.current;
     const ms = Date.now() + offset.current - v.start;
     const tick = Math.min(x.ticks(w, ms), w.tick + 600);
+    // 3, 2, 1, los
+    const wait = Math.max(0, Math.ceil(-ms / 1000));
+    if (wait !== second.current && live.current.running) playSound(wait ? "count" : "go");
+    second.current = wait;
     const inputs = [...v.turns, ...own.current] as I[];
     if (tick > w.tick && !x.over(w)) {
       x.run(w, inputs, tick - 1);

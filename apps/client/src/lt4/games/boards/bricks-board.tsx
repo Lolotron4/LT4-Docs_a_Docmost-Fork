@@ -9,6 +9,7 @@ import {
 } from "@docmost/editor-ext";
 import { BoardProps } from "../board-types";
 import { SeatChips } from "../parts";
+import { playSound } from "../game-sound";
 import classes from "../games.module.css";
 
 const COLORS = ["#f03e3e", "#f76707", "#f59f00", "#74b816", "#0ca678", "#1c7ed6", "#4263eb", "#7048e8", "#ae3ec9", "#d6336c", "#1098ad", "#f76707"];
@@ -103,7 +104,18 @@ function Play({ view, busy, move }: BoardProps) {
         s.keys += key;
         const { cells, level, lives } = s.r;
         const before = [...cells];
+        const was = { held: s.r.held, down: s.r.balls.some((b) => b.vy > 0 && b.y > PADDLE_Y - 40), shots: s.r.shots.length, until: JSON.stringify(s.r.until) };
         stepBricks(s.r, m.target, m.fire);
+        if (s.r.level !== level) playSound("done");
+        else if (s.r.lives < lives) playSound("hurt");
+        else {
+          const hit = before.findIndex((v, i) => v !== s.r.cells[i]);
+          if (hit >= 0) playSound(before.some((v, i) => v === 8 && !s.r.cells[i]) ? "boom" : "brick", 1.5 - Math.floor(hit / BRICKS_COLS) * 0.06);
+          if (JSON.stringify(s.r.until) !== was.until || s.r.lives > lives) playSound("powerup");
+          if (was.held && !s.r.held) playSound("launch");
+          else if (was.down && s.r.balls.some((b) => b.vy < 0 && b.y > PADDLE_Y - 40)) playSound("bounce");
+          if (s.r.shots.length > was.shots) playSound("shot");
+        }
         if (s.r.level === level) {
           before.forEach((v, i) => {
             if (!v || s.r.cells[i] === v || s.bits.length > 150) return;
