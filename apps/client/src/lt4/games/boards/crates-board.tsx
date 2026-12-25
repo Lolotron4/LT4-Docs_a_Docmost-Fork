@@ -43,7 +43,7 @@ export function CratesBoard({ view, game, seat, myTurn, busy, move, nameOf, cloc
   const at = Math.min(solved.length, view.levels.length - 1);
   const id: number = view.levels[at];
   const level = CRATE_LEVELS[view.pack][id];
-  const [steps, setSteps] = useState<string>(view.steps);
+  const [saved, setSteps] = useState<string>(view.steps);
   const [face, setFace] = useState(2);
   const sent = useRef(view.steps);
   // Neue Stufe
@@ -53,6 +53,8 @@ export function CratesBoard({ view, game, seat, myTurn, busy, move, nameOf, cloc
     setSteps("");
     sent.current = "";
   }
+  // React führt diesen Durchlauf noch zu Ende: Die alten Schritte passen nicht zur neuen Stufe
+  const steps = shownAt === at ? saved : "";
   const field = useMemo(() => runCrates(level, steps)!, [level, steps]);
   const done = crateSolved(field);
   const live = useRef({ steps, busy, move, at, done });
