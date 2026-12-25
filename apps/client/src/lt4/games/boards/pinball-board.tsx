@@ -1,7 +1,8 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
-// Flipper-Tisch "Polarstation": zeichnet die Kugel, rechnet mit lib/arcade/pinball und schickt am Ende die Tastendrücke.
+// Flipper-Tisch in mehreren Designs (pinball-themes.ts): zeichnet die Kugel, rechnet mit lib/arcade/pinball und schickt am Ende die Tastendrücke.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Badge, Button, Group, Stack, Text } from "@mantine/core";
+import { useLocalStorage } from "@mantine/hooks";
 import { useTranslation } from "react-i18next";
 import {
   BALL_R, FLIPPER_R, flipperTip, KEY_LEFT, KEY_PLUNGER, KEY_RIGHT, newPinballBall, PINBALL_BUMPERS, PINBALL_CHARGE_TICKS, PINBALL_GATE, PINBALL_H,
@@ -9,81 +10,90 @@ import {
 } from "@docmost/editor-ext";
 import { BoardProps } from "../board-types";
 import { SeatChips } from "../parts";
+import { PINBALL_THEMES, PinballTheme, themeBackdrop } from "./pinball-themes";
 import classes from "../games.module.css";
 
 const W = 400;
+const pixels = () => Math.min(2.5, (window.devicePixelRatio || 1) * 1.2);
 const KEYS: Record<string, number> = {
   ArrowLeft: KEY_LEFT, a: KEY_LEFT, A: KEY_LEFT, ArrowRight: KEY_RIGHT, d: KEY_RIGHT, D: KEY_RIGHT, " ": KEY_PLUNGER, ArrowDown: KEY_PLUNGER,
 };
 type Glow = Map<string, number>;
 
-function paint(c: CanvasRenderingContext2D, b: PinballBall, glow: Glow) {
+interface Look { theme: PinballTheme; title: string; back: HTMLCanvasElement }
+function paint(c: CanvasRenderingContext2D, b: PinballBall, glow: Glow, { theme, title, back }: Look) {
   const line = (s: number[], color: string, width: number) => {
     c.strokeStyle = color;
     c.lineWidth = width;
     c.beginPath();
     c.moveTo(s[0], s[1]);
     c.lineTo(s[2], s[3]);
+    if (theme.neon) {
+      c.globalAlpha = 0.28;
+      c.lineWidth = width + 9;
+      c.stroke();
+      c.globalAlpha = 1;
+      c.lineWidth = width;
+    }
     c.stroke();
   };
   const hot = (id: string) => (glow.get(id) ?? 0) > performance.now();
-  const bg = c.createLinearGradient(0, 0, 0, PINBALL_H);
-  bg.addColorStop(0, "#0b2447");
-  bg.addColorStop(0.55, "#19376d");
-  bg.addColorStop(1, "#0b2447");
-  c.fillStyle = bg;
-  c.fillRect(0, 0, W, PINBALL_H);
+  c.drawImage(back, 0, 0, W, PINBALL_H);
   c.lineCap = "round";
   c.textAlign = "center";
-  // Berge im Hintergrund
-  c.fillStyle = "rgba(165,215,232,0.13)";
-  c.beginPath();
-  c.moveTo(20, 520);
-  for (const [x, y] of [[90, 380], [130, 440], [200, 330], [270, 450], [310, 390], [352, 470], [352, 520]]) c.lineTo(x, y);
-  c.fill();
+  c.shadowColor = "rgba(0,0,0,0.8)";
+  c.shadowBlur = 8;
   c.fillStyle = "rgba(255,255,255,0.75)";
   c.font = "800 34px sans-serif";
   c.fillText(`×${b.mult}`, 186, 385);
   c.font = "600 12px sans-serif";
-  c.fillText("POLARSTATION", 186, 405);
+  c.fillText(title, 186, 405);
+  c.shadowBlur = 0;
   if (!b.lane && !b.saved && b.live < PINBALL_SAVE_TICKS) {
-    c.fillStyle = b.live % 60 < 40 ? "#ffd43b" : "rgba(255,212,59,0.4)";
+    c.fillStyle = theme.light;
+    c.globalAlpha = b.live % 60 < 40 ? 1 : 0.4;
     c.fillText("●", 186, 668);
+    c.globalAlpha = 1;
   }
-  PINBALL_WALLS.forEach((s) => line(s, "#a5d7e8", 5));
-  if (!b.lane) line(PINBALL_GATE, "#ffd43b", 4);
-  PINBALL_SLINGS.forEach((s, i) => line(s, hot("s" + i) ? "#fff" : "#ff6b6b", 7));
-  PINBALL_TARGETS.forEach((s, i) => line(s, b.targets[i] ? "rgba(255,255,255,0.25)" : hot("t" + i) ? "#fff" : "#69db7c", 7));
+  PINBALL_WALLS.forEach((s) => line(s, theme.wall, 5));
+  if (!b.lane) line(PINBALL_GATE, theme.light, 4);
+  PINBALL_SLINGS.forEach((s, i) => line(s, hot("s" + i) ? "#fff" : theme.sling, 7));
+  PINBALL_TARGETS.forEach((s, i) => line(s, b.targets[i] ? "rgba(255,255,255,0.25)" : hot("t" + i) ? "#fff" : theme.target, 7));
   PINBALL_LANES.forEach(([x0, x1, y], i) => {
-    c.fillStyle = b.lanes[i] ? "#ffd43b" : "rgba(255,255,255,0.22)";
+    c.fillStyle = b.lanes[i] ? theme.light : "rgba(255,255,255,0.22)";
     c.beginPath();
     c.arc((x0 + x1) / 2, y + 28, 7, 0, 7);
     c.fill();
   });
   PINBALL_BUMPERS.forEach(([x, y, r], i) => {
     const on = hot("b" + i);
-    c.fillStyle = on ? "#fff" : ["#f783ac", "#74c0fc", "#ffa94d"][i];
+    c.fillStyle = on ? "#fff" : theme.bumpers[i];
     c.beginPath();
     c.arc(x, y, r + (on ? 3 : 0), 0, 7);
     c.fill();
     c.strokeStyle = "#fff";
     c.lineWidth = 3;
     c.stroke();
-    c.fillStyle = "#0b2447";
+    c.strokeStyle = "rgba(255,255,255,0.45)";
+    c.lineWidth = 2;
+    c.beginPath();
+    c.arc(x, y, r - 5, 0, 7);
+    c.stroke();
+    c.fillStyle = theme.ink;
     c.font = "800 13px sans-serif";
     c.fillText(String(100 * b.mult), x, y + 5);
   });
   for (const side of [0, 1] as const) {
     const [px, py] = PINBALL_PIVOTS[side];
     const [tx, ty] = flipperTip(b, side);
-    line([px, py, tx, ty], "#ff922b", FLIPPER_R * 2);
+    line([px, py, tx, ty], theme.flipper, FLIPPER_R * 2);
   }
   // Abschuss
   const pull = (b.charge / PINBALL_CHARGE_TICKS) * 34;
   c.fillStyle = "#ced4da";
   c.fillRect(358, 650 + pull, 16, 60);
   if (b.charge) {
-    c.fillStyle = "#ffd43b";
+    c.fillStyle = theme.light;
     c.fillRect(384, 690 - (b.charge / PINBALL_CHARGE_TICKS) * 120, 8, (b.charge / PINBALL_CHARGE_TICKS) * 120);
   }
   const shine = c.createRadialGradient(b.x - 3, b.y - 3, 1, b.x, b.y, BALL_R);
@@ -121,11 +131,17 @@ function Play({ view, seat, busy, move }: BoardProps) {
   const send = useCallback((keys: string) => move({ t: "ball", ball: me.balls.length, keys }), [move, me.balls.length]);
   const sendRef = useRef(send);
   sendRef.current = send;
+  // Nur das Aussehen, gilt pro Gerät und lässt sich mitten im Spiel wechseln
+  const [design, setDesign] = useLocalStorage({ key: "lt4-pinball-theme", defaultValue: PINBALL_THEMES[0].id, getInitialValueInEffect: false });
+  const theme = PINBALL_THEMES.find((x) => x.id === design) ?? PINBALL_THEMES[0];
+  const look = useRef<Look>(null);
+  const title = t(theme.name).toUpperCase();
+  if (look.current?.theme !== theme || look.current.title !== title) look.current = { theme, title, back: themeBackdrop(theme, pixels()) };
 
   useEffect(() => {
     const el = canvas.current!;
     const c = el.getContext("2d")!;
-    const scale = Math.min(2.5, (window.devicePixelRatio || 1) * 1.2);
+    const scale = pixels();
     el.width = W * scale;
     el.height = PINBALL_H * scale;
     c.scale(scale, scale);
@@ -161,7 +177,7 @@ function Play({ view, seat, busy, move }: BoardProps) {
         setMessage("");
       }
       if (b.score !== shownScore) setScore((shownScore = b.score));
-      paint(c, b, glow);
+      paint(c, b, glow, look.current!);
       if (b.over) {
         setResult(rec.toString());
         sendRef.current(rec.toString());
@@ -216,6 +232,17 @@ function Play({ view, seat, busy, move }: BoardProps) {
         <Button variant="default" size="md" h={52} {...touch(KEY_LEFT)}>◀</Button>
         <Button variant="default" size="md" h={52} {...touch(KEY_PLUNGER)}>{t("Hold and release")}</Button>
         <Button variant="default" size="md" h={52} {...touch(KEY_RIGHT)}>▶</Button>
+      </Group>
+      <Group gap={6} justify="center" role="group" aria-label={t("Design")}>
+        {PINBALL_THEMES.map((x) => (
+          <Button
+            key={x.id} size="compact-sm" variant={x === theme ? "filled" : "default"} aria-pressed={x === theme} data-theme={x.id}
+            leftSection={<span className={classes.swatch} style={{ background: `linear-gradient(135deg, ${x.sky[1]} 50%, ${x.bumpers[0]} 50%)` }} />}
+            onClick={(e) => { setDesign(x.id); e.currentTarget.blur(); }}
+          >
+            {t(x.name)}
+          </Button>
+        ))}
       </Group>
       {result !== null && !busy && <Button size="xs" onClick={() => send(result)}>{t("Send result again")}</Button>}
       <Text size="xs" c="dimmed" ta="center">{t("Hold the space bar and release to launch. Left and right arrow keys (or A and D) move the flippers.")}</Text>

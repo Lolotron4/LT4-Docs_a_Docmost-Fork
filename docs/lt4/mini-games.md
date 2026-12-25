@@ -43,6 +43,8 @@ der Spielauswahl findet sie auch unter dem bekannten Namen.
 - **Stapel leer!**: vier Stapel von 1 bis 12, vier von 12 bis 1 oder je zwei.
 - **Weltenreich**: Fünf Reiche (24 Gebiete), Kleines Tal (15), Ringwelt (26), Inselreich (30) und Großer
   Kontinent (42).
+- **Flipper**: sechs Designs (Polarstation, Weltraum, Dschungeltempel, Neonstadt, Vulkan, Tiefsee). Der Wechsel
+  geht auch mitten im Spiel, die Auswahl gilt pro Gerät.
 - **Häusermeer** (Angebote lassen sich annehmen, ablehnen oder mit einem Gegenangebot beantworten): 15, 30 oder 50 Runden, dann gewinnt das größte Vermögen, oder bis alle anderen pleite sind
   (höchstens 150 Runden). Tauschen geht vor und nach dem Würfeln.
 - **Blocksturz**: bis das Feld voll ist oder 3 bzw. 5 Minuten. Mit Zeitlimit gibt es keine Pause.
@@ -107,5 +109,9 @@ verschwindet auch das Spiel. Pro Chat sind höchstens 20 offene Spiele möglich.
   und zählt die Punkte selbst. Beim Flipper wird deshalb jede Kugel mit fester Schrittweite nachgespielt.
 - Rückgängig: `undo.ts` merkt sich die Stände vor jedem eigenen Zug im Spielstand (`undoLog`). Mit
   `undo: false` nimmt sich ein Spiel davon aus. Schlüssel im Spielstand dürfen keinen Unterstrich enthalten.
+- Spielkarten: `cards.tsx` zeichnet alle Karten selbst als SVG und lässt sie fliegen (`useCardFlight`,
+  Kennungen über `data-card` und `data-from`). Wer im System „Bewegungen reduzieren“ einschaltet, sieht
+  keine Flüge. Die Farbkarten sehen bewusst anders aus als bei bekannten Marken.
+- Neues Flipper-Design: `boards/pinball-themes.ts`, nur Farben und Hintergrund, die Bahnen bleiben gleich.
 - Neue Karte für Weltenreich: `engines/conquest-maps.ts` und die Auswahl in `catalog.ts`.
 - Neues Spiel ergänzen: Regel-Datei, `registry.ts`, `catalog.ts`, `rules.ts`, Brett und Übersetzungen.
