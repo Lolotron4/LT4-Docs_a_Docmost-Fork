@@ -1,0 +1,42 @@
+// LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
+// Lösungen aller Kistenschieber-Stufen, nur für den Test
+export const CRATE_SOLUTIONS: Record<string, string[]> = {
+  easy: [
+    'uruuldduulldrurrddlurul',
+    'dllulddurrrull',
+    'ruuruldddruulul',
+    'ddldllururlddrurul',
+    'drdruudllururd',
+    'ruulurdddluruurdldlu',
+    'ldldluurdru',
+    'dlrululldrdrruldlu',
+    'ulurrlddrurul',
+    'dlddruuddrruldlluurdldrr',
+  ],
+  medium: [
+    'rdddlrulruulddrddllluurrurdlllddrrulruruulddlddrruulldrdlllur',
+    'dlldlluruurrdluldddruluurrdrdllruullddrdluldurrrululd',
+    'ddurrdldluddllurlurrlddrurudllururlddrurudlu',
+    'ldrddllururduulldllurrdrddlurululldrrdrruulrddllururdull',
+    'ddllluluurdrdulldrdrrurdllluurdldrurdurulldlluurdldrrurd',
+    'dldlluruulddrdrdruuldluluurddrddllururdululd',
+    'rduurrddlulldrlddruulururrddlluldrrrululdrdl',
+    'rrdulldrdddrruldluuulurrrdldlddruluuruldddruulur',
+    'ddrluurddrdrruldldllurrrlluuldrdrruldluluurddrddllu',
+    'ddrrdrullldrurrruuldrdlddrulullrrdrullldrurrddluruluurdlddllurdruu',
+  ],
+  hard: [
+    'rddlldllurrrruuldrdlldllururrdluldrdluldururrurrdluldrdluldrrdruu',
+    'rrrrdrullldrullldrrurrrddlurullldrurrddluruluurdddlllurllrrdruu',
+    'ddrddluuruurrddlruullddlddruurruullldurrrddllddruluulurrrddldluulurdddlurrruurlddlluurr',
+    'rrddlldllurrruuldrdlurrrdlrddluurulullddrluurrdrddluludrruldlldllurrrrurd',
+    'drrrdlrrruldllulldrrrrurdduullldlluurdldrrrrurdlddluruulldr',
+    'rdruudllururdululddurrrurrdllldlddruulluurddrddlludrruulurrurrdllldddlluu',
+    'rrrdduulldrrdrruulrddllururdddldluuruulldrrurddulllllurrr',
+    'ddurrdrullldrddluururrdluldurrrrdlulldllddruururrdluullldrddluruurrddlruullddurdllddruuruulldurrdrrulllldrrdldlu',
+    'rdllluruulddrdrruldluluurddrddllurrurdulluldrrrdrrullldluluurddrddllurrrlllu',
+    'rdlllluurdrdrrulllulldrdrrurrdlulldlurrrdluluurdldrdrrullullddrurrdlulu',
+    'rddlllurluruulddrddrruulrddllurluluurddrddlluruuldrddrrrurulllrrddllluuluurddrrrddlllludrrrruuldulldrrr',
+    'ddlddrrululluulldrdrrrddluruuulldlddrrdrullluurdldrrdrrulullrrddluluuurrdduulldllurdrddlurdrdrrululldrulul',
+  ],
+};

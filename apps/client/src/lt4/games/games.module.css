@@ -540,3 +540,378 @@
   border-radius: var(--mantine-radius-md);
   padding: 4px 6px 4px 10px;
 }
+
+/* 2048 */
+.mergeWrap {
+  touch-action: none;
+}
+.merge {
+  --s: min(calc((100vw - 60px) / var(--n)), calc((100dvh - 330px) / var(--n)), 96px);
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--n), var(--s));
+  grid-auto-rows: var(--s);
+  padding: 6px;
+  border-radius: 12px;
+  background: light-dark(#adb5bd, #373a40);
+  user-select: none;
+}
+.mergeMini .merge {
+  --s: 26px;
+  padding: 3px;
+}
+.mergeCell::before {
+  content: "";
+  position: absolute;
+  inset: 5%;
+  border-radius: 8px;
+  background: light-dark(#dee2e6, #25262b);
+}
+.mergeCell {
+  position: relative;
+}
+.mergeTile {
+  position: absolute;
+  left: 6px;
+  top: 6px;
+  width: var(--s);
+  height: var(--s);
+  transition: transform 110ms ease-out;
+}
+.mergeMini .mergeTile {
+  left: 3px;
+  top: 3px;
+  transition: none;
+}
+.mergeTile > span {
+  position: absolute;
+  inset: 5%;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+}
+.mergeTile > span[data-pop] {
+  animation: lt4Pop 160ms ease-out;
+}
+@keyframes lt4Pop {
+  0% {
+    transform: scale(0.5);
+  }
+  70% {
+    transform: scale(1.1);
+  }
+}
+
+/* Kistenschieber */
+.crates {
+  max-width: 560px;
+  max-height: calc(100dvh - 380px);
+  min-height: 240px;
+  touch-action: none;
+}
+.crateMove {
+  transition: transform 90ms linear;
+}
+.dpad {
+  display: none;
+  grid-template: "a u b" 44px "l d r" 44px / 56px 56px 56px;
+  gap: 6px;
+}
+.dpad button {
+  height: 44px;
+}
+.dpad [data-d="0"] {
+  grid-area: u;
+}
+.dpad [data-d="1"] {
+  grid-area: r;
+}
+.dpad [data-d="2"] {
+  grid-area: d;
+}
+.dpad [data-d="3"] {
+  grid-area: l;
+}
+@media (pointer: coarse) {
+  .dpad {
+    display: grid;
+  }
+}
+
+/* Farbcode */
+.codeBoard {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.codeRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 10px;
+  background: light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-6));
+}
+.codeRow[data-now] {
+  background: var(--mantine-primary-color-light);
+}
+.peg {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-size: 16px;
+  line-height: 1;
+}
+.peg[data-empty] {
+  border: 2px dashed light-dark(var(--mantine-color-gray-5), var(--mantine-color-dark-2));
+}
+.peg[data-active] {
+  outline: 3px solid var(--mantine-primary-color-filled);
+  outline-offset: 1px;
+}
+button.peg {
+  cursor: pointer;
+}
+.hints {
+  display: inline-grid;
+  gap: 4px;
+  margin-inline-start: 8px;
+}
+.hints i {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 1px solid light-dark(var(--mantine-color-gray-4), var(--mantine-color-dark-3));
+}
+.hints i[data-k="hit"] {
+  background: #111;
+  border-color: #868e96;
+}
+.hints i[data-k="near"] {
+  background: #fff;
+  border: 2px solid #495057;
+}
+
+/* Fünf Würfel und Minigolf: Punktezettel */
+.holdDie {
+  border: 0;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+  transition: transform 120ms;
+}
+.holdDie:disabled {
+  cursor: default;
+}
+.holdDie[data-held] {
+  transform: translateY(-5px);
+}
+.diceSheet th {
+  font-weight: 500;
+  white-space: nowrap;
+}
+.diceSheet td,
+.diceSheet thead th {
+  text-align: center;
+}
+.diceSheet th[data-turn] {
+  background: var(--mantine-primary-color-light);
+}
+.diceSheet td[data-good] {
+  background: light-dark(#d3f9d8, #1c3a24);
+}
+.diceSum {
+  background: light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-6));
+}
+.diceOption {
+  width: 100%;
+  min-height: 26px;
+  border: 1px dashed var(--mantine-primary-color-filled);
+  border-radius: 6px;
+  background: var(--mantine-primary-color-light);
+  color: var(--mantine-color-text);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.diceOption[data-zero] {
+  opacity: 0.55;
+}
+.diceOption:hover {
+  opacity: 1;
+  border-style: solid;
+}
+
+/* Reversi, Käsekästchen */
+.flip {
+  animation: lt4Flip 320ms ease-out;
+}
+@keyframes lt4Flip {
+  0% {
+    transform: scaleX(0);
+  }
+}
+.boxIn {
+  animation: lt4GameFade 250ms ease-out;
+}
+@keyframes lt4GameFade {
+  0% {
+    opacity: 0;
+  }
+}
+.dotEdge {
+  outline: none;
+}
+.dotEdge[data-can] {
+  cursor: pointer;
+}
+.dotEdge[data-can]:hover line,
+.dotEdge[data-can]:focus-visible line {
+  stroke: var(--mantine-primary-color-filled);
+  stroke-width: 7px;
+}
+
+/* Minigolf */
+.golf {
+  position: relative;
+  width: 100%;
+  max-width: min(820px, calc((100dvh - 330px) * 1.5));
+  min-width: min(100%, 320px);
+}
+.golf svg {
+  display: block;
+  width: 100%;
+  touch-action: none;
+  user-select: none;
+}
+.golf svg[data-ready] {
+  cursor: grab;
+}
+.golfNote {
+  position: absolute;
+  inset: 40% 0 auto;
+  width: fit-content;
+  margin: 0 auto;
+  padding: 6px 18px;
+  border-radius: 999px;
+  background: #000000b0;
+  color: #fff;
+  pointer-events: none;
+}
+
+/* Subnetz-Rennen, Port-Alarm */
+.subnetFields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 10px;
+}
+.portLanes {
+  position: relative;
+  height: 240px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: light-dark(#eef4fb, #16202b);
+  border: 1px solid light-dark(var(--mantine-color-gray-3), var(--mantine-color-dark-4));
+}
+.portServer {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 34px;
+}
+.portPacket {
+  position: absolute;
+  width: 160px;
+  height: 34px;
+  padding: 0 8px;
+  overflow: hidden;
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border-radius: 8px;
+  border: 2px solid #74c0fc;
+  background: light-dark(#fff, #25262b);
+  color: var(--mantine-color-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: left 80ms linear;
+}
+.portPacket[data-hot] {
+  border-color: #fa5252;
+}
+.portPacket[data-on] {
+  outline: 3px solid var(--mantine-primary-color-filled);
+}
+.portChoices {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  width: 100%;
+}
+@media (max-width: 560px) {
+  .portChoices {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+/* Tipp-Rennen */
+.typing {
+  position: relative;
+  min-height: 130px;
+  padding: 16px 18px;
+  border-radius: 12px;
+  border: 2px solid light-dark(var(--mantine-color-gray-3), var(--mantine-color-dark-4));
+  background: light-dark(#fff, var(--mantine-color-dark-7));
+  cursor: text;
+}
+.typing:focus-within {
+  border-color: var(--mantine-primary-color-filled);
+}
+.typing[data-wrong] {
+  border-color: #e03131;
+}
+.typing p {
+  margin: 0;
+  font-family: var(--mantine-font-family-monospace);
+  font-size: 20px;
+  line-height: 1.6;
+  user-select: none;
+}
+.typing [data-k="done"] {
+  color: light-dark(#2b8a3e, #69db7c);
+}
+.typing [data-k="now"] {
+  background: var(--mantine-primary-color-filled);
+  color: #fff;
+  border-radius: 3px;
+}
+.typing[data-wrong] [data-k="now"] {
+  background: #e03131;
+}
+.typingInput {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 1px;
+  opacity: 0;
+  border: 0;
+  /* sonst zoomt iOS beim Antippen */
+  font-size: 16px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mergeTile > span[data-pop],
+  .flip,
+  .boxIn {
+    animation: none;
+  }
+}

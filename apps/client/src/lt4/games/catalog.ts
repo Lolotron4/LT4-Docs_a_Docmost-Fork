@@ -190,6 +190,62 @@ export const GAMES: GameInfo[] = [
     ],
   },
   {
+    id: "merge", name: "2048", icon: "🔟", about: "Merge equal numbers until nothing moves", players: [1, 8], bots: false, search: "2048 zahlen schieben threes",
+    options: [
+      { key: "size", label: "Board size", values: [v(4, "4 × 4"), v(5, "5 × 5 (easier)"), v(3, "3 × 3 (hard)")] },
+      { key: "goal", label: "The game ends", values: [v(0, "When nothing moves any more"), v(11, "At 2048"), v(10, "At 1024"), v(9, "At 512 (short)")] },
+    ],
+  },
+  {
+    id: "crates", name: "Crate Pusher", icon: "📦", about: "Push all crates onto the targets", players: [1, 8], bots: false, search: "kistenschieber sokoban lager",
+    options: [{ key: "pack", label: "Difficulty", values: LEVELS }, { key: "count", label: "Number of levels", values: [v(3), v(1), v(5)] }],
+  },
+  {
+    id: "codebreaker", name: "Crack the Color Code", icon: "🔐", about: "Find the secret colors with few tries", players: [1, 8], bots: false, search: "farbcode knacken mastermind superhirn",
+    options: [
+      { key: "length", label: "Length of the code", values: [v(4), v(5), v(3)] },
+      { key: "colors", label: "Colors", values: [v(6), v(8)] },
+      { key: "repeat", label: "Same color several times", values: YES_NO("Allowed", "Not allowed") },
+      { key: "rounds", label: "Codes per person", values: [v(1), v(3), v(5)] },
+    ],
+  },
+  { id: "fivedice", name: "Five Dice", icon: "🎲", about: "Roll three times and fill 13 fields", players: [1, 8], bots: true, search: "kniffel kniffeln yahtzee fünf würfel fuenf wuerfel pasch" },
+  {
+    id: "reversi", name: "Reversi", icon: "⚫", about: "Enclose pieces and turn them over", players: [2, 2], bots: true, search: "reversi othello",
+    options: [{ key: "level", label: "Strength of the computer", values: [v("medium", "Medium"), v("easy", "Easy"), v("hard", "Hard")] }],
+  },
+  {
+    id: "dots", name: "Dots and Boxes", icon: "🔲", about: "Draw lines and close boxes", players: [2, 6], bots: true, search: "käsekästchen kaesekaestchen dots boxes",
+    options: [{ key: "size", label: "Board size", values: [v(5, "5 × 5"), v(4, "4 × 4"), v(7, "7 × 7")] }],
+  },
+  {
+    id: "golf", name: "Minigolf", icon: "⛳", about: "Nine holes with sand, water and moving gates", players: [1, 8], bots: false, search: "minigolf golf",
+    options: [{ key: "holes", label: "Holes", values: [v(9), v(3, "3 (short)"), v(6)] }],
+  },
+  {
+    id: "subnets", name: "Subnet Race", icon: "🌐", about: "Calculate subnets faster than the others (LF5)", players: [1, 8], bots: false, search: "subnetz rennen subnetting ipv4 netzadresse broadcast lf5 lernfeld 5",
+    options: [
+      { key: "level", label: "Difficulty", values: [v("easy", "Easy: /24 to /28"), v("medium", "Medium: up to /30 and host ranges"), v("hard", "Hard: large networks and splitting")] },
+      { key: "count", label: "Tasks", values: [v(5), v(3), v(10)] },
+    ],
+  },
+  {
+    id: "ports", name: "Port Alarm", icon: "🚨", about: "Give each service its port before it gets through", players: [1, 8], bots: false, search: "port alarm ports protokolle dienste tcp udp lf5 lf9 lernfeld",
+    options: [
+      { key: "mode", label: "Answering", values: [v("pick", "Choose one of four ports"), v("type", "Type the port")] },
+      { key: "level", label: "Services", values: [v("easy", "The 11 most important"), v("medium", "21 services"), v("hard", "36 services")] },
+    ],
+  },
+  {
+    id: "typing", name: "Typing Race", icon: "⌨️", about: "Type the same text faster than the others", players: [1, 8], bots: false, search: "tipp rennen tippen zehnfinger schreibmaschine typeracer",
+    options: [
+      { key: "topic", label: "Texts", values: [v("mixed", "Mixed"), v("it", "IT and technology")] },
+      { key: "length", label: "Length", values: [v("medium", "Medium"), v("short", "Short"), v("long", "Long")] },
+      { key: "rounds", label: "Rounds", values: [v(3), v(1), v(5)] },
+      { key: "lang", label: "Language", values: [v("de", "German"), v("en", "English")] },
+    ],
+  },
+  {
     id: "bitbattle", name: "Bit Battle", icon: "💡", about: "Binary numbers and IPv4 against the clock (LF5)", players: [1, 8], bots: false, search: "binary game cisco binär binaer ipv4 lf5 lernfeld 5 subnetz bitbattle",
     options: [
       { key: "mode", label: "Tasks", values: [v("ipv4", "IPv4: masks, networks and binary numbers"), v("binary", "Only binary numbers")] },
