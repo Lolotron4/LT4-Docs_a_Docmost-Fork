@@ -7,7 +7,7 @@
         <a href="docs/lt4"><strong>Anleitungen</strong></a> |
         <a href="https://github.com/Lolotron4/Docmost-LT4-Fork/releases/tag/client-latest"><strong>Client-App herunterladen</strong></a>
     </p>
-    <p><b>LT4-Docs v1.40.0</b> · basiert auf Docmost v0.98.0 · Client-App v0.26.0</p>
+    <p><b>LT4-Docs v1.40.1</b> · basiert auf Docmost v0.98.0 · Client-App v0.26.0</p>
 </div>
 <br />
 
@@ -23,6 +23,13 @@ für private Notizen und für kleine Teams wie ein Minecraft-Serverteam.
 
 Die Versionsnummer von LT4-Docs steht in den Einstellungen unter der Docmost-Version.
 
+## Neu in v1.40.1
+
+- **Sicherungen mit Passwort verschlüsseln**: Unter Einstellungen > Sicherungen ein Passwort setzen, dann sind alle neuen Sicherungen verschlüsselt, auch geplante und Kopien auf externem Speicher. Sicherungen von anderen Servern werden beim Einspielen geprüft, übernommen werden nur ihre Daten ([Anleitung](docs/lt4/sicherungen.md#sicherungspasswort))
+- **Chat-Sperre in Prüfungen**: Chat, Anrufe und Mini-Games sind für Lernende gesperrt, solange sie eine Prüfung schreiben. Pro Prüfung abschaltbar, neue Nachrichten erscheinen danach ([Anleitung](docs/lt4/pruefungsmodus.md))
+- **Externer Speicher**: SFTP-Server werden an ihrem Schlüssel wiedererkannt, Hinweis bei Adressen ohne Verschlüsselung. Das Ziel für Sicherungen kann nur ändern, wer auch Sicherungen verwalten darf ([Anleitung](docs/lt4/externer-speicher.md#server-schlüssel-bei-sftp))
+- **Datei-Manager und Duplizieren** richten sich jetzt auch nach Prüfungen und Lernpfaden
+
 ## Neu in v1.40.0
 
 - **Schnellerer Start**: Die Web-App lädt beim ersten Öffnen rund 60 % weniger Programmcode (gepackt 0,63 statt 1,56 MB). Aufgabenblöcke, Tabellen, Musik-Player und Chat kommen erst, wenn sie gebraucht werden, und werden angemeldet im Hintergrund vorgeladen, damit sie auch offline bereitstehen
@@ -37,10 +44,6 @@ Die Versionsnummer von LT4-Docs steht in den Einstellungen unter der Docmost-Ver
 - **Freunde-Menü und Chat**: Freunde, Gruppen und Anfragen lassen sich zuklappen, GIFs lassen sich als Favoriten merken ([Anleitung](docs/lt4/freunde-chat.md))
 - **Mini-Games im Chat**: 50 Spiele mit Freunden, in Gruppen, allein oder gegen den Computer: Schach, Dame, Mühle, Backgammon, Gipfelsturm, Weltenreich (fünf Karten), Pool-Billard, Vier in einer Reihe, Ludo (Brett für 4, 6 oder 8), Schiffe versenken, Paare finden, Poker (nur Spielchips), Buntes Mau-Mau, Stapel leer!, Zehn Etappen, Solitär, Elferreihe, Stadt Land Fluss, Galgenmännchen, Sudoku (4 × 4 bis 16 × 16), Tic-Tac-Toe, Häusermeer, Minensuche, Flipper, Blocksturz, Bit-Battle (Binärzahlen und IPv4 für Lernfeld 5), Malen und Raten, Schlange, Steinbrecher, Quizduell (auch mit Fragen aus euren Auswahlfragen und Lernkarten), Kabelsalat, 2048, Kistenschieber, Farbcode knacken, Fünf Würfel, Reversi, Käsekästchen, Minigolf, Subnetz-Rennen (Lernfeld 5), Port-Alarm, Tipp-Rennen, Blackjack (nur Spielchips), Kraterschlacht, Lückenfüller, Wasser sortieren, Grenzgänger, Hardware Defence (Tower Defence), Seifenblasen, Geheimschrift und Planetenschwarm. Würfelspiele gehen auch mit echten Würfeln: selbst würfeln, Ergebnis antippen. Jedes Spiel hat Soundeffekte und auf Wunsch eigene Musik, beides pro Spiel stummschaltbar. Einladen über „+“ im Chat, Züge kommen live an, „Du bist dran“ auch in der Glocke und als Push. Spiele lassen sich einzeln abschalten ([Anleitung](docs/lt4/mini-games.md))
 - **Sicherung beim Einrichten einspielen**: Auf der Seite „Workspace erstellen“ lässt sich direkt eine Sicherung hochladen und einspielen, ohne vorher ein Konto anzulegen. Sicherungen aus einer neueren LT4-Version werden jetzt vor dem Einspielen abgelehnt ([Anleitung](docs/lt4/sicherungen.md#beim-einrichten-einspielen))
-- **Sicherungen mit Passwort verschlüsseln**: Unter Einstellungen > Sicherungen ein Passwort setzen, dann sind alle neuen Sicherungen verschlüsselt, auch geplante und Kopien auf externem Speicher. Sicherungen von anderen Servern werden beim Einspielen geprüft, übernommen werden nur ihre Daten ([Anleitung](docs/lt4/sicherungen.md#sicherungspasswort))
-- **Chat-Sperre in Prüfungen**: Chat, Anrufe und Mini-Games sind für Lernende gesperrt, solange sie eine Prüfung schreiben. Pro Prüfung abschaltbar, neue Nachrichten erscheinen danach ([Anleitung](docs/lt4/pruefungsmodus.md))
-- **Externer Speicher**: SFTP-Server werden an ihrem Schlüssel wiedererkannt, Hinweis bei Adressen ohne Verschlüsselung. Das Ziel für Sicherungen kann nur ändern, wer auch Sicherungen verwalten darf ([Anleitung](docs/lt4/externer-speicher.md#server-schlüssel-bei-sftp))
-- **Datei-Manager und Duplizieren** richten sich jetzt auch nach Prüfungen und Lernpfaden
 
 ## Neu in v1.39.1
 

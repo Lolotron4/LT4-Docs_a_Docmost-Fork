@@ -78,7 +78,7 @@ Kennt die laufende Version den Stand der Sicherung nicht, lehnt sie das Einspiel
 ### Sicherungen von einem anderen Server
 
 Eigene Sicherungen sind mit dem `APP_SECRET` unterschrieben und werden vollständig eingespielt. Bei allen anderen
-(anderes `APP_SECRET`, oder vor v1.40.0 erstellt) übernimmt LT4-Docs nur die **Daten**. Tabellen und Funktionen legt es
+(anderes `APP_SECRET`, oder vor v1.40.1 erstellt) übernimmt LT4-Docs nur die **Daten**. Tabellen und Funktionen legt es
 selbst neu an. Für den Alltag ändert sich nichts, es dauert nur etwas länger.
 
 - Enthält die Sicherung Tabellen oder Spalten, die LT4-Docs nicht kennt, bricht das Einspielen ab und nichts ändert sich.
