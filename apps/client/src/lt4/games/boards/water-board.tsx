@@ -19,7 +19,7 @@ export function WaterBoard({ view, game, seat, myTurn, busy, move, nameOf, clock
   const now = useNow(myTurn, clockOffset, 1000);
   const solved: number[] = seat === null ? [] : view.seats[seat].solved;
   const at = Math.min(solved.length, view.levels.length - 1);
-  const [steps, setSteps] = useState<string>(view.steps);
+  const [saved, setSteps] = useState<string>(view.steps);
   const [from, setFrom] = useState<number | null>(null);
   const sent = useRef(view.steps);
   // Neue Stufe
@@ -30,6 +30,8 @@ export function WaterBoard({ view, game, seat, myTurn, busy, move, nameOf, clock
     setFrom(null);
     sent.current = "";
   }
+  // React führt diesen Durchlauf noch zu Ende: Die alten Schritte passen nicht zur neuen Stufe
+  const steps = shownAt === at ? saved : "";
   const level = view.levels[at];
   const tubes = useMemo(() => runWater(level, steps)!, [level, steps]);
   const done = waterDone(tubes);
