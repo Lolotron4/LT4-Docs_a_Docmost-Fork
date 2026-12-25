@@ -54,7 +54,8 @@ paar Sekunden, die Hand bleibt oben, bis man sie wieder senkt.
 
 ### Moderation
 
-Die Gruppenleitung klickt neben einem Namen auf **…**:
+Die Gruppenleitung klickt in der Leiste auf den Lautsprecher neben einem Namen oder unter **Räume**
+auf die drei Punkte neben der Person:
 
 - **Für alle stummschalten**: Die Person kann ihr Mikrofon nicht selbst wieder einschalten, auch
   nicht in einem anderen Raum. Erst die Gruppenleitung gibt es wieder frei.
