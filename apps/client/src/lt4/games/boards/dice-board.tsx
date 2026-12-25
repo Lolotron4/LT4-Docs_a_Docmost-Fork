@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Button, Group, Stack, Table, Text } from "@mantine/core";
 import { useTranslation } from "react-i18next";
 import { BoardProps } from "../board-types";
-import { Die, SeatDot } from "../parts";
+import { DiceEntry, Die, ownDice, SeatDot } from "../parts";
 import classes from "../games.module.css";
 
 const FIELDS: [string, string][] = [
@@ -37,13 +37,19 @@ export function DiceBoard({ view, game, seat, myTurn, busy, move, nameOf }: Boar
                   <Text size="10px" c={held ? "green" : "transparent"} fw={700}>{t("held")}</Text>
                 </button>
               );
-            }) : <Text size="sm" c="dimmed">{myTurn ? t("Roll all five dice.") : t("{{name}} is rolling …", { name: nameOf(view.turn) })}</Text>}
+            }) : <Text size="sm" c="dimmed">{myTurn ? !ownDice(game) && t("Roll all five dice.") : t("{{name}} is rolling …", { name: nameOf(view.turn) })}</Text>}
           </Group>
+          {myTurn && ownDice(game) && view.rolls < 3 && !(view.dice && keep.every(Boolean)) && (
+            <DiceEntry
+              key={`${view.rolls}${keep.join()}`} count={view.dice ? keep.filter((k) => !k).length : 5} busy={busy} onRoll={(dice) => move({ t: "roll", keep, dice })}
+              label={view.dice ? t("Roll again with {{n}} dice and tap the results ({{m}} left).", { n: keep.filter((k) => !k).length, m: 3 - view.rolls }) : undefined}
+            />
+          )}
           {myTurn && (
             <Group gap="sm" justify="center">
-              <Button data-autofocus loading={busy} disabled={view.rolls >= 3 || (!!view.dice && keep.every(Boolean))} onClick={() => move({ t: "roll", keep })}>
+              {!ownDice(game) && <Button data-autofocus loading={busy} disabled={view.rolls >= 3 || (!!view.dice && keep.every(Boolean))} onClick={() => move({ t: "roll", keep })}>
                 🎲 {view.dice ? t("Roll again ({{n}} left)", { n: 3 - view.rolls }) : t("Roll the dice")}
-              </Button>
+              </Button>}
               {view.dice && <Text size="sm" c="dimmed">{view.rolls < 3 ? t("Click dice to hold them, or choose a field.") : t("Choose a field now.")}</Text>}
             </Group>
           )}

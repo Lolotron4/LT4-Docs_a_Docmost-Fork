@@ -25,6 +25,8 @@ export interface GameInfo {
 }
 const v = (value: string | number | boolean, label = String(value)) => ({ value, label });
 const YES_NO = (yes: string, no: string) => [v(true, yes), v(false, no)];
+/** Echte Würfel auf dem Tisch: Das Ergebnis wird eingetippt */
+const DICE: OptionDef = { key: "dice", label: "Dice", values: [v("app", "The app rolls"), v("own", "Real dice (enter the result)")] };
 const LEVELS = [v("easy", "Easy"), v("medium", "Medium"), v("hard", "Hard")];
 const ROUNDS: OptionDef = { key: "rounds", label: "Rounds", values: [v(1), v(3), v(5)] };
 
@@ -32,10 +34,10 @@ export const GAMES: GameInfo[] = [
   { id: "chess", name: "Chess", icon: "♞", about: "Checkmate the king", players: [2, 2], bots: true, search: "schach chess" },
   { id: "checkers", name: "Checkers", icon: "⛂", about: "Jump over all enemy pieces", players: [2, 2], bots: true, search: "dame checkers draughts" },
   { id: "mill", name: "Nine Men's Morris", icon: "⊞", about: "Three in a row takes a piece", players: [2, 2], bots: true, search: "mühle muehle mill morris" },
-  { id: "backgammon", name: "Backgammon", icon: "🎲", about: "Race your checkers home", players: [2, 2], bots: true, search: "backgammon" },
+  { id: "backgammon", name: "Backgammon", icon: "🎲", about: "Race your checkers home", players: [2, 2], bots: true, search: "backgammon", options: [DICE] },
   {
     id: "barricade", name: "Summit Storm", icon: "⛰️", about: "Climb the summit past the barriers", players: [2, 4], bots: true, search: "malefiz barricade sperrstein gipfelsturm",
-    options: [{ key: "pawns", label: "Pawns needed on the summit", values: [v(1, "1 pawn"), v(2, "2 pawns"), v(3, "3 pawns"), v(5, "All 5 pawns (long)")] }],
+    options: [{ key: "pawns", label: "Pawns needed on the summit", values: [v(1, "1 pawn"), v(2, "2 pawns"), v(3, "3 pawns"), v(5, "All 5 pawns (long)")] }, DICE],
   },
   {
     id: "conquest", name: "World Realm", icon: "🗺️", about: "Conquer territories with armies", players: [2, 6], bots: true, search: "risiko risk weltenreich",
@@ -48,13 +50,14 @@ export const GAMES: GameInfo[] = [
         ],
       },
       { key: "goal", label: "Goal", values: [v(80, "80 % of the territories"), v(60, "60 % of the territories (short)"), v(100, "The whole world (long)")] },
+      DICE,
     ],
   },
   { id: "pool", name: "Pool billiards", icon: "🎱", about: "8-ball with real physics", players: [2, 2], bots: true, search: "pool billard billiard 8-ball" },
   { id: "connect4", name: "Four in a Row", icon: "🔴", about: "Drop discs, connect four", players: [2, 2], bots: true, search: "vier gewinnt connect four" },
   {
     id: "ludo", name: "Ludo", icon: "🏠", about: "Bring all four pawns home", players: [2, 8], bots: true, search: "mensch ärgere dich nicht aergere ludo rausgeworfen",
-    options: [{ key: "board", label: "Board size", values: [v("auto", "Fits the number of players"), v(4, "4 colors"), v(6, "6 colors"), v(8, "8 colors")] }],
+    options: [{ key: "board", label: "Board size", values: [v("auto", "Fits the number of players"), v(4, "4 colors"), v(6, "6 colors"), v(8, "8 colors")] }, DICE],
   },
   {
     id: "battleship", name: "Battleships", icon: "🚢", about: "Find and sink the hidden fleet", players: [2, 2], bots: true, search: "schiffe versenken battleship",
@@ -122,7 +125,7 @@ export const GAMES: GameInfo[] = [
   { id: "tictactoe", name: "Tic-Tac-Toe", icon: "⭕", about: "Three in a row on nine fields", players: [2, 2], bots: true, search: "tictactoe tic tac toe drei gewinnt xo", options: [ROUNDS] },
   {
     id: "estate", name: "Sea of Houses", icon: "🏘️", about: "Buy plots, build houses and collect rent", players: [2, 6], bots: true, search: "monopoly häusermeer haeusermeer immobilien straßen",
-    options: [{ key: "rounds", label: "Length", values: [v(30, "30 rounds"), v(15, "15 rounds (short)"), v(50, "50 rounds"), v(0, "Until all others are bankrupt (at most 150 rounds)")] }],
+    options: [{ key: "rounds", label: "Length", values: [v(30, "30 rounds"), v(15, "15 rounds (short)"), v(50, "50 rounds"), v(0, "Until all others are bankrupt (at most 150 rounds)")] }, DICE],
   },
   {
     id: "mines", name: "Mine Search", icon: "💣", about: "Uncover all fields without hitting a mine", players: [1, 8], bots: false, search: "minesweeper minensuche minen",
@@ -209,7 +212,7 @@ export const GAMES: GameInfo[] = [
       { key: "rounds", label: "Codes per person", values: [v(1), v(3), v(5)] },
     ],
   },
-  { id: "fivedice", name: "Five Dice", icon: "🎲", about: "Roll three times and fill 13 fields", players: [1, 8], bots: true, search: "kniffel kniffeln yahtzee fünf würfel fuenf wuerfel pasch" },
+  { id: "fivedice", name: "Five Dice", icon: "🎲", about: "Roll three times and fill 13 fields", players: [1, 8], bots: true, search: "kniffel kniffeln yahtzee fünf würfel fuenf wuerfel pasch", options: [DICE] },
   {
     id: "reversi", name: "Reversi", icon: "⚫", about: "Enclose pieces and turn them over", players: [2, 2], bots: true, search: "reversi othello",
     options: [{ key: "level", label: "Strength of the computer", values: [v("medium", "Medium"), v("easy", "Easy"), v("hard", "Hard")] }],

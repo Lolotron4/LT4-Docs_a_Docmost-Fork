@@ -120,6 +120,18 @@ Seite selbst nicht öffnen dürfen. Punkte zählen nur im Spiel, nicht in der No
 - Ist man dran und schaut gerade nicht zu, kommt eine kurze Meldung, nach 20 Sekunden zusätzlich ein
   Eintrag in der Glocke (Reiter **Chat**) und auf Wunsch eine Push-Nachricht.
 
+### Echte Würfel
+
+Bei Fünf Würfel, Ludo, Gipfelsturm, Häusermeer, Backgammon und Weltenreich gibt es beim Einladen die Einstellung
+**Würfel > Echte Würfel**. Dann würfelt ihr selbst und tippt nur das Ergebnis an, am Computer auch mit den Ziffern 1 bis 6.
+Für Computer würfelt weiter die App. Hat jemand gerade keinen Würfel da, hilft **App würfeln lassen**.
+
+- **Fünf Würfel**: Haltet zuerst die Würfel fest, die liegen bleiben, und gebt dann nur die neuen ein.
+- **Weltenreich**: Wer angreift, tippt erst den eigenen Wurf ein und dann den der angegriffenen Person.
+- **Backgammon**: Wer anfängt, lost die App aus.
+
+Die App prüft nur, ob die Zahlen möglich sind. Dass richtig abgelesen wird, ist Vertrauenssache.
+
 ### Rückgängig
 
 Wer allein oder nur gegen Computer spielt, kann Züge zurücknehmen: mit **Rückgängig** im Spielfenster oder

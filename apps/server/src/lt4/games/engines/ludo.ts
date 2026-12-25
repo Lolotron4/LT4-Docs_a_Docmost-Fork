@@ -1,10 +1,12 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 // "Ludo": Laufspiel mit vier Figuren pro Person auf einem Stern mit
 // 4, 6 oder 8 Armen, für 2 bis 8 Personen.
-import { best, fail, GameEngine, index, log, LogEntry, pick, range } from '../types';
+import { best, DICE_OPTION, fail, GameEngine, index, log, LogEntry, pick, range, rollDice } from '../types';
 
 const PAWNS = 4;
 export interface LudoState {
+  /** eigene Würfel: Ergebnisse werden eingegeben */
+  own?: boolean;
   arms: number;
   /** Arm (Farbe) je Platz */
   arm: number[];
@@ -59,11 +61,12 @@ export const ludo: GameEngine<LudoState> = {
   min: 2,
   max: 8,
   bots: true,
-  options: { board: ['auto', 4, 6, 8] },
+  options: { board: ['auto', 4, 6, 8], dice: DICE_OPTION },
   setup(n, o, rng) {
     const fit = n <= 4 ? 4 : n <= 6 ? 6 : 8;
     const arms = Math.max(fit, o.board === 'auto' ? 0 : Number(o.board));
     const s: LudoState = {
+      own: o.dice === 'own',
       arms,
       arm: range(n).map((i) => Math.floor((i * arms) / n)),
       pawns: range(n).map(() => Array(PAWNS).fill(-1)),
@@ -76,7 +79,7 @@ export const ludo: GameEngine<LudoState> = {
   move(s, seat, m, rng) {
     if (s.die === null) {
       if (m?.t !== 'roll') fail('Roll the dice first');
-      const die = rng.int(6) + 1;
+      const [die] = rollDice(1, rng, s.own, m.dice);
       s.shown = { seat, die };
       s.tries--;
       if (ludoMoves(s, seat, die).length) {

@@ -1,7 +1,7 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 // Backgammon: Würfel müssen so weit wie möglich genutzt werden, Bar, Abtragen,
 // Gammon/Backgammon. Ohne Verdopplungswürfel.
-import { fail, GameEngine, index, log, LogEntry, pick, range, Rng } from '../types';
+import { DICE_OPTION, fail, GameEngine, index, log, LogEntry, pick, range, Rng, rollDice } from '../types';
 
 // points[i] > 0: Steine von Platz 0 (zieht 23 -> 0), < 0: Platz 1 (zieht 0 -> 23)
 interface Board {
@@ -10,6 +10,10 @@ interface Board {
   off: [number, number];
 }
 export interface BackgammonState extends Board {
+  /** eigene Würfel: Ergebnisse werden eingegeben */
+  own?: boolean;
+  /** wartet auf den Wurf (nur mit eigenen Würfeln) */
+  wait?: boolean;
   turn: 0 | 1;
   dice: [number, number];
   left: number[];
@@ -100,10 +104,16 @@ export function backgammonSteps(b: Board, seat: number, dice: number[]): Step[] 
   return all;
 }
 
-function roll(s: BackgammonState, rng: Rng) {
+/** Mit eigenen Würfeln wartet das Spiel vor jedem Wurf. */
+function nextRoll(s: BackgammonState, rng: Rng) {
+  if (!s.own) return roll(s, rng);
+  s.left = [];
+  s.wait = true;
+}
+function roll(s: BackgammonState, rng: Rng, given?: unknown) {
   for (let i = 0; i < 200; i++) {
-    const a = rng.int(6) + 1;
-    const b = rng.int(6) + 1;
+    const [a, b] = rollDice(2, rng, s.own, given);
+    s.wait = false;
     s.dice = [a, b];
     s.left = a === b ? [a, a, a, a] : [a, b];
     if (backgammonSteps(s, s.turn, s.left).length) {
@@ -112,6 +122,7 @@ function roll(s: BackgammonState, rng: Rng) {
     }
     log(s, s.turn, 'rolls {{a}} and {{b}} and cannot move', { a, b });
     s.turn = (1 - s.turn) as 0 | 1;
+    if (s.own) return nextRoll(s, rng);
   }
 }
 
@@ -134,7 +145,8 @@ export const backgammon: GameEngine<BackgammonState> = {
   min: 2,
   max: 2,
   bots: true,
-  setup(_n, _o, rng) {
+  options: { dice: DICE_OPTION },
+  setup(_n, o, rng) {
     const points = Array(24).fill(0);
     for (const [i, n] of [[23, 2], [12, 5], [7, 3], [5, 5]]) {
       points[i] += n;
@@ -147,14 +159,20 @@ export const backgammon: GameEngine<BackgammonState> = {
       b = rng.int(6) + 1;
     }
     const s: BackgammonState = {
-      points, bar: [0, 0], off: [0, 0], turn: a > b ? 0 : 1, dice: [a, b], left: [a, b],
+      own: o.dice === 'own', points, bar: [0, 0], off: [0, 0], turn: a > b ? 0 : 1, dice: [a, b], left: [a, b],
       last: [], over: null, log: [],
     };
     log(s, s.turn, 'has the higher roll and starts');
+    if (s.own) nextRoll(s, rng);
     return s;
   },
   active: (s) => (s.over ? [] : [s.turn]),
   move(s, seat, m, rng) {
+    if (s.wait) {
+      if (m?.t !== 'roll') fail('Roll the dice first');
+      s.last = [];
+      return roll(s, rng, m.dice);
+    }
     const from = index(m?.from, 25);
     const found = backgammonSteps(s, seat, s.left).find((x) => x.from === from && x.die === m.die);
     if (!found) fail();
@@ -175,15 +193,16 @@ export const backgammon: GameEngine<BackgammonState> = {
     }
     if (!backgammonSteps(s, seat, s.left).length) {
       s.turn = (1 - seat) as 0 | 1;
-      roll(s, rng);
+      nextRoll(s, rng);
     }
   },
   view: (s, seat) => ({
-    points: s.points, bar: s.bar, off: s.off, turn: s.turn, dice: s.dice, left: s.left, last: s.last, log: s.log,
+    points: s.points, bar: s.bar, off: s.off, turn: s.turn, dice: s.dice, left: s.left, wait: !!s.wait, last: s.last, log: s.log,
     legal: !s.over && seat === s.turn ? backgammonSteps(s, s.turn, s.left) : [],
   }),
   result: (s) => s.over,
   auto(s, seat, rng) {
+    if (s.wait) return { t: 'roll' };
     const opts = backgammonSteps(s, seat, s.left).map((m) => ({ m, v: evaluate(apply(s, seat, m), seat) }));
     const top = Math.max(...opts.map((o) => o.v));
     const { from, die } = pick(opts.filter((o) => o.v === top), rng).m;

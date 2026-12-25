@@ -1,12 +1,14 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 // "Fünf Würfel": dreimal würfeln, dann eines von 13 Feldern eintragen.
-import { best, fail, GameEngine, index, log, LogEntry, range } from '../types';
+import { DICE_OPTION, best, fail, GameEngine, index, log, LogEntry, range, rollDice } from '../types';
 
 export const DICE_FIELDS = 13;
 const BONUS_FROM = 63;
 const BONUS = 35;
 const TRIES = 16;
 export interface FiveDiceState {
+  /** eigene Würfel: Ergebnisse werden eingegeben */
+  own?: boolean;
   sheets: (number | null)[][];
   turn: number;
   dice: number[] | null;
@@ -46,14 +48,16 @@ export const fivedice: GameEngine<FiveDiceState> = {
   min: 1,
   max: 8,
   bots: true,
-  setup: (n) => ({ sheets: range(n).map(() => Array(DICE_FIELDS).fill(null)), turn: 0, dice: null, rolls: 0, kept: Array(5).fill(false), log: [] }),
+  options: { dice: DICE_OPTION },
+  setup: (n, o) => ({ own: o.dice === 'own', sheets: range(n).map(() => Array(DICE_FIELDS).fill(null)), turn: 0, dice: null, rolls: 0, kept: Array(5).fill(false), log: [] }),
   active: (s) => (over(s) ? [] : [s.turn]),
   move(s, seat, m, rng) {
     if (m?.t === 'roll') {
       if (s.rolls >= 3) fail('Choose a field now');
       const keep = s.dice && Array.isArray(m.keep) ? range(5).map((i) => m.keep[i] === true) : Array(5).fill(false);
       if (keep.every(Boolean)) fail('Leave at least one die free');
-      s.dice = range(5).map((i) => (keep[i] ? s.dice![i] : 1 + rng.int(6)));
+      const fresh = rollDice(keep.filter((k) => !k).length, rng, s.own, m.dice);
+      s.dice = range(5).map((i) => (keep[i] ? s.dice![i] : fresh.shift()!));
       s.kept = keep;
       s.rolls++;
       return;

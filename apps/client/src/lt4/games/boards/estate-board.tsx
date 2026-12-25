@@ -5,7 +5,7 @@ import { Button, Group, MultiSelect, NumberInput, Paper, Select, SimpleGrid, Sta
 import { useTranslation } from "react-i18next";
 import { BoardProps } from "../board-types";
 import { SEAT_COLORS } from "../catalog";
-import { Die, SeatChips, SeatDot } from "../parts";
+import { DiceEntry, Die, SeatChips, SeatDot, ownDice } from "../parts";
 import classes from "../games.module.css";
 
 interface Field {
@@ -65,6 +65,7 @@ export function EstateBoard(p: BoardProps) {
       {/* Über dem Brett, damit man es ohne Scrollen sieht */}
       {view.offer && <Offer key={JSON.stringify(view.offer)} {...p} />}
       {mine && trading && <Trade {...p} onDone={() => setTrading(false)} />}
+      {mine && ownDice(game) && view.phase === "roll" && <DiceEntry count={2} busy={busy} onRoll={(dice) => move({ t: "roll", dice })} />}
       <svg viewBox="-2 -2 644 644" className={classes.svg}>
         <rect width={640} height={640} rx={10} fill="#e6f4ea" />
         {fields.map((f, i) => {
@@ -125,7 +126,7 @@ export function EstateBoard(p: BoardProps) {
         <Group justify="center" gap="xs">
           {view.phase === "roll" && (
             <>
-              {act(`🎲 ${t("Roll the dice")}`, { t: "roll" }, true)}
+              {!ownDice(game) && act(`🎲 ${t("Roll the dice")}`, { t: "roll" }, true)}
               {view.wait[seat!] > 0 && act(t("Pay {{n}} and go on", { n: view.pass }), { t: "free" })}
             </>
           )}

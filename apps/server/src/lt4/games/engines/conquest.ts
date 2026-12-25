@@ -1,12 +1,14 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 // "Weltenreich": Gebiete erobern auf eigenen Fantasie-Karten (conquest-maps.ts).
-import { best, fail, GameEngine, index, log, LogEntry, pick, range, Rng, shuffle } from '../types';
+import { DICE_OPTION, best, fail, GameEngine, index, log, LogEntry, pick, range, Rng, shuffle, rollDice } from '../types';
 import { World, WORLDS } from './conquest-maps';
 
 const MAX_ROUNDS = 40;
 const worldOf = (s: { map?: string }): World => WORLDS[s.map ?? 'classic'];
 
 export interface ConquestState {
+  /** eigene Würfel: Ergebnisse werden eingegeben */
+  own?: boolean;
   /** Karte (fehlt in alten Spielständen: classic) */
   map?: string;
   owner: number[];
@@ -42,7 +44,6 @@ function connected(s: ConquestState, from: number): number[] {
   for (const l of seen) for (const n of borders[l]) if (s.owner[n] === s.owner[from] && !seen.includes(n)) seen.push(n);
   return seen.slice(1);
 }
-const roll = (n: number, rng: Rng) => range(n).map(() => rng.int(6) + 1).sort((a, b) => b - a);
 
 function begin(s: ConquestState) {
   s.phase = 'place';
@@ -63,9 +64,10 @@ function endTurn(s: ConquestState, rng: Rng) {
     s.over = { winners: best(range(s.cards.length).map((p) => count(s, p))), reason: 'Round limit reached, most territories win' };
   } else begin(s);
 }
-function fight(s: ConquestState, from: number, to: number, rng: Rng) {
-  const a = roll(Math.min(3, s.army[from] - 1), rng);
-  const d = roll(Math.min(2, s.army[to]), rng);
+function fight(s: ConquestState, from: number, to: number, rng: Rng, m: { dice?: unknown; foe?: unknown } = {}) {
+  const down = (x: number, y: number) => y - x;
+  const a = rollDice(Math.min(3, s.army[from] - 1), rng, s.own, m.dice).sort(down);
+  const d = rollDice(Math.min(2, s.army[to]), rng, s.own, m.foe).sort(down);
   for (let i = 0; i < Math.min(a.length, d.length); i++) s.army[a[i] > d[i] ? to : from]--;
   s.dice = { from, to, a, d };
   return a.length;
@@ -76,7 +78,7 @@ export const conquest: GameEngine<ConquestState> = {
   min: 2,
   max: 6,
   bots: true,
-  options: { map: Object.keys(WORLDS), goal: [80, 60, 100] },
+  options: { map: Object.keys(WORLDS), goal: [80, 60, 100], dice: DICE_OPTION },
   setup(n, o, rng) {
     const map = String(o.map);
     const N = WORLDS[map].lands.length;
@@ -90,6 +92,7 @@ export const conquest: GameEngine<ConquestState> = {
       for (let i = lands.length; i < start; i++) army[pick(lands, rng)]++;
     }
     const s: ConquestState = {
+      own: o.dice === 'own',
       map, owner, army, cards: range(n).map(() => []), sets: 0, turn: rng.int(n), phase: 'place', left: 0, conquered: false,
       occupy: null, dice: null, goal: Number(o.goal), round: 0, over: null, log: [],
     };
@@ -156,7 +159,7 @@ export const conquest: GameEngine<ConquestState> = {
     if (m.t !== 'attack' || s.owner[to] === seat || !BORDERS[from].includes(to)) fail();
     if (s.army[from] < 2) fail('At least two armies are needed to attack');
     const foe = s.owner[to];
-    let used = fight(s, from, to, rng);
+    let used = fight(s, from, to, rng, m);
     if (m.all === true) while (s.army[to] > 0 && s.army[from] > 1) used = fight(s, from, to, rng);
     if (s.army[to] > 0) return;
     s.owner[to] = seat;
