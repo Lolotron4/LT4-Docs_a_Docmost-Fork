@@ -44,6 +44,7 @@ export const solitaire: GameEngine<SolitaireState> = {
   min: 1,
   max: 8,
   bots: false,
+  undo: false,
   options: { draw: [1, 3] },
   setup(n, o, rng, now) {
     const deck = shuffle(range(52), rng);

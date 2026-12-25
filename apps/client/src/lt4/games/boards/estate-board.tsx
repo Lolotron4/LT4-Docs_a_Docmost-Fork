@@ -63,7 +63,7 @@ export function EstateBoard(p: BoardProps) {
         info={(i) => (view.out[i] ? t("bankrupt") : `💶 ${view.money[i]} · 🏘️ ${view.worth[i]}${view.wait[i] ? ` · 🚧 ${view.wait[i]}` : ""}`)}
       />
       {/* Über dem Brett, damit man es ohne Scrollen sieht */}
-      {view.offer && <Offer {...p} />}
+      {view.offer && <Offer key={JSON.stringify(view.offer)} {...p} />}
       {mine && trading && <Trade {...p} onDone={() => setTrading(false)} />}
       <svg viewBox="-2 -2 644 644" className={classes.svg}>
         <rect width={640} height={640} rx={10} fill="#e6f4ea" />
@@ -210,10 +210,13 @@ const useNames = (view: any) => {
   return (list: number[], money: number) => [...list.map((i) => t(view.fields[i].name)), ...(money > 0 ? [`💶 ${money}`] : [])].join(", ") || "–";
 };
 
-function Offer({ view, seat, myTurn, busy, move, nameOf }: BoardProps) {
+function Offer(p: BoardProps) {
+  const { view, seat, myTurn, busy, move, nameOf } = p;
   const { t } = useTranslation();
+  const [counter, setCounter] = useState(false);
   const names = useNames(view);
   const o = view.offer;
+  if (counter && myTurn && seat === o.to) return <Trade {...p} counter={o} onDone={() => setCounter(false)} />;
   return (
     <Paper withBorder p="sm" radius="md">
       <Stack gap={6} align="center">
@@ -221,9 +224,10 @@ function Offer({ view, seat, myTurn, busy, move, nameOf }: BoardProps) {
         <Text size="sm">{t("{{name}} gives:", { name: nameOf(o.from) })} <b>{names(o.give, o.money)}</b></Text>
         <Text size="sm">{t("{{name}} gives:", { name: nameOf(o.to) })} <b>{names(o.want, -o.money)}</b></Text>
         {myTurn && seat === o.to && (
-          <Group>
+          <Group justify="center">
             <Button size="sm" loading={busy} onClick={() => move({ t: "answer", yes: true })}>{t("Accept")}</Button>
             <Button size="sm" variant="default" loading={busy} onClick={() => move({ t: "answer", yes: false })}>{t("Decline")}</Button>
+            {view.canCounter && <Button size="sm" variant="default" loading={busy} onClick={() => setCounter(true)}>{t("Counteroffer")}</Button>}
           </Group>
         )}
       </Stack>
@@ -231,20 +235,21 @@ function Offer({ view, seat, myTurn, busy, move, nameOf }: BoardProps) {
   );
 }
 
-function Trade({ view, game, seat, busy, move, nameOf, onDone }: BoardProps & { onDone: () => void }) {
+/** Angebot zusammenstellen; mit counter als Gegenangebot, vorausgefüllt mit dem erhaltenen Angebot */
+function Trade({ view, game, seat, busy, move, nameOf, onDone, counter }: BoardProps & { onDone: () => void; counter?: { from: number; give: number[]; want: number[]; money: number } }) {
   const { t } = useTranslation();
   const others = game.seats.map((_, i) => i).filter((i) => i !== seat && !view.out[i]);
-  const [to, setTo] = useState(String(others[0]));
-  const [give, setGive] = useState<string[]>([]);
-  const [want, setWant] = useState<string[]>([]);
-  const [pay, setPay] = useState(0);
-  const [get, setGet] = useState(0);
+  const [to, setTo] = useState(String(counter?.from ?? others[0]));
+  const [give, setGive] = useState<string[]>((counter?.want ?? []).map(String));
+  const [want, setWant] = useState<string[]>((counter?.give ?? []).map(String));
+  const [pay, setPay] = useState(Math.max(0, -(counter?.money ?? 0)));
+  const [get, setGet] = useState(Math.max(0, counter?.money ?? 0));
   const options = (owner: number) => view.tradable.filter((i: number) => view.owner[i] === owner).map((i: number) => ({ value: String(i), label: `${t(view.fields[i].name)} (${view.fields[i].price})` }));
   const combo = { zIndex: 500 };
   return (
     <Paper withBorder p="sm" radius="md">
       <Stack gap="xs">
-        <Select label={t("Trade with")} allowDeselect={false} comboboxProps={combo} value={to} onChange={(v) => { if (v) { setTo(v); setWant([]); } }} data={others.map((i) => ({ value: String(i), label: nameOf(i) }))} />
+        {counter ? <Text fw={700} size="sm">🤝 {t("Counteroffer to {{name}}", { name: nameOf(counter.from) })}</Text> : <Select label={t("Trade with")} allowDeselect={false} comboboxProps={combo} value={to} onChange={(v) => { if (v) { setTo(v); setWant([]); } }} data={others.map((i) => ({ value: String(i), label: nameOf(i) }))} />}
         <SimpleGrid cols={{ base: 1, sm: 2 }}>
           <Stack gap="xs">
             <MultiSelect label={t("You give")} comboboxProps={combo} data={options(seat!)} value={give} onChange={setGive} />
@@ -258,7 +263,7 @@ function Trade({ view, game, seat, busy, move, nameOf, onDone }: BoardProps & { 
         <Text size="xs" c="dimmed">{t("Streets with houses on their color cannot be traded.")}</Text>
         <Group justify="flex-end">
           <Button size="xs" variant="default" onClick={onDone}>{t("Cancel")}</Button>
-          <Button size="xs" loading={busy} disabled={!give.length && !want.length} onClick={() => { move({ t: "offer", to: Number(to), give: give.map(Number), want: want.map(Number), money: pay - get }); onDone(); }}>{t("Make an offer")}</Button>
+          <Button size="xs" loading={busy} disabled={!give.length && !want.length} onClick={() => { move({ ...(counter ? { t: "counter" } : { t: "offer", to: Number(to) }), give: give.map(Number), want: want.map(Number), money: pay - get }); onDone(); }}>{counter ? t("Make a counteroffer") : t("Make an offer")}</Button>
         </Group>
       </Stack>
     </Paper>

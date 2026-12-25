@@ -8,6 +8,7 @@ import { bestRank, compareRank } from './engines/poker';
 import { findStage, STAGES } from './engines/stages';
 import { countSolutions, generate } from './engines/sudoku';
 import { WORLDS } from './engines/conquest-maps';
+import { canUndo, moveWithUndo, undoCount, undoMove, undoRng, UNDO_STEPS } from './undo';
 import { FIELDS, LINKS } from './engines/barricade';
 import { simulate } from './engines/pool';
 import { rent } from './engines/estate';
@@ -62,6 +63,60 @@ describe('Mini-Games: ganze Partien', () => {
       }, 60_000);
     }
   }
+});
+
+describe('Mini-Games: Rückgängig', () => {
+  const plain = ({ undoLog, ...s }: any) => s;
+  for (const e of GAMES.filter((x) => x.undo !== false && (x.bots || x.min === 1))) {
+    it(`${e.id}: zurück bis zum Anfang, danach fällt der Zufall gleich`, () => {
+      const players = e.bots ? Math.max(2, e.min) : 1;
+      const o = e.id === 'hangman' ? { source: 'list' } : {};
+      let s = e.setup(players, cleanOptions(e, o), seeded(3), 0);
+      const stack: any[] = [];
+      let first: { m: any; after: any } | null = null;
+      for (let k = 0; k < 60 && !e.result(s) && stack.length < UNDO_STEPS; k++) {
+        const seat = e.active(s)[0];
+        if (seat !== 0) {
+          const r = undoRng(s);
+          e.move(s, seat, e.auto(s, seat, r), r, 50);
+          continue;
+        }
+        const before = JSON.parse(JSON.stringify(plain(s)));
+        const m = JSON.parse(JSON.stringify(e.auto(s, 0, seeded(k))));
+        const had = undoCount(s);
+        moveWithUndo(e, s, 0, m, 50);
+        if (undoCount(s) === had) continue;
+        stack.push(before);
+        first ??= { m, after: JSON.parse(JSON.stringify(plain(s))) };
+        s = JSON.parse(JSON.stringify(s));
+      }
+      // Kysely benennt Schlüssel mit Unterstrich beim Lesen um, der Stand ginge verloren
+      expect(JSON.stringify(s)).not.toMatch(/"\w*_\w*":/);
+      expect(undoCount(s)).toBe(stack.length);
+      expect(stack.length).toBeGreaterThan(0);
+      if (e.id !== 'pool') {
+        for (const before of stack.reverse()) {
+          s = undoMove(s);
+          expect(plain(s)).toEqual(before);
+        }
+        expect(undoMove(s)).toBeNull();
+        moveWithUndo(e, s, 0, first!.m, 50);
+        expect(plain(JSON.parse(JSON.stringify(s)))).toEqual(first!.after);
+      }
+      for (const v of [0, null]) expect(JSON.stringify(e.view(s, v))).not.toContain('undoLog');
+    });
+  }
+
+  it('nur allein oder gegen Computer', () => {
+    const chess = engineOf('chess');
+    const bot = { u: null, bot: true };
+    expect(canUndo(chess, [{ u: 'a' }, bot])).toBe(true);
+    expect(canUndo(chess, [{ u: 'a' }, { u: 'b' }])).toBe(false);
+    // Wer mit jemandem gespielt hat, der aufgab, spielt weiter ohne Rückgängig
+    expect(canUndo(chess, [{ u: 'a' }, { u: 'b', left: true }, bot])).toBe(false);
+    expect(canUndo(chess, [{ u: 'a', left: true }, bot])).toBe(false);
+    expect(canUndo(engineOf('pinball'), [{ u: 'a' }])).toBe(false);
+  });
 });
 
 describe('Mini-Games: Regeln', () => {
@@ -195,6 +250,41 @@ describe('Mini-Games: Regeln', () => {
     expect(() => e.move(s, 0, { t: 'build', i: 1 }, seeded(1), 0)).toThrow();
     expect(() => e.move(s, 0, { t: 'offer', to: 1, give: [3], want: [], money: 0 }, seeded(1), 0)).toThrow();
     expect(rent(s, 1)).toBe(single * 5);
+  });
+
+  it('Häusermeer: Gegenangebote', () => {
+    const e = engineOf('estate');
+    const r = seeded(1);
+    const start = () => {
+      const s = e.setup(2, cleanOptions(e, {}), r, 0);
+      s.owner[1] = 0;
+      s.owner[3] = 1;
+      return s;
+    };
+    const s = start();
+    e.move(s, 0, { t: 'offer', to: 1, give: [], want: [3], money: 100 }, r, 0);
+    e.move(s, 1, { t: 'counter', give: [3], want: [], money: -200 }, r, 0);
+    expect(e.active(s)).toEqual([0]);
+    expect(() => e.move(s, 0, { t: 'counter', give: [], want: [3], money: 99999 }, r, 0)).toThrow();
+    e.move(s, 0, { t: 'answer', yes: true }, r, 0);
+    expect([s.owner[3], s.money, s.turn, e.active(s)]).toEqual([0, [1300, 1700], 0, [0]]);
+
+    // Der Computer nennt einen Preis, den er selbst annehmen würde, und feilscht nicht endlos
+    const b = start();
+    e.move(b, 0, { t: 'offer', to: 1, give: [], want: [3], money: 1 }, r, 0);
+    const m = e.auto(b, 1, r);
+    expect(m).toMatchObject({ t: 'counter', give: [3], want: [] });
+    expect(m.money).toBeLessThan(-1);
+    e.move(b, 1, m, r, 0);
+    e.move(b, 0, { t: 'counter', give: [], want: [3], money: 1 }, r, 0);
+    expect(e.auto(b, 1, r)).toEqual({ t: 'answer', yes: false });
+    const c = start();
+    e.move(c, 0, { t: 'offer', to: 1, give: [], want: [3], money: -m.money }, r, 0);
+    expect(e.auto(c, 1, r)).toEqual({ t: 'answer', yes: true });
+
+    for (let k = 0; k < 4; k++) e.move(b, k % 2 ? 0 : 1, { t: 'counter', give: k % 2 ? [] : [3], want: k % 2 ? [3] : [], money: 0 }, r, 0);
+    expect(e.view(b, 0).canCounter).toBe(false);
+    expect(() => e.move(b, 1, { t: 'counter', give: [3], want: [], money: 0 }, r, 0)).toThrow();
   });
 
   it('Minensuche: ohne Raten lösbar, Minen bleiben geheim', () => {

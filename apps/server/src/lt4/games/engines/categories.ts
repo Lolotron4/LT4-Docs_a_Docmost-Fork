@@ -77,6 +77,7 @@ export const categories: GameEngine<CategoriesState> = {
   min: 2,
   max: 8,
   bots: false,
+  undo: false,
   options: { rounds: [5, 3, 8, 10], limit: [120, 60, 90, 180, 0] },
   textOptions: { categories: 300 },
   setup(n, o, rng, now) {

@@ -21,6 +21,7 @@ import { ChatService } from '../friends/chat.service';
 import { FriendsService } from '../friends/friends.service';
 import { cleanOptions, engineOf } from './registry';
 import { GameEngine, GameError, GameResult, Rng } from './types';
+import { canUndo, forgetUndo, moveWithUndo, undoCount, undoMove, undoRng } from './undo';
 import { GameRow, gamesOf, Seat, summarize } from './game-summary';
 
 export const GAME_TURN_TYPE = 'lt4.game_turn';
@@ -169,13 +170,15 @@ export class GamesService implements OnModuleInit, OnModuleDestroy {
       if (g.status !== 'running') return false;
       const now = Date.now();
       const due = e.deadline?.(g.state);
-      if (due && now >= due + DEADLINE_GRACE_MS && e.tick?.(g.state, now, rng)) return;
+      const chance = () => (canUndo(e, g.seats) ? undoRng(g.state) : rng);
+      if (due && now >= due + DEADLINE_GRACE_MS && e.tick?.(g.state, now, chance())) return;
       const seat = e.active(g.state).find((i) => auto(g.seats[i]));
       if (seat === undefined) {
         this.schedule(g);
         return false;
       }
-      e.move(g.state, seat, e.auto(g.state, seat, rng), rng, now);
+      const r = chance();
+      e.move(g.state, seat, e.auto(g.state, seat, r), r, now);
     });
   }
 
@@ -333,6 +336,7 @@ export class GamesService implements OnModuleInit, OnModuleDestroy {
       if (solo(e)) {
         if (!e.active(g.state).includes(seat)) return false;
         e.move(g.state, seat, e.auto(g.state, seat, rng), rng, Date.now());
+        forgetUndo(g.state);
         return;
       }
       g.seats[seat].left = true;
@@ -387,11 +391,27 @@ export class GamesService implements OnModuleInit, OnModuleDestroy {
         if (seat < 0) throw new GameError('You are not playing in this game');
         if (!e.active(g.state).includes(seat)) throw new GameError('It is not your turn');
         g.seats[seat].away = false;
-        e.move(g.state, seat, m, rng, Date.now());
+        if (canUndo(e, g.seats)) moveWithUndo(e, g.state, seat, m, Date.now());
+        else e.move(g.state, seat, m, rng, Date.now());
       },
       quiet,
     );
     return quiet ? { ok: true } : this.get(user, id);
+  }
+
+  /** Letzten eigenen Zug zurücknehmen, samt der Computer-Züge danach. Geht auch nach dem Spielende. */
+  async undo(user: User, id: string) {
+    await this.load(user, id);
+    await this.change(id, (g, e) => {
+      const seat = g.seats.findIndex((s) => s.u === user.id);
+      const back = seat >= 0 && canUndo(e, g.seats) && ['running', 'finished'].includes(g.status) ? undoMove(g.state) : null;
+      if (!back) throw new GameError('Nothing to undo');
+      g.state = back;
+      g.status = 'running';
+      g.result = null;
+      g.seats[seat].away = false;
+    });
+    return this.get(user, id);
   }
 
   async get(user: User, id: string) {
@@ -405,6 +425,8 @@ export class GamesService implements OnModuleInit, OnModuleDestroy {
       seat,
       now: Date.now(),
       view: g.state === null ? null : engineOf(g.game).view(g.state, seat),
+      /** so viele eigene Züge lassen sich zurücknehmen, null = in diesem Spiel nicht möglich */
+      undo: seat !== null && g.state !== null && canUndo(engineOf(g.game), g.seats) ? undoCount(g.state) : null,
     };
   }
 

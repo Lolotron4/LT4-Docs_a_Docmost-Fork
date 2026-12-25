@@ -207,8 +207,10 @@ export function PoolBoard({ view, game, seat, myTurn, busy, move, nameOf }: Boar
   // Neuen Stoß abspielen, zwischen den Bildern weich überblenden
   useEffect(() => {
     const shot = view.shot;
-    if (!shot || shot.id === shown.current) return;
-    shown.current = shot.id;
+    const before = shown.current ?? 0;
+    shown.current = shot?.id ?? null;
+    // Nach „Rückgängig“ den alten Stoß nicht noch einmal abspielen
+    if (!shot || shot.id <= before) return;
     setCue(null);
     setLocked(false);
     const start = performance.now();

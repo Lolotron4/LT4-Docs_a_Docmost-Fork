@@ -44,6 +44,8 @@ export interface IGameState {
   /** Uhrzeit des Servers beim Abruf */
   now: number;
   view: any;
+  /** so viele eigene Züge lassen sich zurücknehmen, null = in diesem Spiel nicht möglich */
+  undo?: number | null;
 }
 
 export const GAME_KEY = "lt4-game";
@@ -103,6 +105,20 @@ export function useGameAction(id: string) {
       queryClient.invalidateQueries({ queryKey: [MY_GAMES_KEY] });
     },
     onError,
+  });
+}
+
+/** Letzten eigenen Zug zurücknehmen (nur allein oder gegen Computer). */
+export function useUndo(id: string) {
+  const queryClient = useQueryClient();
+  const onError = useError();
+  return useMutation({
+    mutationFn: () => post<IGameState>("undo", { id }),
+    onSuccess: (res) => queryClient.setQueryData<IGameState>([GAME_KEY, id], (old) => (old && old.game.seq > res.game.seq ? old : res)),
+    onError: (err) => {
+      onError(err);
+      queryClient.invalidateQueries({ queryKey: [GAME_KEY, id] });
+    },
   });
 }
 

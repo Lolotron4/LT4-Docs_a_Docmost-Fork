@@ -59,6 +59,8 @@ export interface GameEngine<S = any> {
   botDelay?(s: S): number;
   /** Zug ändert nur eigene Entwürfe: andere nicht benachrichtigen */
   quiet?(m: any): boolean;
+  /** false = eigene Züge lassen sich nicht zurücknehmen (Echtzeit oder eigene Lösung) */
+  undo?: boolean;
   /** Zug des Computers (auch für Ausgestiegene). */
   auto(s: S, seat: number, rng: Rng): any;
 }
