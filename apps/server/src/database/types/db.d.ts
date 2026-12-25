@@ -997,6 +997,17 @@ export interface Lt4ChatFiles {
   createdAt: Generated<Timestamp>;
 }
 
+export interface Lt4CallSounds {
+  id: Generated<string>;
+  workspaceId: string;
+  userId: string;
+  name: string;
+  emoji: string;
+  fileSize: number;
+  storagePath: string;
+  createdAt: Generated<Timestamp>;
+}
+
 export interface Lt4StorageTargets {
   id: Generated<string>;
   workspaceId: string;
@@ -1470,6 +1481,7 @@ export interface DB {
   lt4ChatMessages: Lt4ChatMessages;
   lt4ChatConversations: Lt4ChatConversations;
   lt4ChatMembers: Lt4ChatMembers;
+  lt4CallSounds: Lt4CallSounds;
   lt4ChatFiles: Lt4ChatFiles;
   lt4ChatPollVotes: Lt4ChatPollVotes;
   lt4UserBlocks: Lt4UserBlocks;

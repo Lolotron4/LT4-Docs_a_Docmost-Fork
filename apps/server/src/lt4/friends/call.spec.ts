@@ -4,6 +4,7 @@ import { ForbiddenException } from '@nestjs/common';
 import { CallService, isValidSignal, RECONNECT_MS, RING_MS } from './call.service';
 import { cleanIceUrls, defaultStunUrls, iceConfig, invalidIceUrls } from './call-ice';
 import { normalizeChatSettings } from './chat-settings';
+import { cleanEmoji, cleanSoundName, looksLikeMp3, SoundService } from './sound.service';
 
 const DIRECT = 'conv-direct';
 const GROUP = 'conv-group';
@@ -170,6 +171,55 @@ describe('CallService', () => {
     expect(() => h.service.signal('s-anna', b.peerId, { x: 1 })).toThrow('Invalid signal');
     expect(isValidSignal({ candidate: { candidate: '' } })).toBe(true);
     expect(isValidSignal({ description: { type: 'rollback' } })).toBe(false);
+  });
+});
+
+describe('Soundboard', () => {
+  const board = (h: ReturnType<typeof setup>, settings: Record<string, unknown> = {}) =>
+    new SoundService(
+      {} as any,
+      {} as any,
+      { chatSettings: async () => normalizeChatSettings(settings) } as any,
+      h.service,
+    );
+
+  it('sends a sound to everyone in the call and to nobody else', async () => {
+    const h = setup();
+    const a = await h.join('anna', GROUP);
+    await h.join('ben', GROUP);
+    await board(h).play('anna', 'w', 's-anna', 'b:airhorn');
+    const [{ to, e }] = h.sent.filter((s) => s.e.type === 'sound');
+    expect(to).toEqual(['s-anna', 's-ben']);
+    expect(e).toMatchObject({ from: a.peerId, sound: { id: 'b:airhorn' } });
+    await expect(board(h).play('cem', 'w', 's-cem', 'b:airhorn')).rejects.toThrow('Not in this call');
+    await expect(board(h).play('anna', 'w', 's-anna', 'nope')).rejects.toThrow('Sound not found');
+    expect(h.service.inSameCall('anna', 'ben')).toBe(true);
+    expect(h.service.inSameCall('anna', 'cem')).toBe(false);
+  });
+
+  it('stops spamming and respects the admin switch', async () => {
+    const h = setup();
+    await h.join('anna', GROUP);
+    await expect(
+      board(h, { soundboardEnabled: false }).play('anna', 'w', 's-anna', 'b:airhorn'),
+    ).rejects.toThrow('turned off');
+    for (let i = 0; i < 7; i++) await board(h).play('anna', 'w', 's-anna', 'b:airhorn');
+    await expect(board(h).play('anna', 'w', 's-anna', 'b:airhorn')).rejects.toThrow('Too many');
+    jest.setSystemTime(Date.now() + 10_001);
+    await board(h).play('anna', 'w', 's-anna', 'b:airhorn');
+  });
+
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  it('checks uploads', () => {
+    expect(looksLikeMp3(Buffer.from([0xff, 0xfb, 0x90, 0]))).toBe(true);
+    expect(looksLikeMp3(Buffer.from('ID3\x04'))).toBe(true);
+    expect(looksLikeMp3(Buffer.from('<html>'))).toBe(false);
+    expect(cleanEmoji(' ⛏️ Minecraft')).toBe('⛏️');
+    expect(cleanEmoji('<b>')).toBe('🔊');
+    expect(cleanSoundName('  Hallo\n\tWelt  ')).toBe('Hallo Welt');
+    expect([...cleanSoundName('x'.repeat(99))]).toHaveLength(24);
   });
 });
 

@@ -6,6 +6,7 @@ import { OnGatewayDisconnect, SubscribeMessage, WebSocketGateway } from '@nestjs
 import { isUUID } from 'class-validator';
 import { Socket } from 'socket.io';
 import { CALL_WS_EVENT, CallService } from './call.service';
+import { SoundService } from './sound.service';
 
 type Reply = { ok: true; [k: string]: unknown } | { ok: false; error: string };
 
@@ -16,7 +17,10 @@ type Reply = { ok: true; [k: string]: unknown } | { ok: false; error: string };
 export class CallGateway implements OnGatewayDisconnect {
   private readonly logger = new Logger(CallGateway.name);
 
-  constructor(private readonly calls: CallService) {}
+  constructor(
+    private readonly calls: CallService,
+    private readonly sounds: SoundService,
+  ) {}
 
   handleDisconnect(client: Socket) {
     this.calls.onSocketGone(client.id);
@@ -50,6 +54,9 @@ export class CallGateway implements OnGatewayDisconnect {
           return { ok: true };
         case 'state':
           this.calls.setState(client.id, data);
+          return { ok: true };
+        case 'sound':
+          await this.sounds.play(userId, workspaceId, client.id, String(data.id));
           return { ok: true };
         default:
           return { ok: false, error: 'Unknown command' };

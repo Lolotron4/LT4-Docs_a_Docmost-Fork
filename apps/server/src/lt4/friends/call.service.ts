@@ -39,12 +39,20 @@ export const RECONNECT_MS = 12_000;
 const RECHECK_MS = 30_000;
 const JOIN_LIMIT = { max: 20, windowMs: 60_000 };
 const SIGNAL_LIMIT = { max: 600, windowMs: 10_000 };
+const SOUND_LIMIT = { max: 8, windowMs: 10_000 };
 const MAX_SIGNAL_CHARS = 64_000;
 
 /** Was der Dienst von einer Socket.io-Verbindung braucht. */
 export interface CallSocket {
   id: string;
   connected: boolean;
+}
+
+/** Sound vom Soundboard; eingebaute haben nur eine Kennung. */
+export interface CallSound {
+  id: string;
+  name?: string;
+  emoji?: string;
 }
 
 interface Participant {
@@ -290,7 +298,7 @@ export class CallService implements OnModuleInit, OnModuleDestroy {
 
     if (started) this.startRinging(call, user);
     void this.announce(call);
-    return { peerId: me.peerId, call: this.toDto(call), ice: iceConfig(settings) };
+    return { peerId: me.peerId, call: this.toDto(call), ice: iceConfig(settings), soundboard: settings.soundboardEnabled };
   }
 
   private startRinging(call: Call, starter: User) {
@@ -411,6 +419,27 @@ export class CallService implements OnModuleInit, OnModuleDestroy {
     if (typeof state.muted === 'boolean') found.p.muted = state.muted;
     if (typeof state.deafened === 'boolean') found.p.deafened = state.deafened;
     void this.announce(found.call);
+  }
+
+  limitSound(userId: string) {
+    this.limit(`sound:${userId}`, SOUND_LIMIT);
+  }
+
+  /** Soundboard: jeder Browser im Gespräch spielt den Sound selbst ab. */
+  playSound(socketId: string, sound: CallSound) {
+    const found = this.findBySocket(socketId);
+    if (!found) throw new NotFoundException('Not in this call');
+    this.toSockets(
+      [...found.call.participants.values()].map((p) => p.socketId),
+      { type: 'sound', callId: found.call.id, from: found.p.peerId, sound },
+    );
+  }
+
+  inSameCall(a: string, b: string): boolean {
+    return [...this.calls.values()].some((call) => {
+      const ids = [...call.participants.values()].map((p) => p.userId);
+      return ids.includes(a) && ids.includes(b);
+    });
   }
 
   /** Laufende Anrufe in eigenen Unterhaltungen (nach dem Laden der Seite). */

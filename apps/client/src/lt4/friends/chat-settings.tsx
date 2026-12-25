@@ -74,6 +74,7 @@ const FORM_KEYS: (keyof Form)[] = [
   "blockExemptRoles",
   "callsEnabled",
   "callMaxParticipants",
+  "soundboardEnabled",
   "callStunUrls",
   "callTurnUrls",
   "callRelayOnly",
