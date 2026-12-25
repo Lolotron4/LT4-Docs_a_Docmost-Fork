@@ -29,7 +29,7 @@ export function useOptionText() {
   const { t } = useTranslation();
   return (game: string, options: Record<string, unknown>) =>
     (gameInfo(game)?.options ?? [])
-      .filter((o) => o.values)
+      .filter((o) => o.values && (!o.when || o.when(options as Record<string, string | number | boolean>)))
       .map((o) => {
         const v = o.values!.find((x) => x.value === options[o.key]);
         return v ? `${t(o.label)}: ${t(v.label)}` : null;

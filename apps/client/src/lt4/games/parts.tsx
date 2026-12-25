@@ -89,7 +89,7 @@ export function formatClock(ms: number) {
 }
 
 /** Zwischen zwei Runden: Ergebnis ansehen, dann "Weiter". */
-export function PauseBar({ view, seat, busy, move, clockOffset, children }: BoardProps & { children?: ReactNode }) {
+export function PauseBar({ view, seat, busy, move, clockOffset, label = "Next round", children }: BoardProps & { label?: string; children?: ReactNode }) {
   const { t } = useTranslation();
   const now = useNow(!!view.pause, clockOffset);
   if (!view.pause) return null;
@@ -101,12 +101,37 @@ export function PauseBar({ view, seat, busy, move, clockOffset, children }: Boar
         <Group gap="sm">
           {mine && (
             <Button onClick={() => move({ t: "next" })} loading={busy}>
-              {t("Next round")}
+              {t(label)}
             </Button>
           )}
           <Badge variant="light">{formatClock(view.pause.until - now)}</Badge>
         </Group>
       </Stack>
     </Paper>
+  );
+}
+
+/** Vor der ersten Runde: allein "Start", zu mehreren melden sich alle bereit. */
+export function ReadyScreen(p: BoardProps & { children: ReactNode }) {
+  const { view, game, seat, busy, move, nameOf, children } = p;
+  const { t } = useTranslation();
+  if (game.seats.length === 1) {
+    return (
+      <Stack align="center" gap="md" py="xl">
+        <Text size="sm" ta="center" maw={440}>{children}</Text>
+        {seat !== null && <Button size="lg" loading={busy} onClick={() => move({ t: "next" })} data-autofocus>{t("Start")}</Button>}
+      </Stack>
+    );
+  }
+  return (
+    <Stack gap="md" py="md">
+      <Text size="sm" ta="center" maw={440} mx="auto">{children}</Text>
+      <PauseBar {...p} label="I am ready">
+        <Text fw={600}>{t("It starts when everyone is ready or the time is up.")}</Text>
+        <Group gap="xs" justify="center">
+          {game.seats.map((_, i) => <Badge key={i} variant={view.pause.ready[i] ? "filled" : "outline"} color={view.pause.ready[i] ? "green" : "gray"}>{nameOf(i)}{view.pause.ready[i] ? " ✓" : ""}</Badge>)}
+        </Group>
+      </PauseBar>
+    </Stack>
   );
 }

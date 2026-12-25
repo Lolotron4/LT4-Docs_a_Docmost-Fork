@@ -23,6 +23,7 @@ import { cleanOptions, engineOf } from './registry';
 import { GameEngine, GameError, GameResult, Rng } from './types';
 import { canUndo, forgetUndo, moveWithUndo, undoCount, undoMove, undoRng } from './undo';
 import { GameRow, gamesOf, Seat, summarize } from './game-summary';
+import { QuizPagesService } from './quiz-pages.service';
 
 export const GAME_TURN_TYPE = 'lt4.game_turn';
 export const TURN_MINUTES = [5, 60, 1440];
@@ -54,6 +55,7 @@ export class GamesService implements OnModuleInit, OnModuleDestroy {
     private readonly friends: FriendsService,
     private readonly notifications: NotificationService,
     private readonly ws: WsGateway,
+    private readonly quizPages: QuizPagesService,
   ) {}
 
   onModuleInit() {
@@ -266,12 +268,15 @@ export class GamesService implements OnModuleInit, OnModuleDestroy {
       .where('status', 'in', ['open', 'running'])
       .executeTakeFirstOrThrow();
     if (Number(n) >= MAX_GAMES_PER_CHAT) throw new BadRequestException('Too many open games in this chat');
+    const options = cleanOptions(e, input.options);
+    // Fragen aus Seiten jetzt laden, mit den Rechten der einladenden Person. Bis zum Start liegen sie im Spielstand.
+    const extra = e.id === 'quizduel' && options.topic === 'pages' ? await this.quizPages.questions(user, String(options.pages)) : null;
     const bots = e.bots ? Math.min(Math.max(0, input.bots ?? 0), e.max - 1) : 0;
     const seats: Seat[] = [{ u: user.id }, ...Array.from({ length: bots }, () => ({ u: null, bot: true }))];
     const row = await this.db
       .insertInto('lt4ChatGames')
       .values({
-        workspaceId: user.workspaceId, conversationId: conv.id, game: e.id, options: json(cleanOptions(e, input.options)),
+        workspaceId: user.workspaceId, conversationId: conv.id, game: e.id, options: json(options), ...(extra ? { state: json(extra) } : {}),
         seats: json(seats), createdBy: user.id, turnMinutes: TURN_MINUTES.includes(input.turnMinutes!) ? input.turnMinutes! : 1440,
       })
       .returning(['id'])
@@ -292,7 +297,7 @@ export class GamesService implements OnModuleInit, OnModuleDestroy {
 
   private begin(g: GameRow, e: GameEngine) {
     if (g.seats.length < e.min) throw new GameError('More players are needed');
-    g.state = e.setup(g.seats.length, g.options, rng, Date.now());
+    g.state = e.setup(g.seats.length, g.options, rng, Date.now(), g.state ?? undefined);
     g.status = 'running';
   }
 
@@ -420,13 +425,15 @@ export class GamesService implements OnModuleInit, OnModuleDestroy {
     const [game] = await summarize(this.db, [g]);
     const at = g.seats.findIndex((s) => s.u === user.id);
     const seat = at < 0 ? null : at;
+    // Vor dem Start liegen im Spielstand höchstens vorab geladene Fragen: nicht herausgeben
+    const started = g.state !== null && g.status !== 'open';
     return {
       game,
       seat,
       now: Date.now(),
-      view: g.state === null ? null : engineOf(g.game).view(g.state, seat),
+      view: !started ? null : engineOf(g.game).view(g.state, seat),
       /** so viele eigene Züge lassen sich zurücknehmen, null = in diesem Spiel nicht möglich */
-      undo: seat !== null && g.state !== null && canUndo(engineOf(g.game), g.seats) ? undoCount(g.state) : null,
+      undo: seat !== null && started && canUndo(engineOf(g.game), g.seats) ? undoCount(g.state) : null,
     };
   }
 

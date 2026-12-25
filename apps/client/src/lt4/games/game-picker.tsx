@@ -1,12 +1,13 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 // Spiel aussuchen, einstellen und in den Chat einladen (oder allein losspielen).
 import { useEffect, useState } from "react";
-import { Button, Group, Modal, NumberInput, Select, SimpleGrid, Stack, Text, TextInput, UnstyledButton } from "@mantine/core";
-import { IconArrowLeft, IconSearch } from "@tabler/icons-react";
+import { Button, CloseButton, Group, Modal, NumberInput, Select, SimpleGrid, Stack, Text, TextInput, UnstyledButton } from "@mantine/core";
+import { IconArrowLeft, IconPlus, IconSearch } from "@tabler/icons-react";
 import { useMutation } from "@tanstack/react-query";
 import { useSetAtom } from "jotai";
 import { useTranslation } from "react-i18next";
-import { GameInfo, GAMES } from "./catalog";
+import { PageLinkPicker } from "../friends/page-link-picker";
+import { GameInfo, GAMES, OptionDef } from "./catalog";
 import { openGameAtom, startGame, useCreateGame } from "./games-service";
 import classes from "./games.module.css";
 
@@ -89,8 +90,10 @@ function Setup({ game, conversationId, onBack, onDone }: { game: GameInfo; conve
   return (
     <Stack gap="sm">
       <Text size="sm" c="dimmed">{t(game.about)}</Text>
-      {(game.options ?? []).map((o) =>
-        o.values ? (
+      {(game.options ?? []).filter((o) => !o.when || o.when(options)).map((o) =>
+        o.pages ? (
+          <PageOption key={o.key} option={o} value={String(options[o.key])} onChange={(v) => setOptions((x) => ({ ...x, [o.key]: v }))} />
+        ) : o.values ? (
           <Select
             key={o.key} label={t(o.label)} allowDeselect={false} comboboxProps={{ zIndex: 500 }}
             data={o.values.map((v, i) => ({ value: String(i), label: t(v.label) }))}
@@ -131,6 +134,37 @@ function Setup({ game, conversationId, onBack, onDone }: { game: GameInfo; conve
           <Button loading={run.isPending} onClick={() => run.mutate(false)}>{t("Invite to the chat")}</Button>
         </Group>
       </Group>
+    </Stack>
+  );
+}
+
+/** Seiten aussuchen, z. B. mit Fragen fürs Quizduell */
+function PageOption({ option, value, onChange }: { option: OptionDef; value: string; onChange: (v: string) => void }) {
+  const { t } = useTranslation();
+  const [opened, setOpened] = useState(false);
+  const [titles, setTitles] = useState<Record<string, string>>({});
+  const ids = value ? value.split(",") : [];
+  return (
+    <Stack gap={6}>
+      <Text size="sm" fw={500}>{t(option.label)}</Text>
+      {ids.map((id) => (
+        <Group key={id} justify="space-between" wrap="nowrap" className={classes.pageChoice}>
+          <Text size="sm" truncate>{titles[id] ?? id}</Text>
+          <CloseButton size="sm" aria-label={t("Remove")} onClick={() => onChange(ids.filter((x) => x !== id).join(","))} />
+        </Group>
+      ))}
+      {ids.length < option.pages! && (
+        <Button variant="light" size="xs" leftSection={<IconPlus size={14} />} onClick={() => setOpened(true)}>{t("Choose page")}</Button>
+      )}
+      <Text size="xs" c="dimmed">{t("The others see the questions in the game, even if they cannot open the page.")}</Text>
+      <PageLinkPicker
+        opened={opened} onClose={() => setOpened(false)}
+        onPick={(_, page) => {
+          setTitles((x) => ({ ...x, [page.slugId]: page.title }));
+          onChange([...new Set([...ids, page.slugId])].join(","));
+          setOpened(false);
+        }}
+      />
     </Stack>
   );
 }

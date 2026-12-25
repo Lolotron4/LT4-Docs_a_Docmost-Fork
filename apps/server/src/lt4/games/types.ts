@@ -44,7 +44,8 @@ export interface GameEngine<S = any> {
   textOptions?: Record<string, number>;
   /** Computer-Mitspieler möglich? */
   bots: boolean;
-  setup(players: number, options: GameOptions, rng: Rng, now: number): S;
+  /** extra = vorab geladene Daten (GameRow.state eines offenen Spiels), z. B. Fragen aus Seiten */
+  setup(players: number, options: GameOptions, rng: Rng, now: number, extra?: any): S;
   /** Plätze, die gerade ziehen dürfen (leer = Spiel vorbei). */
   active(s: S): number[];
   /** Führt den Zug aus (verändert s) oder wirft GameError. */

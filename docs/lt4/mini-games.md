@@ -1,6 +1,6 @@
 # Mini-Games im Chat (LT4 v1.40.0)
 
-26 Spiele direkt im Chat, mit Freunden, in Gruppen, allein oder gegen den Computer. Alles läuft auf dem
+31 Spiele direkt im Chat, mit Freunden, in Gruppen, allein oder gegen den Computer. Alles läuft auf dem
 eigenen Server, es werden keine fremden Dienste aufgerufen.
 
 ## Spiele
@@ -33,6 +33,11 @@ eigenen Server, es werden keine fremden Dienste aufgerufen.
 | Flipper | 1–8 | nein | Pinball |
 | Blocksturz | 1–8 | nein | Tetris |
 | Bit-Battle (Binärzahlen und IPv4, Lernfeld 5) | 1–8 | nein | Cisco Binary Game |
+| Malen und Raten | 2–8 | nein | Montagsmaler |
+| Schlange (alle auf einem Feld) | 1–8 | bis zu 3 Computer-Schlangen | Snake |
+| Steinbrecher (zehn Stufen, Extras) | 1–8 | nein | Breakout |
+| Quizduell (eingebaute oder eigene Fragen) | 1–8 | ja | |
+| Kabelsalat (allein, Wettrennen oder gemeinsam) | 1–8 | nein | NetWalk |
 
 Bei Markenspielen verwendet LT4-Docs eigene Namen, eigene Grafiken und eigene Regeltexte. Die Suche in
 der Spielauswahl findet sie auch unter dem bekannten Namen.
@@ -51,9 +56,30 @@ der Spielauswahl findet sie auch unter dem bekannten Namen.
   (höchstens 150 Runden). Tauschen geht vor und nach dem Würfeln.
 - **Blocksturz**: bis das Feld voll ist oder 3 bzw. 5 Minuten. Mit Zeitlimit gibt es keine Pause.
 - **Bit-Battle**: nur Binärzahlen oder gemischt mit IPv4 (Subnetzmaske, Netzadresse, Broadcast, nutzbare Hosts).
+- **Malen und Raten**: gemischte Wörter oder IT und Technik, deutsch oder englisch, 1 bis 3 Bilder pro Person, 60, 80
+  oder 120 Sekunden. Wer rät, sieht das Wort erst nach der richtigen Lösung.
+- **Schlange**: Hindernisse (keine, Steine, vier Räume, Hecken), Wände oder offener Rand, Geschwindigkeit, Runden und
+  Computer-Schlangen.
+- **Steinbrecher**: 1, 3 oder 5 Leben und die Geschwindigkeit des Balls.
+- **Quizduell**: siehe unten.
+- **Kabelsalat**: 5 × 5 bis 11 × 11. Kästen mit drei Anschlüssen sind Switches.
 
-Minensuche, Flipper, Blocksturz und Bit-Battle spielt jede Person für sich, wann sie möchte. Alle haben
-dasselbe Feld, dieselben Steine oder dieselben Aufgaben.
+Minensuche, Flipper, Blocksturz, Bit-Battle und Steinbrecher spielt jede Person für sich, wann sie möchte. Alle haben
+dasselbe Feld, dieselben Steine oder dieselben Aufgaben. Bei Schlange, Malen und Raten und Quizduell sind alle
+gleichzeitig dabei: Es geht los, wenn alle auf **Ich bin bereit** geklickt haben, spätestens nach 90 Sekunden.
+
+### Quizduell mit eigenen Fragen
+
+Unter **Fragen** gibt es eingebaute Themen (IT und Netzwerke, Allgemeinwissen, Mathe und Naturwissenschaft) und
+**Aus meinen Seiten**. Damit wählt man bis zu fünf Seiten aus. Das Spiel nimmt von dort:
+
+- **Auswahlfragen**, auch mit mehreren richtigen Antworten, samt Erklärung
+- **Lernkarten** und den **Vokabeltrainer**: gefragt ist die Rückseite, die falschen Antworten stammen von anderen
+  Karten desselben Stapels. Ein Stapel braucht deshalb mindestens zwei verschiedene Karten.
+
+Es gelten die Rechte der einladenden Person: Seiten ohne Zugriff und Seiten einer laufenden Prüfung lassen sich nicht
+nehmen, und Fragen mit verborgener Lösung fallen weg. Die Mitspielenden sehen die Fragen im Spiel, auch wenn sie die
+Seite selbst nicht öffnen dürfen. Punkte zählen nur im Spiel, nicht in der Notenübersicht.
 
 ## Spielen
 
@@ -79,7 +105,7 @@ auch nach dem Spielende. Würfel und Karten fallen danach wieder gleich, ein Wur
 lange wiederholen, bis er passt.
 
 Nicht möglich ist das, sobald ein zweiter Mensch mitspielt, nach dem Aufgeben und bei Spielen in Echtzeit
-(Flipper, Blocksturz, Bit-Battle). Solitär hat einen eigenen Knopf auf dem Spielfeld.
+(Flipper, Blocksturz, Bit-Battle, Schlange, Steinbrecher, Quizduell). Solitär hat einen eigenen Knopf auf dem Spielfeld.
 
 ### Abwesende Mitspielende
 
@@ -109,6 +135,12 @@ verschwindet auch das Spiel. Pro Chat sind höchstens 20 offene Spiele möglich.
   `packages/editor-ext/src/lib/arcade`, weil Browser und Server denselben Code brauchen. Der Browser spielt
   flüssig vor und schickt nur Eingaben (Ablageplätze, Lösungen, Tastendrücke). Der Server rechnet sie nach
   und zählt die Punkte selbst. Beim Flipper wird deshalb jede Kugel mit fester Schrittweite nachgespielt.
+- Schlange: Der Server hält den Stand von vor einer Sekunde und die Richtungswechsel seitdem. Jeder Browser rechnet
+  daraus das Jetzt aus. So wirken eigene Eingaben sofort, und bis zu einer Sekunde verspätete zählen noch.
+- Steinbrecher: Die Eingaben kommen alle paar Sekunden als Paket (`bricks.ts`). Nach dem Neuladen geht es beim letzten
+  Paket weiter. Neue Stufen: `BRICKS_LEVELS`.
+- Quizduell: eingebaute Fragen in `engines/quiz-questions.ts`, Fragen aus Seiten in `quiz-pages.service.ts`. Lösungen
+  verlassen den Server erst nach der Antwort. Wörter für Malen und Raten: `engines/drawing-words.ts`.
 - Rückgängig: `undo.ts` merkt sich die Stände vor jedem eigenen Zug im Spielstand (`undoLog`). Mit
   `undo: false` nimmt sich ein Spiel davon aus. Schlüssel im Spielstand dürfen keinen Unterstrich enthalten.
 - Spielkarten: `cards.tsx` zeichnet alle Karten selbst als SVG und lässt sie fliegen (`useCardFlight`,

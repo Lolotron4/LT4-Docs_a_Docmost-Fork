@@ -14,6 +14,13 @@ import { simulate } from './engines/pool';
 import { rent } from './engines/estate';
 import { layMines, solvable } from './engines/mines';
 import { bitTask, blockAt, blockCells, blockFits, BLOCKS_W, lockBlock, newBlocksField, flipperTip, newPinballBall, newPinballTable, PINBALL_TABLES, pinballLayout, PinballRecorder, pinballTableOf, replayPinball, stepPinball } from '@docmost/editor-ext';
+import {
+  BRICKS_LEVELS, bricksInput, cableEnds, cableLit, cablesMissing, cableTurn, copySnakes, newBricksRun, newCables, newSnakeWorld, replayBricks, runSnakes,
+  SNAKE_FIELDS, snakeTicks, snakeTime, stepBricks,
+} from '@docmost/editor-ext';
+import { nearWord, sameWord } from './engines/drawing';
+import { builtInQuestions, QUIZ_TOPICS } from './engines/quiz-questions';
+import { quizItemsOf } from './quiz-pages.service';
 
 function seeded(seed: number): Rng {
   let a = seed;
@@ -57,6 +64,7 @@ describe('Mini-Games: ganze Partien', () => {
       it(`${e.id} mit ${n}`, () => {
         for (let seed = 1; seed <= 2; seed++) {
           const o = Object.fromEntries(Object.entries(e.options ?? {}).map(([k, v]) => [k, v[seed % v.length]]));
+          if (o.topic === 'pages') o.topic = 'mixed';
           if (e.id === 'hangman') o.source = n === 1 || seed === 2 ? 'list' : 'players';
           playout(e, n, o, seed);
         }
@@ -468,5 +476,171 @@ describe('Mini-Games: nichts Verdecktes verraten', () => {
     expect(su.e.view(su.s, 0).solution).toBeNull();
     const p = start('pairs', 2);
     expect(p.e.view(p.s, 0).cards.every((x: any) => x === null)).toBe(true);
+  });
+});
+
+describe('Mini-Games: die fünf Neuen', () => {
+  const run = (e: GameEngine, s: any, now: number, rng = seeded(1)) => {
+    // Zeitlimits abarbeiten wie der Dienst
+    for (let k = 0; k < 200; k++) {
+      const due = e.deadline?.(s);
+      if (!due || due + 1500 > now) return;
+      e.tick!(s, due + 1500, rng);
+    }
+  };
+
+  it('Schlange: verspätete Eingaben zählen noch, die Runde endet von selbst', () => {
+    const e = engineOf('snake');
+    const s = e.setup(2, cleanOptions(e, { rounds: 1 }), seeded(1), 0);
+    e.move(s, 0, { t: 'next' }, seeded(1), 100);
+    e.move(s, 1, { t: 'next' }, seeded(1), 200);
+    expect(s.start).toBe(3700);
+    // Schritt 3 war vor 300 ms, der Server nimmt den Wechsel trotzdem dort an
+    const now = s.start + snakeTime('normal', 3) + 300;
+    e.move(s, 0, { t: 'turn', k: 3, d: 2 }, seeded(1), now);
+    expect(s.turns).toEqual([{ k: 3, s: 0, d: 2 }]);
+    const w = copySnakes(s.base);
+    runSnakes(w, s.turns, 5);
+    // Platz 1 startet in Spalte 3 nach rechts und biegt nach drei Schritten ab
+    expect(w.snakes[0].c[0]).toBe(4 * 30 + 6);
+    run(e, s, now + 60_000);
+    expect(e.result(s)).toBeTruthy();
+  });
+
+  it('Schlange: gleiche Eingaben ergeben gleiche Stände, Computer überleben eine Weile', () => {
+    for (const field of Object.keys(SNAKE_FIELDS)) {
+      const make = () => newSnakeWorld(7, 1, 3, field, true, 'normal');
+      const [a, b] = [make(), make()];
+      expect(a.snakes.flatMap((s) => s.c).some((c) => SNAKE_FIELDS[field].includes(c))).toBe(false);
+      runSnakes(a, [], 150);
+      for (let i = 1; i <= 150; i++) runSnakes(b, [], i);
+      expect(a).toEqual(b);
+      expect(a.snakes.slice(1).some((s) => s.alive && s.score > 0)).toBe(true);
+    }
+    for (const speed of ['slow', 'normal', 'fast']) for (const k of [0, 1, 24, 25, 26, 700, 3000]) expect(snakeTicks(speed, snakeTime(speed, k))).toBe(k);
+  });
+
+  it('Steinbrecher: alle Stufen lassen sich mit einem einfachen Mitspieler schaffen, Pakete sind lückenlos', () => {
+    const r = newBricksRun(3, 9, 'normal');
+    let levels = 0;
+    for (let i = 0; i < 60 * 60 * 40 && !r.over; i++) {
+      const b = [...r.balls].filter((x) => x.vy > 0).sort((p, q) => q.y - p.y)[0] ?? r.balls[0];
+      const before = r.level;
+      stepBricks(r, b.x + ((i >> 6) % 5) * 9 - 18, r.held);
+      r.lives = 9;
+      if (r.level > before) levels++;
+    }
+    expect(r.won).toBe(true);
+    expect(levels).toBe(BRICKS_LEVELS.length - 1);
+    for (const l of BRICKS_LEVELS) expect(l.length <= 12 && l.every((row) => row.length === 10)).toBe(true);
+
+    const e = engineOf('bricks');
+    const s = e.setup(1, cleanOptions(e, {}), seeded(1), 0);
+    const keys = Array.from({ length: 100 }, (_, i) => bricksInput(100 + i, i === 20)).join('');
+    e.move(s, 0, { t: 'run', from: 0, keys: keys.slice(0, 120) }, seeded(1), 0);
+    e.move(s, 0, { t: 'run', from: 40, keys: keys.slice(80) }, seeded(1), 0);
+    expect(s.seats[0].run.tick).toBe(100);
+    const whole = newBricksRun(s.seats[0].run.seed, 3, 'normal');
+    replayBricks(whole, keys);
+    expect(s.seats[0].run).toEqual(whole);
+    expect(() => e.move(s, 0, { t: 'run', from: 120, keys }, seeded(1), 0)).toThrow();
+    expect(() => e.move(s, 0, { t: 'run', from: 100, keys: '!!' }, seeded(1), 0)).toThrow();
+  });
+
+  it('Kabelsalat: immer lösbar, verbunden wird über beide Seiten', () => {
+    const rng = seeded(4);
+    for (const w of [5, 7, 9, 11]) {
+      const { router, solved, field } = newCables(w, w, (n) => rng.int(n));
+      expect(cableLit(solved, w, router).every(Boolean)).toBe(true);
+      expect(cablesMissing(field, w, router)).toBeGreaterThan(0);
+      field.forEach((v, i) => expect(cableEnds(v)).toBe(cableEnds(solved[i])));
+    }
+    const e = engineOf('cables');
+    const s = e.setup(1, cleanOptions(e, { size: 'small' }), seeded(5), 0);
+    const { solved } = newCables(5, 5, ((r) => (n: number) => r.int(n))(seeded(5)));
+    let clicks = 0;
+    solved.forEach((v, i) => {
+      while (s.fields[0][i] !== v && s.done[0] === null) {
+        const back = cableTurn(s.fields[0][i], true) === v;
+        e.move(s, 0, { t: 'turn', i, back }, seeded(1), 5000);
+        clicks++;
+      }
+    });
+    expect(e.result(s)?.winners).toEqual([0]);
+    expect(clicks).toBeLessThanOrEqual(s.par);
+  });
+
+  it('Malen und Raten: Wort bleibt geheim, Umlaute und Tippfehler, Punkte', () => {
+    expect(sameWord('Haengematte', 'Hängematte')).toBe(true);
+    expect(sameWord('hangematte ', 'Hängematte')).toBe(true);
+    expect(sameWord('U Boot', 'U-Boot')).toBe(true);
+    expect(sameWord('', '-')).toBe(false);
+    expect(nearWord('Rakette', 'Rakete')).toBe(true);
+    expect(nearWord('Rakte', 'Rakete')).toBe(true);
+    expect(nearWord('Rakelle', 'Rakete')).toBe(false);
+    const e = engineOf('drawing');
+    const rng = seeded(2);
+    const s = e.setup(3, cleanOptions(e, { rounds: 1 }), rng, 0);
+    for (const i of [0, 1, 2]) e.move(s, i, { t: 'next' }, rng, 0);
+    expect(e.view(s, 1).choice).toBeNull();
+    e.move(s, 0, { t: 'word', i: 1 }, rng, 0);
+    const word = s.word;
+    e.move(s, 0, { t: 'line', i: 0, at: 0, c: 1, w: 1, p: 'AAAABBBB' }, rng, 0);
+    e.move(s, 0, { t: 'line', i: 0, at: 4, c: 1, w: 1, p: 'BBBBCCCC' }, rng, 0);
+    expect(s.strokes[0].p).toBe('AAAABBBBCCCC');
+    expect(() => e.move(s, 1, { t: 'line', i: 0, at: 0, c: 1, w: 1, p: 'AAAA' }, rng, 0)).toThrow();
+    for (const v of [1, 2, null]) expect(JSON.stringify(e.view(s, v))).not.toContain(word);
+    e.move(s, 1, { t: 'guess', x: word + 'x' }, rng, 0);
+    expect(e.view(s, 1).guesses[0].k).toBe('near');
+    expect(e.view(s, 2).guesses[0].k).toBe('no');
+    e.move(s, 1, { t: 'guess', x: word.toUpperCase() }, rng, 40_000);
+    expect(JSON.stringify(e.view(s, 2).word)).toBe('null');
+    expect(e.view(s, 1).word).toBe(word);
+    run(e, s, 90_000, rng);
+    expect(s.gained).toEqual([40, 70, 0]);
+    expect(e.view(s, 2).word).toBe(word);
+    run(e, s, 10_000_000, rng);
+    expect(e.result(s)?.scores?.length).toBe(3);
+  });
+
+  it('Quizduell: Lösung erst nach der Antwort, schnelle Antworten zählen mehr', () => {
+    const e = engineOf('quizduel');
+    for (const topic of QUIZ_TOPICS) for (const lang of ['de', 'en']) for (const q of builtInQuestions(topic, lang)) expect([q.q, new Set(q.o).size]).toEqual([q.q, 4]);
+    const rng = seeded(3);
+    const s = e.setup(2, cleanOptions(e, { topic: 'it' }), rng, 0);
+    expect(e.view(s, 0).item).toBeNull();
+    for (const i of [0, 1]) e.move(s, i, { t: 'next' }, rng, 0);
+    expect(e.view(s, 0).item).not.toHaveProperty('c');
+    e.move(s, 0, { t: 'pick', at: 0, a: s.items[0].c }, rng, 5000);
+    expect(e.view(s, 1).picks).toBeNull();
+    e.move(s, 1, { t: 'pick', at: 0, a: [(s.items[0].c[0] + 1) % 4] }, rng, 6000);
+    expect(s.score).toEqual([175, 0]);
+    expect(e.view(s, 1).item.c).toEqual(s.items[0].c);
+    run(e, s, 10_000_000, rng);
+    expect(e.result(s)?.winners).toEqual([0]);
+    expect(() => e.setup(1, cleanOptions(e, { topic: 'pages' }), rng, 0)).toThrow();
+  });
+
+  it('Quizduell: liest Auswahlfragen, Lernkarten und Vokabeln aus Seiten', () => {
+    const opt = (text: string, correct = false) => ({ id: text, text, correct });
+    const items = quizItemsOf({
+      type: 'doc',
+      content: [
+        { type: 'columnList', content: [{ type: 'quiz', attrs: { questions: [
+          { id: 'a', text: 'Eins?', options: [opt('ja', true), opt('nein')], explanation: 'Darum' },
+          { id: 'b', text: 'Zwei?', multiple: true, options: [opt('x'), opt('y', true), opt('z', true)] },
+          { id: 'c', text: 'Lösung verborgen', options: [opt('x'), opt('y')] },
+        ] } }] },
+        { type: 'flashcards', attrs: { cards: ['A', 'B', 'C'].map((x) => ({ id: x, front: x, back: 'zu ' + x })) } },
+        { type: 'flashcards', attrs: { cards: [{ id: 'x', front: 'allein', back: 'keine Auswahl' }] } },
+        { type: 'vocab', attrs: { entries: [{ id: '1', term: 'house', answer: 'Haus' }, { id: '2', term: 'tree', answer: 'Baum' }] } },
+      ],
+    });
+    expect(items.map((i) => [i.q, i.o.length, i.c])).toEqual([['Eins?', 2, [0]], ['Zwei?', 3, [0, 1]], ['A', 3, [0]], ['B', 3, [0]], ['C', 3, [0]], ['house', 2, [0]], ['tree', 2, [0]]]);
+    expect(items[0].e).toBe('Darum');
+    const e = engineOf('quizduel');
+    const s = e.setup(1, cleanOptions(e, { topic: 'pages', pages: 'abc' }), seeded(1), 0, items);
+    const two = s.items.find((i: any) => i.q === 'Zwei?');
+    expect(two.c.map((k: number) => two.o[k]).sort()).toEqual(['y', 'z']);
   });
 });
