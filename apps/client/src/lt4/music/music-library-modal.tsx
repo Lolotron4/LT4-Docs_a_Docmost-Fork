@@ -74,9 +74,10 @@ type Props = {
   onClose: () => void;
   library: MusicLibrary<unknown>;
   onAdd: (items: MusicLibraryItem[]) => void;
+  zIndex?: number;
 };
 
-export function MusicLibraryModal({ opened, onClose, library, onAdd }: Props) {
+export function MusicLibraryModal({ opened, onClose, library, onAdd, zIndex }: Props) {
   const { t } = useTranslation();
   const { imageUrl } = library;
   const [query, setQuery] = useState("");
@@ -126,7 +127,7 @@ export function MusicLibraryModal({ opened, onClose, library, onAdd }: Props) {
     setPicked((p) => (p.some((x) => x.id === item.id) ? p.filter((x) => x.id !== item.id) : [...p, item]));
 
   return (
-    <Modal opened={opened} onClose={onClose} title={imageUrl ? t("Choose saved image") : t("Add saved music")} size="lg">
+    <Modal opened={opened} onClose={onClose} title={imageUrl ? t("Choose saved image") : t("Add saved music")} size="lg" zIndex={zIndex}>
       <Stack gap="md">
         <TextInput
           placeholder={t("Search by file name or page")}
@@ -146,6 +147,7 @@ export function MusicLibraryModal({ opened, onClose, library, onAdd }: Props) {
             data={spaces.map((s) => ({ value: s.id, label: `${s.name} (${s.count})` }))}
             searchable
             clearable
+            comboboxProps={zIndex ? { zIndex: zIndex + 10 } : undefined}
           />
         )}
         {failed ? (

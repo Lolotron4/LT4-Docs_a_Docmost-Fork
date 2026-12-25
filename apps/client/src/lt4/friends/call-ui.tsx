@@ -12,6 +12,7 @@ import {
   Modal,
   Paper,
   Portal,
+  Popover,
   Select,
   Slider,
   Stack,
@@ -42,11 +43,15 @@ import { userAtom } from "@/features/user/atoms/current-user-atom.ts";
 import { CustomAvatar } from "@/components/ui/custom-avatar.tsx";
 import useUserRole from "@/hooks/use-user-role.tsx";
 import { callEngine, CallNotice, CallTarget, NoiseMode, useCallState } from "./call-engine";
-import { ICallParticipant } from "./call-types";
+import { ICall, ICallParticipant } from "./call-types";
 import { activeChatAtom, friendsDrawerAtom } from "./friends-atoms";
 import { errorText, openDirectChat } from "./friends-service";
 import { formatDuration } from "./chat-message";
 import { SoundboardButton } from "./call-soundboard";
+import { MusicButton, ReactionsButton, ScreenButton } from "./call-extras";
+import { MicTest } from "./call-mic-test";
+import { GroupRooms, ModerationItems, roomLabel, StateIcons, useRooms } from "./call-rooms";
+import { ScreenView } from "./call-screen-view";
 import classes from "./call.module.css";
 
 type T = (key: string, options?: Record<string, unknown>) => string;
@@ -62,6 +67,20 @@ function noticeText(t: T, n: CallNotice): { message: string; color?: string } | 
       return { message: t("You joined the voice chat in another tab or on another device.") };
     case "noAccess":
       return { message: t("You no longer have access to this voice chat."), color: "red" };
+    case "removed":
+      return { message: t("The group owner removed you from the voice chat."), color: "red" };
+    case "roomDeleted":
+      return { message: t("This room was deleted.") };
+    case "movedRoom":
+      return { message: t("The group owner moved you to another room.") };
+    case "afk":
+      return { message: t("You were silent for a while and are now in the AFK room.") };
+    case "silenced":
+      return { message: t("The group owner has muted you."), color: "orange" };
+    case "unsilenced":
+      return { message: t("You can speak again."), color: "green" };
+    case "screenStopped":
+      return { message: t("Your screen sharing was stopped.") };
     case "insecure":
       return {
         message: t("Voice chat needs a current browser and a secure address (https://)."),
@@ -97,7 +116,7 @@ export default function CallHost() {
     () =>
       callEngine.onNotice((n) => {
         const text = noticeText(t, n);
-        if (text) notifications.show({ id: "lt4-call-notice", ...text });
+        if (text) notifications.show({ id: `lt4-call-${text.message}`, ...text });
       }),
     [t],
   );
@@ -109,6 +128,7 @@ export default function CallHost() {
     <Portal>
       {ringing && <IncomingCall />}
       {active && <CallBar />}
+      {active && <ScreenView />}
     </Portal>
   );
 }
@@ -205,6 +225,9 @@ function CallBar() {
   const listenOnly = useCallState((s) => s.listenOnly);
   const myPeerId = useCallState((s) => s.myPeerId);
   const soundboard = useCallState((s) => s.soundboard);
+  const screenShare = useCallState((s) => s.screenShare);
+  const musicTogether = useCallState((s) => s.musicTogether);
+  const rooms = useRooms(target?.conversationId ?? "");
   const [collapsed, setCollapsed] = useState(false);
   const [settings, setSettings] = useState(false);
   const setChat = useSetAtom(activeChatAtom);
@@ -220,6 +243,17 @@ function CallBar() {
       : (elapsed ?? t("Ringing…"));
   const others = (call?.participants ?? []).filter((p) => p.peerId !== myPeerId);
   const mine = (call?.participants ?? []).find((p) => p.peerId === myPeerId);
+  const active = phase === "active";
+  const forced = call?.afk
+    ? t("Everyone is muted in the AFK room")
+    : mine?.silenced
+      ? t("Muted by the group owner")
+      : null;
+  const hands = (call?.participants ?? [])
+    .filter((p) => p.hand !== null)
+    .sort((a, b) => a.hand! - b.hand!)
+    .map((p) => p.peerId);
+  const orderOf = (p: ICallParticipant) => (hands.length > 1 ? hands.indexOf(p.peerId) + 1 : 0);
   const micLabel = listenOnly
     ? t("Turn on microphone")
     : muted
@@ -245,6 +279,7 @@ function CallBar() {
           <UnstyledButton onClick={openChat} className={classes.barTitle} title={t("Open chat")}>
             <Text size="sm" fw={600} truncate>
               {target.name ?? "?"}
+              {group && call && rooms.length > 1 && ` · ${roomLabel(t, { name: call.roomName })}`}
             </Text>
             <Text
               size="xs"
@@ -280,9 +315,9 @@ function CallBar() {
 
         {!collapsed && call && (
           <Stack gap={2} mt={6} className={classes.people}>
-            {mine && <Person p={mine} self />}
+            {mine && <Person p={mine} self order={orderOf(mine)} />}
             {others.map((p) => (
-              <Person key={p.userId} p={p} />
+              <Person key={p.userId} p={p} order={orderOf(p)} />
             ))}
             {group && others.length === 0 && (
               <Text size="xs" c="dimmed" px={4}>
@@ -292,18 +327,28 @@ function CallBar() {
           </Stack>
         )}
 
+        <SharingInfo />
+        {active && !call?.afk && (
+          <Group gap="xs" justify="center" mt={8} wrap="nowrap">
+            <ReactionsButton />
+            {soundboard && <SoundboardButton />}
+            {musicTogether && <MusicButton />}
+            {screenShare && <ScreenButton />}
+          </Group>
+        )}
         <Group gap="xs" justify="center" mt={8} wrap="nowrap">
-          <Tooltip label={micLabel} withArrow>
+          <Tooltip label={forced ?? micLabel} withArrow>
             <ActionIcon
               size={36}
               radius="xl"
-              variant={muted ? "filled" : "light"}
-              color={muted ? "red" : "gray"}
-              onClick={() => callEngine.setMuted(!muted)}
-              aria-pressed={muted}
-              aria-label={micLabel}
+              variant={muted || forced ? "filled" : "light"}
+              color={forced ? "orange" : muted ? "red" : "gray"}
+              aria-disabled={!!forced}
+              onClick={() => !forced && callEngine.setMuted(!muted)}
+              aria-pressed={muted || !!forced}
+              aria-label={forced ?? micLabel}
             >
-              {muted ? <IconMicrophoneOff size={18} /> : <IconMicrophone size={18} />}
+              {muted || forced ? <IconMicrophoneOff size={18} /> : <IconMicrophone size={18} />}
             </ActionIcon>
           </Tooltip>
           <Tooltip label={soundLabel} withArrow>
@@ -319,7 +364,6 @@ function CallBar() {
               {deafened ? <IconHeadphonesOff size={18} /> : <IconHeadphones size={18} />}
             </ActionIcon>
           </Tooltip>
-          {soundboard && phase === "active" && <SoundboardButton />}
           <Tooltip label={t("Open chat")} withArrow>
             <ActionIcon
               size={36}
@@ -351,15 +395,50 @@ function CallBar() {
   );
 }
 
-function Person({ p, self }: { p: ICallParticipant; self?: boolean }) {
+/** Zeile, solange jemand den Bildschirm teilt. */
+function SharingInfo() {
   const { t } = useTranslation();
-  const speaking = useCallState((s) => s.speaking.includes(self ? "me" : p.peerId)) && !p.muted;
+  const call = useCallState((s) => s.call);
+  const myPeerId = useCallState((s) => s.myPeerId);
+  const sharing = useCallState((s) => s.sharing);
+  const viewers = useCallState((s) => s.viewers);
+  const watching = useCallState((s) => s.watching);
+  const sharer = call?.participants.find((p) => p.screen && p.peerId !== myPeerId);
+  if (sharing) {
+    return (
+      <Text size="xs" mt={6} className={classes.sharing}>
+        {viewers
+          ? t("You are sharing your screen, {{count}} watching.", { count: viewers })
+          : t("You are sharing your screen. Nobody is watching yet.")}
+      </Text>
+    );
+  }
+  if (!sharer || watching) return null;
+  return (
+    <Group gap="xs" mt={6} wrap="nowrap" className={classes.sharing}>
+      <Text size="xs" style={{ flex: 1, minWidth: 0 }}>
+        {t("{{name}} is sharing the screen", { name: sharer.name ?? "?" })}
+      </Text>
+      <Button size="compact-xs" onClick={() => callEngine.watchScreen(sharer.userId)}>
+        {t("Watch")}
+      </Button>
+    </Group>
+  );
+}
+
+function Person({ p, self, order }: { p: ICallParticipant; self?: boolean; order: number }) {
+  const { t } = useTranslation();
+  const call = useCallState((s) => s.call);
+  const canModerate = useCallState(
+    (s) => !!s.call?.participants.find((o) => o.peerId === s.myPeerId)?.owner,
+  );
+  const speaking = useCallState((s) => s.speaking.includes(self ? "me" : p.peerId)) && !p.muted && !p.silenced;
   const link = useCallState((s) => s.peers[p.peerId]);
   const volume = useCallState((s) => s.prefs.volumes[p.userId] ?? 1);
   const sounding = useCallState((s) => s.sounding[p.peerId]);
   const boardMuted = useCallState((s) => !!s.prefs.mutedBoards[p.userId]);
   const soundboard = useCallState((s) => s.soundboard);
-  const status = self
+  const status = self || call?.afk
     ? null
     : p.lost
       ? t("Reconnecting…")
@@ -394,13 +473,7 @@ function Person({ p, self }: { p: ICallParticipant; self?: boolean }) {
           {sounding}
         </span>
       )}
-      {p.deafened ? (
-        <IconHeadphonesOff size={15} color="var(--mantine-color-red-6)" aria-label={t("Sound off")} />
-      ) : (
-        p.muted && (
-          <IconMicrophoneOff size={15} color="var(--mantine-color-red-6)" aria-label={t("Muted")} />
-        )
-      )}
+      <StateIcons p={p} order={order} />
       {!self && (
         <Menu position="top-end" withinPortal zIndex={420} closeOnItemClick={false}>
           <Menu.Target>
@@ -413,7 +486,8 @@ function Person({ p, self }: { p: ICallParticipant; self?: boolean }) {
               {volume === 0 ? <IconVolumeOff size={15} /> : <IconVolume size={15} />}
             </ActionIcon>
           </Menu.Target>
-          <Menu.Dropdown p="sm" w={220}>
+          <Menu.Dropdown w={236}>
+            <Box p="xs">
             <Text size="xs" mb={6}>
               {t("Volume of {{name}}", { name: p.name ?? "?" })}
             </Text>
@@ -432,6 +506,13 @@ function Person({ p, self }: { p: ICallParticipant; self?: boolean }) {
                 onChange={(e) => callEngine.setBoardMuted(p.userId, e.currentTarget.checked)}
               />
             )}
+            </Box>
+            {canModerate && call && (
+              <>
+                <Menu.Divider />
+                <ModerationItems conversationId={call.conversationId} roomId={call.roomId} p={p} />
+              </>
+            )}
           </Menu.Dropdown>
         </Menu>
       )}
@@ -439,13 +520,15 @@ function Person({ p, self }: { p: ICallParticipant; self?: boolean }) {
   );
 }
 
-function AudioSettings({ opened, onClose }: { opened: boolean; onClose: () => void }) {
+export function AudioSettings({ opened, onClose }: { opened: boolean; onClose: () => void }) {
   const { t } = useTranslation();
   const micId = useCallState((s) => s.prefs.micId);
   const speakerId = useCallState((s) => s.prefs.speakerId);
   const noise = useCallState((s) => s.prefs.noise);
   const noiseFallback = useCallState((s) => s.noiseFallback);
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
+  /** Erst nach der ersten Freigabe nennt der Browser die Namen der Geräte */
+  const [asked, setAsked] = useState(0);
 
   useEffect(() => {
     if (!opened || !navigator.mediaDevices?.enumerateDevices) return;
@@ -457,7 +540,7 @@ function AudioSettings({ opened, onClose }: { opened: boolean; onClose: () => vo
     void load();
     navigator.mediaDevices.addEventListener("devicechange", load);
     return () => navigator.mediaDevices.removeEventListener("devicechange", load);
-  }, [opened]);
+  }, [opened, asked]);
 
   const options = (kind: MediaDeviceKind) => [
     { value: "", label: t("System default") },
@@ -519,6 +602,7 @@ function AudioSettings({ opened, onClose }: { opened: boolean; onClose: () => vo
             {t("This browser uses the speaker chosen in the system settings.")}
           </Text>
         )}
+        <MicTest onRecorded={() => setAsked((n) => n + 1)} />
       </Stack>
     </Modal>
   );
@@ -545,14 +629,33 @@ export function useCallPerson() {
   };
 }
 
-export function CallButton({ target }: { target: CallTarget }) {
+export function CallButton({ target, isOwner }: { target: CallTarget; isOwner: boolean }) {
   const { t } = useTranslation();
+  const rooms = useRooms(target.conversationId);
   const inThis = useCallState(
     (s) => s.phase !== "idle" && s.target?.conversationId === target.conversationId,
   );
-  const running = useCallState((s) => !!s.calls[target.conversationId]);
+  const running = useCallState((s) =>
+    Object.values(s.calls).some((c) => c.conversationId === target.conversationId),
+  );
   const label =
     target.kind === "direct" ? t("Call") : running ? t("Join voice chat") : t("Start voice chat");
+  if (target.kind === "group" && (rooms.length > 1 || (isOwner && inThis))) {
+    return (
+      <Popover position="bottom-end" withinPortal zIndex={400} shadow="lg" radius="md" width={300}>
+        <Popover.Target>
+          <Tooltip label={t("Voice rooms")} withArrow>
+            <ActionIcon variant="subtle" color={running ? "green" : "gray"} aria-label={t("Voice rooms")}>
+              <IconPhone size={18} />
+            </ActionIcon>
+          </Tooltip>
+        </Popover.Target>
+        <Popover.Dropdown p="sm">
+          <GroupRooms group={{ id: target.conversationId, name: target.name, isOwner }} />
+        </Popover.Dropdown>
+      </Popover>
+    );
+  }
   if (inThis) return null;
   return (
     <Tooltip label={label} withArrow>
@@ -570,13 +673,21 @@ export function CallButton({ target }: { target: CallTarget }) {
 
 /** Hinweis unter dem Chat-Kopf, solange ein Voice-Chat läuft. */
 export function CallStrip({ target }: { target: CallTarget }) {
-  const { t } = useTranslation();
-  const call = useCallState((s) => s.calls[target.conversationId]);
+  const calls = useCallState((s) => s.calls);
   const inThis = useCallState(
     (s) => s.phase !== "idle" && s.target?.conversationId === target.conversationId,
   );
-  const ringing = useCallState((s) => s.ring?.conversationId === target.conversationId);
-  if (!call || inThis) return null;
+  // Im Gespräch wechselt man über die Raumliste
+  if (inThis) return null;
+  return Object.values(calls)
+    .filter((c) => c.conversationId === target.conversationId && !c.afk)
+    .map((c) => <RoomStrip key={c.roomId} target={{ ...target, roomId: c.roomId }} call={c} />);
+}
+
+function RoomStrip({ target, call }: { target: CallTarget; call: ICall }) {
+  const { t } = useTranslation();
+  const ringing = useCallState((s) => s.ring?.callId === call.id);
+  const rooms = useRooms(target.conversationId);
   const names = call.participants.map((p) => p.name ?? "?").join(", ");
   return (
     <Group gap="sm" wrap="nowrap" className={classes.strip}>
@@ -592,7 +703,9 @@ export function CallStrip({ target }: { target: CallTarget }) {
         ))}
       </Avatar.Group>
       <Text size="xs" style={{ flex: 1, minWidth: 0 }} truncate title={names}>
-        {t("Voice chat: {{names}}", { names })}
+        {rooms.length > 1
+          ? `${roomLabel(t, { name: call.roomName })}: ${names}`
+          : t("Voice chat: {{names}}", { names })}
       </Text>
       <Button
         size="compact-xs"
@@ -609,7 +722,11 @@ export function CallStrip({ target }: { target: CallTarget }) {
 /** Kleines Zeichen in der Gruppenliste: hier läuft ein Voice-Chat. */
 export function CallBadge({ conversationId }: { conversationId: string }) {
   const { t } = useTranslation();
-  const count = useCallState((s) => s.calls[conversationId]?.participants.length ?? 0);
+  const count = useCallState((s) =>
+    Object.values(s.calls)
+      .filter((c) => c.conversationId === conversationId)
+      .reduce((n, c) => n + c.participants.length, 0),
+  );
   if (!count) return null;
   return (
     <Tooltip label={t("Voice chat running")} withArrow>

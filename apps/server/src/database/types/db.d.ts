@@ -1026,6 +1026,27 @@ export interface Lt4CallSounds {
   createdAt: Generated<Timestamp>;
 }
 
+export interface Lt4CallRooms {
+  id: Generated<string>;
+  conversationId: string;
+  name: string;
+  maxPeople: number | null;
+  afkMinutes: number | null;
+  createdAt: Generated<Timestamp>;
+}
+
+export interface Lt4GifFavorites {
+  id: Generated<string>;
+  userId: string;
+  gifKey: string;
+  title: string;
+  url: string;
+  width: number;
+  height: number;
+  previewUrl: string;
+  createdAt: Generated<Timestamp>;
+}
+
 export interface Lt4StorageTargets {
   id: Generated<string>;
   workspaceId: string;
@@ -1543,11 +1564,13 @@ export interface DB {
   lt4ChatMessages: Lt4ChatMessages;
   lt4ChatConversations: Lt4ChatConversations;
   lt4ChatMembers: Lt4ChatMembers;
+  lt4CallRooms: Lt4CallRooms;
   lt4CallSounds: Lt4CallSounds;
   lt4ChatFiles: Lt4ChatFiles;
   lt4ChatGames: Lt4ChatGames;
   lt4ChatPollVotes: Lt4ChatPollVotes;
   lt4UserBlocks: Lt4UserBlocks;
+  lt4GifFavorites: Lt4GifFavorites;
   lt4FriendNotes: Lt4FriendNotes;
   lt4PageNotes: Lt4PageNotes;
   lt4Homework: Lt4Homework;

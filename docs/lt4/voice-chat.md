@@ -1,7 +1,8 @@
 # Voice-Chat (LT4 v1.40.0)
 
 Anrufe zwischen zwei Personen und Voice-Chats in Gruppen, direkt im Freunde-Menü
-([Freunde und Chat](freunde-chat.md)). Nur Ton, kein Bild.
+([Freunde und Chat](freunde-chat.md)). Mit Sprachräumen, Bildschirmfreigabe, gemeinsamer Musik
+und Soundboard. Kamerabilder gibt es nicht.
 
 ## Anrufen
 
@@ -17,6 +18,22 @@ Anrufe zwischen zwei Personen und Voice-Chats in Gruppen, direkt im Freunde-Men�
 
 Beim ersten Mal fragt der Browser nach dem Mikrofon. Ohne Mikrofon kann man zuhören.
 
+## Sprachräume
+
+Jede Gruppe hat feste Sprachräume. Sie bleiben bestehen, auch wenn niemand drin ist. Der erste
+heißt „Allgemein“ und ist der bisherige Voice-Chat der Gruppe.
+
+- **Freunde-Menü > Räume** zeigt alle Räume der eigenen Gruppen und wer gerade wo sitzt. Ein
+  Klick auf einen Raum tritt bei oder wechselt. Es klingelt nicht. Hat die Gruppe mehrere Räume,
+  öffnet auch der Knopf oben im Gruppenchat diese Liste.
+- Man hört nur die Personen im selben Raum.
+- Die **Gruppenleitung** (wer die Gruppe erstellt hat) legt Räume an, benennt sie um, begrenzt
+  die Personenzahl, löscht sie und verschiebt Personen. **Alle hierher holen** im „…“-Menü eines Raums holt alle dorthin.
+- **AFK-Raum**: Hier sind alle stumm und hören nichts. Wer die eingestellte Zahl an Minuten nicht
+  spricht, in LT4-Docs nichts bedient und keinen Bildschirm teilt oder ansieht, wandert von
+  selbst dorthin. Zurück geht es mit einem Klick auf einen anderen Raum.
+- Im Chat steht ein Eintrag für das ganze Gespräch, nicht für jeden Raumwechsel.
+
 ## Während des Gesprächs
 
 Die Leiste links unten (am Handy oben) bleibt beim Seitenwechsel stehen:
@@ -30,9 +47,53 @@ Man ist immer nur in einem Gespräch und dort mit einem Tab. Tritt man in einem 
 oder auf einem anderen Gerät bei, wandert das Gespräch dorthin. Neuladen der Seite beendet
 die Teilnahme. Bricht die Verbindung kurz ab, verbindet sich der Browser von selbst neu.
 
+### Hand heben und Reaktionen
+
+Der Smiley in der Leiste zeigt Reaktionen und **Hand heben**. Eine Reaktion verschwindet nach ein
+paar Sekunden, die Hand bleibt oben, bis man sie wieder senkt.
+
+### Moderation
+
+Die Gruppenleitung klickt in der Leiste auf den Lautsprecher neben einem Namen oder unter **Räume**
+auf die drei Punkte neben der Person:
+
+- **Für alle stummschalten**: Die Person kann ihr Mikrofon nicht selbst wieder einschalten, auch
+  nicht in einem anderen Raum. Erst die Gruppenleitung gibt es wieder frei.
+- **In einen anderen Raum verschieben**.
+- **Aus dem Gespräch entfernen**: Die Person kann 5 Minuten lang nicht wieder beitreten. In der
+  Gruppe bleibt sie.
+
+### Bildschirm teilen
+
+Der Bildschirm-Knopf in der Leiste, dann **Text und Seiten** (scharf) oder **Spiele und Videos**
+(flüssig) wählen. Der Browser fragt, ob ein Tab, ein Fenster oder der ganze Bildschirm gezeigt wird.
+
+- Die anderen sehen das Bild erst, wenn sie auf **Ansehen** klicken. Das Fenster lässt sich
+  vergrößern und als Vollbild zeigen.
+- Es teilt immer nur eine Person pro Raum.
+- Ton gibt es nur, wenn der Browser ihn anbietet (in Chrome und Edge beim Teilen eines Tabs). Der Ton des
+  ganzen Computers wird bewusst nicht übertragen, sonst hören sich die anderen selbst.
+- Am Handy kann man zusehen, aber nicht teilen. Das unterstützen die Handy-Browser nicht.
+- Das Bild geht einzeln an jede zusehende Person (zusammen bis rund 8 Mbit/s Upload). Bei
+  langsamem Internet wird es mit vielen Zuschauenden unschärfer.
+
+### Zusammen Musik hören
+
+Der Noten-Knopf in der Leiste. **Gespeicherte Musik** fügt Audiodateien von Seiten hinzu, die man
+selbst sehen darf, **Webradio** eine Senderadresse. In einem Musik-Player auf einer Seite spielt
+der Kopfhörer-Knopf die Liste für alle im Gespräch.
+
+- Alle hören dieselbe Stelle. Alle im Raum dürfen steuern (Pause, weiter, springen, Titel entfernen).
+- **Eigene Lautstärke**: Der Regler gilt nur für einen selbst, ebenso der Schalter **Mithören**.
+- Wer schon eigene Musik hört, wird nicht unterbrochen und schaltet **Mithören** selbst ein.
+- Die anderen können die Datei nur hören, solange sie in der Liste steht und sie im Gespräch sind.
+  Zugriff auf die Seite bekommen sie nicht.
+- Webradio lädt jeder Browser direkt vom Sender, der dabei die IP-Adresse sieht. Mit **Immer den
+  TURN-Server verwenden** ist Webradio im Gespräch darum gesperrt.
+
 ### Soundboard
 
-Der Knopf mit der Note in der Gesprächsleiste öffnet kurze Sounds für alle im Gespräch: 12
+Der Knopf mit Note und Blitz in der Gesprächsleiste öffnet kurze Sounds für alle im Gespräch: 12
 fertige und bis zu 30 eigene pro Person.
 
 - **Stummschalten**: Der Lautsprecher oben im Soundboard schaltet alle Sounds für einen selbst
@@ -60,6 +121,12 @@ Im Zahnrad der Gesprächsleiste, für das eigene Mikrofon und pro Browser gespei
 um rund 30 ms. Kann ein Browser den Filter nicht ausführen, läuft von selbst „Standard“ und
 das Fenster weist darauf hin. Stimmen anderer Personen im Raum filtert keine der Stufen heraus.
 
+### Mikrofontest
+
+In den Audio-Einstellungen (Zahnrad der Leiste oder ohne Gespräch unter **Einstellungen > Konto >
+Einstellungen > Audio-Einstellungen**) nimmt man mit jeder Stufe 5 Sekunden auf und hört den
+Unterschied. Die Aufnahmen bleiben im Browser und sind nach dem Schließen weg.
+
 ## Wer darf mich anrufen?
 
 **Einstellungen > Konto > Einstellungen**: alle, die mir schreiben dürfen / **nur Freunde**
@@ -74,8 +141,10 @@ aus der Gruppe entfernt wird, fliegt sofort aus dem Gespräch.
 | Einstellung | Standard |
 | --- | --- |
 | Voice-Chat erlauben (Ausschalten beendet laufende Gespräche) | an |
-| Personen pro Gruppen-Voice-Chat (2–16) | 8 |
+| Personen pro Gruppen-Voice-Chat (2–16), gilt pro Raum | 8 |
 | Soundboard erlauben | an |
+| Bildschirm teilen erlauben | an |
+| Zusammen Musik hören erlauben | an |
 | STUN-Server | `stun:stun.cloudflare.com:3478` |
 | TURN-Server und TURN-Geheimnis | keiner |
 | Immer den TURN-Server verwenden | aus |
@@ -124,7 +193,7 @@ LT4_STUN_URLS=stun:<Domain oder öffentliche IP>:3478
 
 ## Datenschutz
 
-- Verschlüsselt (WebRTC, DTLS-SRTP), keine Aufzeichnung, der LT4-Server bekommt keinen Ton.
+- Verschlüsselt (WebRTC, DTLS-SRTP), keine Aufzeichnung, der LT4-Server bekommt weder Ton noch Bild.
 - Bei direkter Verbindung können Teilnehmende technisch die IP-Adresse der anderen
   herausfinden. **Immer den TURN-Server verwenden** verhindert das.
 - Eigene Sounds liegen auf dem LT4-Server, bis man sie löscht.
@@ -155,5 +224,12 @@ LT4_STUN_URLS=stun:<Domain oder öffentliche IP>:3478
   meldet nur den Knopfdruck, jeder Browser spielt selbst ab. Eigene Sounds: Tabelle
   `lt4_call_sounds` (Migration `20261222T100000`), Dateien unter `<workspace>/lt4-sounds/`. Laden
   darf sie nur, wer gerade mit der Person im selben Gespräch ist.
+- Räume: `room.service.ts`/`room.controller.ts`, Tabelle `lt4_call_rooms` (Migration
+  `20261222T110000`), im Client `call-rooms.tsx`. Der erste Raum hat die ID der Gruppe und steht
+  erst in der Tabelle, wenn er geändert wurde. Wer wo sitzt, liegt nur im Speicher.
+- Bildschirm: eigene WebRTC-Verbindung pro zusehender Person (`ScreenPeer` in `call-peer.ts`,
+  `call-screen.ts`, `call-screen-view.tsx`).
+- Musik: Der Server hält Liste und Stelle (`call-music.ts`, `call-music.service.ts`), jeder Browser spielt
+  über den Musik-Player selbst (`call-music.ts` im Client).
 - Eintrag im Chat: Nachricht `system` mit `event: "call"`. Glocke: Typ `lt4.call`.
 - Einstellungen: `workspaces.settings.lt4Chat.call*`, `users.settings.lt4Friends.callPolicy`.

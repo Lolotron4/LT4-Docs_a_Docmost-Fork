@@ -205,6 +205,18 @@ export class ChatService implements OnModuleInit, OnModuleDestroy {
 
   // ------------------------------------------------------------- Helfer
 
+  /** Gruppen, in denen die Person ist. */
+  async groupIds(userId: string): Promise<string[]> {
+    const rows = await this.db
+      .selectFrom('lt4ChatMembers as mem')
+      .innerJoin('lt4ChatConversations as c', 'c.id', 'mem.conversationId')
+      .select('c.id')
+      .where('mem.userId', '=', userId)
+      .where('c.kind', '=', 'group')
+      .execute();
+    return rows.map((r) => r.id);
+  }
+
   async memberIds(conversationId: string): Promise<string[]> {
     const rows = await this.db
       .selectFrom('lt4ChatMembers')
@@ -542,9 +554,14 @@ export class ChatService implements OnModuleInit, OnModuleDestroy {
     return { conversationId: conv.id };
   }
 
-  private async assertOwner(user: User, conversationId: string) {
+  async accessGroup(user: User, conversationId: string) {
     const conv = await this.access(user, conversationId);
     if (conv.kind !== 'group') throw new BadRequestException('Not a group');
+    return conv;
+  }
+
+  async assertOwner(user: User, conversationId: string) {
+    const conv = await this.accessGroup(user, conversationId);
     if (conv.role !== 'owner') throw new ForbiddenException('Only the group owner can do this');
     return conv;
   }

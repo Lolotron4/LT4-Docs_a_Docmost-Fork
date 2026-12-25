@@ -31,6 +31,7 @@ import { CustomAvatar } from "@/components/ui/custom-avatar.tsx";
 import {
   chatFileUrl,
   gifMediaUrl,
+  useGifFavorites,
   IChatMember,
   IChatMessage,
   IPollData,
@@ -39,6 +40,7 @@ import {
 } from "./friends-service";
 import { ChatText } from "./chat-text";
 import { GameMessage } from "../games/game-message";
+import { GifStar } from "./gif-star";
 import classes from "./friends.module.css";
 
 export function timeLabel(iso: string) {
@@ -278,6 +280,26 @@ function PollContent({
   );
 }
 
+function GifContent({ gif }: { gif: { url: string; title: string; width: number; height: number } }) {
+  const favorites = useGifFavorites();
+  const w = Math.min(240, gif.width);
+  return (
+    <div className={classes.gifItem}>
+      <img
+        src={gifMediaUrl(gif.url)}
+        alt={gif.title || "GIF"}
+        width={w}
+        height={Math.round((w * gif.height) / gif.width)}
+        loading="lazy"
+        className={classes.gif}
+      />
+      {favorites.available && (
+        <GifStar favorite={favorites.isFavorite(gif.url)} onToggle={() => favorites.toggle(gif)} />
+      )}
+    </div>
+  );
+}
+
 export function ChatMessage({
   m,
   meId,
@@ -317,17 +339,7 @@ export function ChatMessage({
   let content: React.ReactNode;
   if (m.kind === "gif") {
     const d = m.data ?? {};
-    const w = Math.min(240, d.width || 200);
-    content = (
-      <img
-        src={gifMediaUrl(d.url)}
-        alt={d.title || "GIF"}
-        width={w}
-        height={Math.round((w * (d.height || 200)) / (d.width || 200))}
-        loading="lazy"
-        className={classes.gif}
-      />
-    );
+    content = <GifContent gif={{ url: d.url, title: d.title ?? "", width: d.width || 200, height: d.height || 200 }} />;
   } else if (m.kind === "file") {
     content = <FileContent m={m} />;
   } else if (m.kind === "voice") {

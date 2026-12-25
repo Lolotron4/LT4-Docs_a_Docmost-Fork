@@ -113,6 +113,7 @@ class MusicEngine {
   private currentUrl: string | null = null;
   private visible = new Map<string, number>();
   private controller: MusicController | null = null;
+  private onTrackEnd: ((trackId: string) => void) | null = null;
   private pendingSeek: number | null = null;
 
   state: MusicState = {
@@ -187,10 +188,12 @@ class MusicEngine {
   /** Startet eine Wiedergabeliste ab Titel `index` (Index in tracks). */
   playSource(src: MusicSource, index = 0) {
     const { resolveUrl, nowPlaying, ...source } = src;
-    this.resolveUrl = resolveUrl;
-    this.nowPlayingFn = nowPlaying ?? null;
     const n = source.tracks.length;
     if (!n) return;
+    // Die gemeinsame Bedienung gehört zur bisherigen Quelle
+    if (this.controller && this.state.source?.id !== source.id) this.setController(null);
+    this.resolveUrl = resolveUrl;
+    this.nowPlayingFn = nowPlaying ?? null;
     const start = Math.min(Math.max(0, index), n - 1);
     const order = source.shuffle ? shuffledOrder(n, start) : Array.from({ length: n }, (_, i) => i);
     const pos = order.indexOf(start);
@@ -354,6 +357,7 @@ class MusicEngine {
     if (this.controller) {
       // gemeinsame Wiedergabe: der Block rechnet aus, was als Nächstes läuft
       this.set({ playing: false });
+      if (s.current) this.onTrackEnd?.(s.current.trackId);
       return;
     }
     if (s.current?.kind === "stream") {
@@ -478,6 +482,12 @@ class MusicEngine {
     this.set({ volume, muted: volume > 0 ? false : this.state.muted });
   }
 
+  /** Andere Tonausgabe (nur für die gemeinsame Musik im Voice-Chat). */
+  setSink(deviceId: string) {
+    const a = this.audio as (HTMLAudioElement & { setSinkId?: (id: string) => Promise<void> }) | null;
+    if (a?.setSinkId && (a as any).sinkId !== deviceId) void a.setSinkId(deviceId).catch(() => undefined);
+  }
+
   toggleMute() {
     const muted = !this.state.muted;
     if (this.audio) this.audio.muted = muted;
@@ -506,10 +516,12 @@ class MusicEngine {
 
   /**
    * Gemeinsame Wiedergabe ein-/ausschalten. Mit Controller gehen Klicks
-   * (auch im Mini-Player) an den Block; `locked` sperrt sie ganz.
+   * (auch im Mini-Player) an den Block; `locked` sperrt sie ganz. `onTrackEnd`
+   * meldet einen zu Ende gespielten Titel.
    */
-  setController(controller: MusicController | null, locked = false) {
+  setController(controller: MusicController | null, locked = false, onTrackEnd?: (trackId: string) => void) {
     this.controller = controller;
+    this.onTrackEnd = (controller && onTrackEnd) || null;
     this.set({ shared: !!controller, locked: !!controller && locked });
   }
 
@@ -545,7 +557,7 @@ class MusicEngine {
 
   /** Alles anhalten und den Mini-Player schließen. */
   stop() {
-    this.controller = null;
+    this.controller = this.onTrackEnd = null;
     this.loadToken++;
     this.stopNowPlaying();
     this.destroyHls();

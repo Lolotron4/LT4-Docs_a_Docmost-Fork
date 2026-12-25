@@ -21,6 +21,8 @@ export interface CallSettingsForm {
   callsEnabled: boolean;
   callMaxParticipants: number;
   soundboardEnabled: boolean;
+  screenShareEnabled: boolean;
+  callMusicEnabled: boolean;
   callStunUrls: string;
   callTurnUrls: string;
   callRelayOnly: boolean;
@@ -115,6 +117,22 @@ export function CallSettings({
             )}
             checked={form.soundboardEnabled}
             onChange={(e) => onChange({ soundboardEnabled: e.currentTarget.checked })}
+          />
+          <Switch
+            label={t("Allow screen sharing")}
+            description={t(
+              "One person per voice chat can show a screen or a window. This needs much more upload than sound.",
+            )}
+            checked={form.screenShareEnabled}
+            onChange={(e) => onChange({ screenShareEnabled: e.currentTarget.checked })}
+          />
+          <Switch
+            label={t("Allow listening to music together")}
+            description={t(
+              "Whoever adds a saved file lets everyone in the voice chat hear it while it is in the list.",
+            )}
+            checked={form.callMusicEnabled}
+            onChange={(e) => onChange({ callMusicEnabled: e.currentTarget.checked })}
           />
           <TextInput
             label={t("STUN server")}

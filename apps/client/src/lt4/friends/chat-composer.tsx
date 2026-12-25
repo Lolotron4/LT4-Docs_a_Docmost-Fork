@@ -12,6 +12,7 @@ import {
   Modal,
   Popover,
   ScrollArea,
+  SegmentedControl,
   SimpleGrid,
   Stack,
   Text,
@@ -44,6 +45,7 @@ import {
   IChatFeatures,
   IGif,
   MAX_MESSAGE_LENGTH,
+  useGifFavorites,
   useGifSearch,
   useSendMessage,
   useUploadChatFile,
@@ -51,6 +53,7 @@ import {
 import { GamePicker } from "../games/game-picker";
 import { PageLinkPicker } from "./page-link-picker";
 import { formatSize } from "./chat-message";
+import { GifStar } from "./gif-star";
 import classes from "./friends.module.css";
 
 const VOICE_MAX_MS = 10 * 60 * 1000;
@@ -59,33 +62,55 @@ function GifPicker({ onPick }: { onPick: (g: IGif) => void }) {
   const { t } = useTranslation();
   const [query, setQuery] = useState("");
   const [debounced] = useDebouncedValue(query, 350);
-  const search = useGifSearch(debounced, true);
+  const [view, setView] = useState<"search" | "favorites">("search");
+  const search = useGifSearch(debounced, view === "search");
+  const favorites = useGifFavorites();
+  const q = query.trim().toLowerCase();
+  const items =
+    view === "search"
+      ? (search.data?.items ?? [])
+      : favorites.items.filter((g) => g.title.toLowerCase().includes(q));
   return (
     <Stack gap="xs">
+      <SegmentedControl
+        size="xs"
+        fullWidth
+        value={view}
+        onChange={(v) => setView(v as typeof view)}
+        data={[
+          { value: "search", label: t("Search") },
+          { value: "favorites", label: t("Favorites") },
+        ]}
+      />
       <TextInput
         size="xs"
-        placeholder={t("Search GIFs…")}
+        placeholder={view === "search" ? t("Search GIFs…") : t("Search favorites…")}
         value={query}
         onChange={(e) => setQuery(e.currentTarget.value)}
         data-autofocus
       />
       <ScrollArea h={260}>
-        {search.isLoading ? (
+        {(view === "search" ? search.isLoading : favorites.loading) ? (
           <Loader size="sm" mx="auto" display="block" my="md" />
-        ) : search.isError ? (
+        ) : view === "search" && search.isError ? (
           <Text size="xs" c="red">
             {t(errorText(search.error))}
           </Text>
-        ) : (search.data?.items.length ?? 0) === 0 ? (
+        ) : items.length === 0 ? (
           <Text size="xs" c="dimmed" ta="center" my="md">
-            {t("No GIFs found")}
+            {view === "favorites" && !favorites.items.length
+              ? t("No favorites yet. Click the star on a GIF to keep it here.")
+              : t("No GIFs found")}
           </Text>
         ) : (
           <SimpleGrid cols={2} spacing={4}>
-            {search.data!.items.map((g) => (
-              <UnstyledButton key={g.id} onClick={() => onPick(g)} title={g.title} className={classes.gifTile}>
-                <img src={gifMediaUrl(g.previewUrl)} alt={g.title} loading="lazy" />
-              </UnstyledButton>
+            {items.map((g) => (
+              <div key={g.id} className={classes.gifItem}>
+                <UnstyledButton onClick={() => onPick(g)} title={g.title} className={classes.gifTile}>
+                  <img src={gifMediaUrl(g.previewUrl)} alt={g.title || "GIF"} loading="lazy" />
+                </UnstyledButton>
+                <GifStar favorite={favorites.isFavorite(g.url)} onToggle={() => favorites.toggle(g)} />
+              </div>
             ))}
           </SimpleGrid>
         )}
