@@ -106,7 +106,8 @@ der Spielauswahl findet sie auch unter dem bekannten Namen.
 - **Seifenblasen**: 4, 5 oder 6 Farben (mit Zeichen) und 1, 2 oder 4 Felder.
 - **Geheimschrift**: Sprichwörter, IT-Texte oder gemischt, deutsch oder englisch, drei Schwierigkeiten, 1, 3 oder 5
   Texte und 3, 5 oder beliebig viele Fehler.
-- **Planetenschwarm**: Computer und ihre Stärke, Zahl der Planeten, Runden. Allein braucht es mindestens einen Computer.
+- **Planetenschwarm**: Computer und ihre Stärke, Zahl der Planeten, Runden. Allein braucht es mindestens einen Computer. Mehrere eigene
+  Planeten wählt man mit einem Rahmen aus, den man im freien Raum aufzieht. Mit **Umschalt** kommen weitere dazu.
 
 Minensuche, Flipper, Blocksturz, Bit-Battle, Steinbrecher, 2048, Kistenschieber, Farbcode knacken, Minigolf,
 Subnetz-Rennen, Port-Alarm, Lückenfüller, Wasser sortieren, Hardware Defence, Seifenblasen und Geheimschrift spielt jede Person für sich, wann sie möchte. Alle haben dasselbe Feld, dieselben Steine
@@ -153,6 +154,12 @@ Für Computer würfelt weiter die App. Hat jemand gerade keinen Würfel da, hilf
 - **Backgammon**: Wer anfängt, lost die App aus.
 
 Die App prüft nur, ob die Zahlen möglich sind. Dass richtig abgelesen wird, ist Vertrauenssache.
+
+### Musik
+
+Jedes Spiel hat ein eigenes Musikstück. Es ist von sich aus aus. Die Note oben im Spielfenster schaltet es für dieses
+Spiel ein und aus. Daneben lassen sich die Lautstärke und die Musik für alle Spiele einstellen. Das merkt sich der
+Browser auf diesem Gerät, die Mitspielenden hören davon nichts. Liegt der Tab im Hintergrund, macht die Musik Pause.
 
 ### Rückgängig
 
@@ -208,6 +215,9 @@ verschwindet auch das Spiel. Pro Chat sind höchstens 20 offene Spiele möglich.
 - Grenzgänger und Planetenschwarm: `engines/rounds.ts` ist der gemeinsame Ablauf für Echtzeitspiele auf einem Feld
   (Bereitschaft, Runden, eine Sekunde Nachsicht für späte Eingaben), die Regeln stehen in `land.ts` und `planets.ts`.
 - Hardware Defence: Der Browser spielt eine Welle vor und schickt sie als Paket, der Server rechnet sie mit `defense.ts` nach.
+- Die Bilder für Hardware Defence zeichnet `boards/defense-art.ts` selbst, auch die auf den Knöpfen.
+- Musik: `music-tunes.ts` komponiert jedes Stück aus einer Stimmung (`GAME_MOOD`, `MOODS`) und der Kennung des Spiels,
+  `music-player.ts` spielt es mit Web Audio. Es gibt keine Tondateien. Ein neues Spiel braucht einen Eintrag in `GAME_MOOD`.
 - Kraterschlacht: `craters.ts` berechnet die Flugbahn auf dem Server, der Browser zeigt sie nur.
 - Neue Texte für Geheimschrift: `engines/cipher-texts.ts`.
 - Rückgängig: `undo.ts` merkt sich die Stände vor jedem eigenen Zug im Spielstand (`undoLog`). Mit
@@ -218,4 +228,4 @@ verschwindet auch das Spiel. Pro Chat sind höchstens 20 offene Spiele möglich.
 - Neuer Flippertisch: Aufbau und Aufträge in `packages/editor-ext/src/lib/arcade/pinball-tables.ts`, Farben und
   Hintergrund in `boards/pinball-themes.ts`, Name in `catalog.ts`. `games.spec.ts` prüft, ob alles erreichbar ist.
 - Neue Karte für Weltenreich: `engines/conquest-maps.ts` und die Auswahl in `catalog.ts`.
-- Neues Spiel ergänzen: Regel-Datei, `registry.ts`, `catalog.ts`, `rules.ts`, Brett und Übersetzungen.
+- Neues Spiel ergänzen: Regel-Datei, `registry.ts`, `catalog.ts`, `rules.ts`, Brett und Übersetzungen, Stimmung der Musik.

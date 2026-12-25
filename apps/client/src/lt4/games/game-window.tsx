@@ -1,6 +1,6 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 // Spielfenster: links das Brett, rechts Mitspielende, Aktionen, Verlauf und Regeln.
-import { ReactNode, useEffect, useMemo, useRef } from "react";
+import { ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Accordion, Avatar, Badge, Button, Center, Group, Loader, Modal, Paper, Stack, Text, Tooltip } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 import { IconArrowBackUp } from "@tabler/icons-react";
@@ -15,6 +15,7 @@ import { BoardProps } from "./board-types";
 import { gameInfo } from "./catalog";
 import { IGame, IGameState, useCreateGame, useGame, useGameAction, useMove, useUndo } from "./games-service";
 import { useGameLabel, useOptionText, useResultText, useSeatName } from "./game-names";
+import { MusicControl } from "./music-control";
 import { SeatDot } from "./parts";
 import { RULES } from "./rules";
 import { CheckersBoard, ChessBoard, Connect4Board, MillBoard, TicTacToeBoard } from "./boards/classic-boards";
@@ -69,18 +70,29 @@ export default function GameWindow({ id, onOpen, onClose }: { id: string; onOpen
   const { t } = useTranslation();
   const query = useGame(id);
   const small = useMediaQuery("(max-width: 800px)");
+  // Solange das Musikmenü offen ist, schließt Escape nur das Menü
+  const [menu, setMenu] = useState(false);
   const label = useGameLabel()(query.data?.game.game ?? "");
   return (
-    <Modal
-      opened onClose={onClose} size={1120} yOffset="2dvh" fullScreen={small} zIndex={350} closeOnClickOutside={false}
-      title={<Text fw={600}>{query.data ? `${label.icon} ${label.name}` : t("Game")}</Text>}
-    >
-      {query.data ? (
-        <Content key={id} state={query.data} fetchedAt={query.dataUpdatedAt} onOpen={onOpen} />
-      ) : (
-        <Center mih={200}>{query.isError ? <Text c="red">{t(errorText(query.error))}</Text> : <Loader />}</Center>
-      )}
-    </Modal>
+    <Modal.Root opened onClose={onClose} size={1120} yOffset="2dvh" fullScreen={small} zIndex={350} closeOnClickOutside={false} closeOnEscape={!menu}>
+      <Modal.Overlay />
+      <Modal.Content>
+        <Modal.Header>
+          <Modal.Title fw={600}>{query.data ? `${label.icon} ${label.name}` : t("Game")}</Modal.Title>
+          <Group gap={4} wrap="nowrap" ml="auto">
+            {query.data && <MusicControl game={query.data.game.game} opened={menu} setOpened={setMenu} />}
+            <Modal.CloseButton aria-label={t("Close")} />
+          </Group>
+        </Modal.Header>
+        <Modal.Body>
+          {query.data ? (
+            <Content key={id} state={query.data} fetchedAt={query.dataUpdatedAt} onOpen={onOpen} />
+          ) : (
+            <Center mih={200}>{query.isError ? <Text c="red">{t(errorText(query.error))}</Text> : <Loader />}</Center>
+          )}
+        </Modal.Body>
+      </Modal.Content>
+    </Modal.Root>
   );
 }
 
