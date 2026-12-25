@@ -87,108 +87,44 @@
   width: 250px;
 }
 
-.table {
-  background: radial-gradient(circle at 50% 30%, #2f7d5b, #1d5a40);
-  color: #fff;
-  border-radius: var(--mantine-radius-md);
-  padding: 14px;
-}
-.hand {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-  justify-content: center;
-}
-.card {
-  position: relative;
-  width: 54px;
-  height: 78px;
-  border-radius: 7px;
-  border: 2px solid #868e96;
-  background: #fff;
-  color: #212529;
-  padding: 0;
-  flex-shrink: 0;
-  box-shadow: 0 1px 3px rgb(0 0 0 / 30%);
-  font-family: inherit;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.cardSmall {
-  width: 40px;
-  height: 58px;
-  zoom: 0.95;
-}
-.cardClickable {
-  cursor: pointer;
-  transition: transform 0.12s;
-}
-.cardClickable:hover {
-  transform: translateY(-5px);
-}
-.cardClickable:focus-visible {
-  outline: 3px solid var(--mantine-primary-color-filled);
-}
-.cardSelected {
-  outline: 3px solid #fab005;
-  transform: translateY(-8px);
-}
-.cardDim {
-  opacity: 0.55;
-}
-.cardCorner {
-  position: absolute;
-  top: 3px;
-  left: 5px;
-  font-size: 12px;
-  font-weight: 700;
-  line-height: 1;
-}
-.cardBig {
-  font-size: 28px;
-}
-.cardFace {
-  font-weight: 800;
-  text-shadow: 0 1px 2px rgb(0 0 0 / 60%);
-}
-.slotText {
-  font-size: 20px;
-  opacity: 0.6;
-  color: var(--mantine-color-text);
-}
-.table .slotText {
-  color: #fff;
-}
-/* Plätze auf dem grünen Tisch: eigene, deckende Fläche statt der Tischfarbe */
-.seatCard {
-  color: var(--mantine-color-text);
-  background: var(--mantine-color-body);
-}
-.seatCard[data-turn] {
-  outline: 3px solid #fab005;
-}
-.fan {
-  position: relative;
-}
-.fan > * {
-  position: absolute;
-  left: 0;
-}
 .pairCard {
   aspect-ratio: 1;
-  border-radius: 10px;
-  border: 2px solid light-dark(var(--mantine-color-gray-4), var(--mantine-color-dark-3));
+  border-radius: 12px;
+  border: 3px solid #fff;
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 30%),
+    0 2px 5px rgb(0 0 0 / 25%);
   font-size: clamp(18px, 4vw, 34px);
-  background: light-dark(#fff, var(--mantine-color-dark-6));
+  background: linear-gradient(160deg, #fff, #f3efe4);
   cursor: pointer;
   padding: 0;
+  animation: lt4PairTurn 0.28s ease-out;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 .pairBack {
-  background: repeating-linear-gradient(45deg, #5f3dc4 0 8px, #7950f2 8px 16px);
+  animation: none;
+  background:
+    radial-gradient(circle, #ffd43b 0 9%, transparent 10%),
+    radial-gradient(circle, #4a2ea8 0 30%, #fff 31% 34%, transparent 35%),
+    repeating-linear-gradient(45deg, rgb(255 255 255 / 17%) 0 1px, transparent 1px 7px),
+    repeating-linear-gradient(-45deg, rgb(255 255 255 / 17%) 0 1px, transparent 1px 7px),
+    linear-gradient(160deg, #7950f2, #4a2ea8);
+  transition: transform 0.14s;
+}
+.pairBack:hover:enabled {
+  transform: translateY(-4%);
+}
+@keyframes lt4PairTurn {
+  from {
+    transform: scaleX(0.05);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pairCard {
+    animation: none;
+  }
 }
 .pairGone {
   opacity: 0.35;
@@ -304,6 +240,13 @@
   border-radius: 14px;
   touch-action: none;
   user-select: none;
+}
+.swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1px solid #fff;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 30%);
 }
 .touch {
   display: none;

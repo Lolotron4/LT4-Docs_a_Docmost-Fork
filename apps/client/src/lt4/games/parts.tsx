@@ -1,5 +1,5 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
-// Gemeinsame Bausteine der Spielbretter: Würfel, Spielkarten, Pause zwischen Runden.
+// Gemeinsame Bausteine der Spielbretter: Würfel, Punktetafel, Pause zwischen Runden.
 import { ReactNode, useEffect, useState } from "react";
 import { Badge, Button, Group, Paper, Stack, Text } from "@mantine/core";
 import { useTranslation } from "react-i18next";
@@ -57,77 +57,12 @@ export function SeatDot({ seat, size = 14 }: { seat: number; size?: number }) {
   );
 }
 
-// ------------------------------------------------------------ Spielkarten
-
-const SUITS = ["♠", "♥", "♦", "♣"];
-const SUIT_COLORS = ["#212529", "#c92a2a", "#c92a2a", "#212529"];
-interface CardProps {
-  onClick?: () => void;
-  selected?: boolean;
-  dim?: boolean;
-  small?: boolean;
-  label?: string;
-}
-function CardShell({ onClick, selected, dim, small, label, children, style }: CardProps & { children?: ReactNode; style?: React.CSSProperties }) {
-  const cls = [classes.card, small && classes.cardSmall, selected && classes.cardSelected, dim && classes.cardDim].filter(Boolean).join(" ");
-  return onClick ? (
-    <button type="button" className={`${cls} ${classes.cardClickable}`} onClick={onClick} aria-label={label} aria-pressed={selected} style={style}>
-      {children}
-    </button>
-  ) : (
-    <div className={cls} role="img" aria-label={label} style={style}>
-      {children}
-    </div>
-  );
-}
-export const CardBack = (p: CardProps) => <CardShell {...p} style={{ background: "repeating-linear-gradient(45deg,#364fc7 0 6px,#5c7cfa 6px 12px)" }} label={p.label ?? "?"} />;
-export const CardSlot = (p: CardProps & { children?: ReactNode }) => (
-  <CardShell {...p} style={{ background: "transparent", borderStyle: "dashed" }} label={p.label ?? "–"}>
-    <span className={classes.slotText}>{p.children}</span>
-  </CardShell>
-);
-/** Französisches Blatt. ranks: Beschriftung je Wert (Poker beginnt bei 2, Solitär beim Ass). */
-export function FrenchCard({ card, aceLow, ...p }: CardProps & { card: number | null; aceLow?: boolean }) {
-  if (card === null) return <CardBack {...p} />;
-  const s = Math.floor(card / 13);
-  const r = (aceLow ? ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"] : ["2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A"])[card % 13];
-  return (
-    <CardShell {...p} label={r + SUITS[s]}>
-      <span className={classes.cardCorner} style={{ color: SUIT_COLORS[s] }}>
-        {r}
-        <br />
-        {SUITS[s]}
-      </span>
-      <span className={classes.cardBig} style={{ color: SUIT_COLORS[s] }}>{SUITS[s]}</span>
-    </CardShell>
-  );
-}
-
-/** Vier Kartenfarben mit eigenem Zeichen, damit sie auch ohne Farbsehen unterscheidbar sind. */
-export const DECK_COLORS = ["#e03131", "#1971c2", "#2b8a3e", "#e8890c"];
-export const DECK_SHAPES = ["●", "▲", "■", "◆"];
-export const DECK_NAMES = ["Red", "Blue", "Green", "Orange"];
-export function ColorCard({ color, text, ...p }: CardProps & { color: number | null; text: string }) {
-  const { t } = useTranslation();
-  const wild = color === null;
-  return (
-    <CardShell
-      {...p}
-      label={p.label ?? `${wild ? "" : t(DECK_NAMES[color]) + " "}${text}`}
-      style={{ background: wild ? "conic-gradient(#e03131 0 25%,#1971c2 0 50%,#2b8a3e 0 75%,#e8890c 0)" : DECK_COLORS[color], color: "#fff", borderColor: "#fff" }}
-    >
-      <span className={classes.cardCorner}>{wild ? "✱" : DECK_SHAPES[color]}</span>
-      <span className={classes.cardFace} style={{ fontSize: text.length > 2 ? 15 : text.length > 1 ? 21 : 26 }}>{text}</span>
-    </CardShell>
-  );
-}
-
 /** Kleine Punktetafel für Spiele mit mehreren Personen. */
 export function SeatChips({ game, turn, nameOf, info }: { game: BoardProps["game"]; turn: number | null; nameOf: (s: number) => string; info: (s: number) => ReactNode }) {
   return (
     <Group gap={6} justify="center">
       {game.seats.map((_, i) => (
-        <Paper key={i} withBorder px={8} py={3} radius="md" className={turn === i ? classes.chipTurn : undefined}>
+        <Paper key={i} data-anchor={`seat${i}`} withBorder px={8} py={3} radius="md" className={turn === i ? classes.chipTurn : undefined}>
           <Group gap={6} wrap="nowrap">
             <SeatDot seat={i} />
             <Text size="xs" fw={600} maw={110} truncate>{nameOf(i)}</Text>
