@@ -13,6 +13,8 @@ import {
   Logger,
   ServiceUnavailableException,
 } from '@nestjs/common';
+import { InjectKysely } from 'nestjs-kysely';
+import { KyselyDB } from '@docmost/db/types/kysely.types';
 import { User } from '@docmost/db/types/entity.types';
 import { proxyFetch } from '../../common/proxy-fetch';
 import { FriendsService } from './friends.service';
@@ -34,6 +36,21 @@ export function isAllowedGifUrl(url: string): boolean {
     return false;
   }
 }
+
+/**
+ * Kennung eines GIFs aus seiner Adresse. GIPHY hängt je Suche andere Zusätze an
+ * (…/media/v1.<Zusatz>/<ID>/200.gif?cid=…), gleich bleibt nur die ID.
+ */
+export function gifKey(url: string): string {
+  const u = new URL(url);
+  const parts = u.pathname.split('/').filter(Boolean);
+  if (/(^|\.)giphy\.com$/i.test(u.hostname) && parts.length >= 2) {
+    return `giphy:${parts[parts.length - 2]}`;
+  }
+  return `${u.hostname}${u.pathname}`;
+}
+
+export const MAX_GIF_FAVORITES = 200;
 
 export interface GifItem {
   id: string;
@@ -111,7 +128,68 @@ export class GifService {
   private readonly logger = new Logger(GifService.name);
   private cache = new Map<string, { at: number; items: GifItem[] }>();
 
-  constructor(private readonly friends: FriendsService) {}
+  constructor(
+    private readonly friends: FriendsService,
+    @InjectKysely() private readonly db: KyselyDB,
+  ) {}
+
+  // ----------------------------------------------------------- Favoriten
+
+  /** Neueste zuerst; `id` ist die Kennung aus gifKey(). */
+  async favorites(user: User): Promise<{ items: GifItem[] }> {
+    await this.settings(user);
+    const rows = await this.db
+      .selectFrom('lt4GifFavorites')
+      .select(['gifKey', 'title', 'url', 'width', 'height', 'previewUrl'])
+      .where('userId', '=', user.id)
+      .orderBy('createdAt', 'desc')
+      .execute();
+    return {
+      items: rows.map(({ gifKey: id, ...r }) => ({
+        ...r,
+        id,
+        previewWidth: r.width,
+        previewHeight: r.height,
+      })),
+    };
+  }
+
+  async setFavorite(
+    user: User,
+    gif: { url: string; previewUrl?: string; title?: string; width?: number; height?: number },
+    on: boolean,
+  ) {
+    await this.settings(user);
+    if (!isAllowedGifUrl(gif.url)) throw new BadRequestException('Invalid GIF');
+    const key = gifKey(gif.url).slice(0, 500);
+    if (!on) {
+      await this.db
+        .deleteFrom('lt4GifFavorites')
+        .where('userId', '=', user.id)
+        .where('gifKey', '=', key)
+        .execute();
+      return { ok: true };
+    }
+    const { items } = await this.favorites(user);
+    if (items.length >= MAX_GIF_FAVORITES) {
+      throw new BadRequestException('You have too many favorite GIFs. Remove one first.');
+    }
+    const size = (n: number | undefined) => Math.min(2000, Math.max(1, Math.round(n || 200)));
+    await this.db
+      .insertInto('lt4GifFavorites')
+      .values({
+        userId: user.id,
+        gifKey: key,
+        title: (gif.title ?? '').replace(/[\p{C}\s]+/gu, ' ').trim().slice(0, 140),
+        url: gif.url,
+        width: size(gif.width),
+        height: size(gif.height),
+        previewUrl: gif.previewUrl && isAllowedGifUrl(gif.previewUrl) ? gif.previewUrl : gif.url,
+      })
+      .onConflict((oc) => oc.columns(['userId', 'gifKey']).doNothing())
+      .execute();
+    return { ok: true };
+  }
 
   private async settings(user: User): Promise<ChatSettings> {
     this.friends.assertCanUse(user);

@@ -156,3 +156,118 @@
   font-size: 18px;
   line-height: 1;
 }
+
+/* Räume */
+.room {
+  border-radius: var(--mantine-radius-sm);
+
+  &:hover {
+    background: light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-5));
+  }
+
+  &[data-here] {
+    background: light-dark(var(--mantine-color-green-0), rgba(64, 192, 87, 0.12));
+  }
+}
+
+.roomJoin {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.roomPerson {
+  padding: 2px 6px 2px 32px;
+}
+
+/* Reaktionen, Musik */
+.reactions {
+  display: grid;
+  grid-template-columns: repeat(4, 40px);
+  gap: 2px;
+}
+
+.track {
+  padding: 4px 6px;
+  border-radius: var(--mantine-radius-sm);
+
+  &[data-active] {
+    background: var(--mantine-primary-color-light);
+  }
+}
+
+.take {
+  min-height: 26px;
+}
+
+/* Geteilter Bildschirm */
+.sharing {
+  padding: 4px 6px;
+  border-radius: var(--mantine-radius-sm);
+  background: var(--mantine-color-blue-light);
+}
+
+.screen {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 345;
+  display: flex;
+  flex-direction: column;
+  width: min(560px, calc(100vw - 320px));
+  overflow: hidden;
+
+  &[data-big] {
+    top: 56px;
+    left: 304px;
+    width: auto;
+  }
+}
+
+.screenBody {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  aspect-ratio: 16 / 9;
+  background: #000;
+
+  & video {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+}
+
+.screen[data-big] .screenBody {
+  aspect-ratio: auto;
+}
+
+.screenWait {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+}
+
+@media (max-width: 48em) {
+  .screen,
+  .screen[data-big] {
+    top: auto;
+    right: 8px;
+    bottom: 8px;
+    left: 8px;
+    width: auto;
+  }
+}

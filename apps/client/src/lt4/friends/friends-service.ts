@@ -563,3 +563,58 @@ export function useGifSearch(query: string, enabled: boolean) {
     retry: false,
   });
 }
+
+const GIF_FAVORITES_KEY = "lt4-gif-favorites";
+
+type FavoriteGif = Pick<IGif, "url" | "width" | "height" | "title"> & { previewUrl?: string };
+
+/** Gleiche Kennung wie gifKey() in gif.service.ts. */
+export function gifKey(url: string): string {
+  try {
+    const u = new URL(url);
+    const parts = u.pathname.split("/").filter(Boolean);
+    if (/(^|\.)giphy\.com$/i.test(u.hostname) && parts.length >= 2) {
+      return `giphy:${parts[parts.length - 2]}`;
+    }
+    return `${u.hostname}${u.pathname}`;
+  } catch {
+    return url;
+  }
+}
+
+/** Eigene GIF-Favoriten; schlägt fehl, wenn GIFs ausgeschaltet sind. */
+export function useGifFavorites() {
+  const queryClient = useQueryClient();
+  const onError = useErrorToast();
+  const query = useQuery({
+    queryKey: [GIF_FAVORITES_KEY],
+    queryFn: () => post<{ items: IGif[] }>("gif/favorites"),
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
+  const set = useMutation({
+    mutationFn: ({ gif, favorite }: { gif: FavoriteGif; favorite: boolean }) =>
+      post("gif/favorites/set", {
+        url: gif.url,
+        previewUrl: gif.previewUrl,
+        title: gif.title,
+        width: gif.width,
+        height: gif.height,
+        favorite,
+      }),
+    onError,
+    onSettled: () => queryClient.invalidateQueries({ queryKey: [GIF_FAVORITES_KEY] }),
+  });
+  const items = query.data?.items ?? [];
+  const isFavorite = (url: string) => {
+    if (set.isPending && gifKey(set.variables.gif.url) === gifKey(url)) return set.variables.favorite;
+    return items.some((g) => g.id === gifKey(url));
+  };
+  return {
+    items,
+    available: query.isSuccess,
+    loading: query.isLoading,
+    isFavorite,
+    toggle: (gif: FavoriteGif) => set.mutate({ gif, favorite: !isFavorite(gif.url) }),
+  };
+}

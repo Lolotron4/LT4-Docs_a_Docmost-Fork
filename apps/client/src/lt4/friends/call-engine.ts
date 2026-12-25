@@ -8,18 +8,35 @@ import type { NoiseFilter } from "./call-noise";
 import { CallPeer } from "./call-peer";
 import { playJoin, playLeave, SpeechMeter, startDialTone, startRingtone } from "./call-audio";
 import { CallSounds, soundEmoji } from "./call-sounds";
-import { CallEvent, ICall, ICallSound, IRing, JoinReply, LeftReason, PeerState } from "./call-types";
+import { CallMusicClient } from "./call-music";
+import { CallScreen, NO_SCREEN, ScreenMode, ScreenState } from "./call-screen";
+import {
+  CallEvent,
+  ICall,
+  ICallMusic,
+  ICallSound,
+  IRing,
+  IRoom,
+  JoinReply,
+  LeftReason,
+  PeerState,
+} from "./call-types";
 
 const EVENT = "lt4:call";
 const PREFS_KEY = "lt4-call-prefs";
 /** So lange ohne Server-Verbindung, dann endet das Gespräch auch hier. */
 const OFFLINE_LIMIT_MS = 20_000;
+/** So lange steht eine Reaktion neben dem Namen. */
+const REACTION_SHOWN_MS = 4000;
+const AFK_CHECK_MS = 15_000;
 /** So lange steht das Emoji eines Sounds neben dem Namen. */
 const SOUND_SHOWN_MS = 2500;
 
 /** Mit wem bzw. in welcher Gruppe gesprochen wird (Anzeige und Rücksprung in den Chat). */
 export interface CallTarget {
   conversationId: string;
+  /** Raum der Gruppe, ohne Angabe der erste */
+  roomId?: string;
   kind: "direct" | "group";
   name: string | null;
   avatarUrl: string | null;
@@ -31,6 +48,11 @@ export type CallNotice =
   | "insecure"
   | "noMicrophone"
   | "microphoneDenied"
+  | "silenced"
+  | "unsilenced"
+  | "movedRoom"
+  | "afk"
+  | "screenStopped"
   | { error: string };
 
 /** strong = eigener Filter, browser = Filter des Browsers, off = unverändert */
@@ -48,7 +70,7 @@ interface Prefs {
   volumes: Record<string, number>;
 }
 
-export interface CallState {
+export interface CallState extends ScreenState {
   phase: "idle" | "joining" | "active";
   target: CallTarget | null;
   myPeerId: string | null;
@@ -63,13 +85,22 @@ export interface CallState {
   noiseFallback: boolean;
   /** Soundboard von Admins erlaubt */
   soundboard: boolean;
+  /** Bildschirm teilen bzw. gemeinsame Musik hier erlaubt */
+  screenShare: boolean;
+  musicTogether: boolean;
+  music: ICallMusic | null;
+  /** ich höre die gemeinsame Musik mit */
+  hearing: boolean;
+  handRaised: boolean;
   /** gerade gedrückter Sound pro Person (peerId -> Emoji) */
   sounding: Record<string, string>;
   speaking: string[];
   peers: Record<string, PeerState>;
   ring: IRing | null;
-  /** laufende Voice-Chats in eigenen Unterhaltungen */
+  /** laufende Voice-Chats in eigenen Unterhaltungen, nach Raum */
   calls: Record<string, ICall>;
+  /** Räume der eigenen Gruppen; fehlt eine Gruppe, hat sie nur den ersten Raum */
+  rooms: Record<string, IRoom[]>;
   prefs: Prefs;
 }
 
@@ -107,13 +138,19 @@ const IDLE = {
   offline: false,
   noiseFallback: false,
   soundboard: false,
+  screenShare: false,
+  musicTogether: false,
+  music: null,
+  hearing: true,
+  handRaised: false,
+  ...NO_SCREEN,
   sounding: {},
   speaking: [],
   peers: {},
 } satisfies Partial<CallState>;
 
 class CallEngine {
-  private state: CallState = { ...IDLE, ring: null, calls: {}, prefs: loadPrefs() };
+  private state: CallState = { ...IDLE, ring: null, calls: {}, rooms: {}, prefs: loadPrefs() };
   private listeners = new Set<() => void>();
   private noticeListeners = new Set<(n: CallNotice) => void>();
   private socket: Socket | null = null;
@@ -125,9 +162,29 @@ class CallEngine {
   private outgoing: MediaStream | null = null;
   /** zählt bei jedem Mikrofonwechsel und beim Auflegen hoch: nur der letzte Stand gilt */
   private micTurn = 0;
-  private meter = new SpeechMeter((speaking) => this.set({ speaking }));
+  private meter = new SpeechMeter((speaking) => {
+    if (speaking.includes("me") || this.state.speaking.includes("me")) this.touch();
+    this.set({ speaking });
+  });
   private sounds = new CallSounds();
   private soundTimers = new Map<string, number>();
+  private music = new CallMusicClient({
+    request: (p) => this.request(p),
+    error: (err) => this.notice({ error: (err as Error).message }),
+    set: (patch) => this.set(patch),
+  });
+  private screen = new CallScreen({
+    request: (p) => this.request(p),
+    signal: (to, data) => void this.request({ op: "signal", to, data }).catch(() => undefined),
+    ice: () => this.ice,
+    me: () => this.myself,
+    others: () => this.state.call?.participants.filter((p) => p.peerId !== this.state.myPeerId) ?? [],
+    set: (patch) => this.set(patch),
+    stopped: () => this.notice("screenStopped"),
+  });
+  /** zuletzt gesprochen oder etwas bedient (für den AFK-Raum) */
+  private lastActive = 0;
+  private afkTimer: number | undefined;
   private stopRing: (() => void) | null = null;
   private stopDial: (() => void) | null = null;
   private offlineTimer: number | undefined;
@@ -195,10 +252,13 @@ class CallEngine {
   /** Laufende Voice-Chats laden (Seite neu geladen, Verbindung war weg). */
   private async refresh() {
     try {
-      const { data } = await api.post<{ items: ICall[]; ring: IRing | null }>(
+      const { data } = await api.post<{ items: ICall[]; ring: IRing | null; rooms: CallState["rooms"] }>(
         "/lt4-friends/call/active",
       );
-      this.set({ calls: Object.fromEntries(data.items.map((c) => [c.conversationId, c])) });
+      this.set({
+        calls: Object.fromEntries(data.items.map((c) => [c.roomId, c])),
+        rooms: data.rooms,
+      });
       this.setRing(data.ring);
     } catch {
       // Freunde und Chat nicht erlaubt oder kein Netz: dann eben ohne Anzeige
@@ -214,19 +274,37 @@ class CallEngine {
         if (this.state.ring?.callId === e.callId) this.setRing(null);
         break;
       case "call":
-        this.onCall(e.conversationId, e.callId, e.call);
+        this.onCall(e.roomId, e.callId, e.call);
         break;
       case "left":
         if (this.state.call?.id === e.callId) this.finish(e.reason);
         break;
       case "signal":
         if (this.state.call?.id !== e.callId) break;
+        if (e.data.screen) {
+          this.screen.receive(e.from, e.data);
+          break;
+        }
         // Nur ein Angebot öffnet eine neue Verbindung, Nachzügler von früher nicht
         if (e.data.description?.type === "offer") this.peer(e.from, false).receive(e.data);
         else this.peers.get(e.from)?.receive(e.data);
         break;
       case "sound":
         if (this.state.call?.id === e.callId) this.onSound(e.from, e.sound);
+        break;
+      case "reaction":
+        if (this.state.call?.id === e.callId) this.showEmoji(e.from, e.emoji, REACTION_SHOWN_MS);
+        break;
+      case "music":
+        if (this.state.call?.id === e.callId) this.music.apply(e.music);
+        break;
+      case "move":
+        if (this.state.call?.id !== e.callId) break;
+        this.touch();
+        void this.switchRoom(e.roomId).then((ok) => ok && this.notice("movedRoom"));
+        break;
+      case "rooms":
+        this.set({ rooms: { ...this.state.rooms, [e.conversationId]: e.rooms } });
         break;
     }
   };
@@ -245,13 +323,14 @@ class CallEngine {
   private onSound(from: string, sound: ICallSound) {
     const userId = this.state.call?.participants.find((p) => p.peerId === from)?.userId;
     if (!userId) return;
-    this.showSound(from, soundEmoji(sound));
+    this.showEmoji(from, soundEmoji(sound), SOUND_SHOWN_MS);
     const { deafened, prefs } = this.state;
     if (deafened || prefs.soundsMuted || prefs.mutedBoards[userId]) return;
     void this.sounds.play(sound.id, from, prefs.volumes[userId] ?? 1);
   }
 
-  private showSound(peerId: string, emoji: string) {
+  /** Emoji neben dem Namen: gedrückter Sound oder Reaktion. */
+  private showEmoji(peerId: string, emoji: string, ms: number) {
     window.clearTimeout(this.soundTimers.get(peerId));
     this.set({ sounding: { ...this.state.sounding, [peerId]: emoji } });
     this.soundTimers.set(
@@ -259,7 +338,7 @@ class CallEngine {
       window.setTimeout(() => {
         const { [peerId]: _gone, ...sounding } = this.state.sounding;
         this.set({ sounding });
-      }, SOUND_SHOWN_MS),
+      }, ms),
     );
   }
 
@@ -283,11 +362,11 @@ class CallEngine {
     if (muted && peerId) this.sounds.stop(peerId);
   }
 
-  private onCall(conversationId: string, callId: string, call: ICall | null) {
-    const known = this.state.calls[conversationId];
+  private onCall(roomId: string, callId: string, call: ICall | null) {
+    const known = this.state.calls[roomId];
     const calls = { ...this.state.calls };
-    if (call) calls[conversationId] = call;
-    else if (!known || known.id === callId) delete calls[conversationId];
+    if (call) calls[roomId] = call;
+    else if (!known || known.id === callId) delete calls[roomId];
     this.set({ calls });
     if (!call || this.state.call?.id !== call.id || this.state.phase !== "active") return;
 
@@ -295,11 +374,25 @@ class CallEngine {
     const after = new Set(call.participants.map((p) => p.userId));
     if ([...after].some((id) => !before.has(id))) playJoin();
     else if ([...before].some((id) => !after.has(id))) playLeave();
+    const wasSilenced = this.myself?.silenced;
     this.set({ call });
+    const me = this.myself;
+    // Die Gruppenleitung kann die Hand herunternehmen
+    if (me && this.state.handRaised && me.hand === null) this.set({ handRaised: false });
+    if (me && wasSilenced !== undefined && me.silenced !== wasSilenced) {
+      this.applyMic();
+      this.notice(me.silenced ? "silenced" : "unsilenced");
+    }
+    this.screen.sync();
     const ids = new Set(call.participants.map((p) => p.peerId));
     for (const id of [...this.peers.keys()]) if (!ids.has(id)) this.dropPeer(id);
     this.applyVolumes();
     this.updateDialTone();
+  }
+
+  get myself() {
+    const { call, myPeerId } = this.state;
+    return call?.participants.find((p) => p.peerId === myPeerId);
   }
 
   // -------------------------------------------------------------- Töne
@@ -326,8 +419,10 @@ class CallEngine {
   // ----------------------------------------------------------- Mikrofon
 
   /** Mikrofon öffnen, bei Bedarf samt Rauschfilter. */
-  private async openMic(deviceId: string): Promise<OpenedMic | "none" | "denied"> {
-    const { noise } = this.state.prefs;
+  async openMic(
+    deviceId: string,
+    noise = this.state.prefs.noise,
+  ): Promise<OpenedMic | "none" | "denied"> {
     const filter = noise === "strong" ? await this.openFilter() : null;
     const audio = {
       echoCancellation: true,
@@ -345,7 +440,7 @@ class CallEngine {
       const name = (err as DOMException)?.name;
       // Gespeichertes Gerät nicht mehr da: Standardmikrofon
       if (deviceId && (name === "OverconstrainedError" || name === "NotFoundError")) {
-        return this.openMic("");
+        return this.openMic("", noise);
       }
       return name === "NotAllowedError" ? "denied" : "none";
     }
@@ -361,7 +456,7 @@ class CallEngine {
     }
   }
 
-  private discard({ mic, filter }: OpenedMic) {
+  discard({ mic, filter }: OpenedMic) {
     mic.getTracks().forEach((t) => t.stop());
     filter?.close();
   }
@@ -399,12 +494,22 @@ class CallEngine {
     this.meter.remove("me");
     const track = this.mic?.getAudioTracks()[0];
     if (track) {
-      track.enabled = !this.state.muted;
+      this.applyMic();
       // Headset abgezogen: mit dem Standardmikrofon weiter
       track.onended = () => void this.setMic("");
       this.meter.add("me", this.outgoing!);
     }
     this.peers.forEach((p) => p.setTrack(this.outgoingTrack));
+  }
+
+  /** Von außen stumm: AFK-Raum oder von der Gruppenleitung. */
+  private get forcedMute() {
+    return !!this.state.call?.afk || !!this.myself?.silenced;
+  }
+
+  private applyMic() {
+    const on = !this.state.muted && !this.forcedMute;
+    this.mic?.getAudioTracks().forEach((t) => (t.enabled = on));
   }
 
   private get outgoingTrack() {
@@ -450,7 +555,11 @@ class CallEngine {
   /** Anrufen bzw. Voice-Chat starten; existingOnly = nur annehmen/beitreten. */
   async join(target: CallTarget, existingOnly = false) {
     if (this.state.phase !== "idle") {
-      if (this.state.target?.conversationId === target.conversationId) return;
+      if (roomOf(this.state.target) === roomOf(target)) return;
+      if (this.state.phase === "active") {
+        await this.moveTo(target, existingOnly);
+        return;
+      }
       this.leave();
     }
     this.setRing(null);
@@ -476,7 +585,7 @@ class CallEngine {
       this.useMic(mic);
     }
     try {
-      await this.enter(run, target.conversationId, existingOnly);
+      await this.enter(run, target, existingOnly);
       if (run === this.run) playJoin();
     } catch (err) {
       if (run !== this.run) return;
@@ -485,14 +594,37 @@ class CallEngine {
     }
   }
 
-  private async enter(run: number, conversationId: string, existingOnly: boolean) {
-    const { muted, deafened } = this.state;
+  /** Anderes Gespräch oder anderer Raum, das Mikrofon bleibt dabei offen. */
+  private async moveTo(target: CallTarget, existingOnly = false): Promise<boolean> {
+    this.setRing(null);
+    const run = ++this.run;
+    try {
+      // Klappt es nicht (Raum voll), läuft das bisherige Gespräch einfach weiter
+      await this.enter(run, target, existingOnly);
+      if (run === this.run) playJoin();
+      return run === this.run;
+    } catch (err) {
+      if (run === this.run) this.notice({ error: (err as Error).message });
+      return false;
+    }
+  }
+
+  async switchRoom(roomId: string): Promise<boolean> {
+    const { target } = this.state;
+    return !!target && this.moveTo({ ...target, roomId });
+  }
+
+  private async enter(run: number, target: CallTarget, existingOnly: boolean) {
+    const { muted, deafened, call: before } = this.state;
+    const { conversationId } = target;
     const res = await this.request<JoinReply>({
       op: "join",
       conversationId,
+      roomId: target.roomId,
       existingOnly,
       muted,
       deafened,
+      screen: this.state.sharing,
     });
     if (run !== this.run) {
       // Inzwischen aufgelegt oder anderswo beigetreten
@@ -500,18 +632,35 @@ class CallEngine {
       return;
     }
     this.ice = res.ice;
+    for (const id of [...this.peers.keys()]) this.dropPeer(id);
+    const sameRoom = before?.id === res.call.id;
+    if (!sameRoom) this.screen.reset();
+    if (this.state.phase !== "active") this.startAfkCheck();
     this.set({
       phase: "active",
+      target,
       myPeerId: res.peerId,
       call: res.call,
       soundboard: res.soundboard,
-      calls: { ...this.state.calls, [conversationId]: res.call },
+      screenShare: res.screenShare,
+      musicTogether: res.musicTogether,
+      handRaised: sameRoom && this.state.handRaised,
+      sounding: {},
+      calls: { ...this.state.calls, [res.call.roomId]: res.call },
+      rooms: target.kind === "group" ? { ...this.state.rooms, [conversationId]: res.rooms } : this.state.rooms,
     });
+    this.applyMic();
+    this.music.open(res.call.id, target.name ?? "", res.musicTogether, res.music);
+    void this.screen.resume();
     // Während des Wartens stumm geschaltet? Der Server kennt nur den alten Stand.
-    if (this.state.muted !== muted || this.state.deafened !== deafened) this.sendState();
-    for (const p of res.call.participants) if (p.peerId !== res.peerId) this.peer(p.peerId, true);
+    if (this.state.handRaised || this.state.muted !== muted || this.state.deafened !== deafened) this.sendState();
+    // Im AFK-Raum hört niemand etwas, dort braucht es keine Verbindungen
+    for (const p of res.call.participants) {
+      if (p.peerId !== res.peerId && !res.call.afk) this.peer(p.peerId, true);
+    }
     this.applyVolumes();
     if (this.state.prefs.speakerId) this.applySpeaker(this.sounds.audio);
+    this.music.setSink(this.state.prefs.speakerId);
     this.updateDialTone();
   }
 
@@ -522,7 +671,7 @@ class CallEngine {
     const run = ++this.run;
     for (const id of [...this.peers.keys()]) this.dropPeer(id);
     try {
-      await this.enter(run, target.conversationId, true);
+      await this.enter(run, target, true);
     } catch {
       if (run === this.run) this.finish("ended");
     }
@@ -543,6 +692,10 @@ class CallEngine {
     this.useMic(null);
     this.meter.stop();
     this.sounds.stopAll();
+    this.screen.reset();
+    this.music.close();
+    window.clearInterval(this.afkTimer);
+    this.forgetInput?.();
     this.set({ ...IDLE });
     this.updateDialTone();
     playLeave();
@@ -556,6 +709,7 @@ class CallEngine {
     void this.join(
       {
         conversationId: ring.conversationId,
+        roomId: ring.roomId,
         kind: ring.kind,
         name: direct ? ring.caller.name : ring.name,
         avatarUrl: direct ? ring.caller.avatarUrl : null,
@@ -616,8 +770,8 @@ class CallEngine {
   // ------------------------------------------------------------ Regler
 
   private sendState() {
-    const { muted, deafened } = this.state;
-    this.request({ op: "state", muted, deafened }).catch(() => undefined);
+    const { muted, deafened, handRaised: hand } = this.state;
+    this.request({ op: "state", muted, deafened, hand }).catch(() => undefined);
   }
 
   setMuted(muted: boolean) {
@@ -631,7 +785,7 @@ class CallEngine {
     // Wer wieder spricht, will auch wieder hören
     const deafened = muted ? this.state.deafened : false;
     this.set({ muted, deafened });
-    this.mic?.getAudioTracks().forEach((t) => (t.enabled = !muted));
+    this.applyMic();
     this.applyVolumes();
     if (this.state.phase === "active") this.sendState();
   }
@@ -640,9 +794,99 @@ class CallEngine {
   setDeafened(deafened: boolean) {
     const muted = deafened || this.state.listenOnly;
     this.set({ muted, deafened });
-    this.mic?.getAudioTracks().forEach((t) => (t.enabled = !muted));
+    this.applyMic();
     this.applyVolumes();
     if (this.state.phase === "active") this.sendState();
+  }
+
+  setHand(handRaised: boolean) {
+    this.set({ handRaised });
+    this.sendState();
+  }
+
+  /** Befehl ohne Antwort; Fehler kommen als Hinweis. */
+  private command(payload: Record<string, unknown>) {
+    this.request(payload).catch((err) => this.notice({ error: (err as Error).message }));
+  }
+
+  react(emoji: string) {
+    this.command({ op: "react", emoji });
+  }
+
+  // -------------------------------------------------- Räume und Moderation
+
+  moderate(
+    conversationId: string,
+    action: "silence" | "unsilence" | "remove" | "lowerHand" | "stopScreen" | "move" | "gather",
+    where: { userId?: string; roomId?: string },
+  ) {
+    this.command({ op: "moderate", conversationId, action, ...where });
+  }
+
+  /** Beim Öffnen einer Gruppe: vielleicht ist sie seit dem Laden dazugekommen. */
+  async loadRooms(conversationId: string) {
+    try {
+      const { data } = await api.post<{ items: IRoom[] }>("/lt4-friends/rooms", { conversationId });
+      this.set({ rooms: { ...this.state.rooms, [conversationId]: data.items } });
+    } catch {
+      // dann eben nur der erste Raum
+    }
+  }
+
+  private touch = () => {
+    this.lastActive = Date.now();
+  };
+  private forgetInput: (() => void) | null = null;
+
+  /** Wer lange nicht spricht und nichts bedient, wandert in den AFK-Raum der Gruppe. */
+  private startAfkCheck() {
+    this.touch();
+    this.forgetInput?.();
+    window.clearInterval(this.afkTimer);
+    const events = ["pointerdown", "keydown", "wheel"] as const;
+    events.forEach((e) => window.addEventListener(e, this.touch, { passive: true, capture: true }));
+    this.forgetInput = () => {
+      events.forEach((e) => window.removeEventListener(e, this.touch, { capture: true }));
+      this.forgetInput = null;
+    };
+    this.afkTimer = window.setInterval(() => {
+      const { call, sharing, watching, speaking, phase } = this.state;
+      if (phase !== "active" || !call || call.afk || call.kind !== "group") return;
+      if (sharing || watching || speaking.includes("me")) return this.touch();
+      const room = this.state.rooms[call.conversationId]?.find((r) => r.afkMinutes);
+      if (!room || Date.now() - this.lastActive < room.afkMinutes! * 60_000) return;
+      this.touch();
+      void this.switchRoom(room.id).then((ok) => ok && this.notice("afk"));
+    }, AFK_CHECK_MS);
+  }
+
+  // ------------------------------------------- Bildschirm und Musik
+
+  async shareScreen(mode: ScreenMode) {
+    try {
+      await this.screen.start(mode);
+    } catch (err) {
+      this.notice({ error: (err as Error).message });
+    }
+  }
+  stopSharing() {
+    this.screen.stop();
+  }
+  watchScreen(userId: string) {
+    this.screen.watch(userId);
+  }
+  unwatchScreen() {
+    this.screen.unwatch();
+  }
+
+  setHearing(hearing: boolean) {
+    this.music.setHearing(hearing);
+  }
+  musicCommand(cmd: Record<string, unknown>) {
+    this.music.send(cmd);
+  }
+  addMusic(tracks: Parameters<CallMusicClient["add"]>[0]) {
+    this.music.add(tracks);
   }
 
   setVolume(userId: string, volume: number) {
@@ -652,11 +896,12 @@ class CallEngine {
 
   private applyVolumes() {
     for (const [id, peer] of this.peers) {
-      const userId = this.state.call?.participants.find((p) => p.peerId === id)?.userId;
-      peer.audio.volume = (userId ? this.state.prefs.volumes[userId] : undefined) ?? 1;
-      peer.audio.muted = this.state.deafened;
+      const p = this.state.call?.participants.find((o) => o.peerId === id);
+      peer.audio.volume = (p ? this.state.prefs.volumes[p.userId] : undefined) ?? 1;
+      peer.audio.muted = this.state.deafened || !!p?.silenced;
     }
     const { soundVolume, soundsMuted } = this.state.prefs;
+    this.music.setSilent(this.state.deafened);
     this.sounds.setVolume(this.state.deafened || soundsMuted ? 0 : soundVolume);
   }
 
@@ -664,7 +909,7 @@ class CallEngine {
     return "setSinkId" in HTMLMediaElement.prototype;
   }
 
-  private applySpeaker(audio: HTMLAudioElement) {
+  applySpeaker(audio: HTMLMediaElement) {
     if (this.canPickSpeaker) {
       void audio.setSinkId(this.state.prefs.speakerId).catch(() => undefined);
     }
@@ -674,7 +919,12 @@ class CallEngine {
     this.savePrefs({ speakerId });
     this.peers.forEach((p) => this.applySpeaker(p.audio));
     this.applySpeaker(this.sounds.audio);
+    this.music.setSink(speakerId);
   }
+}
+
+function roomOf(target: CallTarget | null) {
+  return target?.roomId ?? target?.conversationId;
 }
 
 export const callEngine = new CallEngine();

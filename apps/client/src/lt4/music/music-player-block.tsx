@@ -30,6 +30,7 @@ import {
   IconTrash,
   IconUpload,
   IconUsers,
+  IconHeadphones,
 } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import {
@@ -59,6 +60,7 @@ import {
 } from "./music-engine";
 import { MusicSettingsModal, MusicStreamModal, MusicTrackModal, type MusicStreamInspector } from "./music-dialogs";
 import { CoverArt, SeekBar, TransportButtons, VolumeControl } from "./music-controls";
+import { useCallMusicPlay } from "./music-call-bridge";
 import { MusicCompressModal } from "./music-compress-modal";
 import { MusicLibraryModal, type MusicLibrary, type MusicLibraryItem } from "./music-library-modal";
 import { readMusicFileMeta, readMusicUrlMeta, type MusicFileMeta } from "./music-file-meta";
@@ -121,6 +123,7 @@ export default function MusicPlayerBlock(props: MusicBlockProps) {
   const coverTarget = useRef("");
   const [coverBusy, setCoverBusy] = useState(false);
   const state = useMusicState();
+  const callMusic = useCallMusicPlay();
   const isCurrent = !!playerId && state.source?.id === playerId;
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
@@ -276,8 +279,11 @@ export default function MusicPlayerBlock(props: MusicBlockProps) {
   useEffect(() => {
     if (!isCurrent || !shared) return;
     musicEngine.setController(canEdit ? controller : () => undefined, !canEdit);
-    return () => musicEngine.setController(null);
-  }, [isCurrent, shared, canEdit, controller]);
+    return () => {
+      // Läuft inzwischen etwas anderes, gehört die Bedienung schon dazu
+      if (musicEngine.isSource(playerId)) musicEngine.setController(null);
+    };
+  }, [isCurrent, shared, canEdit, controller, playerId]);
 
   // Dem gemeinsamen Stand folgen (bei Änderungen und jede Sekunde nachstellen).
   useEffect(() => {
@@ -665,6 +671,20 @@ export default function MusicPlayerBlock(props: MusicBlockProps) {
               </>
             )}
           </div>
+          {callMusic && (
+            <Tooltip label={t("Play for everyone in the voice chat")} withArrow>
+              <ActionIcon
+                size={36}
+                radius="xl"
+                variant="light"
+                onClick={() => callMusic(tracks)}
+                aria-label={t("Play for everyone in the voice chat")}
+                data-music-interactive
+              >
+                <IconHeadphones size={18} />
+              </ActionIcon>
+            </Tooltip>
+          )}
           {isCurrent ? (
             <div data-music-interactive style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 4 }}>
               <TransportButtons state={state} />

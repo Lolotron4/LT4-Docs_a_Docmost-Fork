@@ -274,3 +274,52 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+.sectionToggle {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: var(--mantine-radius-sm);
+  color: var(--mantine-color-dimmed);
+
+  & svg {
+    transition: rotate 120ms;
+  }
+
+  & svg[data-closed] {
+    rotate: -90deg;
+  }
+}
+
+.gifItem {
+  position: relative;
+}
+
+.gifStar {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  opacity: 0;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  transition: opacity 120ms;
+
+  &[data-favorite] {
+    color: var(--mantine-color-yellow-4);
+  }
+
+  &:focus-visible {
+    opacity: 1;
+  }
+}
+
+.gifItem:hover .gifStar {
+  opacity: 1;
+}
+
+/* ohne Maus gibt es kein Darüberfahren */
+@media (hover: none) {
+  .gifStar {
+    opacity: 1;
+  }
+}

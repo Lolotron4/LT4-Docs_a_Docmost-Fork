@@ -1,7 +1,9 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
-// Eine WebRTC-Verbindung zu einer anderen Person im Voice-Chat.
+// WebRTC-Verbindungen zu einer anderen Person im Voice-Chat: CallPeer für den Ton,
+// ScreenPeer für einen geteilten Bildschirm (eigene Verbindung, damit das Bild den
+// Ton nie stört und nur bekommt, wer es ansieht).
 //
-// Wer dazukommt, ruft alle an, die schon da sind ("caller"). Nur diese Seite
+// Beim Ton: Wer dazukommt, ruft alle an, die schon da sind ("caller"). Nur diese Seite
 // schickt Angebote, auch bei Neustarts; dadurch kreuzen sich nie zwei Angebote.
 import { ISignal, PeerState } from "./call-types";
 
@@ -10,47 +12,42 @@ const MAX_RESTARTS = 4;
 const DISCONNECT_GRACE_MS = 4000;
 const CONNECT_TIMEOUT_MS = 15_000;
 
-export class CallPeer {
-  readonly audio = new Audio();
-  stream: MediaStream | null = null;
-  private pc: RTCPeerConnection;
+interface LinkEvents {
+  signal: (data: ISignal) => void;
+  state: (state: PeerState) => void;
+}
+
+abstract class PeerLink {
+  protected pc: RTCPeerConnection;
   private pending: RTCIceCandidateInit[] = [];
   private restarts = 0;
   private timer: number | undefined;
-  private closed = false;
+  protected closed = false;
   /** Signale nacheinander abarbeiten */
   private queue: Promise<void> = Promise.resolve();
 
   constructor(
     private readonly caller: boolean,
     config: RTCConfiguration,
-    private track: MediaStreamTrack | null,
-    private readonly on: {
-      signal: (data: ISignal) => void;
-      state: (state: PeerState) => void;
-      stream: (stream: MediaStream) => void;
-    },
+    protected readonly on: LinkEvents,
   ) {
-    this.audio.autoplay = true;
     this.pc = new RTCPeerConnection(config);
     this.pc.onicecandidate = (e) => {
       if (e.candidate) this.on.signal({ candidate: e.candidate.toJSON() });
     };
-    this.pc.ontrack = (e) => {
-      this.stream = new MediaStream([e.track]);
-      this.audio.srcObject = this.stream;
-      this.on.stream(this.stream);
-    };
     this.pc.onconnectionstatechange = () => this.onState();
-    if (caller) {
-      const t = this.pc.addTransceiver("audio", { direction: "sendrecv" });
-      void t.sender.replaceTrack(track);
-      this.run(() => this.offer(false));
-    }
     this.watch(CONNECT_TIMEOUT_MS);
   }
 
-  private run(job: () => Promise<void>) {
+  /** Vor jeder Antwort auf ein Angebot: eigene Spuren einsetzen. */
+  protected async beforeAnswer() {}
+
+  /** Als anrufende Seite, sobald die eigenen Spuren angelegt sind. */
+  protected start() {
+    this.run(() => this.offer(false));
+  }
+
+  protected run(job: () => Promise<void>) {
     this.queue = this.queue.then(async () => {
       if (this.closed) return;
       try {
@@ -102,11 +99,7 @@ export class CallPeer {
         await this.pc.setRemoteDescription(data.description);
         for (const c of this.pending.splice(0)) await this.pc.addIceCandidate(c).catch(() => undefined);
         if (data.description.type === "offer") {
-          const t = this.pc.getTransceivers()[0];
-          if (t) {
-            t.direction = "sendrecv";
-            await t.sender.replaceTrack(this.track);
-          }
+          await this.beforeAnswer();
           await this.pc.setLocalDescription(await this.pc.createAnswer());
           this.on.signal({ description: this.pc.localDescription!.toJSON() });
         }
@@ -115,6 +108,44 @@ export class CallPeer {
         else await this.pc.addIceCandidate(data.candidate).catch(() => undefined);
       }
     });
+  }
+
+  close() {
+    this.closed = true;
+    window.clearTimeout(this.timer);
+    this.pc.onicecandidate = this.pc.ontrack = this.pc.onconnectionstatechange = null;
+    this.pc.close();
+  }
+}
+
+export class CallPeer extends PeerLink {
+  readonly audio = new Audio();
+
+  constructor(
+    caller: boolean,
+    config: RTCConfiguration,
+    private track: MediaStreamTrack | null,
+    on: LinkEvents & { stream: (stream: MediaStream) => void },
+  ) {
+    super(caller, config, on);
+    this.audio.autoplay = true;
+    this.pc.ontrack = (e) => {
+      const stream = new MediaStream([e.track]);
+      this.audio.srcObject = stream;
+      on.stream(stream);
+    };
+    if (caller) {
+      const t = this.pc.addTransceiver("audio", { direction: "sendrecv" });
+      void t.sender.replaceTrack(track);
+      this.start();
+    }
+  }
+
+  protected async beforeAnswer() {
+    const t = this.pc.getTransceivers()[0];
+    if (!t) return;
+    t.direction = "sendrecv";
+    await t.sender.replaceTrack(this.track);
   }
 
   /** Anderes Mikrofon, ohne neu zu verbinden. */
@@ -126,11 +157,38 @@ export class CallPeer {
   }
 
   close() {
-    this.closed = true;
-    window.clearTimeout(this.timer);
-    this.pc.onicecandidate = this.pc.ontrack = this.pc.onconnectionstatechange = null;
-    this.pc.close();
+    super.close();
     this.audio.pause();
     this.audio.srcObject = null;
+  }
+}
+
+/** Geteilter Bildschirm: wer teilt, ruft an; wer zusieht, empfängt nur. */
+export class ScreenPeer extends PeerLink {
+  constructor(
+    config: RTCConfiguration,
+    /** null = zusehen */
+    source: MediaStream | null,
+    on: LinkEvents & { stream?: (stream: MediaStream) => void },
+  ) {
+    super(!!source, config, on);
+    if (source) {
+      for (const track of source.getTracks()) {
+        this.pc.addTransceiver(track, { direction: "sendonly", streams: [source] });
+      }
+      this.start();
+    } else {
+      this.pc.ontrack = (e) => on.stream?.(e.streams[0] ?? new MediaStream([e.track]));
+    }
+  }
+
+  setBitrate(maxBitrate: number) {
+    this.run(async () => {
+      const sender = this.pc.getSenders().find((s) => s.track?.kind === "video");
+      const params = sender?.getParameters();
+      if (!sender || !params?.encodings?.length) return;
+      params.encodings[0].maxBitrate = maxBitrate;
+      await sender.setParameters(params);
+    });
   }
 }

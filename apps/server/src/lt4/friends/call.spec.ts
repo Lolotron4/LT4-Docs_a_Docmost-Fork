@@ -2,6 +2,9 @@
 import { createHmac } from 'crypto';
 import { ForbiddenException } from '@nestjs/common';
 import { CallService, isValidSignal, RECONNECT_MS, RING_MS } from './call.service';
+import { applyMusic, cleanStreamUrl, parseRange } from './call-music';
+import { gifKey } from './gif.service';
+import { cleanRoom, mainRoom, Room } from './room.service';
 import { cleanIceUrls, defaultStunUrls, iceConfig, invalidIceUrls } from './call-ice';
 import { normalizeChatSettings } from './chat-settings';
 import { cleanEmoji, cleanSoundName, looksLikeMp3, SoundService } from './sound.service';
@@ -18,6 +21,11 @@ function setup(settings: Record<string, unknown> = {}) {
   const sent: { to: string[]; e: any }[] = [];
   const messages: any[] = [];
   const noAccess = new Set<string>();
+  const rooms: Room[] = [
+    mainRoom(GROUP),
+    { id: 'bau', conversationId: GROUP, name: 'Bauteam', maxPeople: 2, afkMinutes: null },
+    { id: 'afk', conversationId: GROUP, name: 'AFK', maxPeople: null, afkMinutes: 15 },
+  ];
   const callable = jest.fn(async (_u: any, ids: string[]) => ids);
   const notifications = { incomingCall: jest.fn(async () => {}), settleCall: jest.fn(async () => {}) };
   const service = new CallService(
@@ -31,19 +39,27 @@ function setup(settings: Record<string, unknown> = {}) {
     {
       access: async (user: any, id: string) => {
         if (noAccess.has(user.id) || !MEMBERS[id]?.includes(user.id)) throw new ForbiddenException();
-        return { id, kind: id === DIRECT ? 'direct' : 'group', name: 'Team' };
+        return { id, kind: id === DIRECT ? 'direct' : 'group', name: 'Team', role: user.id === 'anna' ? 'owner' : 'member' };
       },
+      assertOwner: async (user: any) => {
+        if (user.id !== 'anna') throw new ForbiddenException('Only the group owner can do this');
+      },
+      groupIds: async () => [GROUP],
       memberIds: async (id: string) => MEMBERS[id],
       insertMessage: async (...a: any[]) => void messages.push(a[5]),
     } as any,
     notifications as any,
+    {
+      list: async (id: string) => rooms.filter((r) => r.conversationId === id),
+      get: async (_id: string, roomId: string) => rooms.find((r) => r.id === roomId),
+    } as any,
   );
   const socket = (id: string) => ({ id, connected: true });
   const join = (user: string, conversationId: string, extra: any = {}, sock = `s-${user}`) =>
     service.join(user, 'w', socket(sock), { conversationId, ...extra });
   const to = (target: string, type: string) =>
     sent.filter((s) => s.to.includes(target) && s.e.type === type).map((s) => s.e);
-  return { service, sent, messages, noAccess, callable, notifications, join, to };
+  return { service, sent, messages, noAccess, callable, notifications, rooms, join, to };
 }
 
 const flush = async () => {
@@ -171,6 +187,141 @@ describe('CallService', () => {
     expect(() => h.service.signal('s-anna', b.peerId, { x: 1 })).toThrow('Invalid signal');
     expect(isValidSignal({ candidate: { candidate: '' } })).toBe(true);
     expect(isValidSignal({ description: { type: 'rollback' } })).toBe(false);
+  });
+});
+
+describe('Räume und Moderation', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+  const people = (h: ReturnType<typeof setup>, roomId: string) =>
+    h.to('user-dana', 'call').filter((e) => e.roomId === roomId).pop()?.call?.participants.map((p: any) => p.userId) ?? [];
+  const mod = (h: ReturnType<typeof setup>, action: string, extra: any = {}, by = 'anna') =>
+    h.service.moderate(by, 'w', { conversationId: GROUP, action, ...extra });
+
+  it('switches rooms, limits them and writes one entry when all rooms are empty', async () => {
+    const h = setup();
+    await h.join('anna', GROUP);
+    await h.join('ben', GROUP, { roomId: 'bau' });
+    // Hinweis nur beim ersten Raum
+    expect(h.to('user-cem', 'ring')).toHaveLength(1);
+    await h.join('anna', GROUP, { roomId: 'bau' });
+    await flush();
+    expect(h.to('s-anna', 'left')).toHaveLength(0);
+    expect(people(h, 'bau')).toEqual(['ben', 'anna']);
+    expect(people(h, GROUP)).toEqual([]);
+    await expect(h.join('cem', GROUP, { roomId: 'bau' })).rejects.toThrow('full');
+    await expect(h.join('cem', GROUP, { roomId: 'x' })).rejects.toThrow('Room not found');
+    expect(h.messages).toHaveLength(0);
+    h.service.leave('s-anna');
+    h.service.leave('s-ben');
+    await flush();
+    expect(h.messages).toEqual([expect.objectContaining({ event: 'call', participants: 2 })]);
+  });
+
+  it('lets only the owner mute, move and remove people', async () => {
+    const h = setup();
+    await h.join('anna', GROUP);
+    await h.join('ben', GROUP);
+    await expect(mod(h, 'silence', { userId: 'anna' }, 'ben')).rejects.toThrow('Only the group owner');
+    await expect(mod(h, 'silence', { userId: 'anna' })).rejects.toThrow('yourself');
+    await h.service.setScreen('s-ben', 'w', true);
+    await expect(h.service.setScreen('s-anna', 'w', true)).rejects.toThrow('already sharing');
+    await mod(h, 'silence', { userId: 'ben' });
+    await expect(h.service.setScreen('s-ben', 'w', true)).rejects.toThrow('muted you');
+    // gilt auch im nächsten Raum
+    const again = await h.join('ben', GROUP, { roomId: 'bau' });
+    expect(again.call.participants[0]).toMatchObject({ silenced: true, screen: false });
+
+    await mod(h, 'gather', { roomId: GROUP });
+    expect(h.to('s-ben', 'move')).toEqual([expect.objectContaining({ roomId: GROUP })]);
+    await h.join('cem', GROUP);
+    await h.join('dana', GROUP);
+    await expect(mod(h, 'gather', { roomId: 'bau' })).rejects.toThrow('not enough space');
+
+    await mod(h, 'remove', { userId: 'ben' });
+    expect(h.to('s-ben', 'left').pop()?.reason).toBe('removed');
+    await expect(h.join('ben', GROUP)).rejects.toThrow('removed');
+    jest.setSystemTime(Date.now() + 5 * 60_000 + 1);
+    await h.join('ben', GROUP);
+  });
+
+  it('keeps the AFK room quiet and ends deleted rooms', async () => {
+    const h = setup();
+    const a = await h.join('anna', GROUP, { roomId: 'afk' });
+    expect(a).toMatchObject({ soundboard: false, screenShare: false, musicTogether: false, call: { afk: true } });
+    expect(h.to('user-ben', 'ring')).toHaveLength(0);
+    await expect(h.service.setScreen('s-anna', 'w', true)).rejects.toThrow('AFK');
+    h.rooms.pop();
+    await h.service.roomsChanged(GROUP);
+    expect(h.to('s-anna', 'left').pop()?.reason).toBe('roomDeleted');
+    expect(h.to('user-ben', 'rooms')).toHaveLength(1);
+  });
+
+  it('raises hands and keeps screen sharing across a reconnect', async () => {
+    const h = setup();
+    await h.join('anna', GROUP);
+    await h.join('ben', GROUP);
+    h.service.setState('s-ben', { hand: true });
+    await h.service.setScreen('s-ben', 'w', true);
+    h.service.onSocketGone('s-ben');
+    const b = await h.join('ben', GROUP, { existingOnly: true, screen: true }, 's-ben-2');
+    expect(b.call.participants[1]).toMatchObject({ screen: true, hand: expect.any(Number) });
+    await mod(h, 'lowerHand', { userId: 'ben' });
+    expect(h.to('user-anna', 'call').pop().call.participants[1].hand).toBeNull();
+    h.service.react('s-ben-2', '👍');
+    expect(h.to('s-anna', 'reaction')).toHaveLength(1);
+    expect(() => h.service.react('s-ben-2', '<b>')).toThrow('Unknown');
+  });
+
+  it('checks room input', () => {
+    expect(cleanRoom({ name: '  A\n B ', maxPeople: 99, afkMinutes: -1 })).toEqual({ name: 'A B', maxPeople: 16, afkMinutes: 0 });
+    expect(() => cleanRoom({ name: ' ' })).toThrow('name');
+  });
+});
+
+describe('Gemeinsame Musik', () => {
+  const track = (trackId: string, kind = 'file') => ({ trackId, kind }) as any;
+  const list = () => ({ tracks: [track('a'), track('b'), track('r', 'stream')], index: 0, playing: true, pos: 0, at: 0 });
+
+  it('moves on once per track and stops at the end', () => {
+    const m = list();
+    expect(applyMusic(m, { action: 'ended', trackId: 'a' }, 1000)).toBe(true);
+    expect(applyMusic(m, { action: 'ended', trackId: 'a' }, 1001)).toBe(false);
+    expect(m).toMatchObject({ index: 1, pos: 0, at: 1000 });
+    applyMusic(m, { action: 'pause' }, 6000);
+    expect(m).toMatchObject({ pos: 5, playing: false });
+    applyMusic(m, { action: 'prev' }, 6000);
+    expect(m).toMatchObject({ index: 1, pos: 0 });
+    applyMusic(m, { action: 'play', trackId: 'r' }, 7000);
+    expect(applyMusic(m, { action: 'seek', sec: 5 }, 7000)).toBe(false);
+    applyMusic(m, { action: 'ended', trackId: 'r' }, 7000);
+    expect(m).toMatchObject({ index: 0, playing: false });
+  });
+
+  it('removes tracks without losing the current one', () => {
+    const m = { ...list(), index: 1 };
+    applyMusic(m, { action: 'remove', trackId: 'a' }, 2000);
+    expect(m).toMatchObject({ index: 0, at: 0, playing: true });
+    applyMusic(m, { action: 'remove', trackId: 'b' }, 3000);
+    expect(m).toMatchObject({ index: 0, at: 3000, playing: true });
+    applyMusic(m, { action: 'remove', trackId: 'r' }, 4000);
+    expect(m).toMatchObject({ tracks: [], playing: false });
+  });
+
+  it('checks addresses and ranges', () => {
+    expect(cleanStreamUrl('https://radio.de/a.mp3')).toBe('https://radio.de/a.mp3');
+    expect(cleanStreamUrl('javascript:alert(1)')).toBeNull();
+    expect(cleanStreamUrl('https://u:p@radio.de/')).toBeNull();
+    expect(parseRange('bytes=0-', 10)).toEqual({ start: 0, end: 9 });
+    expect(parseRange('bytes=-3', 10)).toEqual({ start: 7, end: 9 });
+    expect(parseRange('bytes=10-', 10)).toBe('invalid');
+    expect(parseRange(undefined, 10)).toBeNull();
+  });
+
+  it('recognises the same GIF behind different addresses', () => {
+    expect(gifKey('https://media1.giphy.com/media/v1.AAA/xyz/200.gif?cid=1')).toBe('giphy:xyz');
+    expect(gifKey('https://media4.giphy.com/media/v1.BBB/xyz/200.gif')).toBe('giphy:xyz');
+    expect(gifKey('https://static.klipy.com/a/b.gif?x=1')).toBe('static.klipy.com/a/b.gif');
   });
 });
 

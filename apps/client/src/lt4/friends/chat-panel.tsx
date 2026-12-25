@@ -165,7 +165,7 @@ export function ChatPanel({
             )
           )}
         </Box>
-        {features.callsEnabled && !history.isError && <CallButton target={{ ...chat, name: title }} />}
+        {features.callsEnabled && !history.isError && <CallButton target={{ ...chat, name: title }} isOwner={!!conv?.isOwner} />}
         {!isGroup && chat.otherUserId && (canBlock || hasNote) && (
           <Menu position="bottom-end" withinPortal zIndex={400}>
             <Menu.Target>

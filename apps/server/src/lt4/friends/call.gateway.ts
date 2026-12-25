@@ -6,6 +6,7 @@ import { OnGatewayDisconnect, SubscribeMessage, WebSocketGateway } from '@nestjs
 import { isUUID } from 'class-validator';
 import { Socket } from 'socket.io';
 import { CALL_WS_EVENT, CallService } from './call.service';
+import { CallMusicService } from './call-music.service';
 import { SoundService } from './sound.service';
 
 type Reply = { ok: true; [k: string]: unknown } | { ok: false; error: string };
@@ -20,6 +21,7 @@ export class CallGateway implements OnGatewayDisconnect {
   constructor(
     private readonly calls: CallService,
     private readonly sounds: SoundService,
+    private readonly music: CallMusicService,
   ) {}
 
   handleDisconnect(client: Socket) {
@@ -37,9 +39,11 @@ export class CallGateway implements OnGatewayDisconnect {
           if (!isUUID(data.conversationId)) return { ok: false, error: 'Chat not found' };
           const res = await this.calls.join(userId, workspaceId, client, {
             conversationId: data.conversationId,
+            roomId: isUUID(data.roomId) ? data.roomId : undefined,
             existingOnly: data.existingOnly === true,
             muted: data.muted === true,
             deafened: data.deafened === true,
+            screen: data.screen === true,
           });
           return { ok: true, ...res };
         }
@@ -57,6 +61,19 @@ export class CallGateway implements OnGatewayDisconnect {
           return { ok: true };
         case 'sound':
           await this.sounds.play(userId, workspaceId, client.id, String(data.id));
+          return { ok: true };
+        case 'react':
+          this.calls.react(client.id, String(data.emoji));
+          return { ok: true };
+        case 'screen':
+          await this.calls.setScreen(client.id, workspaceId, data.on === true);
+          return { ok: true };
+        case 'music':
+          await this.music.command(userId, workspaceId, client.id, data);
+          return { ok: true };
+        case 'moderate':
+          if (!isUUID(data.conversationId)) return { ok: false, error: 'Chat not found' };
+          await this.calls.moderate(userId, workspaceId, data);
           return { ok: true };
         default:
           return { ok: false, error: 'Unknown command' };

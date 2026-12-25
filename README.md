@@ -25,7 +25,8 @@ Die Versionsnummer von LT4-Docs steht in den Einstellungen unter der Docmost-Ver
 
 ## Neu in v1.40.0
 
-- **Voice-Chat für Freunde und Gruppen**: Freunde direkt aus dem Chat anrufen oder in Gruppen einen Voice-Chat starten, dem alle jederzeit beitreten können. Stummschalten, Ton aus, Lautstärke pro Person, Rauschunterdrückung (auch gegen Tastaturklicks), Soundboard mit eigenen Sounds (für sich selbst oder pro Person stummschaltbar), Mikrofon- und Lautsprecherwahl, Sprechanzeige, verpasste Anrufe in der Glocke und als Push. Der Ton geht verschlüsselt direkt von Browser zu Browser. Einstellbar: wer anrufen darf, Personenzahl, eigener STUN-/TURN-Server ([Anleitung](docs/lt4/voice-chat.md))
+- **Voice-Chat für Freunde und Gruppen**: Freunde direkt aus dem Chat anrufen oder in Gruppen einen Voice-Chat starten, dem alle jederzeit beitreten können. Stummschalten, Ton aus, Lautstärke pro Person, Rauschunterdrückung (auch gegen Tastaturklicks), feste Sprachräume pro Gruppe mit AFK-Raum und Moderation, Bildschirm teilen, zusammen Musik hören, Hand heben und Reaktionen, Mikrofontest, Soundboard mit eigenen Sounds (für sich selbst oder pro Person stummschaltbar), Mikrofon- und Lautsprecherwahl, Sprechanzeige, verpasste Anrufe in der Glocke und als Push. Der Ton geht verschlüsselt direkt von Browser zu Browser. Einstellbar: wer anrufen darf, Personenzahl, eigener STUN-/TURN-Server ([Anleitung](docs/lt4/voice-chat.md))
+- **Freunde-Menü und Chat**: Freunde, Gruppen und Anfragen lassen sich zuklappen, GIFs lassen sich als Favoriten merken ([Anleitung](docs/lt4/freunde-chat.md))
 
 ## Neu in v1.39.1
 

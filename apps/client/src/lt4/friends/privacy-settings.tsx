@@ -1,9 +1,11 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 // Meine Einstellungen: Wer darf mir Nachrichten schicken? Blockierte Personen.
 import { Button, Divider, Group, Select, Stack, Switch, Text } from "@mantine/core";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import useUserRole from "@/hooks/use-user-role.tsx";
 import { CustomAvatar } from "@/components/ui/custom-avatar.tsx";
+import { AudioSettings } from "./call-ui";
 import {
   CallPolicy,
   MessagePolicy,
@@ -22,6 +24,7 @@ export default function Lt4ChatPrivacySettings() {
   const setPolicy = useSetMessagePolicy();
   const setCallPolicy = useSetCallPolicy();
   const setConfirmLinks = useSetConfirmLinks();
+  const [audioOpen, setAudioOpen] = useState(false);
   const unblock = useBlockAction("unblock");
   if (!enabled || !data) return null;
 
@@ -75,6 +78,18 @@ export default function Lt4ChatPrivacySettings() {
             aria-label={t("Who can call me")}
           />
         </Group>
+        <Group justify="space-between" wrap="nowrap" align="flex-start">
+          <div>
+            <Text size="md">{t("Microphone and speaker")}</Text>
+            <Text size="sm" c="dimmed">
+              {t("Choose devices for the voice chat and test the microphone.")}
+            </Text>
+          </div>
+          <Button variant="default" onClick={() => setAudioOpen(true)}>
+            {t("Audio settings")}
+          </Button>
+        </Group>
+        <AudioSettings opened={audioOpen} onClose={() => setAudioOpen(false)} />
         <Group justify="space-between" wrap="nowrap" align="flex-start">
           <div>
             <Text size="md">{t("Ask before opening links in chat")}</Text>
