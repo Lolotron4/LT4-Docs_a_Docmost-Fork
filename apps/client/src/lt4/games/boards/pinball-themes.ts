@@ -1,12 +1,11 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
-// Aussehen des Flipper-Tisches. Nur Farben und Hintergrund: Bahnen, Punkte und Physik sind bei allen gleich,
-// damit Ergebnisse vergleichbar bleiben. Neues Design: hier eintragen und den Namen übersetzen.
-import { PINBALL_H } from "@docmost/editor-ext";
+// Aussehen der Flippertische: Farben und Hintergrund. Aufbau und Punkte stehen in lib/arcade/pinball-tables.ts.
+import { PINBALL_H, PinballTableId } from "@docmost/editor-ext";
 
 const W = 400;
 type C = CanvasRenderingContext2D;
 export interface PinballTheme {
-  id: string;
+  id: PinballTableId;
   name: string;
   /** Verlauf von oben nach unten */
   sky: [string, string, string];
@@ -89,9 +88,6 @@ export const PINBALL_THEMES: PinballTheme[] = [
       c.ellipse(0, 0, 72, 17, 0, -0.35, Math.PI + 0.35);
       c.stroke();
       c.restore();
-      disc(c, "#adb5bd66", 78, 330, 18);
-      disc(c, "#868e9666", 72, 326, 4);
-      disc(c, "#868e9666", 84, 335, 3);
     },
   },
   {
@@ -176,15 +172,6 @@ export const PINBALL_THEMES: PinballTheme[] = [
         const x = 26 + i * 40;
         curve(c, ["#ff878766", "#38d9a966", "#f783ac66"][i % 3], 7, [x, 700, x - 16, 640, x + 4, 600 - noise(i) * 50, x + 20, 560 - noise(i) * 50, x + 2, 530 - noise(i) * 50]);
       }
-      // Fische
-      for (const [x, y, s, col] of [[90, 330, 1, "#ffa94d99"], [262, 470, -1.3, "#ffd43b99"], [120, 500, 0.8, "#74c0fc99"], [286, 340, -0.8, "#ff878799"]] as const) {
-        c.fillStyle = col;
-        c.beginPath();
-        c.ellipse(x, y, 17 * Math.abs(s), 9 * Math.abs(s), 0, 0, 7);
-        c.fill();
-        poly(c, col, [x - 14 * s, y, x - 27 * s, y - 9 * Math.abs(s), x - 27 * s, y + 9 * Math.abs(s)]);
-        disc(c, "#083344", x + 9 * s, y - 2, 1.8);
-      }
       c.lineWidth = 1.2;
       c.strokeStyle = "#ffffff66";
       for (let i = 0; i < 34; i++) {
@@ -196,7 +183,7 @@ export const PINBALL_THEMES: PinballTheme[] = [
   },
 ];
 
-/** Hintergrund einmal malen, im Spiel wird er nur noch kopiert */
+/** Himmel und Szene auf eine eigene Fläche malen */
 export function themeBackdrop(theme: PinballTheme, scale: number) {
   const el = document.createElement("canvas");
   el.width = W * scale;
@@ -208,6 +195,7 @@ export function themeBackdrop(theme: PinballTheme, scale: number) {
   c.fillStyle = bg;
   c.fillRect(0, 0, W, PINBALL_H);
   c.lineCap = "round";
+  c.lineJoin = "round";
   theme.scene(c);
-  return el;
+  return { el, c };
 }

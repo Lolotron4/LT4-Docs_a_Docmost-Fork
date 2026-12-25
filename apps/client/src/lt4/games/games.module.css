@@ -234,19 +234,12 @@
   width: 84px;
 }
 .pinball {
-  height: min(calc(100dvh - 300px), 760px);
+  height: min(calc(100dvh - 270px), 780px);
   min-height: 380px;
   aspect-ratio: 400 / 700;
   border-radius: 14px;
   touch-action: none;
   user-select: none;
-}
-.swatch {
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  border: 1px solid #fff;
-  box-shadow: 0 0 0 1px rgb(0 0 0 / 30%);
 }
 .touch {
   display: none;

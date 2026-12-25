@@ -4,3 +4,4 @@
 export * from "./blocks";
 export * from "./bits";
 export * from "./pinball";
+export * from "./pinball-tables";

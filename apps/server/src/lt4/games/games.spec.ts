@@ -13,7 +13,7 @@ import { FIELDS, LINKS } from './engines/barricade';
 import { simulate } from './engines/pool';
 import { rent } from './engines/estate';
 import { layMines, solvable } from './engines/mines';
-import { bitTask, blockAt, blockCells, blockFits, BLOCKS_W, lockBlock, newBlocksField } from '@docmost/editor-ext';
+import { bitTask, blockAt, blockCells, blockFits, BLOCKS_W, lockBlock, newBlocksField, flipperTip, newPinballBall, newPinballTable, PINBALL_TABLES, pinballLayout, PinballRecorder, pinballTableOf, replayPinball, stepPinball } from '@docmost/editor-ext';
 
 function seeded(seed: number): Rng {
   let a = seed;
@@ -373,6 +373,57 @@ describe('Mini-Games: Regeln', () => {
     e.move(s, 0, { t: 'ball', ball: 0, keys: shots }, seeded(1), 0);
     expect(e.result(s)!.scores![0]).toBeGreaterThan(0);
   });
+
+  it('Flipper: jeder Tisch lässt sich spielen, alte Spielstände behalten die Polarstation', () => {
+    const e = engineOf('pinball');
+    const shots = range(20).map(() => '8c.4,46.0').join(',');
+    for (const table of e.options!.table) {
+      const s = e.setup(1, cleanOptions(e, { balls: 3, table }), seeded(1), 0);
+      expect(s.seats[0].table.layout).toBe(table);
+      e.move(s, 0, { t: 'ball', ball: 0, keys: shots }, seeded(1), 0);
+      const t = s.seats[0].table;
+      expect(t.score).toBeGreaterThan(0);
+      expect(JSON.parse(JSON.stringify(t))).toEqual(t);
+    }
+    const s = e.setup(1, cleanOptions(e, { balls: 3, table: 'polar' }), seeded(1), 0);
+    s.seats[0].table = { score: 40, mult: 2, lanes: [false, true, false], targets: Array(6).fill(false) };
+    e.move(s, 0, { t: 'ball', ball: 0, keys: shots }, seeded(1), 0);
+    expect(s.seats[0].table.score).toBeGreaterThan(40);
+  });
+
+  for (const table of Object.keys(PINBALL_TABLES)) {
+    it(`Flipper-Tisch ${table}: alles erreichbar, keine Falle, Server rechnet gleich`, () => {
+      const l = pinballLayout(table);
+      const rng = seeded(11);
+      const seen = new Set<string>();
+      let stuck = 0;
+      for (let n = 0; n < 60; n++) {
+        const start = newPinballTable(table);
+        const b = newPinballBall(start);
+        const rec = new PinballRecorder();
+        const until = [0, 0];
+        while (!b.over) {
+          let keys = b.lane && b.y >= 640 && !b.vy && b.charge < 120 + n ? 4 : 0;
+          l.flippers.forEach((f, i) => {
+            const [tx, ty] = flipperTip(b, i);
+            const k = ((b.x - f.x) * (tx - f.x) + (b.y - f.y) * (ty - f.y)) / (f.len * f.len);
+            const d = Math.hypot(b.x - f.x - (tx - f.x) * k, b.y - f.y - (ty - f.y) * k);
+            if (k > 0.35 && k < 1.1 && d < 20 && b.tick > until[f.side] + 20 && rng.int(6) === 0) until[f.side] = b.tick + 40;
+          });
+          for (const side of [0, 1]) if (b.tick < until[side]) keys |= 1 << side;
+          const slow = b.slow;
+          stepPinball(b, rec.push(b.tick, keys));
+          if (slow >= 480 && !b.slow) stuck++;
+          b.hits.forEach((h) => seen.add(h));
+          if (b.x < 5 || b.x > 395 || b.y < 0) throw new Error(`Kugel außerhalb: ${b.x}/${b.y}`);
+        }
+        if (n < 10) expect(pinballTableOf(replayPinball(start, rec.toString())!)).toEqual(pinballTableOf(b));
+      }
+      const parts = [...l.bumpers.map((_, i) => `b${i}`), ...l.ramps.map((_, i) => `r${i}`), ...l.holes.map((_, i) => `h${i}`), ...l.spinners.map((_, i) => `w${i}`), ...l.lanes.map((_, i) => `l${i}`), ...newPinballTable(table).targets.map((_, i) => `t${i}`)];
+      expect(parts.filter((x) => !seen.has(x))).toEqual([]);
+      expect(stuck).toBeLessThan(10);
+    });
+  }
 
   it('Billard: gerader Stoß versenkt die Kugel, keine Kugel verschwindet', () => {
     const balls = range(16).map((i) => ({ x: 0, y: 0, on: i < 2 }));
