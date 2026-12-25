@@ -20,6 +20,7 @@ export const pinball: GameEngine<PinballState> = {
   min: 1,
   max: 8,
   bots: false,
+  undo: false,
   options: { balls: [3, 5, 1] },
   setup: (n, o) => ({
     balls: Number(o.balls), log: [], seats: range(n).map(() => ({ table: newPinballTable(), balls: [], done: false })),

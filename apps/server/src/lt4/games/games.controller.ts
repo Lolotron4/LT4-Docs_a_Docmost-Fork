@@ -100,6 +100,12 @@ export class GamesController {
   }
 
   @HttpCode(HttpStatus.OK)
+  @Post('undo')
+  undo(@Body() dto: GameIdDto, @AuthUser() user: User) {
+    return this.games.undo(user, dto.id);
+  }
+
+  @HttpCode(HttpStatus.OK)
   @Post('move')
   move(@Body() dto: MoveDto, @AuthUser() user: User) {
     // Züge sind klein; nur beim Flipper kommen die Tastendrücke einer ganzen Kugel auf einmal

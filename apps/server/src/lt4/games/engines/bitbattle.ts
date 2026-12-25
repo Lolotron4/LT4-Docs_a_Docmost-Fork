@@ -22,6 +22,7 @@ export const bitbattle: GameEngine<BitBattleState> = {
   min: 1,
   max: 8,
   bots: false,
+  undo: false,
   options: { mode: ['ipv4', 'binary'], level: ['easy', 'medium', 'hard'], help: [true, false] },
   setup: (n, o, rng) => ({
     seed: rng.int(1_000_000_000), mode: o.mode as BitMode, level: o.level as BitLevel, help: o.help === true,

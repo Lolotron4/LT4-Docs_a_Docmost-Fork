@@ -35,6 +35,8 @@ const WAIT = 3;
 const HOTEL = 5;
 const MAX_ROUNDS = 150;
 const MAX_OFFERS = 3;
+/** so oft darf in einer Verhandlung ein Gegenangebot folgen */
+const MAX_COUNTERS = 6;
 const GROUPS = range(8).map((g) => range(N).filter((i) => FIELDS[i].group === g));
 const STATIONS = range(N).filter((i) => FIELDS[i].kind === 'station');
 /** Preis je Haus nach Straßenseite */
@@ -78,6 +80,8 @@ interface Offer {
   want: number[];
   /** Geld von from an to, negativ = umgekehrt */
   money: number;
+  /** wievieltes Gegenangebot, fehlt beim ersten Angebot */
+  n?: number;
 }
 export interface EstateState {
   money: number[];
@@ -202,6 +206,14 @@ function checkOffer(s: EstateState, o: Offer) {
   if (!o.give.every((i) => tradable(s, o.from, i)) || !o.want.every((i) => tradable(s, o.to, i))) fail('This plot cannot be traded');
   if (s.money[o.from] < o.money || s.money[o.to] < -o.money) fail('Not enough money for this offer');
 }
+function readOffer(s: EstateState, from: number, to: number, m: any): Offer {
+  const list = (v: unknown) => (Array.isArray(v) ? [...new Set(v.slice(0, N).map((x) => index(x, N)))] : []);
+  const money = Number(m.money ?? 0);
+  const o: Offer = { from, to, give: list(m.give), want: list(m.want), money };
+  if (to === from || s.out[to] || !Number.isInteger(money) || (!o.give.length && !o.want.length)) fail();
+  checkOffer(s, o);
+  return o;
+}
 /** Was ein Grundstück dem Computer wert ist */
 function value(s: EstateState, seat: number, i: number, own: (x: number) => number) {
   const f = FIELDS[i];
@@ -232,6 +244,15 @@ function idea(s: EstateState, seat: number): Offer | null {
   }
   return null;
 }
+/** Gegenangebot des Computers: dieselben Grundstücke zu dem Preis, der sich für ihn gerade noch lohnt */
+function counter(s: EstateState, seat: number, o: Offer): Offer | null {
+  // Nur einmal feilschen, danach gilt Ja oder Nein
+  if ((o.n ?? 0) > 1) return null;
+  const back: Offer = { from: seat, to: o.from, give: o.want, want: o.give, money: 0 };
+  back.money = Math.min(Math.floor((gain(s, seat, back) - 15) / 10) * 10, s.money[seat] - 150);
+  if (s.money[o.from] < -back.money || (o.money < 0 && back.money <= 0)) return null;
+  return back;
+}
 
 export const estate: GameEngine<EstateState> = {
   id: 'estate',
@@ -252,6 +273,12 @@ export const estate: GameEngine<EstateState> = {
   move(s, seat, m, rng) {
     if (s.offer) {
       const o = s.offer;
+      if (m?.t === 'counter') {
+        const n = (o.n ?? 0) + 1;
+        if (n > MAX_COUNTERS) fail('No more counteroffers');
+        s.offer = { ...readOffer(s, seat, o.from, m), n };
+        return log(s, seat, 'makes {{other}} a counteroffer', { other: o.from });
+      }
       if (m?.t !== 'answer') fail('Answer the offer first');
       s.offer = null;
       if (m.yes !== true) return log(s, seat, 'declines the offer');
@@ -330,13 +357,8 @@ export const estate: GameEngine<EstateState> = {
         if (s.phase !== 'roll' && s.phase !== 'end') fail();
         if (s.offers >= MAX_OFFERS) fail('No more offers this turn');
         const to = index(m.to, s.money.length);
-        const list = (v: unknown) => (Array.isArray(v) ? [...new Set(v.slice(0, N).map((x) => index(x, N)))] : []);
-        const money = Number(m.money ?? 0);
-        const o: Offer = { from: seat, to, give: list(m.give), want: list(m.want), money };
-        if (to === seat || s.out[to] || !Number.isInteger(money) || (!o.give.length && !o.want.length)) fail();
-        checkOffer(s, o);
+        s.offer = readOffer(s, seat, to, m);
         s.offers++;
-        s.offer = o;
         return log(s, seat, 'makes {{other}} an offer', { other: to });
       }
       case 'bankrupt': {
@@ -364,7 +386,8 @@ export const estate: GameEngine<EstateState> = {
     const mine = !s.over && seat === s.turn && !s.offer;
     return {
       fields: FIELDS, groups: GROUPS, levels: LEVELS, owner: s.owner, houses: s.houses, money: s.money, pos: s.pos, wait: s.wait, out: s.out,
-      turn: s.turn, phase: s.phase, dice: s.dice, again: s.doubles > 0, offer: s.offer, offersLeft: MAX_OFFERS - s.offers, card: s.card,
+      turn: s.turn, phase: s.phase, dice: s.dice, again: s.doubles > 0, offer: s.offer, offersLeft: MAX_OFFERS - s.offers,
+      canCounter: !!s.offer && (s.offer.n ?? 0) < MAX_COUNTERS, card: s.card,
       round: s.round, rounds: s.rounds || MAX_ROUNDS, pass: PASS, log: s.log, worth: s.money.map((_, p) => (s.out[p] ? 0 : worth(s, p))),
       base: FIELDS.map((f, i) => (f.kind === 'street' ? baseRent(i) : 0)), cost: FIELDS.map((_, i) => houseCost(i)),
       rent: FIELDS.map((f, i) => (f.price && s.owner[i] >= 0 ? rent(s, i) : null)),
@@ -375,7 +398,11 @@ export const estate: GameEngine<EstateState> = {
   },
   result: (s) => (s.over ? { ...s.over, scores: s.money.map((_, p) => (s.out[p] ? 0 : worth(s, p))) } : null),
   auto(s, seat, rng) {
-    if (s.offer) return { t: 'answer', yes: gain(s, seat, s.offer) > 0 && s.money[seat] + s.offer.money >= 0 };
+    if (s.offer) {
+      if (gain(s, seat, s.offer) > 0 && s.money[seat] + s.offer.money >= 0) return { t: 'answer', yes: true };
+      const o = counter(s, seat, s.offer);
+      return o ? { t: 'counter', give: o.give, want: o.want, money: o.money } : { t: 'answer', yes: false };
+    }
     const cash = s.money[seat];
     if (s.phase === 'buy') return { t: cash - FIELDS[s.pos[seat]].price! >= 60 ? 'buy' : 'skip' };
     if (s.phase === 'debt') {

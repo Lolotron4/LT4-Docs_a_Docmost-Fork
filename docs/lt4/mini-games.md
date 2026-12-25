@@ -43,7 +43,7 @@ der Spielauswahl findet sie auch unter dem bekannten Namen.
 - **Stapel leer!**: vier Stapel von 1 bis 12, vier von 12 bis 1 oder je zwei.
 - **Weltenreich**: Fünf Reiche (24 Gebiete), Kleines Tal (15), Ringwelt (26), Inselreich (30) und Großer
   Kontinent (42).
-- **Häusermeer**: 15, 30 oder 50 Runden, dann gewinnt das größte Vermögen, oder bis alle anderen pleite sind
+- **Häusermeer** (Angebote lassen sich annehmen, ablehnen oder mit einem Gegenangebot beantworten): 15, 30 oder 50 Runden, dann gewinnt das größte Vermögen, oder bis alle anderen pleite sind
   (höchstens 150 Runden). Tauschen geht vor und nach dem Würfeln.
 - **Blocksturz**: bis das Feld voll ist oder 3 bzw. 5 Minuten. Mit Zeitlimit gibt es keine Pause.
 - **Bit-Battle**: nur Binärzahlen oder gemischt mit IPv4 (Subnetzmaske, Netzadresse, Broadcast, nutzbare Hosts).
@@ -66,6 +66,16 @@ dasselbe Feld, dieselben Steine oder dieselben Aufgaben.
   **Meine Spiele**, mit dem Hinweis, wo man dran ist.
 - Ist man dran und schaut gerade nicht zu, kommt eine kurze Meldung, nach 20 Sekunden zusätzlich ein
   Eintrag in der Glocke (Reiter **Chat**) und auf Wunsch eine Push-Nachricht.
+
+### Rückgängig
+
+Wer allein oder nur gegen Computer spielt, kann Züge zurücknehmen: mit **Rückgängig** im Spielfenster oder
+**Strg+Z**. Das nimmt den letzten eigenen Zug und die Computer-Züge danach zurück, bis zu 50 Züge weit und
+auch nach dem Spielende. Würfel und Karten fallen danach wieder gleich, ein Wurf lässt sich also nicht so
+lange wiederholen, bis er passt.
+
+Nicht möglich ist das, sobald ein zweiter Mensch mitspielt, nach dem Aufgeben und bei Spielen in Echtzeit
+(Flipper, Blocksturz, Bit-Battle). Solitär hat einen eigenen Knopf auf dem Spielfeld.
 
 ### Abwesende Mitspielende
 
@@ -95,5 +105,7 @@ verschwindet auch das Spiel. Pro Chat sind höchstens 20 offene Spiele möglich.
   `packages/editor-ext/src/lib/arcade`, weil Browser und Server denselben Code brauchen. Der Browser spielt
   flüssig vor und schickt nur Eingaben (Ablageplätze, Lösungen, Tastendrücke). Der Server rechnet sie nach
   und zählt die Punkte selbst. Beim Flipper wird deshalb jede Kugel mit fester Schrittweite nachgespielt.
+- Rückgängig: `undo.ts` merkt sich die Stände vor jedem eigenen Zug im Spielstand (`undoLog`). Mit
+  `undo: false` nimmt sich ein Spiel davon aus. Schlüssel im Spielstand dürfen keinen Unterstrich enthalten.
 - Neue Karte für Weltenreich: `engines/conquest-maps.ts` und die Auswahl in `catalog.ts`.
 - Neues Spiel ergänzen: Regel-Datei, `registry.ts`, `catalog.ts`, `rules.ts`, Brett und Übersetzungen.

@@ -27,6 +27,7 @@ export const blocks: GameEngine<BlocksState> = {
   min: 1,
   max: 8,
   bots: false,
+  undo: false,
   options: { minutes: [0, 3, 5] },
   setup: (n, o, rng) => ({
     seed: rng.int(1_000_000_000), limit: Number(o.minutes) * 60_000, log: [],

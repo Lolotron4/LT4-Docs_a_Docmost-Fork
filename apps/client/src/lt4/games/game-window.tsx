@@ -1,8 +1,9 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 // Spielfenster: links das Brett, rechts Mitspielende, Aktionen, Verlauf und Regeln.
-import { ReactNode, useMemo } from "react";
+import { ReactNode, useEffect, useMemo, useRef } from "react";
 import { Accordion, Avatar, Badge, Button, Center, Group, Loader, Modal, Paper, Stack, Text, Tooltip } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
+import { IconArrowBackUp } from "@tabler/icons-react";
 import { modals } from "@mantine/modals";
 import { useAtomValue } from "jotai";
 import { useTranslation } from "react-i18next";
@@ -12,7 +13,7 @@ import { formattedDate } from "@/lib/time.ts";
 import { errorText } from "../friends/friends-service";
 import { BoardProps } from "./board-types";
 import { gameInfo } from "./catalog";
-import { IGame, IGameState, useCreateGame, useGame, useGameAction, useMove } from "./games-service";
+import { IGame, IGameState, useCreateGame, useGame, useGameAction, useMove, useUndo } from "./games-service";
 import { useGameLabel, useOptionText, useResultText, useSeatName } from "./game-names";
 import { SeatDot } from "./parts";
 import { RULES } from "./rules";
@@ -64,6 +65,19 @@ function Content({ state, fetchedAt, onOpen }: { state: IGameState; fetchedAt: n
   const nameOf = useSeatName(game);
   const move = useMove(game.id);
   const action = useGameAction(game.id);
+  const undo = useUndo(game.id);
+  const canUndo = (state.undo ?? 0) > 0 && (game.status === "running" || game.status === "finished") && !undo.isPending && !move.isPending;
+  const undoRef = useRef(() => {});
+  undoRef.current = () => canUndo && undo.mutate();
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== "z" || !(e.ctrlKey || e.metaKey) || e.shiftKey || /^(INPUT|TEXTAREA)$/.test((e.target as HTMLElement)?.tagName ?? "")) return;
+      e.preventDefault();
+      if (!e.repeat) undoRef.current();
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, []);
   const clockOffset = useMemo(() => state.now - fetchedAt, [state.now, fetchedAt]);
   const Board = BOARDS[game.game];
   const playing = seat !== null && !game.seats[seat].left;
@@ -104,6 +118,11 @@ function Content({ state, fetchedAt, onOpen }: { state: IGameState; fetchedAt: n
         <Players state={state} nameOf={nameOf} />
         {seat !== null && game.seats[seat].away && game.status === "running" && (
           <Button size="xs" loading={action.isPending} onClick={() => action.mutate({ action: "come-back" })}>{t("I am back, let me play")}</Button>
+        )}
+        {typeof state.undo === "number" && game.status !== "open" && (
+          <Tooltip label={t("Takes back your last move and the computer moves after it (Ctrl+Z)")} withArrow multiline maw={260} zIndex={450}>
+            <Button size="xs" variant="default" leftSection={<IconArrowBackUp size={16} />} disabled={!canUndo} loading={undo.isPending} onClick={() => undo.mutate()}>{t("Undo")}</Button>
+          </Tooltip>
         )}
         {canGiveUp && <Button size="xs" variant="subtle" color="red" onClick={giveUp}>{t("Give up")}</Button>}
         {optionText && <Text size="xs" c="dimmed">{optionText}</Text>}
