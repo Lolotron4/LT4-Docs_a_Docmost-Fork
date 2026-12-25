@@ -1,6 +1,6 @@
 # Mini-Games im Chat (LT4 v1.40.0)
 
-41 Spiele direkt im Chat, mit Freunden, in Gruppen, allein oder gegen den Computer. Alles läuft auf dem
+50 Spiele direkt im Chat, mit Freunden, in Gruppen, allein oder gegen den Computer. Alles läuft auf dem
 eigenen Server, es werden keine fremden Dienste aufgerufen.
 
 ## Spiele
@@ -48,6 +48,15 @@ eigenen Server, es werden keine fremden Dienste aufgerufen.
 | Subnetz-Rennen (Lernfeld 5) | 1–8 | nein | |
 | Port-Alarm (Ports und Dienste) | 1–8 | nein | |
 | Tipp-Rennen | 1–8 | nein | |
+| Blackjack (nur Spielchips) | 1–6 | ja | 17 und 4 |
+| Kraterschlacht | 2–6 | ja | Worms, ShellShock Live |
+| Lückenfüller | 1–8 | nein | Block Buster, Block Blast |
+| Wasser sortieren | 1–8 | nein | Water Sort |
+| Grenzgänger (alle auf einem Feld) | 1–8 | bis zu 5 | Land.io, Paper.io |
+| Hardware Defence | 1–8 | nein | Tower Defence |
+| Seifenblasen | 1–8 | nein | Bubble Shooter |
+| Geheimschrift | 1–8 | nein | Cryptogram |
+| Planetenschwarm | 1–6 | bis zu 3 | Galcon |
 
 Bei Markenspielen verwendet LT4-Docs eigene Namen, eigene Grafiken und eigene Regeltexte. Die Suche in
 der Spielauswahl findet sie auch unter dem bekannten Namen.
@@ -85,10 +94,23 @@ der Spielauswahl findet sie auch unter dem bekannten Namen.
 - **Port-Alarm**: Port aus vier auswählen oder eintippen, 11, 21 oder 36 Dienste. Am Ende stehen die verpassten Ports da.
 - **Tipp-Rennen**: gemischte Texte oder IT-Texte, kurz, mittel oder lang, Deutsch oder Englisch. Punkte sind Wörter pro
   Minute mal Genauigkeit.
+- **Blackjack**: 200, 500 oder 1000 Startchips und 5, 10 oder 20 Spiele. Die Bank zieht bis 16 und bleibt ab 17 stehen.
+- **Kraterschlacht**: Hügel, Berge oder flaches Land, Wind (kein, mittel, stark) und Runden. Treffer sprengen Löcher ins
+  Gelände. Neben der Granate gibt es fünf Waffen mit wenig Munition.
+- **Lückenfüller**: bis keine Form mehr passt, oder nach 30 bzw. 60 Formen. Alle bekommen dieselben Formen.
+- **Wasser sortieren**: 5, 8 oder 11 Farben und 1, 3 oder 5 Stufen. Jede Stufe ist lösbar. Die Farben tragen Zeichen. Ein
+  zusätzliches Glas kostet 30 Sekunden.
+- **Grenzgänger**: Computer, Spielzeit (1 bis 5 Minuten), Geschwindigkeit und Runden.
+- **Hardware Defence**: drei Leiterbahnen (Mainboard, Serverschrank, Spirale), drei Schwierigkeiten, 10, 15 oder 25
+  Wellen. Firewall, Gehäuselüfter, Virenscanner, Antenne und Netzteil lassen sich ausbauen und verkaufen.
+- **Seifenblasen**: 4, 5 oder 6 Farben (mit Zeichen) und 1, 2 oder 4 Felder.
+- **Geheimschrift**: Sprichwörter, IT-Texte oder gemischt, deutsch oder englisch, drei Schwierigkeiten, 1, 3 oder 5
+  Texte und 3, 5 oder beliebig viele Fehler.
+- **Planetenschwarm**: Computer und ihre Stärke, Zahl der Planeten, Runden. Allein braucht es mindestens einen Computer.
 
 Minensuche, Flipper, Blocksturz, Bit-Battle, Steinbrecher, 2048, Kistenschieber, Farbcode knacken, Minigolf,
-Subnetz-Rennen und Port-Alarm spielt jede Person für sich, wann sie möchte. Alle haben dasselbe Feld, dieselben Steine
-oder dieselben Aufgaben. Bei Schlange, Malen und Raten, Quizduell und Tipp-Rennen sind alle
+Subnetz-Rennen, Port-Alarm, Lückenfüller, Wasser sortieren, Hardware Defence, Seifenblasen und Geheimschrift spielt jede Person für sich, wann sie möchte. Alle haben dasselbe Feld, dieselben Steine
+oder dieselben Aufgaben. Bei Schlange, Malen und Raten, Quizduell, Tipp-Rennen, Grenzgänger und Planetenschwarm sind alle
 gleichzeitig dabei: Es geht los, wenn alle auf **Ich bin bereit** geklickt haben, spätestens nach 90 Sekunden.
 
 ### Quizduell mit eigenen Fragen
@@ -140,8 +162,9 @@ auch nach dem Spielende. Würfel und Karten fallen danach wieder gleich, ein Wur
 lange wiederholen, bis er passt.
 
 Nicht möglich ist das, sobald ein zweiter Mensch mitspielt, nach dem Aufgeben und bei Spielen in Echtzeit
-(Flipper, Blocksturz, Bit-Battle, Schlange, Steinbrecher, Quizduell, Port-Alarm, Tipp-Rennen) sowie bei Minigolf,
-Farbcode knacken und Subnetz-Rennen. Kistenschieber und Solitär haben eigene Knöpfe auf dem Spielfeld.
+(Flipper, Blocksturz, Bit-Battle, Schlange, Steinbrecher, Quizduell, Port-Alarm, Tipp-Rennen,
+Grenzgänger, Planetenschwarm, Hardware Defence) sowie bei Minigolf, Farbcode knacken, Subnetz-Rennen, Blackjack und
+Geheimschrift. Kistenschieber, Wasser sortieren und Solitär haben eigene Knöpfe auf dem Spielfeld.
 
 ### Abwesende Mitspielende
 
@@ -182,6 +205,11 @@ verschwindet auch das Spiel. Pro Chat sind höchstens 20 offene Spiele möglich.
 - Neue Stufen für den Kistenschieber: `CRATE_LEVELS` und `CRATE_PAR` in `crates.ts`, dazu die Lösung in
   `crate-solutions.ts` (nur für den Test).
 - Neue Dienste für Port-Alarm: `ports.ts`. Neue Texte für das Tipp-Rennen: `engines/typing-texts.ts`.
+- Grenzgänger und Planetenschwarm: `engines/rounds.ts` ist der gemeinsame Ablauf für Echtzeitspiele auf einem Feld
+  (Bereitschaft, Runden, eine Sekunde Nachsicht für späte Eingaben), die Regeln stehen in `land.ts` und `planets.ts`.
+- Hardware Defence: Der Browser spielt eine Welle vor und schickt sie als Paket, der Server rechnet sie mit `defense.ts` nach.
+- Kraterschlacht: `craters.ts` berechnet die Flugbahn auf dem Server, der Browser zeigt sie nur.
+- Neue Texte für Geheimschrift: `engines/cipher-texts.ts`.
 - Rückgängig: `undo.ts` merkt sich die Stände vor jedem eigenen Zug im Spielstand (`undoLog`). Mit
   `undo: false` nimmt sich ein Spiel davon aus. Schlüssel im Spielstand dürfen keinen Unterstrich enthalten.
 - Spielkarten: `cards.tsx` zeichnet alle Karten selbst als SVG und lässt sie fliegen (`useCardFlight`,

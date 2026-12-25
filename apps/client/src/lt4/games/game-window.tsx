@@ -38,6 +38,15 @@ import { DotsBoard, ReversiBoard } from "./boards/area-boards";
 import { GolfBoard } from "./boards/golf-board";
 import { PortsBoard, SubnetsBoard } from "./boards/network-boards";
 import { TypingBoard } from "./boards/typing-board";
+import { BlackjackBoard } from "./boards/blackjack-board";
+import { CratersBoard } from "./boards/craters-board";
+import { GapsBoard } from "./boards/gaps-board";
+import { WaterBoard } from "./boards/water-board";
+import { LandBoard } from "./boards/land-board";
+import { DefenseBoard } from "./boards/defense-board";
+import { BubblesBoard } from "./boards/bubbles-board";
+import { CipherBoard } from "./boards/cipher-board";
+import { PlanetsBoard } from "./boards/planets-board";
 import classes from "./games.module.css";
 
 const BOARDS: Record<string, (p: BoardProps) => ReactNode> = {
@@ -50,6 +59,7 @@ const BOARDS: Record<string, (p: BoardProps) => ReactNode> = {
   drawing: DrawingBoard, snake: SnakeBoard, bricks: BricksBoard, quizduel: QuizBoard, cables: CablesBoard,
   merge: MergeBoard, crates: CratesBoard, codebreaker: CodebreakerBoard, fivedice: DiceBoard, reversi: ReversiBoard, dots: DotsBoard,
   golf: GolfBoard, subnets: SubnetsBoard, ports: PortsBoard, typing: TypingBoard,
+  blackjack: BlackjackBoard, craters: CratersBoard, gaps: GapsBoard, water: WaterBoard, land: LandBoard, defense: DefenseBoard, bubbles: BubblesBoard, cipher: CipherBoard, planets: PlanetsBoard,
 };
 
 /** Deutsche Kürzel der Schachfiguren (Felder sind immer klein geschrieben). */
