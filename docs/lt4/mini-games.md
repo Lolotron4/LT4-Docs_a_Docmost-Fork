@@ -1,6 +1,6 @@
 # Mini-Games im Chat (LT4 v1.40.0)
 
-31 Spiele direkt im Chat, mit Freunden, in Gruppen, allein oder gegen den Computer. Alles läuft auf dem
+41 Spiele direkt im Chat, mit Freunden, in Gruppen, allein oder gegen den Computer. Alles läuft auf dem
 eigenen Server, es werden keine fremden Dienste aufgerufen.
 
 ## Spiele
@@ -38,6 +38,16 @@ eigenen Server, es werden keine fremden Dienste aufgerufen.
 | Steinbrecher (zehn Stufen, Extras) | 1–8 | nein | Breakout |
 | Quizduell (eingebaute oder eigene Fragen) | 1–8 | ja | |
 | Kabelsalat (allein, Wettrennen oder gemeinsam) | 1–8 | nein | NetWalk |
+| 2048 | 1–8 | nein | |
+| Kistenschieber (über 30 eigene Stufen) | 1–8 | nein | Sokoban |
+| Farbcode knacken | 1–8 | nein | Mastermind |
+| Fünf Würfel | 1–8 | ja | Kniffel, Yahtzee |
+| Reversi | 2 | ja | Othello |
+| Käsekästchen | 2–6 | ja | |
+| Minigolf (neun Bahnen) | 1–8 | nein | |
+| Subnetz-Rennen (Lernfeld 5) | 1–8 | nein | |
+| Port-Alarm (Ports und Dienste) | 1–8 | nein | |
+| Tipp-Rennen | 1–8 | nein | |
 
 Bei Markenspielen verwendet LT4-Docs eigene Namen, eigene Grafiken und eigene Regeltexte. Die Suche in
 der Spielauswahl findet sie auch unter dem bekannten Namen.
@@ -63,9 +73,22 @@ der Spielauswahl findet sie auch unter dem bekannten Namen.
 - **Steinbrecher**: 1, 3 oder 5 Leben und die Geschwindigkeit des Balls.
 - **Quizduell**: siehe unten.
 - **Kabelsalat**: 5 × 5 bis 11 × 11. Kästen mit drei Anschlüssen sind Switches.
+- **2048**: 3 × 3, 4 × 4 oder 5 × 5. Das Spiel endet, wenn nichts mehr geht, oder schon bei 512, 1024 oder 2048.
+- **Kistenschieber**: leicht, mittel oder schwer und 1, 3 oder 5 Stufen. Der Stand wird alle paar Sekunden gemerkt.
+- **Farbcode knacken**: 3 bis 5 Plätze, 6 oder 8 Farben, gleiche Farben mehrmals oder nicht, 1 bis 5 Codes pro Person.
+- **Reversi**: Stärke des Computers.
+- **Käsekästchen**: 4 × 4, 5 × 5 oder 7 × 7.
+- **Minigolf**: 3, 6 oder 9 Bahnen. Nach zehn Schlägen geht es zur nächsten Bahn, Wasser kostet einen Strafschlag.
+- **Subnetz-Rennen**: 3, 5 oder 10 Aufgaben. Leicht: Netz, Broadcast und Hosts von /24 bis /28. Mittel: auch erster und
+  letzter Host und passende Netzgröße. Schwer: große Netze und Aufteilen in Teilnetze. Falsch prüfen kostet 10
+  Sekunden, die Lösung zeigen 60.
+- **Port-Alarm**: Port aus vier auswählen oder eintippen, 11, 21 oder 36 Dienste. Am Ende stehen die verpassten Ports da.
+- **Tipp-Rennen**: gemischte Texte oder IT-Texte, kurz, mittel oder lang, Deutsch oder Englisch. Punkte sind Wörter pro
+  Minute mal Genauigkeit.
 
-Minensuche, Flipper, Blocksturz, Bit-Battle und Steinbrecher spielt jede Person für sich, wann sie möchte. Alle haben
-dasselbe Feld, dieselben Steine oder dieselben Aufgaben. Bei Schlange, Malen und Raten und Quizduell sind alle
+Minensuche, Flipper, Blocksturz, Bit-Battle, Steinbrecher, 2048, Kistenschieber, Farbcode knacken, Minigolf,
+Subnetz-Rennen und Port-Alarm spielt jede Person für sich, wann sie möchte. Alle haben dasselbe Feld, dieselben Steine
+oder dieselben Aufgaben. Bei Schlange, Malen und Raten, Quizduell und Tipp-Rennen sind alle
 gleichzeitig dabei: Es geht los, wenn alle auf **Ich bin bereit** geklickt haben, spätestens nach 90 Sekunden.
 
 ### Quizduell mit eigenen Fragen
@@ -105,7 +128,8 @@ auch nach dem Spielende. Würfel und Karten fallen danach wieder gleich, ein Wur
 lange wiederholen, bis er passt.
 
 Nicht möglich ist das, sobald ein zweiter Mensch mitspielt, nach dem Aufgeben und bei Spielen in Echtzeit
-(Flipper, Blocksturz, Bit-Battle, Schlange, Steinbrecher, Quizduell). Solitär hat einen eigenen Knopf auf dem Spielfeld.
+(Flipper, Blocksturz, Bit-Battle, Schlange, Steinbrecher, Quizduell, Port-Alarm, Tipp-Rennen) sowie bei Minigolf,
+Farbcode knacken und Subnetz-Rennen. Kistenschieber und Solitär haben eigene Knöpfe auf dem Spielfeld.
 
 ### Abwesende Mitspielende
 
@@ -141,6 +165,11 @@ verschwindet auch das Spiel. Pro Chat sind höchstens 20 offene Spiele möglich.
   Paket weiter. Neue Stufen: `BRICKS_LEVELS`.
 - Quizduell: eingebaute Fragen in `engines/quiz-questions.ts`, Fragen aus Seiten in `quiz-pages.service.ts`. Lösungen
   verlassen den Server erst nach der Antwort. Wörter für Malen und Raten: `engines/drawing-words.ts`.
+- 2048 und Minigolf rechnet der Browser sofort vor, der Server spielt die Züge mit `merge.ts` und `golf.ts` nach.
+- Neue Minigolf-Bahn: `GOLF_HOLES` in `golf.ts`. Der Test prüft, dass sie in Par zu schaffen ist.
+- Neue Stufen für den Kistenschieber: `CRATE_LEVELS` und `CRATE_PAR` in `crates.ts`, dazu die Lösung in
+  `crate-solutions.ts` (nur für den Test).
+- Neue Dienste für Port-Alarm: `ports.ts`. Neue Texte für das Tipp-Rennen: `engines/typing-texts.ts`.
 - Rückgängig: `undo.ts` merkt sich die Stände vor jedem eigenen Zug im Spielstand (`undoLog`). Mit
   `undo: false` nimmt sich ein Spiel davon aus. Schlüssel im Spielstand dürfen keinen Unterstrich enthalten.
 - Spielkarten: `cards.tsx` zeichnet alle Karten selbst als SVG und lässt sie fliegen (`useCardFlight`,

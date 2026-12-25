@@ -30,6 +30,14 @@ import { BricksBoard } from "./boards/bricks-board";
 import { CablesBoard } from "./boards/cables-board";
 import { DrawingBoard } from "./boards/drawing-board";
 import { QuizBoard } from "./boards/quiz-board";
+import { MergeBoard } from "./boards/merge-board";
+import { CratesBoard } from "./boards/crates-board";
+import { CodebreakerBoard } from "./boards/codebreaker-board";
+import { DiceBoard } from "./boards/dice-board";
+import { DotsBoard, ReversiBoard } from "./boards/area-boards";
+import { GolfBoard } from "./boards/golf-board";
+import { PortsBoard, SubnetsBoard } from "./boards/network-boards";
+import { TypingBoard } from "./boards/typing-board";
 import classes from "./games.module.css";
 
 const BOARDS: Record<string, (p: BoardProps) => ReactNode> = {
@@ -40,6 +48,8 @@ const BOARDS: Record<string, (p: BoardProps) => ReactNode> = {
   categories: CategoriesBoard, hangman: HangmanBoard, sudoku: SudokuBoard,
   estate: EstateBoard, mines: MinesBoard, pinball: PinballBoard, blocks: BlocksBoard, bitbattle: BitBattleBoard,
   drawing: DrawingBoard, snake: SnakeBoard, bricks: BricksBoard, quizduel: QuizBoard, cables: CablesBoard,
+  merge: MergeBoard, crates: CratesBoard, codebreaker: CodebreakerBoard, fivedice: DiceBoard, reversi: ReversiBoard, dots: DotsBoard,
+  golf: GolfBoard, subnets: SubnetsBoard, ports: PortsBoard, typing: TypingBoard,
 };
 
 /** Deutsche Kürzel der Schachfiguren (Felder sind immer klein geschrieben). */

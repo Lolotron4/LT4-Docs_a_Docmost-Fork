@@ -8,3 +8,7 @@ export * from "./pinball-tables";
 export * from "./snake";
 export * from "./bricks";
 export * from "./cables";
+export * from "./merge";
+export * from "./crates";
+export * from "./golf";
+export * from "./ports";

@@ -17,9 +17,17 @@ import { bitTask, blockAt, blockCells, blockFits, BLOCKS_W, lockBlock, newBlocks
 import {
   BRICKS_LEVELS, bricksInput, cableEnds, cableLit, cablesMissing, cableTurn, copySnakes, newBricksRun, newCables, newSnakeWorld, replayBricks, runSnakes,
   SNAKE_FIELDS, snakeTicks, snakeTime, stepBricks,
+  CRATE_LEVELS, CRATE_PAR, crateSolved, runCrates, GOLF_H, GOLF_HOLES, GOLF_W, golfShot, MERGE_DIRS, mergeMove, MergeRun, newMergeRun, portList, portSpawn, portTask,
 } from '@docmost/editor-ext';
 import { nearWord, sameWord } from './engines/drawing';
 import { builtInQuestions, QUIZ_TOPICS } from './engines/quiz-questions';
+import { diceScore, diceTotal } from './engines/fivedice';
+import { compareCode, CODE_TRIES } from './engines/codebreaker';
+import { dotsAround } from './engines/dots';
+import { reversiMoves } from './engines/reversi';
+import { subnetSame, subnetSolution } from './engines/subnets';
+import { TYPING_TEXTS } from './engines/typing-texts';
+import { CRATE_SOLUTIONS } from './crate-solutions';
 import { quizItemsOf } from './quiz-pages.service';
 
 function seeded(seed: number): Rng {
@@ -642,5 +650,224 @@ describe('Mini-Games: die fünf Neuen', () => {
     const s = e.setup(1, cleanOptions(e, { topic: 'pages', pages: 'abc' }), seeded(1), 0, items);
     const two = s.items.find((i: any) => i.q === 'Zwei?');
     expect(two.c.map((k: number) => two.o[k]).sort()).toEqual(['y', 'z']);
+  });
+});
+
+describe('Mini-Games: die zehn Neuen', () => {
+  const make = (id: string, n: number, o: any = {}, seed = 1) => {
+    const e = engineOf(id);
+    return { e, s: e.setup(n, cleanOptions(e, o), seeded(seed), 0) };
+  };
+
+  it('2048: gleiche Zahlen verschmelzen einmal, doppelte Pakete zählen nicht doppelt', () => {
+    const r: MergeRun = { size: 4, cells: [1, 1, 1, 1, 2, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0], n: 0, score: 0, over: false };
+    expect(mergeMove(r, 3, 5)!.moves).toContainEqual({ from: 3, to: 1 });
+    expect(r.cells.slice(0, 2)).toEqual([2, 2]);
+    expect(r.cells.slice(4, 6)).toEqual([2, 2]);
+    expect(r.score).toBe(12);
+    const full: MergeRun = { size: 3, cells: [1, 2, 1, 2, 1, 2, 1, 2, 1], n: 0, score: 0, over: false };
+    for (const d of range(4)) expect(mergeMove(full, d, 1)).toBeNull();
+
+    const { e, s } = make('merge', 2);
+    const local = newMergeRun(s.seed, 4);
+    let d = '';
+    for (let i = 0; d.length < 12; i++) if (mergeMove(local, i % 4, s.seed)) d += MERGE_DIRS[i % 4];
+    e.move(s, 0, { t: 'go', from: 0, d: d.slice(0, 8) }, seeded(1), 0);
+    e.move(s, 0, { t: 'go', from: 5, d: d.slice(5) }, seeded(1), 0);
+    expect(s.seats[0].run).toEqual(local);
+    expect(() => e.move(s, 0, { t: 'go', from: 20, d: 'U' }, seeded(1), 0)).toThrow();
+  });
+
+  it('Kistenschieber: jede Stufe ist lösbar, der Richtwert stimmt', () => {
+    for (const [pack, levels] of Object.entries(CRATE_LEVELS)) {
+      expect(levels.length).toBeGreaterThanOrEqual(10);
+      levels.forEach((level, i) => {
+        const f = runCrates(level, CRATE_SOLUTIONS[pack][i])!;
+        expect(crateSolved(f)).toBe(true);
+        expect(crateSolved(runCrates(level, '')!)).toBe(false);
+        expect(CRATE_PAR[pack][i]).toBe(CRATE_SOLUTIONS[pack][i].length);
+      });
+    }
+    const { e, s } = make('crates', 2, { count: 3 });
+    const best = CRATE_SOLUTIONS[s.pack];
+    e.move(s, 0, { t: 'steps', at: 0, steps: best[s.levels[0]].slice(0, 3), save: true }, seeded(1), 10);
+    expect(e.view(s, 0).steps).toHaveLength(3);
+    expect(e.view(s, 1).steps).toBe('');
+    s.levels.forEach((l: number, i: number) => e.move(s, 0, { t: 'steps', at: i, steps: best[l] }, seeded(1), 100));
+    expect(() => e.move(s, 1, { t: 'steps', at: 0, steps: 'uuuuuuuuuuuu' }, seeded(1), 100)).toThrow();
+    e.move(s, 1, { t: 'steps', at: 0, steps: best[s.levels[0]] }, seeded(1), 50);
+    e.move(s, 1, { t: 'giveup' }, seeded(1), 60);
+    expect(e.result(s)).toMatchObject({ winners: [0], scores: [3, 1] });
+  });
+
+  it('Farbcode: Treffer mit doppelten Farben, Code bleibt geheim', () => {
+    expect(compareCode([1, 1, 2, 3], [1, 2, 1, 1])).toEqual({ hit: 1, near: 2 });
+    expect(compareCode([0, 0, 0, 1], [1, 1, 1, 0])).toEqual({ hit: 0, near: 2 });
+    const { e, s } = make('codebreaker', 2, { rounds: 1 });
+    const [code] = s.codes;
+    const other = code.map((c: number) => (c + 1) % 6);
+    e.move(s, 0, { c: other }, seeded(1), 0);
+    e.move(s, 0, { c: code }, seeded(1), 0);
+    expect(e.view(s, 0).codes[0]).toEqual(code);
+    expect(e.view(s, 1).codes[0]).toBeNull();
+    // Versuche anderer nur ohne Farben
+    expect(e.view(s, 1).seats[0].tries[0][1]).toEqual({ hit: 4, near: 0 });
+    for (let k = 0; k < CODE_TRIES; k++) e.move(s, 1, { c: other }, seeded(1), 0);
+    expect(e.result(s)).toMatchObject({ winners: [0], scores: [9, 0] });
+  });
+
+  it('Fünf Würfel: Punkte aller Felder und Bonus', () => {
+    expect(range(13).map((f) => diceScore([3, 3, 3, 5, 5], f))).toEqual([0, 0, 9, 0, 10, 0, 19, 0, 25, 0, 0, 0, 19]);
+    expect(diceScore([1, 2, 3, 4, 6], 9)).toBe(30);
+    expect(diceScore([1, 2, 3, 4, 6], 10)).toBe(0);
+    expect(diceScore([2, 3, 4, 5, 6], 10)).toBe(40);
+    expect(diceScore([4, 4, 4, 4, 4], 11)).toBe(50);
+    expect(diceTotal([3, 6, 9, 12, 15, 18, null, null, null, null, null, null, null])).toEqual({ upper: 63, bonus: 35, total: 98 });
+    const { e, s } = make('fivedice', 1);
+    e.move(s, 0, { t: 'roll' }, seeded(1), 0);
+    const [a] = s.dice;
+    e.move(s, 0, { t: 'roll', keep: [true, false, false, false, false] }, seeded(5), 0);
+    expect(s.dice[0]).toBe(a);
+    e.move(s, 0, { t: 'roll' }, seeded(6), 0);
+    expect(() => e.move(s, 0, { t: 'roll' }, seeded(7), 0)).toThrow();
+    // Der Computer kommt auf ordentliche Ergebnisse
+    const points = range(6).map((i) => playout(e, 2, {}, i + 1).s.sheets.map((x: any) => diceTotal(x).total)).flat();
+    expect(points.reduce((x, y) => x + y, 0) / points.length).toBeGreaterThan(170);
+  });
+
+  it('Reversi: Startzüge, Aussetzen, starker Computer schlägt den leichten', () => {
+    const { e, s } = make('reversi', 2);
+    expect(reversiMoves(s.board, 0).sort((a, b) => a - b)).toEqual([19, 26, 37, 44]);
+    expect(() => e.move(s, 0, { i: 0 }, seeded(1), 0)).toThrow();
+    let won = 0;
+    for (const seed of range(6)) {
+      const g = make('reversi', 2).s;
+      const rng = seeded(seed + 1);
+      while (!e.result(g)) {
+        const seat = e.active(g)[0];
+        g.level = seat === seed % 2 ? 'medium' : 'easy';
+        e.move(g, seat, e.auto(g, seat, rng), rng, 0);
+      }
+      if (e.result(g)!.winners[0] === seed % 2) won++;
+    }
+    expect(won).toBeGreaterThanOrEqual(5);
+  });
+
+  it('Käsekästchen: wer schließt, ist noch einmal dran', () => {
+    const { e, s } = make('dots', 2, { size: 4 });
+    const [top, bottom, left, right] = dotsAround(4, 5);
+    for (const x of [top, bottom, left]) e.move(s, s.turn, { e: x }, seeded(1), 0);
+    const turn = s.turn;
+    expect(e.auto(s, turn, seeded(1))).toEqual({ e: right });
+    e.move(s, turn, { e: right }, seeded(1), 0);
+    expect(s.boxes[5]).toBe(turn);
+    expect(s.turn).toBe(turn);
+    expect(() => e.move(s, turn, { e: right }, seeded(1), 0)).toThrow();
+  });
+
+  it('Minigolf: jede Bahn ist in Par zu schaffen, der Ball bleibt auf der Bahn', () => {
+    const rng = seeded(4);
+    for (const h of GOLF_HOLES) {
+      let from: [number, number][] = [h.tee];
+      let strokes = 0;
+      for (let holed = false; !holed && strokes < 5; strokes++) {
+        const next: [number, number][] = [];
+        const tries = Math.max(12, Math.floor(1500 / from.length));
+        for (const f of from) {
+          for (let k = 0; k < tries && !holed; k++) {
+            const r = golfShot(h, f, { dx: rng.int(2001) - 1000, dy: rng.int(2000) - 1000, p: 1 + rng.int(100), t: rng.int(500) });
+            if (r.x < 20 || r.x > GOLF_W - 20 || r.y < 20 || r.y > GOLF_H - 20) throw new Error(`${h.name}: Ball ist draußen`);
+            if (r.holed) holed = true;
+            else if (!r.wet && next.length < 150) next.push([r.x, r.y]);
+          }
+        }
+        from = next;
+      }
+      expect(strokes).toBeLessThanOrEqual(h.par);
+    }
+    const { e, s } = make('golf', 2, { holes: 3 });
+    e.move(s, 0, { t: 'shot', hole: 0, n: 0, dx: 0, dy: 1000, p: 30, k: 0 }, seeded(1), 0);
+    expect(s.seats[0].strokes).toBe(1);
+    expect(() => e.move(s, 0, { t: 'shot', hole: 0, n: 0, dx: 0, dy: 1000, p: 30, k: 0 }, seeded(1), 0)).toThrow();
+  });
+
+  it('Subnetz-Rennen: Lösungen stimmen, Fehler kosten Zeit', () => {
+    const t = (x: any) => ({ kind: 'info', n: 0, k: 0, ask: ['network', 'broadcast', 'first', 'last', 'hosts', 'mask', 'prefix'], ...x });
+    expect(subnetSolution(t({ ip: '192.168.10.77', prefix: 26 }))).toEqual({
+      network: '192.168.10.64', broadcast: '192.168.10.127', first: '192.168.10.65', last: '192.168.10.126', hosts: '62', mask: '255.255.255.192', prefix: '26',
+    });
+    expect(subnetSolution(t({ ip: '172.16.77.5', prefix: 20 }))).toMatchObject({ network: '172.16.64.0', broadcast: '172.16.79.255', mask: '255.255.240.0', hosts: '4094' });
+    expect(subnetSolution(t({ kind: 'split', ip: '10.0.0.0', prefix: 24, n: 4, k: 3, ask: ['prefix', 'subnet', 'hosts'] }))).toEqual({ prefix: '26', subnet: '10.0.0.128', hosts: '62' });
+    expect(subnetSame('network', ' 10.0.00.0/24', '10.0.0.0')).toBe(true);
+    expect(subnetSame('prefix', '/26', '26')).toBe(true);
+    expect(subnetSame('hosts', '4.094', '4094')).toBe(true);
+    for (const level of ['easy', 'medium', 'hard']) {
+      for (const seed of range(40)) {
+        const { s } = make('subnets', 1, { level, count: 10 }, seed);
+        for (const task of s.tasks) {
+          for (const [f, v] of Object.entries(subnetSolution(task))) expect(f === 'hosts' ? Number(v) >= 2 : f === 'prefix' ? Number(v) <= 30 : subnetSame(f as any, v, v!)).toBe(true);
+          if (task.kind === 'fit') expect(2 ** (32 - task.prefix) - 2 >= task.n && 2 ** (31 - task.prefix) - 2 < task.n).toBe(true);
+          if (task.kind === 'split') expect(subnetSolution({ ...task, k: 1 }).subnet).toBe(task.ip);
+        }
+      }
+    }
+    const { e, s } = make('subnets', 2, { count: 3 });
+    expect(e.view(s, 0).tasks).toEqual([]);
+    e.move(s, 0, { t: 'start' }, seeded(1), 1000);
+    expect(e.view(s, 0)).toMatchObject({ tasks: [s.tasks[0]], solutions: [] });
+    e.move(s, 0, { t: 'check', at: 0, a: {} }, seeded(1), 2000);
+    expect(s.seats[0].wrong).toEqual(s.tasks[0].ask);
+    range(3).forEach((at) => e.move(s, 0, { t: 'check', at, a: subnetSolution(s.tasks[at]) }, seeded(1), 5000));
+    expect(s.seats[0].done).toBe(4000 + 10_000);
+    e.move(s, 1, { t: 'giveup' }, seeded(1), 6000);
+    expect(e.result(s)!.winners).toEqual([0]);
+  });
+
+  it('Port-Alarm: Pakete kommen durch, falsche Auswahl kostet ein Leben, falsches Tippen nicht', () => {
+    for (const level of ['easy', 'medium', 'hard'] as const) {
+      const list = portList(level);
+      for (const n of range(60)) {
+        const x = portTask(9, n, level);
+        expect(list).toContainEqual([x.name, x.port]);
+        expect(new Set(x.options).size).toBe(4);
+        expect(x.options).toContain(x.port);
+        for (const mode of ['pick', 'type'] as const) expect(portSpawn(n + 1, mode, level)).toBeGreaterThan(portSpawn(n, mode, level));
+      }
+    }
+    const { e, s } = make('ports', 1);
+    e.move(s, 0, { t: 'start' }, seeded(1), 1000);
+    const task = portTask(s.seed, 0, 'easy');
+    e.move(s, 0, { t: 'answer', n: 0, port: task.port }, seeded(1), 2000);
+    e.move(s, 0, { t: 'answer', n: 0, port: task.port }, seeded(1), 2100);
+    expect(s.runs[0]).toMatchObject({ solved: 1, lives: 5 });
+    e.move(s, 0, { t: 'answer', n: 1, port: portTask(s.seed, 1, 'easy').options.find((p) => p !== portTask(s.seed, 1, 'easy').port) }, seeded(1), 1000 + portSpawn(1, 'pick', 'easy') + 10);
+    expect(s.runs[0].lives).toBe(4);
+    const end = e.deadline!(s)!;
+    e.tick!(s, end + 1500, seeded(1));
+    expect(s.done[0]).toBe(true);
+    expect(s.missed[0]).toEqual([1, 2, 3, 4, 5]);
+    const typed = make('ports', 1, { mode: 'type' });
+    typed.e.move(typed.s, 0, { t: 'start' }, seeded(1), 1000);
+    typed.e.move(typed.s, 0, { t: 'answer', n: 0, port: 1 }, seeded(1), 1500);
+    expect(typed.s.runs[0]).toMatchObject({ lives: 5, gone: [] });
+  });
+
+  it('Tipp-Rennen: Text erst nach dem Start, falscher oder zu schneller Text wird abgelehnt', () => {
+    const { e, s } = make('typing', 2, { rounds: 1, length: 'short' });
+    e.move(s, 0, { t: 'next' }, seeded(1), 0);
+    expect(e.view(s, 0).text).toBe('');
+    e.move(s, 1, { t: 'next' }, seeded(1), 0);
+    const text: string = s.text;
+    const at = s.start;
+    expect(() => e.move(s, 0, { t: 'type', from: 0, text, errors: 0, ms: 2000 }, seeded(1), at + 2000)).toThrow();
+    expect(() => e.move(s, 0, { t: 'type', from: 0, text: 'x' + text.slice(1, 5), errors: 0, ms: 5000 }, seeded(1), at + 5000)).toThrow();
+    e.move(s, 0, { t: 'type', from: 0, text: text.slice(0, 20), errors: 2, ms: 5000 }, seeded(1), at + 5000);
+    e.move(s, 0, { t: 'type', from: 10, text: text.slice(10), errors: 2, ms: 30_000 }, seeded(1), at + 30_400);
+    expect(s.runs[0].ms).toBe(30_000);
+    e.tick!(s, e.deadline!(s)! + 1500, seeded(1));
+    const r = e.result(s)!;
+    expect(r.winners).toEqual([0]);
+    expect(r.scores![1]).toBe(0);
+    for (const [lang, topics] of Object.entries(TYPING_TEXTS)) for (const x of Object.values(topics).flat()) expect(x).toMatch(lang === 'de' ? /^[A-Za-zÄÖÜäöüß0-9 ,.-]+$/ : /^[A-Za-z0-9 ,.-]+$/);
   });
 });
