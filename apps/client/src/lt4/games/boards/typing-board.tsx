@@ -6,6 +6,7 @@ import { Badge, Group, Progress, Stack, Table, Text } from "@mantine/core";
 import { useTranslation } from "react-i18next";
 import { BoardProps } from "../board-types";
 import { formatClock, PauseBar, ReadyScreen, SeatChips, SeatDot, useNow } from "../parts";
+import { playSound } from "../game-sound";
 import classes from "../games.module.css";
 
 const SEND_MS = 1000;
@@ -84,6 +85,7 @@ function Play({ view, game, seat, myTurn, busy, move, nameOf, clockOffset }: Boa
     setN(at);
     setErrors((x) => x + bad);
     setWrong(miss);
+    if (chars) playSound(miss ? "error" : "key", 1, miss ? 0.7 : 1);
   };
   const onInput = (e: React.FormEvent<HTMLInputElement>) => {
     const v = e.currentTarget.value;

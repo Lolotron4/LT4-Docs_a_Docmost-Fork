@@ -106,7 +106,8 @@ der Spielauswahl findet sie auch unter dem bekannten Namen.
 - **Seifenblasen**: 4, 5 oder 6 Farben (mit Zeichen) und 1, 2 oder 4 Felder.
 - **Geheimschrift**: Sprichwörter, IT-Texte oder gemischt, deutsch oder englisch, drei Schwierigkeiten, 1, 3 oder 5
   Texte und 3, 5 oder beliebig viele Fehler.
-- **Planetenschwarm**: Computer und ihre Stärke, Zahl der Planeten, Runden. Allein braucht es mindestens einen Computer.
+- **Planetenschwarm**: Computer und ihre Stärke, Zahl der Planeten, Runden. Allein braucht es mindestens einen Computer. Mehrere eigene
+  Planeten wählt man mit einem Rahmen aus, den man im freien Raum aufzieht. Mit **Umschalt** kommen weitere dazu.
 
 Minensuche, Flipper, Blocksturz, Bit-Battle, Steinbrecher, 2048, Kistenschieber, Farbcode knacken, Minigolf,
 Subnetz-Rennen, Port-Alarm, Lückenfüller, Wasser sortieren, Hardware Defence, Seifenblasen und Geheimschrift spielt jede Person für sich, wann sie möchte. Alle haben dasselbe Feld, dieselben Steine
@@ -154,6 +155,14 @@ Für Computer würfelt weiter die App. Hat jemand gerade keinen Würfel da, hilf
 
 Die App prüft nur, ob die Zahlen möglich sind. Dass richtig abgelesen wird, ist Vertrauenssache.
 
+### Musik und Soundeffekte
+
+Jedes Spiel hat ein eigenes Musikstück und Soundeffekte, zum Beispiel für Züge, Würfel, Karten, Treffer, den Countdown
+und das Spielende. Die Musik ist von sich aus aus, die Soundeffekte sind an. Oben im Spielfenster schaltet die Note die
+Musik und der Lautsprecher die Soundeffekte für dieses Spiel ein und aus. Der Knopf mit den Reglern daneben stellt
+beides getrennt ein: für dieses Spiel, für alle Spiele und die Lautstärke. Das merkt sich der Browser auf diesem Gerät,
+die Mitspielenden hören davon nichts. Liegt der Tab im Hintergrund, macht die Musik Pause.
+
 ### Rückgängig
 
 Wer allein oder nur gegen Computer spielt, kann Züge zurücknehmen: mit **Rückgängig** im Spielfenster oder
@@ -165,6 +174,11 @@ Nicht möglich ist das, sobald ein zweiter Mensch mitspielt, nach dem Aufgeben u
 (Flipper, Blocksturz, Bit-Battle, Schlange, Steinbrecher, Quizduell, Port-Alarm, Tipp-Rennen,
 Grenzgänger, Planetenschwarm, Hardware Defence) sowie bei Minigolf, Farbcode knacken, Subnetz-Rennen, Blackjack und
 Geheimschrift. Kistenschieber, Wasser sortieren und Solitär haben eigene Knöpfe auf dem Spielfeld.
+
+### Nach dem Spiel
+
+**Noch einmal spielen** startet dasselbe Spiel mit denselben Einstellungen neu. **Was anderes spielen?** öffnet daneben
+die Spielauswahl für denselben Chat, ohne dass du das Fenster schließen musst.
 
 ### Abwesende Mitspielende
 
@@ -208,6 +222,12 @@ verschwindet auch das Spiel. Pro Chat sind höchstens 20 offene Spiele möglich.
 - Grenzgänger und Planetenschwarm: `engines/rounds.ts` ist der gemeinsame Ablauf für Echtzeitspiele auf einem Feld
   (Bereitschaft, Runden, eine Sekunde Nachsicht für späte Eingaben), die Regeln stehen in `land.ts` und `planets.ts`.
 - Hardware Defence: Der Browser spielt eine Welle vor und schickt sie als Paket, der Server rechnet sie mit `defense.ts` nach.
+- Die Bilder für Hardware Defence zeichnet `boards/defense-art.ts` selbst, auch die auf den Knöpfen.
+- Musik: `music-tunes.ts` komponiert jedes Stück aus einer Stimmung (`GAME_MOOD`, `MOODS`) und der Kennung des Spiels,
+  `music-player.ts` spielt es mit Web Audio. Es gibt keine Tondateien. Ein neues Spiel braucht einen Eintrag in `GAME_MOOD`.
+- Soundeffekte: `game-sound.ts` erzeugt alle Klänge mit Web Audio (`SOUNDS`, `playSound`). `useStateSounds` leitet Klänge
+  für jedes Spiel aus dem Spielstand ab, Spiele mit eigenen Klängen im Brett stehen dort in den Listen `OWN` und `ALONE`.
+  Die Knöpfe für Musik und Soundeffekte liegen in `audio-control.tsx`.
 - Kraterschlacht: `craters.ts` berechnet die Flugbahn auf dem Server, der Browser zeigt sie nur.
 - Neue Texte für Geheimschrift: `engines/cipher-texts.ts`.
 - Rückgängig: `undo.ts` merkt sich die Stände vor jedem eigenen Zug im Spielstand (`undoLog`). Mit
@@ -218,4 +238,4 @@ verschwindet auch das Spiel. Pro Chat sind höchstens 20 offene Spiele möglich.
 - Neuer Flippertisch: Aufbau und Aufträge in `packages/editor-ext/src/lib/arcade/pinball-tables.ts`, Farben und
   Hintergrund in `boards/pinball-themes.ts`, Name in `catalog.ts`. `games.spec.ts` prüft, ob alles erreichbar ist.
 - Neue Karte für Weltenreich: `engines/conquest-maps.ts` und die Auswahl in `catalog.ts`.
-- Neues Spiel ergänzen: Regel-Datei, `registry.ts`, `catalog.ts`, `rules.ts`, Brett und Übersetzungen.
+- Neues Spiel ergänzen: Regel-Datei, `registry.ts`, `catalog.ts`, `rules.ts`, Brett und Übersetzungen, Stimmung der Musik, bei Bedarf eigene Klänge.

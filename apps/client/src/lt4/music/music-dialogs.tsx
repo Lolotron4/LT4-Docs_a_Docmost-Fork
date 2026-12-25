@@ -57,9 +57,10 @@ type StreamProps = {
   onClose: () => void;
   onAdd: (tracks: MusicTrack[]) => void;
   inspect?: MusicStreamInspector | null;
+  zIndex?: number;
 };
 
-export function MusicStreamModal({ opened, onClose, onAdd, inspect }: StreamProps) {
+export function MusicStreamModal({ opened, onClose, onAdd, inspect, zIndex }: StreamProps) {
   const { t } = useTranslation();
   const [url, setUrl] = useState("");
   const [name, setName] = useState("");
@@ -128,7 +129,7 @@ export function MusicStreamModal({ opened, onClose, onAdd, inspect }: StreamProp
   const needsCheck = !!inspect && isPlaylistUrl(normalized || "") && info?.kind !== "playlist";
 
   return (
-    <Modal opened={opened} onClose={onClose} title={t("Add web stream")} size="lg">
+    <Modal zIndex={zIndex} opened={opened} onClose={onClose} title={t("Add web stream")} size="lg">
       <Stack gap="md">
         <Text size="sm" c="dimmed">
           {t("Internet radio or another audio stream (MP3, AAC, OGG, HLS .m3u8). Playlists (.m3u, .pls) are resolved when checking.")}

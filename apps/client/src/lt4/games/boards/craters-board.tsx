@@ -10,6 +10,7 @@ import { BoardProps } from "../board-types";
 import { SEAT_COLORS } from "../catalog";
 import { isTyping } from "../use-directions";
 import { PauseBar, SeatChips } from "../parts";
+import { playSound } from "../game-sound";
 import classes from "../games.module.css";
 
 type C = CanvasRenderingContext2D;
@@ -132,6 +133,8 @@ export function CratersBoard(p: BoardProps) {
     let id = 0;
     let t0 = 0;
     let old = "";
+    /** 0 = noch nichts, sonst Schuss und gehörte Einschläge */
+    let heard = 0;
     const loop = (time: number) => {
       id = requestAnimationFrame(loop);
       const { view: v, shot: a, aim: d, ready: on, power, seat: me, nameOf: name } = live.current;
@@ -143,7 +146,16 @@ export function CratersBoard(p: BoardProps) {
       if (!a) t0 = 0;
       else t0 ||= time;
       const k = a ? ((time - t0) * CRATER_HZ) / 1000 : 0;
+      if (!a) heard = 0;
+      else if (!heard) {
+        heard = 1;
+        playSound("cannon");
+      }
       const hits = a ? a.r.blasts.filter((b) => b.t <= k).length : 0;
+      for (; a && heard <= hits; heard++) {
+        const b = a.r.blasts[heard - 1];
+        playSound(b.dirt ? "push" : "boom", Math.max(0.6, 1.5 - b.r / 80));
+      }
       const w: CraterWorld = a ? a.before : v.world;
       scene(c, a && hits ? a.r.grounds[hits - 1] : w.ground);
       const last = a ? Math.max(0, ...a.r.paths.map((x) => x.length)) : 0;
@@ -217,7 +229,9 @@ export function CratersBoard(p: BoardProps) {
   };
   const drive = (d: number) => {
     const by = Math.min(STEP, view.fuel);
-    if (ready && by > 0) move({ t: "drive", by: d * by });
+    if (!ready || by <= 0) return;
+    move({ t: "drive", by: d * by });
+    playSound("engine");
   };
   const keys = useRef({ ready, fire, drive });
   keys.current = { ready, fire, drive };

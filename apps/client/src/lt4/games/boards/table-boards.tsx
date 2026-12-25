@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { BoardProps } from "../board-types";
 import { SEAT_COLORS } from "../catalog";
 import { DiceEntry, Die, SeatChips, ownDice } from "../parts";
+import { playSound } from "../game-sound";
 import classes from "../games.module.css";
 
 const range = (n: number) => Array.from({ length: n }, (_, i) => i);
@@ -230,8 +231,18 @@ export function PoolBoard({ view, game, seat, myTurn, busy, move, nameOf }: Boar
     setLocked(false);
     const start = performance.now();
     let raf = 0;
+    let heard = 0;
+    playSound("golf", 0.9);
     const tick = () => {
       const pos = (performance.now() - start) / view.frameMs;
+      // Kugel rollt neu los: Stoß. Kugel verschwindet: Tasche
+      for (; heard < Math.min(Math.floor(pos), shot.frames.length - 2); heard++) {
+        const [p, q, r] = [shot.frames[Math.max(0, heard - 1)], shot.frames[heard], shot.frames[heard + 1]];
+        for (let i = 0; i < q.length; i += 2) {
+          if (q[i] !== -99 && r[i] === -99) playSound("pocket");
+          else if (i && r[i] !== -99 && p[i] === q[i] && p[i + 1] === q[i + 1] && (r[i] !== q[i] || r[i + 1] !== q[i + 1])) playSound("clack");
+        }
+      }
       const a = shot.frames[Math.floor(pos)];
       const b = shot.frames[Math.floor(pos) + 1];
       if (!a || !b) return setFrame(null);

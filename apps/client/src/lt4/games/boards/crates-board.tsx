@@ -9,6 +9,7 @@ import { CRATE_LEVELS, CRATE_PAR, CrateField, crateSolved, crateStep, runCrates 
 import { BoardProps } from "../board-types";
 import { useDirections } from "../use-directions";
 import { formatClock, SeatChips, useNow } from "../parts";
+import { useSoundOn } from "../game-sound";
 import classes from "../games.module.css";
 
 const DIRS = "urdl";
@@ -79,6 +80,13 @@ export function CratesBoard({ view, game, seat, myTurn, busy, move, nameOf, cloc
     move({ t: "steps", at, steps });
   }, [done, busy]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Schritte: Hat sich eine Kiste bewegt?
+  useSoundOn(`${at}|${steps}`, (now, old) => {
+    const [a, b] = [old.split("|"), now.split("|")];
+    if (a[0] !== b[0] || b[1].length <= a[1].length) return null;
+    if (done) return "done";
+    return String(runCrates(level, a[1])?.boxes) === String(field.boxes) ? "step" : "push";
+  });
   const go = (d: number) => {
     if (!myTurn || done || steps.length >= MAX_STEPS) return;
     setFace(d);

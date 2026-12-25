@@ -150,6 +150,33 @@ class MemberDto extends ConversationDto {
   userId: string;
 }
 
+class GifFavoriteDto {
+  @IsString()
+  @MaxLength(1000)
+  url: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  previewUrl?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  title?: string;
+
+  @IsOptional()
+  @IsNumber()
+  width?: number;
+
+  @IsOptional()
+  @IsNumber()
+  height?: number;
+
+  @IsBoolean()
+  favorite: boolean;
+}
+
 class GifSearchDto {
   @IsOptional()
   @IsString()
@@ -269,6 +296,18 @@ class ChatSettingsDto {
   @IsOptional()
   @IsBoolean()
   callRelayOnly?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  soundboardEnabled?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  screenShareEnabled?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  callMusicEnabled?: boolean;
 }
 
 class FileRuleDto {
@@ -668,6 +707,18 @@ export class FriendsController {
   @Post('gif/search')
   gifSearch(@Body() dto: GifSearchDto, @AuthUser() user: User) {
     return this.gifs.search(user, dto.query ?? '', dto.offset ?? 0);
+  }
+
+  @HttpCode(HttpStatus.OK)
+  @Post('gif/favorites')
+  gifFavorites(@AuthUser() user: User) {
+    return this.gifs.favorites(user);
+  }
+
+  @HttpCode(HttpStatus.OK)
+  @Post('gif/favorites/set')
+  setGifFavorite(@Body() dto: GifFavoriteDto, @AuthUser() user: User) {
+    return this.gifs.setFavorite(user, dto, dto.favorite);
   }
 
   @Get('gif/media')

@@ -73,6 +73,7 @@ export function FriendsButton() {
       for (const key of [FRIENDS_SUMMARY_KEY, FRIENDS_OVERVIEW_KEY, CONVERSATIONS_KEY, CHAT_KEY, GAME_KEY, MY_GAMES_KEY]) {
         void queryClient.invalidateQueries({ queryKey: [key] });
       }
+      void import("./call-engine").then((m) => m.callEngine.refresh());
     }
     wasLocked.current = locked;
   }, [locked, queryClient]);

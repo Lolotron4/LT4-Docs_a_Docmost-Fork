@@ -24,7 +24,7 @@ Ab dem Erstellen ist die Seite für Lernende gesperrt: sie sehen eine Warteseite
 - Oben stehen Restzeit (die letzten 5 Minuten rot) und **Abgeben**.
 - Lösungen sind **nicht** in der Seite enthalten: Der Server schickt eine bereinigte Fassung ohne richtige Antworten, ohne Musterlösung und ohne „Prüfen“/„Lösung zeigen“. Live-Editor, Verlauf, Export, Kopieren, Kommentare und Suche liefern den echten Inhalt nicht aus.
 - Andere Seiten sind (je nach Einstellung) gesperrt, auch über Links, die Suche und den Export.
-- Chat, Voice-Chat und Mini-Games sind gesperrt, bis man abgibt oder die Zeit um ist. Ein laufender Anruf endet beim Start der Prüfung nach wenigen Sekunden. Nachrichten von anderen gehen nicht verloren, sie erscheinen nach der Prüfung. Wer schon ein Spiel begonnen hat, kann währenddessen nicht ziehen; die Bedenkzeit läuft weiter.
+- Chat, Voice-Chat (samt Räumen und Bildschirm teilen) und Mini-Games sind gesperrt, bis man abgibt oder die Zeit um ist. Ein laufender Anruf endet beim Start der Prüfung nach wenigen Sekunden. Nachrichten von anderen gehen nicht verloren, sie erscheinen nach der Prüfung. Wer schon ein Spiel begonnen hat, kann währenddessen nicht ziehen; die Bedenkzeit läuft weiter.
 - Antworten werden wie gewohnt laufend gespeichert.
 
 **Lehrkraft**

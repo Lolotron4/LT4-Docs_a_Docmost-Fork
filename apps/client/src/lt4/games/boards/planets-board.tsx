@@ -9,6 +9,7 @@ import { SEAT_COLORS } from "../catalog";
 import { PauseBar, ReadyScreen, SeatDot } from "../parts";
 import { isTyping } from "../use-directions";
 import { useLiveWorld } from "../use-live-world";
+import { playSound } from "../game-sound";
 import classes from "../games.module.css";
 
 type C = CanvasRenderingContext2D;
@@ -34,6 +35,8 @@ interface Pick {
   from: number[];
   at: [number, number] | null;
   over: number | null;
+  /** Auswahlrahmen: Anfang und Ende */
+  frame?: [[number, number], [number, number]];
 }
 function paint(c: C, w: PlanetWorld, part: number, ms: number, seat: number | null, pick: Pick) {
   c.fillStyle = "#0b1026";
@@ -52,6 +55,16 @@ function paint(c: C, w: PlanetWorld, part: number, ms: number, seat: number | nu
     c.setLineDash([6, 8]);
     const to = pick.over !== null ? [w.planets[pick.over].x, w.planets[pick.over].y] : pick.at!;
     for (const i of pick.from) if (i !== pick.over) line(w.planets[i], to[0], to[1]);
+    c.setLineDash([]);
+  }
+  if (pick.frame) {
+    const [[ax, ay], [bx, by]] = pick.frame;
+    c.fillStyle = "#ffe0661f";
+    c.strokeStyle = "#ffe066";
+    c.lineWidth = 2;
+    c.setLineDash([8, 6]);
+    c.fillRect(ax, ay, bx - ax, by - ay);
+    c.strokeRect(ax, ay, bx - ax, by - ay);
     c.setLineDash([]);
   }
   w.planets.forEach((p, i) => {
@@ -151,7 +164,7 @@ function Space(p: BoardProps & { name: (i: number) => string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const { advance, world, push, isRunning } = useLiveWorld<PlanetWorld, PlanetOrder>(p, { copy: copyPlanets, run: runPlanets, over: planetsOver, ticks: (_w, ms) => planetTicks(ms), time: (_w, tick) => tick * PLANET_TICK });
   const pick = useRef<Pick>({ from: [], at: null, over: null });
-  const drag = useRef<{ start: number | null; fresh: boolean; moved: boolean } | null>(null);
+  const drag = useRef<{ start: number | null; mine: boolean; fresh: boolean; moved: boolean; at: [number, number]; keep: number[] } | null>(null);
   const [share, setShare] = useState("50");
   const [info, setInfo] = useState(() => planetTotals(view.base));
   const [out, setOut] = useState(false);
@@ -164,9 +177,18 @@ function Space(p: BoardProps & { name: (i: number) => string }) {
     const c = el.getContext("2d")!;
     let id = 0;
     let shown = "";
+    let seen = { tick: -1, own: [] as number[] };
     const loop = () => {
       id = requestAnimationFrame(loop);
       const { w, part, ms } = advance();
+      if (w.tick > seen.tick) {
+        const own = w.planets.map((q) => q.s);
+        if (seat !== null && seen.tick >= 0) {
+          if (own.some((s, i) => s === seat && seen.own[i] !== seat)) playSound("claim");
+          if (own.some((s, i) => s !== seat && seen.own[i] === seat)) playSound("hurt");
+        }
+        seen = { tick: w.tick, own };
+      }
       pick.current.from = pick.current.from.filter((i) => w.planets[i].s === seat);
       c.setTransform(px, 0, 0, px, 0, 0);
       paint(c, w, part, ms, seat, pick.current);
@@ -194,7 +216,10 @@ function Space(p: BoardProps & { name: (i: number) => string }) {
   };
   const send = (to: number) => {
     const from = pick.current.from.filter((i) => i !== to);
-    if (from.length) push({ from, to, p: Number(share) });
+    if (from.length) {
+      push({ from, to, p: Number(share) });
+      playSound("launch");
+    }
     pick.current = { from: [], at: null, over: null };
   };
   const all = () => {
@@ -229,7 +254,9 @@ function Space(p: BoardProps & { name: (i: number) => string }) {
           const i = hit(at);
           const mine = i !== null && world.current.planets[i].s === seat;
           const { from } = pick.current;
-          drag.current = { start: i, fresh: mine && !from.includes(i!), moved: false };
+          // Umschalt behält beim Rahmen die bisherige Auswahl
+          drag.current = { start: i, mine, fresh: mine && !from.includes(i!), moved: false, at, keep: e.shiftKey ? from : [] };
+          if (mine) playSound("tick");
           if (mine && !from.includes(i!)) pick.current = { from: [...from, i!], at: null, over: null };
         }}
         onPointerMove={(e) => {
@@ -238,6 +265,15 @@ function Space(p: BoardProps & { name: (i: number) => string }) {
           const d = drag.current;
           if (!d) {
             pick.current.over = pick.current.from.length && i !== null && !pick.current.from.includes(i) ? i : null;
+            return;
+          }
+          if (!d.mine) {
+            // Neben den eigenen Planeten begonnen: Auswahlrahmen aufziehen
+            if (!pick.current.frame && Math.hypot(at[0] - d.at[0], at[1] - d.at[1]) < 14) return;
+            const [x0, x1] = [Math.min(at[0], d.at[0]), Math.max(at[0], d.at[0])];
+            const [y0, y1] = [Math.min(at[1], d.at[1]), Math.max(at[1], d.at[1])];
+            const inside = world.current.planets.flatMap((q, n) => (q.s === seat && q.x + q.r > x0 && q.x - q.r < x1 && q.y + q.r > y0 && q.y - q.r < y1 ? [n] : []));
+            pick.current = { from: [...new Set([...d.keep, ...inside])], at: null, over: null, frame: [d.at, at] };
             return;
           }
           if (i !== d.start) d.moved = true;
@@ -251,9 +287,14 @@ function Space(p: BoardProps & { name: (i: number) => string }) {
           const d = drag.current;
           drag.current = null;
           if (!d) return;
+          if (pick.current.frame) {
+            pick.current = { from: pick.current.from, at: null, over: null };
+            return;
+          }
           const i = hit(spot(e));
           const mine = i !== null && world.current.planets[i].s === seat;
-          if (i === null) pick.current = { from: [], at: null, over: null };
+          // Ins Leere getippt: Auswahl weg. Ins Leere gezogen: nur das Ziel verwerfen
+          if (i === null) pick.current = { from: d.moved ? pick.current.from : [], at: null, over: null };
           else if (!mine) send(i);
           // Auf einen eigenen gezogen: dorthin verlegen; nochmal angetippt: abwählen
           else if (d.moved && d.start !== i) send(i);
@@ -269,7 +310,7 @@ function Space(p: BoardProps & { name: (i: number) => string }) {
             <SegmentedControl size="xs" value={share} onChange={(x) => setShare(String(x))} data={PLANET_SHARES.map((n) => ({ value: String(n), label: `${n} %` }))} aria-label={t("Send")} />
             <Button size="xs" variant="default" onClick={(e) => { e.currentTarget.blur(); all(); }}>{t("Select all my planets")}</Button>
           </Group>
-          <Text size="xs" c="dimmed" ta="center">{t("Drag from your planet to the target. Or tap several of your planets and then the target. Keys: 1 to 4 for the share, A for all.")}</Text>
+          <Text size="xs" c="dimmed" ta="center">{t("Drag from your planet to the target. For several planets, draw a frame around them in free space and then tap the target. Keys: 1 to 4 for the share, A for all.")}</Text>
         </>
       )}
       {p.game.status === "running" && !view.pause && seat !== null && out && <Text size="sm" fw={600}>{t("You have no planets left. The round goes on without you.")}</Text>}

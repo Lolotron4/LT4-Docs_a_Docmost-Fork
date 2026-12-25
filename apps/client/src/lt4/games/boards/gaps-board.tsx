@@ -7,6 +7,7 @@ import { gapCells, gapColor, gapFits, gapPlace, GAP_SHAPES, GAPS_N, GapsRun, Gap
 import { BoardProps } from "../board-types";
 import { useQueue } from "../use-queue";
 import { SeatChips } from "../parts";
+import { playSound } from "../game-sound";
 import classes from "../games.module.css";
 
 const COLORS = ["", "#e8590c", "#1c7ed6", "#2f9e44", "#ae3ec9", "#f08c00", "#e03131", "#1098ad"];
@@ -64,6 +65,7 @@ export function GapsBoard({ view, game, seat, myTurn, busy, move, nameOf }: Boar
     const r = play([slot, at]);
     if (!r) return false;
     setPicked(null);
+    playSound(r.gone.length ? "line" : "place", r.gone.length > 8 ? 1.3 : 1);
     setGone({ id: Date.now(), cells: r.gone, points: r.points });
     return true;
   };

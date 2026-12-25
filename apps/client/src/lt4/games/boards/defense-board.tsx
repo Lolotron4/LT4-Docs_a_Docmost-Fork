@@ -5,85 +5,44 @@ import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { Badge, Button, Group, SegmentedControl, Stack, Text } from "@mantine/core";
 import { useTranslation } from "react-i18next";
 import {
-  defenseAct, DefenseAct, defenseAt, DEFENSE_H, DEFENSE_HZ, DEFENSE_LEVELS, DEFENSE_MAPS, defenseRoad, DefenseRun, DefenseShot, DEFENSE_W, defenseWave, EnemyKind, sellValue,
-  startDefenseWave, stepDefense, Tower, TowerKind, TOWER_KINDS, TOWERS, towerStats, upgradeCost,
+  defenseAct, DefenseAct, defenseAt, DEFENSE_H, DEFENSE_HZ, DEFENSE_LEVELS, defenseRoad, DefenseRun, DefenseShot, DEFENSE_W, defenseWave, ENEMIES, EnemyKind, sellValue,
+  startDefenseWave, stepDefense, TowerKind, TOWER_KINDS, TOWERS, towerStats, upgradeCost,
 } from "@docmost/editor-ext";
 import { BoardProps } from "../board-types";
 import { isTyping } from "../use-directions";
 import { SeatChips } from "../parts";
+import { Aim, center, COLOR, Gone, GONE_MS, H, paintBoard, paintEnemy, paintFlow, paintGone, paintRange, paintRunner, paintServer, paintShot, paintTower, S, Shot, SHOT_MS, spot, W } from "./defense-art";
+import { playSound, SoundName } from "../game-sound";
 import classes from "../games.module.css";
 
-const S = 50;
-const W = DEFENSE_W * S;
-const H = DEFENSE_H * S;
-type C = CanvasRenderingContext2D;
-const TOWER_NAMES: Record<TowerKind, [string, string, string]> = {
-  firewall: ["🧱", "Firewall", "Fast shots at one target"],
-  fan: ["🌀", "Case fan", "Slows down everything nearby"],
-  scanner: ["🔍", "Virus scanner", "Hits a whole group"],
-  antenna: ["📡", "Antenna", "Long range, strong single shots"],
-  psu: ["⚡", "Power supply", "Lightning jumps to four targets"],
+const TOWER_NAMES: Record<TowerKind, [string, string]> = {
+  firewall: ["Firewall", "Fast shots at one target"],
+  fan: ["Case fan", "Slows down everything nearby"],
+  scanner: ["Virus scanner", "Hits a whole group"],
+  antenna: ["Antenna", "Long range, strong single shots"],
+  psu: ["Power supply", "Lightning jumps to four targets"],
 };
-const ENEMY: Record<EnemyKind, [string, string, number]> = { bug: ["🐞", "Bug", 24], spam: ["✉️", "Spam", 21], worm: ["🐛", "Worm", 27], trojan: ["🐴", "Trojan", 31], ransom: ["👾", "Ransomware", 42] };
-const COLOR: Record<TowerKind, string> = { firewall: "#ff922b", fan: "#66d9e8", scanner: "#b197fc", antenna: "#ff6b6b", psu: "#ffe066" };
-const center = (c: number): [number, number] => [(c % DEFENSE_W) * S + S / 2, Math.floor(c / DEFENSE_W) * S + S / 2];
-
-function board(c: C, map: string, road: Set<number>) {
-  c.fillStyle = "#0b3d2e";
-  c.fillRect(0, 0, W, H);
-  // Leiterbahnen und Bohrungen als Muster
-  c.strokeStyle = "#14614a";
-  c.lineWidth = 2;
-  for (let i = 0; i < DEFENSE_W * DEFENSE_H; i++) {
-    const [x, y] = center(i);
-    if (road.has(i)) continue;
-    c.beginPath();
-    c.moveTo(x - 25, y + ((i * 7) % 30) - 15);
-    c.lineTo(x + ((i * 11) % 20) - 10, y + ((i * 7) % 30) - 15);
-    c.lineTo(x + 25, y + ((i * 13) % 30) - 15);
-    c.stroke();
-    c.fillStyle = "#1b7a5d";
-    c.beginPath();
-    c.arc(x + ((i * 11) % 20) - 10, y + ((i * 7) % 30) - 15, 3, 0, 7);
-    c.fill();
-  }
-  const line = DEFENSE_MAPS[map];
-  for (const [w, col] of [[44, "#07281e"], [38, "#c08a3e"], [30, "#d9a656"]] as const) {
-    c.strokeStyle = col;
-    c.lineWidth = w;
+const ENEMY_NAMES: Record<EnemyKind, string> = { bug: "Bug", spam: "Spam", worm: "Worm", trojan: "Trojan", ransom: "Ransomware" };
+const SHOT_SOUNDS: Record<TowerKind, SoundName> = { firewall: "shot", fan: "shot", scanner: "scan", antenna: "beam", psu: "zap" };
+/** Dasselbe Bild wie auf der Platine, für Knöpfe und Vorschau */
+function Picture({ kind, lv = 1, size }: { kind: TowerKind | EnemyKind; lv?: number; size: number }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const el = ref.current!;
+    const c = el.getContext("2d")!;
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.clearRect(0, 0, el.width, el.height);
+    const k = el.width / (kind === "ransom" ? 74 : 48);
+    c.setTransform(k, 0, 0, k, el.width / 2, el.height / 2);
     c.lineJoin = "round";
-    c.beginPath();
-    line.forEach(([x, y]) => c.lineTo(x * S + S / 2, y * S + S / 2));
-    c.stroke();
-  }
-  const [ex, ey] = line[line.length - 1];
-  c.font = "44px sans-serif";
-  c.textAlign = "center";
-  c.textBaseline = "middle";
-  c.fillText("🗄️", ex * S + S / 2, ey * S + S / 2);
-}
-function tower(c: C, t: Tower, time: number, busy: boolean) {
-  const [x, y] = center(t.c);
-  c.fillStyle = "#212529";
-  c.beginPath();
-  c.roundRect(x - 21, y - 21, 42, 42, 8);
-  c.fill();
-  c.strokeStyle = COLOR[t.k];
-  c.lineWidth = 3;
-  c.stroke();
-  c.save();
-  c.translate(x, y - 2);
-  if (t.k === "fan" && busy) c.rotate(time / 150);
-  c.font = "24px sans-serif";
-  c.textAlign = "center";
-  c.textBaseline = "middle";
-  c.fillText(TOWER_NAMES[t.k][0], 0, 1);
-  c.restore();
-  c.fillStyle = COLOR[t.k];
-  for (let i = 0; i < t.lv; i++) c.fillRect(x - 13 + i * 10, y + 14, 7, 4);
-}
-interface Effect extends DefenseShot {
-  at: number;
+    c.lineCap = "round";
+    if (kind in TOWERS) paintTower(c, kind as TowerKind, lv, 0, { angle: -0.6, at: -1e9 }, false);
+    else {
+      if (kind === "worm") c.translate(13, 0);
+      paintEnemy(c, kind as EnemyKind, 0, 1, 0);
+    }
+  }, [kind, lv]);
+  return <canvas ref={ref} width={size * 2} height={size * 2} style={{ width: size, height: size, display: "block" }} aria-hidden />;
 }
 interface Live {
   run: DefenseRun;
@@ -93,10 +52,16 @@ interface Live {
   t0: number;
   /** wartet auf den Server */
   sent: boolean;
-  effects: Effect[];
-  deaths: { x: number; y: number; at: number }[];
+  effects: Shot[];
+  gone: Gone[];
+  /** wohin jedes Gerät zeigt */
+  aims: Map<number, Aim>;
+  /** wann es gebaut oder ausgebaut wurde */
+  built: Map<number, number>;
+  /** letzter Treffer am Server */
+  hurt: number;
 }
-const fresh = (run: DefenseRun): Live => ({ run: structuredClone(run), acts: [], on: false, t0: 0, sent: false, effects: [], deaths: [] });
+const fresh = (run: DefenseRun): Live => ({ run: structuredClone(run), acts: [], on: false, t0: 0, sent: false, effects: [], gone: [], aims: new Map(), built: new Map(), hurt: -1e9 });
 
 export function DefenseBoard({ view, game, seat, myTurn, busy, move, nameOf }: BoardProps) {
   const { t } = useTranslation();
@@ -116,7 +81,8 @@ export function DefenseBoard({ view, game, seat, myTurn, busy, move, nameOf }: B
   useEffect(() => {
     const l = live.current;
     if (!l || !own || busy || !l.sent) return;
-    live.current = fresh(own.run);
+    // Laufende Effekte und Blickrichtungen bleiben
+    live.current = { ...fresh(own.run), effects: l.effects, gone: l.gone, aims: l.aims, hurt: l.hurt };
     draw();
   }, [view, busy]); // eslint-disable-line react-hooks/exhaustive-deps
   const state = useRef({ speed: 1, paused, kind, at, move, myTurn });
@@ -127,6 +93,8 @@ export function DefenseBoard({ view, game, seat, myTurn, busy, move, nameOf }: B
     const x = [l.on ? l.run.t : -1, ...a] as DefenseAct;
     if (!defenseAct(l.run, x)) return false;
     l.acts.push(x);
+    playSound(a[0] === "b" ? "place" : a[0] === "u" ? "powerup" : "coin");
+    if (a[0] !== "s") l.built.set(a[1], performance.now());
     draw();
     return true;
   };
@@ -150,7 +118,8 @@ export function DefenseBoard({ view, game, seat, myTurn, busy, move, nameOf }: B
     base.height = el.height;
     const b = base.getContext("2d")!;
     b.setTransform(px, 0, 0, px, 0, 0);
-    board(b, map, road);
+    paintBoard(b, map, road);
+    const goal = spot(defenseAt(map, Infinity));
     let id = 0;
     let last = 0;
     let shown = "";
@@ -167,95 +136,71 @@ export function DefenseBoard({ view, game, seat, myTurn, busy, move, nameOf }: B
           l.t0--;
           const wave = l.run.wave;
           const shots: DefenseShot[] = [];
-          const was = new Map(l.run.enemies.map((e) => [e.id, defenseAt(map, e.d)]));
+          const was = new Map(l.run.enemies.map((e) => [e.id, { k: e.k, at: spot(defenseAt(map, e.d)) }]));
+          const lives = l.run.lives;
           const done = stepDefense(l.run, shots);
-          l.effects.push(...shots.map((s) => ({ ...s, at: time })));
+          for (const s of shots) {
+            l.effects.push({ ...s, at: time });
+            playSound(SHOT_SOUNDS[s.k], 1, 0.7);
+            const [x, y] = center(s.c);
+            const [tx, ty] = spot(s.to[0]);
+            l.aims.set(s.c, { angle: Math.atan2(ty - y, tx - x), at: time });
+          }
+          if (l.run.lives < lives) {
+            l.hurt = time;
+            playSound("hurt");
+          }
           const left = new Set(l.run.enemies.map((e) => e.id));
-          if (!done) for (const [e, [x, y]] of was) if (!left.has(e)) l.deaths.push({ x: x * S + S / 2, y: y * S + S / 2, at: time });
+          for (const [e, { k: what, at: [x, y] }] of was) {
+            if (left.has(e)) continue;
+            // Wer beim Server ankommt, bringt kein Geld
+            const near = Math.hypot(x - goal[0], y - goal[1]) < 6;
+            if (!near) playSound(what === "ransom" ? "boom" : "pop");
+            l.gone.push({ x, y, k: what, money: near ? 0 : ENEMIES[what].money, at: time });
+          }
           if (done) {
             Object.assign(l, { on: false, sent: true });
+            if (!l.run.over) playSound("done");
             send({ t: "wave", wave, acts: l.acts });
           }
         }
       }
-      l.effects = l.effects.filter((e) => time - e.at < 180);
-      l.deaths = l.deaths.filter((e) => time - e.at < 300);
+      l.effects = l.effects.filter((e) => time - e.at < SHOT_MS);
+      l.gone = l.gone.filter((e) => time - e.at < GONE_MS);
       c.setTransform(1, 0, 0, 1, 0, 0);
       c.drawImage(base, 0, 0);
       c.setTransform(px, 0, 0, px, 0, 0);
-      // Reichweite
-      const ring = (cell: number, what: TowerKind, lv: number, ok = true) => {
-        c.fillStyle = ok ? "#ffffff28" : "#ff6b6b40";
-        c.strokeStyle = ok ? "#ffffff90" : "#ff6b6b";
-        c.lineWidth = 2;
-        c.beginPath();
-        c.arc(...center(cell), towerStats(what, lv).range * S, 0, 7);
-        c.fill();
-        c.stroke();
-      };
+      c.lineJoin = "round";
+      c.lineCap = "round";
+      paintFlow(c, map, time);
       const sel = l.run.towers.find((q) => q.c === chosen);
-      if (sel) ring(sel.c, sel.k, sel.lv);
-      else if (on && k && hover.current !== null && !l.run.towers.some((q) => q.c === hover.current)) ring(hover.current, k, 1, !road.has(hover.current) && l.run.money >= TOWERS[k].cost);
-      l.run.towers.forEach((q) => tower(c, q, time, l.on));
+      const over = hover.current;
+      if (sel) paintRange(c, ...center(sel.c), towerStats(sel.k, sel.lv).range * S, COLOR[sel.k], true, time);
+      else if (on && k && over !== null && !l.run.towers.some((q) => q.c === over)) {
+        const ok = !road.has(over) && l.run.money >= TOWERS[k].cost;
+        paintRange(c, ...center(over), towerStats(k, 1).range * S, COLOR[k], ok, time);
+        c.save();
+        c.globalAlpha = ok ? 0.65 : 0.3;
+        c.translate(...center(over));
+        paintTower(c, k, 1, time, { angle: -0.6, at: -1e9 }, false);
+        c.restore();
+      }
+      for (const q of l.run.towers) {
+        const pop = Math.min(1, (time - (l.built.get(q.c) ?? -1e9)) / 260);
+        c.save();
+        c.translate(...center(q.c));
+        // federt beim Bauen und Ausbauen kurz auf
+        const k = pop < 1 ? 1 + Math.sin(pop * Math.PI) * 0.22 : 1;
+        c.scale(k, k);
+        paintTower(c, q.k, q.lv, time, l.aims.get(q.c) ?? { angle: -Math.PI / 2, at: -1e9 }, l.on && !stop);
+        c.restore();
+      }
       const part = l.on ? l.t0 : 0;
       // Hinten laufende zuerst, damit vordere oben liegen
-      for (const e of [...l.run.enemies].sort((x, y) => x.d - y.d)) {
-        const [gx, gy] = defenseAt(map, e.d + part * 0.04 * e.slow);
-        const [x, y] = [gx * S + S / 2, gy * S + S / 2];
-        const size = ENEMY[e.k][2];
-        c.font = `${size}px sans-serif`;
-        c.textAlign = "center";
-        c.textBaseline = "middle";
-        c.fillStyle = "#000";
-        c.fillText(ENEMY[e.k][0], x, y + Math.sin(time / 90 + e.id) * 1.5);
-        if (e.slow < 1) {
-          c.strokeStyle = "#66d9e8";
-          c.lineWidth = 2;
-          c.beginPath();
-          c.arc(x, y, size * 0.6, 0, 7);
-          c.stroke();
-        }
-        if (e.hp < e.max) {
-          c.fillStyle = "#000a";
-          c.fillRect(x - 16, y - size / 2 - 9, 32, 5);
-          c.fillStyle = e.hp / e.max > 0.5 ? "#51cf66" : e.hp / e.max > 0.25 ? "#fcc419" : "#ff6b6b";
-          c.fillRect(x - 16, y - size / 2 - 9, (32 * e.hp) / e.max, 5);
-        }
-      }
-      for (const e of l.effects) {
-        const f = 1 - (time - e.at) / 180;
-        const [x, y] = center(e.c);
-        c.globalAlpha = f;
-        c.strokeStyle = COLOR[e.k];
-        c.lineWidth = e.k === "antenna" ? 5 : 3;
-        if (e.k === "scanner") {
-          c.fillStyle = "#b197fc80";
-          c.beginPath();
-          c.arc(e.to[0][0] * S + S / 2, e.to[0][1] * S + S / 2, 55 * (1.2 - f * 0.6), 0, 7);
-          c.fill();
-        }
-        let [ax, ay] = [x, y];
-        for (const [tx, ty] of e.to) {
-          const [bx, by] = [tx * S + S / 2, ty * S + S / 2];
-          c.beginPath();
-          c.moveTo(ax, ay);
-          if (e.k === "psu") c.lineTo((ax + bx) / 2 + 9, (ay + by) / 2 - 9);
-          c.lineTo(bx, by);
-          c.stroke();
-          if (e.k === "psu") [ax, ay] = [bx, by];
-        }
-        c.globalAlpha = 1;
-      }
-      for (const e of l.deaths) {
-        const f = (time - e.at) / 300;
-        c.globalAlpha = 1 - f;
-        c.strokeStyle = "#fff";
-        c.lineWidth = 3;
-        c.beginPath();
-        c.arc(e.x, e.y, 8 + f * 20, 0, 7);
-        c.stroke();
-        c.globalAlpha = 1;
-      }
+      for (const e of [...l.run.enemies].sort((x, y) => x.d - y.d)) paintRunner(c, map, e, e.d + part * ENEMIES[e.k].speed * e.slow, time);
+      paintServer(c, map, l.run.lives, time, Math.max(0, 1 - (time - l.hurt) / 450));
+      for (const e of l.effects) paintShot(c, e, time);
+      for (const e of l.gone) paintGone(c, e, time);
       const next = [l.run.money, l.run.lives, l.run.score, l.on, l.sent, l.run.over, l.run.enemies.length].join();
       if (next !== shown) draw();
       shown = next;
@@ -319,11 +264,17 @@ export function DefenseBoard({ view, game, seat, myTurn, busy, move, nameOf }: B
                 {l!.on ? <Button size="sm" variant="default" onClick={(e) => { e.currentTarget.blur(); setPaused(!paused); }}>{paused ? t("Continue") : t("Pause")}</Button>
                   : <Button size="sm" loading={l!.sent} onClick={(e) => { e.currentTarget.blur(); begin(); }}>{t("Start wave {{n}}", { n: run.wave + 1 })}</Button>}
                 <SegmentedControl size="xs" value={speed} onChange={(x) => setSpeed(String(x))} data={["1", "2", "4"].map((x) => ({ value: x, label: `${x}×` }))} aria-label={t("Speed")} />
-                {!l!.on && <Text size="sm">{t("Coming up")}: {Object.entries(coming).map(([k, n]) => `${n} ${ENEMY[k as EnemyKind][0]}`).join("  ")}</Text>}
+                {!l!.on && (
+                  <Group gap={8} wrap="nowrap">
+                    <Text size="sm">{t("Coming up")}:</Text>
+                    {Object.entries(coming).map(([k, n]) => <Group key={k} gap={2} wrap="nowrap" title={t(ENEMY_NAMES[k as EnemyKind])}><Text size="sm" fw={700}>{n}×</Text><Picture kind={k as EnemyKind} size={26} /></Group>)}
+                  </Group>
+                )}
               </Group>
               {chosen ? (
                 <Group gap="xs" justify="center" className={classes.towerInfo}>
-                  <Text size="sm" fw={700}>{TOWER_NAMES[chosen.k][0]} {t(TOWER_NAMES[chosen.k][1])}, {t("level {{n}}", { n: chosen.lv })}</Text>
+                  <Picture kind={chosen.k} lv={chosen.lv} size={44} />
+                  <Text size="sm" fw={700}>{t(TOWER_NAMES[chosen.k][0])}, {t("level {{n}}", { n: chosen.lv })}</Text>
                   {up !== null ? <Button size="xs" disabled={run.money < up} onClick={() => act(["u", chosen.c])}>{t("Upgrade for {{n}}", { n: up })}</Button> : <Text size="sm">{t("Fully upgraded")}</Text>}
                   <Button size="xs" variant="default" onClick={() => { act(["s", chosen.c]); setAt(null); }}>{t("Sell for {{n}}", { n: sellValue(chosen) })}</Button>
                   <Button size="xs" variant="subtle" color="gray" onClick={() => setAt(null)}>{t("Close")}</Button>
@@ -332,7 +283,7 @@ export function DefenseBoard({ view, game, seat, myTurn, busy, move, nameOf }: B
                 <div className={classes.towers}>
                   {TOWER_KINDS.map((k) => (
                     <button key={k} type="button" data-k={k} data-on={kind === k || undefined} data-poor={run.money < TOWERS[k].cost || undefined} aria-pressed={kind === k} onClick={(e) => { e.currentTarget.blur(); setKind(k); }}>
-                      <span aria-hidden>{TOWER_NAMES[k][0]}</span><b>{t(TOWER_NAMES[k][1])}</b><small>{t(TOWER_NAMES[k][2])}</small><i>🪙 {TOWERS[k].cost}</i>
+                      <Picture kind={k} size={40} /><b>{t(TOWER_NAMES[k][0])}</b><small>{t(TOWER_NAMES[k][1])}</small><i>🪙 {TOWERS[k].cost}</i>
                     </button>
                   ))}
                 </div>

@@ -2,6 +2,8 @@
 import { describe, expect, it } from "vitest";
 import de from "../../../public/locales/de-DE/translation.json";
 import { GAMES } from "./catalog";
+import { stateSounds } from "./game-sound";
+import { composeTune, GAME_MOOD } from "./music-tunes";
 import { RULES } from "./rules";
 
 const texts = de as Record<string, string>;
@@ -24,5 +26,55 @@ describe("Spieleliste", () => {
       ]),
     ]).filter((k) => !texts[k]);
     expect(missing).toEqual([]);
+  });
+});
+
+describe("Musik", () => {
+  it("hat für jedes Spiel ein eigenes Stück", () => {
+    expect(Object.keys(GAME_MOOD).sort()).toEqual(GAMES.map((g) => g.id).sort());
+    const tunes = GAMES.map((g) => JSON.stringify(composeTune(g.id)));
+    expect(new Set(tunes).size).toBe(GAMES.length);
+    expect(JSON.stringify(composeTune("chess"))).toBe(tunes[GAMES.findIndex((g) => g.id === "chess")]);
+  });
+
+  it("bleibt in der Tonart und in der Schleife", () => {
+    for (const { id } of GAMES) {
+      const { notes, scale, root, beats, bpm } = composeTune(id);
+      expect((beats * 60) / bpm).toBeGreaterThan(45);
+      for (const x of notes) {
+        expect(x.t).toBeGreaterThanOrEqual(0);
+        expect(x.t).toBeLessThan(beats);
+        if (["kick", "snare", "hat", "brush", "rim"].includes(x.v)) continue;
+        expect(scale, `${id} ${x.v} ${x.n}`).toContain((((x.n - root) % 12) + 12) % 12);
+        expect(x.n).toBeGreaterThan(22);
+        expect(x.n).toBeLessThan(100);
+      }
+    }
+  });
+});
+
+describe("Soundeffekte", () => {
+  const state = (game: string, seq: number, extra: object = {}, view: object = {}, active = [1]) =>
+    ({ seat: 0, now: 0, view: { log: [], ...view }, game: { game, seq, status: "running", seats: [{}, {}], active, result: null, ...extra } }) as any;
+
+  it("unterscheidet Zug, Schlagen, Würfel und „Du bist dran“", () => {
+    expect(stateSounds(state("chess", 1), state("chess", 1))).toEqual([]);
+    expect(stateSounds(state("chess", 2, {}, {}, [0]), state("chess", 1))).toEqual(["place", "turn"]);
+    expect(stateSounds(state("checkers", 2, {}, { log: [{ s: 1, k: "takes a piece" }] }), state("checkers", 1))).toEqual(["take"]);
+    expect(stateSounds(state("poker", 2), state("poker", 1))).toEqual(["card"]);
+    expect(stateSounds(state("ludo", 2, {}, { shown: 4 }), state("ludo", 1, {}, { shown: 3 }))).toEqual(["dice"]);
+  });
+
+  it("meldet Sieg und Niederlage", () => {
+    const end = (winners: number[]) => stateSounds(state("chess", 2, { status: "finished", result: { winners } }), state("chess", 1));
+    expect(end([0])).toEqual(["win"]);
+    expect(end([1])).toEqual(["lose"]);
+    expect(end([])).toEqual(["done"]);
+  });
+
+  it("bleibt bei Meldungen anderer still, wenn jede Person für sich spielt", () => {
+    const log = (s: number) => ({ log: [{ s, k: "solves level {{n}} in {{m}} steps" }] });
+    expect(stateSounds(state("water", 2, {}, log(1), [0]), state("water", 1))).toEqual([]);
+    expect(stateSounds(state("water", 2, {}, log(0), [0]), state("water", 1))).toEqual(["done"]);
   });
 });

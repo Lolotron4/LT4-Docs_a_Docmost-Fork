@@ -63,6 +63,12 @@ export interface ChatSettings {
   callsEnabled: boolean;
   /** Höchstzahl pro Gruppen-Voice-Chat */
   callMaxParticipants: number;
+  /** Soundboard im Voice-Chat erlaubt? */
+  soundboardEnabled: boolean;
+  /** Bildschirm teilen im Voice-Chat erlaubt? */
+  screenShareEnabled: boolean;
+  /** Gemeinsam Musik hören im Voice-Chat erlaubt? */
+  callMusicEnabled: boolean;
   /** STUN-Adressen; null = Standard, '' = keine */
   callStunUrls: string | null;
   /** TURN-Adressen und Geheimnis; '' = Umgebungsvariablen */
@@ -136,6 +142,9 @@ export function normalizeChatSettings(raw: unknown): ChatSettings {
       people === null
         ? DEFAULT_CALL_PEOPLE
         : Math.min(MAX_CALL_PEOPLE, Math.max(MIN_CALL_PEOPLE, Math.round(people))),
+    soundboardEnabled: s.soundboardEnabled !== false,
+    screenShareEnabled: s.screenShareEnabled !== false,
+    callMusicEnabled: s.callMusicEnabled !== false,
     // Standardwert nicht festschreiben, damit LT4_STUN_URLS weiter wirkt
     callStunUrls: stun === defaultStunUrls() ? null : stun,
     callTurnUrls: cleanIceUrls(s.callTurnUrls, 'turn'),
@@ -162,6 +171,7 @@ export function publicChatSettings(s: ChatSettings) {
     groupsEnabled: s.groupsEnabled,
     callsEnabled: s.callsEnabled,
     callMaxParticipants: s.callMaxParticipants,
+    soundboardEnabled: s.soundboardEnabled,
     gifEnabled: s.gifProvider !== 'none' && !!s.gifApiKey,
   };
 }

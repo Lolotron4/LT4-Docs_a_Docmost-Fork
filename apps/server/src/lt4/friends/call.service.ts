@@ -9,6 +9,8 @@
 //   wird während des Anrufs weiter geprüft (blockiert, entfernt, Recht entzogen).
 // - Einzelanruf: klingelt RING_MS, endet, sobald eine Person auflegt.
 //   Gruppe: alle bekommen einen Hinweis und können jederzeit dazukommen.
+// - Gruppen haben feste Räume (RoomService), pro Raum läuft höchstens ein Gespräch.
+//   Wem die Gruppe gehört, kann andere stummschalten, entfernen und verschieben.
 // - Jede Person ist höchstens in einem Anruf und dort nur mit einem Tab.
 // - Der Zustand liegt im Speicher dieses Prozesses. LT4-Docs läuft als ein
 //   Container; bei mehreren App-Instanzen bräuchte es einen gemeinsamen Speicher.
@@ -31,6 +33,8 @@ import { FriendsService, LT4_CHAT_ACCESS_CHANGED } from './friends.service';
 import { ChatService } from './chat.service';
 import { ChatNotificationService } from './chat-notification.service';
 import { iceConfig } from './call-ice';
+import { ChatSettings } from './chat-settings';
+import { mainRoom, Room, RoomService } from './room.service';
 import { assertExamChatOpen, filterExamChatOpen, isExamChatLocked } from '../exam/exam-gate';
 
 export const CALL_WS_EVENT = 'lt4:call';
@@ -42,12 +46,28 @@ const RECHECK_MS = 30_000;
 const EXAM_CHECK_MS = 5_000;
 const JOIN_LIMIT = { max: 20, windowMs: 60_000 };
 const SIGNAL_LIMIT = { max: 600, windowMs: 10_000 };
+const SOUND_LIMIT = { max: 8, windowMs: 10_000 };
+const REACTION_LIMIT = { max: 10, windowMs: 10_000 };
+const MUSIC_LIMIT = { max: 40, windowMs: 10_000 };
+const MODERATION_LIMIT = { max: 60, windowMs: 60_000 };
+/** So lange kann eine entfernte Person nicht zurückkommen. */
+export const REMOVED_MS = 5 * 60_000;
+export const REACTIONS = ['👍', '👎', '😂', '❤️', '👏', '🎉', '😮', '🤔'];
+/** Im AFK-Raum fließt kein Ton, dort zählt die Personenzahl kaum. */
+const MAX_AFK_PEOPLE = 50;
 const MAX_SIGNAL_CHARS = 64_000;
 
 /** Was der Dienst von einer Socket.io-Verbindung braucht. */
 export interface CallSocket {
   id: string;
   connected: boolean;
+}
+
+/** Sound vom Soundboard; eingebaute haben nur eine Kennung. */
+export interface CallSound {
+  id: string;
+  name?: string;
+  emoji?: string;
 }
 
 interface Participant {
@@ -58,13 +78,53 @@ interface Participant {
   socketId: string;
   muted: boolean;
   deafened: boolean;
+  /** Besitzer der Gruppe (nur Anzeige, Rechte werden immer neu geprüft) */
+  owner: boolean;
+  /** Hand gehoben seit */
+  hand: number | null;
+  /** teilt den Bildschirm */
+  screen: boolean;
   lost: NodeJS.Timeout | null;
 }
 
 type Outcome = 'ended' | 'missed' | 'declined';
-type LeaveReason = 'ended' | 'declined' | 'missed' | 'moved' | 'noAccess' | 'exam';
+type LeaveReason = Outcome | 'moved' | 'noAccess' | 'removed' | 'roomDeleted' | 'exam';
 
-interface Call {
+/** Gilt für alle Räume einer Gruppe, bis niemand mehr in einem Raum sitzt. */
+interface Session {
+  startedAt: number;
+  starter: Call['starter'];
+  joined: Set<string>;
+  /** von der Gruppenleitung stummgeschaltet */
+  silenced: Set<string>;
+  /** entfernt, darf erst dann wieder beitreten */
+  removed: Map<string, number>;
+}
+
+/** Gemeinsame Musik; verwaltet von CallMusicService. */
+export interface CallMusic {
+  tracks: CallTrack[];
+  index: number;
+  playing: boolean;
+  /** Stelle in Sekunden zum Zeitpunkt `at` */
+  pos: number;
+  at: number;
+}
+
+export interface CallTrack {
+  trackId: string;
+  kind: 'file' | 'stream';
+  /** nur Webradio; Dateien lädt der Browser über CallMusicController */
+  src: string;
+  attachmentId: string | null;
+  name: string;
+  artist: string;
+  fileName: string;
+  durationSec: number;
+  addedBy: string | null;
+}
+
+export interface Call {
   id: string;
   conversationId: string;
   workspaceId: string;
@@ -78,19 +138,28 @@ interface Call {
   joined: Set<string>;
   ringing: Set<string>;
   ringTimer: NodeJS.Timeout | null;
+  /** bei Einzelanrufen ein Platzhalter mit der ID der Unterhaltung */
+  room: Room;
+  music: CallMusic | null;
 }
 
 export interface JoinInput {
   conversationId: string;
+  /** Raum der Gruppe, ohne Angabe der erste */
+  roomId?: string;
   /** nur beitreten, keinen neuen Anruf beginnen (Annehmen, Wiederverbinden) */
   existingOnly?: boolean;
   muted?: boolean;
   deafened?: boolean;
+  /** teilt weiter den Bildschirm (Wiederverbinden) */
+  screen?: boolean;
 }
 
 export function isValidSignal(data: any): boolean {
   if (!data || typeof data !== 'object') return false;
-  const { description, candidate } = data;
+  const { description, candidate, watch } = data;
+  // Bildschirm ansehen bzw. nicht mehr ansehen
+  if (typeof watch === 'boolean') return true;
   if (description) {
     return (
       ['offer', 'answer'].includes(description.type) && typeof description.sdp === 'string'
@@ -102,8 +171,10 @@ export function isValidSignal(data: any): boolean {
 @Injectable()
 export class CallService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(CallService.name);
-  /** Unterhaltung -> laufender Anruf */
+  /** Raum -> laufendes Gespräch; bei Einzelanrufen steht die Unterhaltung für den Raum */
   private calls = new Map<string, Call>();
+  /** Gruppe -> was für alle ihre Räume gilt */
+  private sessions = new Map<string, Session>();
   private rates = new Map<string, number[]>();
   private timer: NodeJS.Timeout | null = null;
   private examTimer: NodeJS.Timeout | null = null;
@@ -114,6 +185,7 @@ export class CallService implements OnModuleInit, OnModuleDestroy {
     private readonly friends: FriendsService,
     private readonly chat: ChatService,
     private readonly notifications: ChatNotificationService,
+    private readonly rooms: RoomService,
   ) {}
 
   onModuleInit() {
@@ -136,6 +208,7 @@ export class CallService implements OnModuleInit, OnModuleDestroy {
       for (const p of call.participants.values()) if (p.lost) clearTimeout(p.lost);
     }
     this.calls.clear();
+    this.sessions.clear();
   }
 
   // ------------------------------------------------------------- Helfer
@@ -163,17 +236,43 @@ export class CallService implements OnModuleInit, OnModuleDestroy {
     return user;
   }
 
-  private findBySocket(socketId: string) {
+  findBySocket(socketId: string) {
     for (const call of this.calls.values()) {
       for (const p of call.participants.values()) if (p.socketId === socketId) return { call, p };
     }
     return null;
   }
 
+  /** Alle Gespräche einer Unterhaltung (Gruppe: eines pro besetztem Raum). */
+  private callsOf(conversationId: string) {
+    return [...this.calls.values()].filter((c) => c.conversationId === conversationId);
+  }
+
+  isSilenced(call: Call, userId: string) {
+    return !!this.sessions.get(call.conversationId)?.silenced.has(userId);
+  }
+
+  /** An alle, die gerade im Gespräch sind. */
+  toCall(call: Call, payload: Record<string, unknown>) {
+    this.toSockets(
+      [...call.participants.values()].map((p) => p.socketId),
+      { callId: call.id, ...payload },
+    );
+  }
+
+  private maxPeople(room: Room, kind: Call['kind'], settings: ChatSettings) {
+    if (kind === 'direct') return 2;
+    const max = room.afkMinutes !== null ? MAX_AFK_PEOPLE : settings.callMaxParticipants;
+    return Math.min(max, room.maxPeople ?? max);
+  }
+
   toDto(call: Call) {
     return {
       id: call.id,
       conversationId: call.conversationId,
+      roomId: call.room.id,
+      roomName: call.room.name,
+      afk: call.room.afkMinutes !== null,
       kind: call.kind,
       name: call.name,
       startedAt: new Date(call.startedAt).toISOString(),
@@ -185,6 +284,10 @@ export class CallService implements OnModuleInit, OnModuleDestroy {
         avatarUrl: p.avatarUrl,
         muted: p.muted,
         deafened: p.deafened,
+        silenced: this.isSilenced(call, p.userId),
+        owner: p.owner,
+        hand: p.hand,
+        screen: p.screen,
         lost: !!p.lost,
       })),
     };
@@ -194,6 +297,7 @@ export class CallService implements OnModuleInit, OnModuleDestroy {
     return {
       callId: call.id,
       conversationId: call.conversationId,
+      roomId: call.room.id,
       kind: call.kind,
       name: call.name,
       caller: call.starter,
@@ -202,16 +306,17 @@ export class CallService implements OnModuleInit, OnModuleDestroy {
 
   /** Neuer Stand an alle Mitglieder der Unterhaltung (Leiste, "Voice-Chat läuft"). */
   private async announce(call: Call) {
-    const ended = this.calls.get(call.conversationId) !== call;
+    const ended = this.calls.get(call.room.id) !== call;
     try {
       const ids = new Set(await this.chat.memberIds(call.conversationId));
       for (const p of call.participants.values()) ids.add(p.userId);
       const open = await filterExamChatOpen(ids);
       // Inzwischen beendet? Dann hat end() den aktuellen Stand schon verschickt.
-      if (!ended && this.calls.get(call.conversationId) !== call) return;
+      if (!ended && this.calls.get(call.room.id) !== call) return;
       this.toUsers(open, {
         type: 'call',
         conversationId: call.conversationId,
+        roomId: call.room.id,
         callId: call.id,
         call: ended ? null : this.toDto(call),
       });
@@ -232,8 +337,16 @@ export class CallService implements OnModuleInit, OnModuleDestroy {
     if (!settings.callsEnabled) throw new ForbiddenException('Voice calls are turned off');
 
     const kind = conv.kind as 'direct' | 'group';
+    const rooms = kind === 'group' ? await this.rooms.list(conv.id) : [mainRoom(conv.id)];
+    const room = rooms.find((r) => r.id === (input.roomId ?? conv.id));
+    if (!room) throw new NotFoundException('Room not found');
+    if ((this.sessions.get(conv.id)?.removed.get(userId) ?? 0) > Date.now()) {
+      throw new ForbiddenException('You were removed from this voice chat. Please wait a few minutes.');
+    }
+    const afk = room.afkMinutes !== null;
     let ring: string[] = [];
-    if (!this.calls.has(conv.id) && !input.existingOnly) {
+    // Hinweis nur, wenn in der Gruppe noch nirgends gesprochen wird
+    if (!this.callsOf(conv.id).length && !input.existingOnly && !afk) {
       const others = (await this.chat.memberIds(conv.id)).filter((id) => id !== userId);
       ring = await this.friends.callable(user, others, kind);
       if (kind === 'direct' && !ring.length) {
@@ -247,13 +360,13 @@ export class CallService implements OnModuleInit, OnModuleDestroy {
 
     // Ab hier ohne await, damit gleichzeitige Beitritte sich nicht überholen
     if (!socket.connected) throw new BadRequestException('Connection lost');
-    let call = this.calls.get(conv.id);
+    let call = this.calls.get(room.id);
     if (!call && input.existingOnly) throw new NotFoundException('This call has ended');
     const others = call ? [...call.participants.values()].filter((p) => p.userId !== userId) : [];
-    const max = kind === 'direct' ? 2 : settings.callMaxParticipants;
-    if (others.length >= max) throw new BadRequestException('This voice chat is full');
+    if (others.length >= this.maxPeople(room, kind, settings)) {
+      throw new BadRequestException('This voice chat is full');
+    }
 
-    this.leaveElsewhere(userId, conv.id, socket.id);
     const started = !call;
     if (!call) {
       call = {
@@ -269,13 +382,31 @@ export class CallService implements OnModuleInit, OnModuleDestroy {
         joined: new Set(),
         ringing: new Set(ring),
         ringTimer: null,
+        room,
+        music: null,
       };
-      this.calls.set(conv.id, call);
+      this.calls.set(room.id, call);
     }
+    let session = this.sessions.get(conv.id);
+    if (!session && kind === 'group') {
+      session = {
+        startedAt: Date.now(),
+        starter: call.starter,
+        joined: new Set(),
+        silenced: new Set(),
+        removed: new Map(),
+      };
+      this.sessions.set(conv.id, session);
+    }
+    session?.joined.add(userId);
+    let hand: number | null = null;
+    let screen = false;
     // Schon dabei (anderer Tab oder Wiederverbinden): alten Platz ersetzen
     for (const p of [...call.participants.values()]) {
       if (p.userId !== userId) continue;
       if (p.lost) clearTimeout(p.lost);
+      hand = p.hand;
+      screen = p.screen && input.screen === true;
       call.participants.delete(p.peerId);
       if (p.socketId !== socket.id) {
         this.toSockets([p.socketId], { type: 'left', callId: call.id, reason: 'moved' });
@@ -289,10 +420,15 @@ export class CallService implements OnModuleInit, OnModuleDestroy {
       socketId: socket.id,
       muted: input.muted === true,
       deafened: input.deafened === true,
+      owner: conv.role === 'owner' && kind === 'group',
+      hand,
+      screen,
       lost: null,
     };
     call.participants.set(me.peerId, me);
     call.joined.add(userId);
+    // Erst jetzt den alten Raum verlassen: sonst gälte die Gruppe kurz als leer
+    this.leaveElsewhere(userId, call, socket.id);
     const answered = call.participants.size > 1 && !call.connectedAt;
     if (answered) call.connectedAt = Date.now();
     this.stopRinging(call, [userId]);
@@ -303,7 +439,16 @@ export class CallService implements OnModuleInit, OnModuleDestroy {
 
     if (started) this.startRinging(call, user);
     void this.announce(call);
-    return { peerId: me.peerId, call: this.toDto(call), ice: iceConfig(settings) };
+    return {
+      peerId: me.peerId,
+      call: this.toDto(call),
+      ice: iceConfig(settings),
+      soundboard: settings.soundboardEnabled && !afk,
+      screenShare: settings.screenShareEnabled && !afk,
+      musicTogether: settings.callMusicEnabled && !afk,
+      music: musicDto(call.music),
+      rooms,
+    };
   }
 
   private startRinging(call: Call, starter: User) {
@@ -332,9 +477,9 @@ export class CallService implements OnModuleInit, OnModuleDestroy {
 
   // ------------------------------------------------------------ Verlassen
 
-  private leaveElsewhere(userId: string, conversationId: string, socketId: string) {
+  private leaveElsewhere(userId: string, current: Call, socketId: string) {
     for (const call of [...this.calls.values()]) {
-      if (call.conversationId === conversationId) continue;
+      if (call === current) continue;
       for (const p of [...call.participants.values()]) {
         if (p.userId !== userId) continue;
         this.removeParticipant(call, p, p.socketId === socketId ? null : 'moved');
@@ -370,22 +515,28 @@ export class CallService implements OnModuleInit, OnModuleDestroy {
   }
 
   async decline(userId: string, workspaceId: string, conversationId: string) {
-    const call = this.calls.get(conversationId);
-    if (!call || call.workspaceId !== workspaceId || !call.ringing.has(userId)) return;
+    const call = this.callsOf(conversationId).find((c) => c.ringing.has(userId));
+    if (!call || call.workspaceId !== workspaceId) return;
     this.stopRinging(call, [userId]);
     if (call.kind === 'direct' && !call.connectedAt) await this.end(call, 'declined');
   }
 
-  private async end(call: Call, outcome: Outcome) {
-    if (this.calls.get(call.conversationId) !== call) return;
-    this.calls.delete(call.conversationId);
+  private async end(call: Call, outcome: Outcome, reason: LeaveReason = outcome) {
+    if (this.calls.get(call.room.id) !== call) return;
+    this.calls.delete(call.room.id);
+    const endedAt = Date.now();
     this.stopRinging(call, [...call.ringing]);
     for (const p of call.participants.values()) if (p.lost) clearTimeout(p.lost);
     this.toSockets(
       [...call.participants.values()].map((p) => p.socketId),
-      { type: 'left', callId: call.id, reason: outcome },
+      { type: 'left', callId: call.id, reason },
     );
+    // In Gruppen gibt es einen Eintrag im Chat, sobald alle Räume leer sind
+    const session = this.sessions.get(call.conversationId);
+    const last = call.kind === 'direct' || !this.callsOf(call.conversationId).length;
+    if (last) this.sessions.delete(call.conversationId);
     await this.announce(call);
+    if (!last) return;
     if (call.kind === 'direct' && !call.connectedAt) {
       await this.notifications.settleCall(call.conversationId, outcome === 'missed');
     }
@@ -393,10 +544,10 @@ export class CallService implements OnModuleInit, OnModuleDestroy {
       await this.chat.insertMessage(null, call.conversationId, call.workspaceId, 'system', '', {
         event: 'call',
         outcome,
-        actorId: call.starter.id,
-        actorName: call.starter.name,
-        durationMs: Date.now() - (call.connectedAt ?? call.startedAt),
-        participants: call.joined.size,
+        actorId: (session ?? call).starter.id,
+        actorName: (session ?? call).starter.name,
+        durationMs: endedAt - (session?.startedAt ?? call.connectedAt ?? call.startedAt),
+        participants: (session ?? call).joined.size,
       });
     } catch (err) {
       // z. B. Gruppe inzwischen aufgelöst
@@ -417,13 +568,158 @@ export class CallService implements OnModuleInit, OnModuleDestroy {
     this.toSockets([target.socketId], { type: 'signal', callId: found.call.id, from: found.p.peerId, data });
   }
 
-  setState(socketId: string, state: { muted?: unknown; deafened?: unknown }) {
+  setState(socketId: string, state: { muted?: unknown; deafened?: unknown; hand?: unknown }) {
     this.limit(`signal:${socketId}`, SIGNAL_LIMIT);
     const found = this.findBySocket(socketId);
     if (!found) throw new NotFoundException('Not in this call');
     if (typeof state.muted === 'boolean') found.p.muted = state.muted;
     if (typeof state.deafened === 'boolean') found.p.deafened = state.deafened;
+    if (typeof state.hand === 'boolean') found.p.hand = state.hand ? (found.p.hand ?? Date.now()) : null;
     void this.announce(found.call);
+  }
+
+  /** Darf die Person gerade etwas an alle geben (Sound, Musik, Bildschirm)? */
+  assertCanShare(found: { call: Call; p: Participant }) {
+    if (found.call.room.afkMinutes !== null) throw new ForbiddenException('This does not work in the AFK room');
+    if (this.isSilenced(found.call, found.p.userId)) {
+      throw new ForbiddenException('The group owner has muted you');
+    }
+  }
+
+  /** Emoji neben dem Namen, ohne Ton. */
+  react(socketId: string, emoji: string) {
+    const found = this.findBySocket(socketId);
+    if (!found) throw new NotFoundException('Not in this call');
+    this.limit(`react:${found.p.userId}`, REACTION_LIMIT);
+    if (!REACTIONS.includes(emoji)) throw new BadRequestException('Unknown reaction');
+    this.toCall(found.call, { type: 'reaction', from: found.p.peerId, emoji });
+  }
+
+  /** Bildschirm teilen beginnen/beenden; das Bild selbst geht von Browser zu Browser. */
+  async setScreen(socketId: string, workspaceId: string, on: boolean) {
+    this.limit(`signal:${socketId}`, SIGNAL_LIMIT);
+    const settings = await this.friends.chatSettings(workspaceId);
+    const found = this.findBySocket(socketId);
+    if (!found) throw new NotFoundException('Not in this call');
+    const { call, p } = found;
+    if (on) {
+      if (!settings.screenShareEnabled) throw new ForbiddenException('Screen sharing is turned off');
+      this.assertCanShare(found);
+      if ([...call.participants.values()].some((o) => o !== p && o.screen)) {
+        throw new BadRequestException('Someone else is already sharing their screen');
+      }
+    }
+    if (p.screen === on) return;
+    p.screen = on;
+    void this.announce(call);
+  }
+
+  // ---------------------------------------------------------- Moderation
+
+  /** Nur für die Person, der die Gruppe gehört; sie muss dafür nicht im Gespräch sein. */
+  async moderate(
+    userId: string,
+    workspaceId: string,
+    input: { conversationId: string; action: string; userId?: string; roomId?: string },
+  ) {
+    this.limit(`moderate:${userId}`, MODERATION_LIMIT);
+    const user = await this.loadUser(userId, workspaceId);
+    await assertExamChatOpen(userId);
+    await this.chat.assertOwner(user, input.conversationId);
+    const { conversationId, action } = input;
+    const toRoom = ['move', 'gather'].includes(action)
+      ? await this.rooms.get(conversationId, String(input.roomId))
+      : null;
+    const settings = await this.friends.chatSettings(workspaceId);
+    const calls = this.callsOf(conversationId);
+    const everyone = calls.flatMap((call) => [...call.participants.values()].map((p) => ({ call, p })));
+
+    if (toRoom) {
+      const moving = everyone.filter(
+        ({ call, p }) => call.room.id !== toRoom.id && (action === 'gather' || p.userId === input.userId),
+      );
+      const there = this.calls.get(toRoom.id)?.participants.size ?? 0;
+      if (there + moving.length > this.maxPeople(toRoom, 'group', settings)) {
+        throw new BadRequestException('There is not enough space in this room');
+      }
+      // Der Browser wechselt selbst, dabei bleibt sein Mikrofon offen
+      for (const { call, p } of moving) {
+        this.toSockets([p.socketId], { type: 'move', callId: call.id, roomId: toRoom.id });
+      }
+      return;
+    }
+
+    const found = everyone.find(({ p }) => p.userId === input.userId);
+    const session = this.sessions.get(conversationId);
+    if (!found || !session) throw new NotFoundException('This person is not in the voice chat');
+    const { call, p } = found;
+    if (p.userId === userId) throw new BadRequestException('This does not work for yourself');
+    switch (action) {
+      case 'silence':
+        session.silenced.add(p.userId);
+        p.screen = false;
+        break;
+      case 'unsilence':
+        session.silenced.delete(p.userId);
+        break;
+      case 'lowerHand':
+        p.hand = null;
+        break;
+      case 'stopScreen':
+        p.screen = false;
+        break;
+      case 'remove':
+        session.removed.set(p.userId, Date.now() + REMOVED_MS);
+        this.removeParticipant(call, p, 'removed');
+        return;
+      default:
+        throw new BadRequestException('Unknown command');
+    }
+    void this.announce(call);
+  }
+
+  /** Räume geändert: laufende Gespräche anpassen und alle Mitglieder informieren. */
+  async roomsChanged(conversationId: string) {
+    const rooms = await this.rooms.list(conversationId);
+    for (const call of this.callsOf(conversationId)) {
+      const room = rooms.find((r) => r.id === call.room.id);
+      if (!room) {
+        void this.end(call, 'ended', 'roomDeleted');
+        continue;
+      }
+      call.room = room;
+      void this.announce(call);
+    }
+    this.toUsers(await filterExamChatOpen(await this.chat.memberIds(conversationId)), { type: 'rooms', conversationId, rooms });
+  }
+
+  limitMusic(userId: string) {
+    this.limit(`music:${userId}`, MUSIC_LIMIT);
+  }
+
+  limitSound(userId: string) {
+    this.limit(`sound:${userId}`, SOUND_LIMIT);
+  }
+
+  /** Soundboard: jeder Browser im Gespräch spielt den Sound selbst ab. */
+  playSound(socketId: string, sound: CallSound) {
+    const found = this.findBySocket(socketId);
+    if (!found) throw new NotFoundException('Not in this call');
+    this.assertCanShare(found);
+    this.toCall(found.call, { type: 'sound', from: found.p.peerId, sound });
+  }
+
+  callOfUser(userId: string): Call | null {
+    return (
+      [...this.calls.values()].find((c) => [...c.participants.values()].some((p) => p.userId === userId)) ?? null
+    );
+  }
+
+  inSameCall(a: string, b: string): boolean {
+    return [...this.calls.values()].some((call) => {
+      const ids = [...call.participants.values()].map((p) => p.userId);
+      return ids.includes(a) && ids.includes(b);
+    });
   }
 
   /** Laufende Anrufe in eigenen Unterhaltungen (nach dem Laden der Seite). */
@@ -437,7 +733,7 @@ export class CallService implements OnModuleInit, OnModuleDestroy {
       items.push(this.toDto(call));
       if (call.ringing.has(user.id)) ring = this.ringDto(call);
     }
-    return { items, ring };
+    return { items, ring, rooms: await this.rooms.listFor(await this.chat.groupIds(user.id)) };
   }
 
   // -------------------------------------------------------- Rechte prüfen
@@ -472,7 +768,10 @@ export class CallService implements OnModuleInit, OnModuleDestroy {
       for (const id of [...ids, ...call.ringing]) {
         try {
           const user = await this.loadUser(id, call.workspaceId);
-          await this.chat.access(user, call.conversationId);
+          const { role } = await this.chat.access(user, call.conversationId);
+          for (const p of call.participants.values()) {
+            if (p.userId === id) p.owner = call.kind === 'group' && role === 'owner';
+          }
           if (!(await this.friends.chatSettings(call.workspaceId)).callsEnabled) {
             throw new ForbiddenException();
           }
@@ -484,4 +783,14 @@ export class CallService implements OnModuleInit, OnModuleDestroy {
       }
     }
   }
+}
+
+/** Stelle, an der die Musik jetzt gerade sein müsste. */
+export function musicPosition(m: CallMusic, now = Date.now()): number {
+  return m.playing ? m.pos + (now - m.at) / 1000 : m.pos;
+}
+
+export function musicDto(m: CallMusic | null) {
+  if (!m?.tracks.length) return null;
+  return { tracks: m.tracks, index: m.index, playing: m.playing, pos: musicPosition(m) };
 }
