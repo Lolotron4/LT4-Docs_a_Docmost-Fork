@@ -23,11 +23,16 @@ import { categories } from './engines/categories';
 import { hangman } from './engines/hangman';
 import { tictactoe } from './engines/tictactoe';
 import { sudoku } from './engines/sudoku';
+import { estate } from './engines/estate';
+import { mines } from './engines/mines';
+import { pinball } from './engines/pinball';
+import { blocks } from './engines/blocks';
+import { bitbattle } from './engines/bitbattle';
 
 export const GAMES: GameEngine[] = [
   chess, checkers, mill, backgammon, barricade, conquest, pool, connect4, ludo, battleship,
   pairs, poker, colors, stacks, stages, solitaire, elevens, categories, hangman, sudoku,
-  tictactoe,
+  tictactoe, estate, mines, pinball, blocks, bitbattle,
 ];
 const byId = new Map(GAMES.map((g) => [g.id, g]));
 export const GAME_IDS = GAMES.map((g) => g.id);

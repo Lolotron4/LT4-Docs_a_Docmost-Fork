@@ -1,66 +1,133 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
-// Sudoku: um die Wette (alle dasselbe Rätsel), allein oder gemeinsam auf einem Feld.
+// Sudoku in mehreren Größen: um die Wette (alle dasselbe Rätsel), allein oder gemeinsam auf einem Feld.
 import { fail, GameEngine, index, log, LogEntry, range, Rng, shuffle } from '../types';
 
-const PEERS = range(81).map((i) => {
-  const r = Math.floor(i / 9);
-  const c = i % 9;
-  return range(81).filter((j) => {
-    const r2 = Math.floor(j / 9);
-    const c2 = j % 9;
-    return j !== i && (r === r2 || c === c2 || (Math.floor(r / 3) === Math.floor(r2 / 3) && Math.floor(c / 3) === Math.floor(c2 / 3)));
-  });
-});
-const ALL = 0x3fe; // Bits 1–9
-const free = (g: number[], i: number) => PEERS[i].reduce((m, j) => (g[j] ? m & ~(1 << g[j]) : m), ALL);
-const bits = (m: number) => range(10).filter((d) => m & (1 << d));
-
-/** Zählt Lösungen bis limit; füllt g mit der letzten, wenn keep. */
-function solve(g: number[], limit: number, order: (d: number[]) => number[], keep = false): number {
-  let bestI = -1;
-  let opts: number[] = [];
-  for (let i = 0; i < 81; i++) {
-    if (g[i]) continue;
-    const o = bits(free(g, i));
-    if (!o.length) return 0;
-    if (bestI < 0 || o.length < opts.length) {
-      bestI = i;
-      opts = o;
-      if (o.length === 1) break;
-    }
-  }
-  if (bestI < 0) return 1;
-  let n = 0;
-  for (const d of order(opts)) {
-    g[bestI] = d;
-    n += solve(g, limit - n, order, keep);
-    if (n >= limit) {
-      if (!keep) g[bestI] = 0;
-      return n;
-    }
-  }
-  g[bestI] = 0;
-  return n;
+/** Seitenlänge -> Größe der Kästchen (Breite, Höhe) */
+const BOXES: Record<number, [number, number]> = { 4: [2, 2], 6: [3, 2], 9: [3, 3], 12: [4, 3], 16: [4, 4] };
+interface Layout {
+  n: number;
+  units: number[][];
+  peers: number[][];
+  all: number;
 }
-export const countSolutions = (puzzle: number[]) => solve([...puzzle], 2, (d) => d);
+const layouts = new Map<number, Layout>();
+function layoutOf(n: number): Layout {
+  const known = layouts.get(n);
+  if (known) return known;
+  const [w, h] = BOXES[n];
+  const box = (i: number) => Math.floor(Math.floor(i / n) / h) * h + Math.floor((i % n) / w);
+  const cells = range(n * n);
+  const units = range(n).flatMap((k) => [
+    cells.filter((i) => Math.floor(i / n) === k),
+    cells.filter((i) => i % n === k),
+    cells.filter((i) => box(i) === k),
+  ]);
+  const peers = cells.map((i) => [...new Set(units.filter((u) => u.includes(i)).flat())].filter((j) => j !== i));
+  const layout = { n, units, peers, all: 2 ** (n + 1) - 2 };
+  layouts.set(n, layout);
+  return layout;
+}
+const single = (m: number) => (m & (m - 1)) === 0;
+const digit = (m: number) => 31 - Math.clz32(m);
+const digits = (m: number) => range(17).filter((d) => m & (1 << d));
 
-export function generate(clues: number, rng: Rng): { puzzle: number[]; solution: number[] } {
-  const solution = Array(81).fill(0);
-  solve(solution, 1, (d) => shuffle(d, rng), true);
+/**
+ * Zählt Lösungen bis limit. Freie Felder werden über "nur eine Zahl möglich" und "Zahl passt nur
+ * hier" gefüllt, erst danach wird geraten. budget begrenzt das Raten; ist es verbraucht, gilt das
+ * Rätsel als nicht eindeutig (limit). out bekommt die gefundene Lösung.
+ */
+function solve(l: Layout, start: number[], limit: number, budget: { left: number }, order = (d: number[]) => d, out?: number[]): number {
+  const g = [...start];
+  const free = (i: number) => l.peers[i].reduce((m, j) => m & ~(1 << g[j]), l.all);
+  let guess = -1;
+  for (;;) {
+    let changed = false;
+    let fewest = 99;
+    guess = -1;
+    const open = g.map((v, i) => (v ? 0 : free(i)));
+    for (let i = 0; i < g.length; i++) {
+      if (g[i]) continue;
+      const m = free(i);
+      if (!m) return 0;
+      if (single(m)) {
+        g[i] = digit(m);
+        changed = true;
+      } else {
+        const c = digits(m).length;
+        if (c < fewest) (fewest = c), (guess = i);
+      }
+    }
+    if (changed) continue;
+    for (const u of l.units) {
+      let once = 0;
+      let twice = 0;
+      let have = 0;
+      for (const i of u) {
+        have |= g[i] ? 1 << g[i] : 0;
+        twice |= once & open[i];
+        once |= open[i];
+      }
+      if ((have | once) !== l.all) return 0;
+      const only = once & ~twice & ~have;
+      if (!only) continue;
+      const i = u.find((c) => !g[c] && open[c] & only)!;
+      const m = open[i] & only;
+      if (!single(m)) return 0;
+      g[i] = digit(m);
+      changed = true;
+      break;
+    }
+    if (!changed) break;
+  }
+  if (guess < 0) {
+    out?.splice(0, out.length, ...g);
+    return 1;
+  }
+  let found = 0;
+  for (const d of order(digits(free(guess)))) {
+    if (--budget.left < 0) return limit;
+    g[guess] = d;
+    found += solve(l, g, limit - found, budget, order, out);
+    if (found >= limit) return found;
+  }
+  return found;
+}
+export const countSolutions = (puzzle: number[]) => solve(layoutOf(Math.sqrt(puzzle.length)), puzzle, 2, { left: 100_000 });
+
+/** Volles Feld: Grundmuster, in dem Zahlen, Zeilen, Spalten und ganze Blöcke vertauscht werden. */
+function filled(n: number, rng: Rng): number[] {
+  const [w, h] = BOXES[n];
+  const lines = (size: number, block: number) =>
+    shuffle(range(size / block), rng).flatMap((b) => shuffle(range(block), rng).map((k) => b * block + k));
+  const rows = lines(n, h);
+  const cols = lines(n, w);
+  const names = shuffle(range(n), rng);
+  return rows.flatMap((r) => cols.map((c) => names[((r % h) * w + Math.floor(r / h) + c) % n] + 1));
+}
+
+export function generate(clues: number, rng: Rng, n = 9): { puzzle: number[]; solution: number[] } {
+  const l = layoutOf(n);
+  let solution: number[] = Array(n * n).fill(0);
+  if (n <= 9) solve(l, [...solution], 1, { left: 100_000 }, (d) => shuffle(d, rng), solution);
+  else solution = filled(n, rng);
   const puzzle = [...solution];
-  let left = 81;
-  for (const i of shuffle(range(81), rng)) {
+  let left = n * n;
+  for (const i of shuffle(range(n * n), rng)) {
     if (left <= clues) break;
     const v = puzzle[i];
     puzzle[i] = 0;
-    if (countSolutions(puzzle) > 1) puzzle[i] = v;
+    if (solve(l, puzzle, 2, { left: 40 }) > 1) puzzle[i] = v;
     else left--;
   }
   return { puzzle, solution };
 }
 
-const CLUES: Record<string, number> = { easy: 42, medium: 33, hard: 26 };
+/** vorgegebene Zahlen je Größe: leicht, mittel, schwer */
+const CLUES: Record<number, number[]> = { 4: [8, 6, 4], 6: [20, 15, 10], 9: [42, 33, 26], 12: [80, 66, 54], 16: [150, 128, 110] };
+const LEVELS = ['easy', 'medium', 'hard'];
 export interface SudokuState {
+  /** Seitenlänge (fehlt in alten Spielständen: 9) */
+  n?: number;
   puzzle: number[];
   solution: number[];
   coop: boolean;
@@ -78,12 +145,13 @@ export const sudoku: GameEngine<SudokuState> = {
   min: 1,
   max: 8,
   bots: false,
-  options: { level: ['easy', 'medium', 'hard'], mode: ['race', 'coop'], help: [true, false] },
+  options: { size: [9, 4, 6, 12, 16], level: LEVELS, mode: ['race', 'coop'], help: [true, false] },
   setup(n, o, rng, now) {
     const coop = o.mode === 'coop';
-    const { puzzle, solution } = generate(CLUES[String(o.level)], rng);
+    const size = Number(o.size);
+    const { puzzle, solution } = generate(CLUES[size][LEVELS.indexOf(String(o.level))], rng, size);
     return {
-      puzzle, solution, coop, help: o.help === true, grids: range(coop ? 1 : n).map(() => [...puzzle]),
+      n: size, puzzle, solution, coop, help: o.help === true, grids: range(coop ? 1 : n).map(() => [...puzzle]),
       started: now, done: Array(n).fill(null), log: [],
     };
   },
@@ -94,8 +162,8 @@ export const sudoku: GameEngine<SudokuState> = {
       log(s, seat, 'gives up');
       return;
     }
-    const i = index(m?.i, 81);
-    const v = index(m?.v, 10);
+    const i = index(m?.i, s.puzzle.length);
+    const v = index(m?.v, (s.n ?? 9) + 1);
     if (s.puzzle[i]) fail('This number is given');
     const g = gridOf(s, seat);
     g[i] = v;
@@ -109,8 +177,8 @@ export const sudoku: GameEngine<SudokuState> = {
     const g = seat === null ? (s.coop ? s.grids[0] : s.puzzle) : gridOf(s, seat);
     const over = s.done.every((d) => d !== null);
     return {
-      puzzle: s.puzzle, grid: g, coop: s.coop, help: s.help, started: s.started, done: s.done,
-      wrong: s.help ? range(81).filter((i) => g[i] && g[i] !== s.solution[i]) : [],
+      n: s.n ?? 9, box: BOXES[s.n ?? 9], puzzle: s.puzzle, grid: g, coop: s.coop, help: s.help, started: s.started, done: s.done,
+      wrong: s.help ? range(g.length).filter((i) => g[i] && g[i] !== s.solution[i]) : [],
       progress: s.done.map((_, p) => gridOf(s, p).filter((x, i) => x && !s.puzzle[i] && (!s.help || x === s.solution[i])).length),
       open: s.puzzle.filter((x) => !x).length,
       solution: over || (seat !== null && s.done[seat] !== null) ? s.solution : null,

@@ -9,7 +9,7 @@ import { Die, SeatChips } from "../parts";
 import classes from "../games.module.css";
 
 const range = (n: number) => Array.from({ length: n }, (_, i) => i);
-const REGION_COLORS = ["#4dabf7", "#69db7c", "#ffd43b", "#ff922b", "#da77f2"];
+const REGION_COLORS = ["#4dabf7", "#69db7c", "#ffd43b", "#ff922b", "#da77f2", "#38d9a9", "#ff8787", "#ced4da"];
 const SYMBOLS = ["⚔️", "🐎", "🏹"];
 
 export function ConquestBoard({ view, game, seat, myTurn, busy, move, nameOf }: BoardProps) {
@@ -46,6 +46,9 @@ export function ConquestBoard({ view, game, seat, myTurn, busy, move, nameOf }: 
     });
     return done;
   }, [hexes, view.names]);
+  // Größe der Karte aus den Feldern, damit jede Karte passt
+  const width = Math.max(...hexes.map((h) => center(h[0], h[1])[0])) + 25;
+  const height = Math.max(...hexes.map((h) => center(h[0], h[1])[1])) + 28;
   const landAt = useMemo(() => new Map(hexes.map(([x, y, l]) => [`${x},${y}`, l])), [hexes]);
   const regionOf = (l: number) => view.regions.findIndex((r: { lands: number[] }) => r.lands.includes(l));
   const corner = (cx: number, cy: number, k: number): [number, number] => {
@@ -76,8 +79,8 @@ export function ConquestBoard({ view, game, seat, myTurn, busy, move, nameOf }: 
   const setOk = cards.length === 3 && [1, 3].includes(new Set(cards.map((i) => view.cards[i])).size);
   return (
     <Stack gap="xs">
-      <svg viewBox="0 0 572 390" className={classes.svg}>
-        <rect width={572} height={390} rx={12} fill="#a5d8ff" />
+      <svg viewBox={`0 0 ${width} ${height}`} className={classes.svg}>
+        <rect width={width} height={height} rx={12} fill="#a5d8ff" />
         {view.sea.map(([a, b]: number[]) => (
           <line key={`${a}-${b}`} x1={labels[a][0]} y1={labels[a][1]} x2={labels[b][0]} y2={labels[b][1]} stroke="#1864ab" strokeWidth={2} strokeDasharray="5 5" />
         ))}

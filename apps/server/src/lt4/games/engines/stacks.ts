@@ -1,5 +1,6 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
-// "Stapellauf": eigenen Vorratsstapel als Erste:r loswerden, gemeinsame Stapel von 1 bis 12 aufbauen.
+// "Stapel leer!": eigenen Vorratsstapel als Erste:r loswerden. Die vier gemeinsamen Stapel laufen je nach
+// Einstellung von 1 bis 12 hinauf oder von 12 bis 1 hinunter.
 import { fail, GameEngine, index, log, LogEntry, pick, range, Rng, shuffle } from '../types';
 
 // Karte 1–12, 0 = Joker
@@ -8,6 +9,8 @@ export interface StacksState {
   hands: number[][];
   side: number[][][]; // [Platz][4][Karten]
   build: number[][]; // 4 gemeinsame Stapel
+  /** Stapel, die von 12 nach 1 laufen (fehlt in alten Spielständen: keiner) */
+  down?: boolean[];
   deck: number[];
   used: number[];
   turn: number;
@@ -25,21 +28,25 @@ function draw(s: StacksState, seat: number, rng: Rng) {
   }
 }
 const top = (a: number[]) => (a.length ? a[a.length - 1] : null);
-const fits = (s: StacksState, card: number | null, pile: number) => card !== null && (card === 0 || card === s.build[pile].length + 1);
+/** Zahl der n-ten Karte eines Stapels (n ab 1) */
+const value = (s: StacksState, pile: number, n: number) => (s.down?.[pile] ? 13 - n : n);
+const need = (s: StacksState, pile: number) => value(s, pile, s.build[pile].length + 1);
+const DOWN: Record<string, number> = { up: 0, mixed: 2, down: 4 };
+const fits = (s: StacksState, card: number | null, pile: number) => card !== null && (card === 0 || card === need(s, pile));
 
 export const stacks: GameEngine<StacksState> = {
   id: 'stacks',
   min: 2,
   max: 6,
   bots: true,
-  options: { size: [10, 15, 20, 30] },
+  options: { size: [10, 15, 20, 30], piles: ['up', 'mixed', 'down'] },
   setup(n, o, rng) {
     const deck = shuffle([...range(12).flatMap((v) => Array(12).fill(v + 1)), ...Array(18).fill(0)], rng);
     // Bei 5–6 Personen reichen die Karten nur für 20er-Stapel
     const size = Math.min(Number(o.size), n > 4 ? 20 : 30);
     const s: StacksState = {
       stock: range(n).map(() => deck.splice(0, size)), hands: range(n).map(() => []), side: range(n).map(() => [[], [], [], []]),
-      build: [[], [], [], []], deck, used: [], turn: rng.int(n), over: null, log: [],
+      build: [[], [], [], []], down: range(4).map((i) => i >= 4 - DOWN[String(o.piles)]), deck, used: [], turn: rng.int(n), over: null, log: [],
     };
     draw(s, s.turn, rng);
     log(s, s.turn, 'starts');
@@ -71,21 +78,23 @@ export const stacks: GameEngine<StacksState> = {
   view: (s, seat) => ({
     hand: seat === null ? [] : s.hands[seat], counts: s.hands.map((h) => h.length), deck: s.deck.length,
     stock: s.stock.map((x) => ({ n: x.length, top: top(x) })), side: s.side,
-    build: s.build.map((b) => ({ n: b.length, joker: top(b) === 0 })), turn: s.turn, log: s.log,
+    build: s.build.map((b, i) => ({ n: b.length ? value(s, i, b.length) : 0, need: need(s, i), down: !!s.down?.[i], joker: top(b) === 0 })), turn: s.turn, log: s.log,
   }),
   result: (s) => (s.over ? { ...s.over, scores: s.stock.map((x) => x.length) } : null),
   auto(s, seat, rng) {
     const piles = range(4);
     const st = piles.find((p) => fits(s, top(s.stock[seat]), p));
     if (st !== undefined) return { from: 'stock', pile: st };
-    const need = top(s.stock[seat]) ?? 0;
+    const goal = top(s.stock[seat]) ?? 0;
+    // Joker nur, wenn er den Stapel näher an die eigene Vorratskarte bringt
+    const helps = (x: number) => (s.down?.[x] ? need(s, x) > goal : need(s, x) < goal);
     for (const i of piles) {
       const p = piles.find((x) => top(s.side[seat][i]) !== 0 && fits(s, top(s.side[seat][i]), x));
       if (p !== undefined) return { from: 'side', i, pile: p };
     }
     const hand = s.hands[seat];
     for (const i of range(hand.length)) {
-      const p = piles.find((x) => fits(s, hand[i], x) && (hand[i] !== 0 || s.build[x].length + 1 < need));
+      const p = piles.find((x) => fits(s, hand[i], x) && (hand[i] !== 0 || helps(x)));
       if (p !== undefined) return { from: 'hand', i, pile: p };
     }
     const natural = range(hand.length).filter((i) => hand[i] !== 0);

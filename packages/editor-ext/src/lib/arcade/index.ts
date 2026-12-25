@@ -1,0 +1,6 @@
+// LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
+// Mini-Games in Echtzeit: Der Browser rechnet flüssig vor, der Server rechnet dieselben Eingaben mit
+// demselben Code nach. Deshalb liegen die Regeln hier und nicht in apps/server.
+export * from "./blocks";
+export * from "./bits";
+export * from "./pinball";

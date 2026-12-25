@@ -1,11 +1,11 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
-// Bretter für Backgammon, "Rausgeworfen!" und "Sperrstein".
+// Bretter für Backgammon, "Ludo" und "Gipfelsturm".
 import { useEffect, useState } from "react";
 import { Group, Stack, Text } from "@mantine/core";
 import { useTranslation } from "react-i18next";
 import { BoardProps } from "../board-types";
 import { SEAT_COLORS } from "../catalog";
-import { DiceBar, Die } from "../parts";
+import { DiceBar, Die, SeatChips } from "../parts";
 import classes from "../games.module.css";
 
 const range = (n: number) => Array.from({ length: n }, (_, i) => i);
@@ -188,7 +188,7 @@ export function LudoBoard(p: BoardProps) {
 const LIGHT_FELT = "#f3e3c3";
 
 export function BarricadeBoard(p: BoardProps) {
-  const { view, seat, move, nameOf } = p;
+  const { view, game, seat, move, nameOf } = p;
   const { t } = useTranslation();
   const [pawn, setPawn] = useState<number | null>(null);
   useEffect(() => setPawn(null), [view.pawns, view.die]);
@@ -199,12 +199,20 @@ export function BarricadeBoard(p: BoardProps) {
   const targets = new Set(legal.filter((m) => m.pawn === sel).map((m) => m.to));
   const S = 34;
   const at = (i: number): [number, number] => [view.fields[i][0] * S + 24, view.fields[i][1] * S + 24];
+  // Mehrere Figuren auf dem Gipfel stehen nebeneinander
+  const onTop: string[] = view.pawns.flatMap((ps: number[], s: number) => ps.flatMap((f, i) => (f === view.goal ? [`${s}-${i}`] : [])));
+  const summit = (id: string): [number, number] => {
+    const [x, y] = at(view.goal);
+    const k = onTop.indexOf(id);
+    return [x + (k % 2 ? -1 : 1) * (24 + Math.floor(k / 2) * 21), y];
+  };
   const camp = (s: number, i: number): [number, number] => {
     const [x] = at(view.start[s]);
     return [x + (i - 2) * 21, 13 * S + 34];
   };
   return (
     <Stack gap="xs">
+      {view.need > 1 && <SeatChips game={game} turn={view.turn} nameOf={nameOf} info={(i) => `🏔️ ${view.top[i]}/${view.need}`} />}
       <svg viewBox={`0 0 ${14 * S + 48} ${14 * S + 28}`} className={classes.svg}>
         <defs>
           <linearGradient id="lt4-peak" x1="0" y1="0" x2="0" y2="1">
@@ -231,7 +239,7 @@ export function BarricadeBoard(p: BoardProps) {
           );
         })}
         {view.pawns.flatMap((ps: number[], s: number) => ps.map((f, i) => {
-          const [x, y] = f < 0 ? camp(s, i) : at(f);
+          const [x, y] = f < 0 ? camp(s, i) : f === view.goal ? summit(`${s}-${i}`) : at(f);
           const ok = s === seat && (movers.includes(i) || (f < 0 && movers.some((m) => ps[m] < 0))) && !view.place;
           const real = f < 0 ? (movers.find((m) => ps[m] < 0) ?? i) : i;
           // Auf einem Zielfeld geht der Klick ans Feld darunter

@@ -7,9 +7,12 @@ import { backgammonSteps } from './engines/backgammon';
 import { bestRank, compareRank } from './engines/poker';
 import { findStage, STAGES } from './engines/stages';
 import { countSolutions, generate } from './engines/sudoku';
-import { BORDERS } from './engines/conquest';
+import { WORLDS } from './engines/conquest-maps';
 import { FIELDS, LINKS } from './engines/barricade';
 import { simulate } from './engines/pool';
+import { rent } from './engines/estate';
+import { layMines, solvable } from './engines/mines';
+import { bitTask, blockAt, blockCells, blockFits, BLOCKS_W, lockBlock, newBlocksField } from '@docmost/editor-ext';
 
 function seeded(seed: number): Rng {
   let a = seed;
@@ -129,18 +132,156 @@ describe('Mini-Games: Regeln', () => {
   });
 
   it('Sudoku: genau eine Lösung', () => {
-    const { puzzle, solution } = generate(28, seeded(3));
-    expect(countSolutions(puzzle)).toBe(1);
-    expect(solution.every((v) => v >= 1 && v <= 9)).toBe(true);
+    for (const [n, clues] of [[4, 4], [6, 12], [9, 28], [12, 66], [16, 128]]) {
+      const { puzzle, solution } = generate(clues, seeded(3), n);
+      expect(countSolutions(puzzle)).toBe(1);
+      expect(puzzle.filter(Boolean).length).toBeLessThan((n * n * 3) / 4);
+      for (let k = 0; k < n; k++) {
+        expect(new Set(solution.slice(k * n, k * n + n)).size).toBe(n);
+        expect(new Set(range(n).map((r) => solution[r * n + k])).size).toBe(n);
+      }
+    }
   });
 
   it('Spielbretter sind zusammenhängend', () => {
-    for (const links of [BORDERS, LINKS]) {
+    for (const links of [...Object.values(WORLDS).map((w) => w.borders), LINKS]) {
       const seen = new Set([0]);
       for (const i of seen) links[i].forEach((j) => seen.add(j));
       expect(seen.size).toBe(links.length);
     }
     expect(FIELDS.filter((f) => f.c === 'B')).toHaveLength(10);
+  });
+
+  it('Gipfelsturm: mehrere Figuren müssen ankommen', () => {
+    const e = engineOf('barricade');
+    const s = e.setup(2, cleanOptions(e, { pawns: 2 }), seeded(1), 0);
+    const goal = FIELDS.findIndex((f) => f.c === 'G');
+    const near = LINKS[LINKS[goal][0]].find((i) => i !== goal)!;
+    Object.assign(s, { turn: 0, barriers: [], die: 2 });
+    s.pawns[0] = [near, goal, -1, -1, -1];
+    s.pawns[1][0] = goal;
+    e.move(s, 0, { pawn: 0, to: goal }, seeded(1), 0);
+    expect(e.result(s)).toEqual({ winners: [0], reason: 'All needed pawns are on the summit', scores: [2, 1] });
+    // Auf dem Gipfel wird niemand geschlagen
+    expect(s.pawns[1][0]).toBe(goal);
+  });
+
+  it('Stapel leer!: Stapel laufen je nach Regel hinauf oder hinunter', () => {
+    const e = engineOf('stacks');
+    const starts = (piles: string) => e.view(e.setup(2, cleanOptions(e, { piles }), seeded(1), 0), 0).build.map((b: any) => b.need);
+    expect([starts('up'), starts('mixed'), starts('down')]).toEqual([[1, 1, 1, 1], [1, 1, 12, 12], [12, 12, 12, 12]]);
+    const s = e.setup(2, cleanOptions(e, { piles: 'down' }), seeded(1), 0);
+    s.hands[s.turn] = [12, 11, 10, 9, 8];
+    e.move(s, s.turn, { from: 'hand', i: 0, pile: 0 }, seeded(1), 0);
+    e.move(s, s.turn, { from: 'hand', i: 0, pile: 0 }, seeded(1), 0);
+    expect(() => e.move(s, s.turn, { from: 'hand', i: 1, pile: 0 }, seeded(1), 0)).toThrow();
+    expect(e.view(s, 0).build[0]).toMatchObject({ n: 11, need: 10 });
+  });
+
+  it('Häusermeer: Miete, Bauen und Tausch', () => {
+    const e = engineOf('estate');
+    const s = e.setup(3, cleanOptions(e, {}), seeded(1), 0);
+    s.owner[1] = 0;
+    s.owner[3] = 1;
+    const single = rent(s, 1);
+    expect(() => e.move(s, 0, { t: 'build', i: 1 }, seeded(1), 0)).toThrow();
+    e.move(s, 0, { t: 'offer', to: 1, give: [], want: [3], money: 200 }, seeded(1), 0);
+    expect(e.active(s)).toEqual([1]);
+    e.move(s, 1, { t: 'answer', yes: true }, seeded(1), 0);
+    expect([s.owner[3], s.money[0], s.money[1]]).toEqual([0, 1300, 1700]);
+    expect(rent(s, 1)).toBe(single * 2);
+    e.move(s, 0, { t: 'build', i: 1 }, seeded(1), 0);
+    // gleichmäßig bauen, bebaute Straßen nicht tauschen
+    expect(() => e.move(s, 0, { t: 'build', i: 1 }, seeded(1), 0)).toThrow();
+    expect(() => e.move(s, 0, { t: 'offer', to: 1, give: [3], want: [], money: 0 }, seeded(1), 0)).toThrow();
+    expect(rent(s, 1)).toBe(single * 5);
+  });
+
+  it('Minensuche: ohne Raten lösbar, Minen bleiben geheim', () => {
+    const start = 7 * 16 + 8;
+    const numbers = layMines(16, 14, 36, start, seeded(4));
+    expect(numbers.filter((v) => v === 9)).toHaveLength(36);
+    expect(numbers[start]).toBe(0);
+    expect(solvable(numbers, 16, 14, start)).toBe(true);
+    const e = engineOf('mines');
+    const s = e.setup(2, cleanOptions(e, {}), seeded(2), 0);
+    const v = e.view(s, 0);
+    expect(v.answer).toBeNull();
+    expect(v.shown).not.toContain(9);
+    expect(v.numbers).toBeUndefined();
+    s.numbers.forEach((n: number, i: number) => {
+      if (n !== 9 && s.done[0] === null) e.move(s, 0, { t: 'open', i }, seeded(1), 5000);
+    });
+    expect(s.done).toEqual([5000, null]);
+    e.move(s, 1, { t: 'open', i: s.numbers.indexOf(9) }, seeded(1), 100);
+    expect(e.result(s)).toEqual({ winners: [0], reason: 'Field cleared' });
+  });
+
+  it('Blocksturz: volle Reihen, falsche Plätze werden abgelehnt', () => {
+    const f = newBlocksField();
+    const seed = 3;
+    const kind = blockAt(seed, 0);
+    expect(new Set(range(9).map((n) => blockAt(seed, n))).size).toBe(9);
+    let y = 0;
+    while (blockFits(f, kind, 0, 0, y + 1)) y++;
+    expect(lockBlock(f, seed, 0, 0, y - 1)).toBe(false); // schwebt
+    // unterste Reihe bis auf den Stein füllen
+    const mine = blockCells(kind, 0).filter(([, dy]) => y + dy === 17).map(([dx]) => dx);
+    for (let x = 0; x < BLOCKS_W; x++) if (!mine.includes(x)) f.cells[17 * BLOCKS_W + x] = 1;
+    expect(lockBlock(f, seed, 0, 0, y)).toBe(true);
+    expect(f.lines).toBe(1);
+    expect(f.score).toBe(105);
+    const e = engineOf('blocks');
+    const s = e.setup(1, cleanOptions(e, { minutes: 3 }), seeded(1), 0);
+    expect(() => e.move(s, 0, { t: 'put', from: 0, p: [[0, 0, 0]] }, seeded(1), 0)).toThrow();
+    e.move(s, 0, { t: 'start' }, seeded(1), 1000);
+    expect(e.deadline!(s)).toBe(181_000);
+    expect(e.tick!(s, 181_000, seeded(1))).toBe(true);
+    expect(e.result(s)!.scores).toEqual([0]);
+  });
+
+  it('Bit-Battle: Aufgaben stimmen, zu viele Zeilen beenden das Spiel', () => {
+    for (const level of ['easy', 'medium', 'hard'] as const) {
+      for (let n = 0; n < 300; n++) {
+        const q = bitTask(9, n, 'ipv4', level);
+        if (q.kind === 'bits') expect(Number(q.text)).toBe(q.answer);
+        if (q.kind === 'decimal') expect(parseInt(q.text, 2)).toBe(q.answer);
+        const [ip, prefix] = q.text.split('/');
+        const mask = (p: number) => (p ? (0xffffffff << (32 - p)) >>> 0 : 0);
+        if (q.kind === 'mask') {
+          const p = Number(prefix.split(' ')[0]);
+          const at = prefix.split('= ')[1].split('.').indexOf('?');
+          expect((mask(p) >>> (24 - 8 * at)) & 255).toBe(q.answer);
+        }
+        const host = Number(ip.split('.')[3]);
+        if (q.kind === 'network') expect((host & mask(Number(prefix))) >>> 0).toBe(q.answer);
+        if (q.kind === 'broadcast') expect(host | (~mask(Number(prefix)) & 255)).toBe(q.answer);
+        if (q.kind === 'hosts') expect(q.answer).toBe({ 25: 126, 26: 62, 27: 30, 28: 14, 29: 6, 30: 2 }[Number(prefix)]);
+      }
+    }
+    const e = engineOf('bitbattle');
+    const s = e.setup(1, cleanOptions(e, { mode: 'binary', level: 'hard' }), seeded(1), 0);
+    e.move(s, 0, { t: 'start' }, seeded(1), 1000);
+    const q = bitTask(s.seed, 0, 'binary', 'hard');
+    e.move(s, 0, { t: 'solve', id: 0, a: q.answer + 1 }, seeded(1), 1100);
+    expect(s.runs[0].solved).toBe(0);
+    e.move(s, 0, { t: 'solve', id: 0, a: q.answer }, seeded(1), 1200);
+    expect(s.runs[0].score).toBe(10);
+    const end = e.deadline!(s)!;
+    expect(e.tick!(s, end - 1, seeded(1))).toBe(false);
+    expect(e.tick!(s, end, seeded(1))).toBe(true);
+    expect(e.result(s)).toMatchObject({ scores: [10] });
+  });
+
+  it('Flipper: Server zählt die Punkte aus den Tastendrücken', () => {
+    const e = engineOf('pinball');
+    const s = e.setup(1, cleanOptions(e, { balls: 1 }), seeded(1), 0);
+    expect(() => e.move(s, 0, { t: 'ball', ball: 0, keys: '' }, seeded(1), 0)).toThrow();
+    expect(() => e.move(s, 0, { t: 'ball', ball: 0, keys: '1.9' }, seeded(1), 0)).toThrow();
+    // zweimal abschießen: Nach dem ersten Verlust rettet der Kugelretter
+    const shots = range(20).map(() => '8c.4,46.0').join(',');
+    e.move(s, 0, { t: 'ball', ball: 0, keys: shots }, seeded(1), 0);
+    expect(e.result(s)!.scores![0]).toBeGreaterThan(0);
   });
 
   it('Billard: gerader Stoß versenkt die Kugel, keine Kugel verschwindet', () => {

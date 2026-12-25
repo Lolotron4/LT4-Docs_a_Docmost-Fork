@@ -189,6 +189,9 @@ export function HangmanBoard({ view, game, seat, myTurn, busy, move, nameOf }: B
 
 export function SudokuBoard({ view, game, seat, myTurn, move, nameOf, clockOffset }: BoardProps) {
   const { t } = useTranslation();
+  const n: number = view.n;
+  const [bw, bh]: [number, number] = view.box;
+  const typed = useRef<{ cell: number; v: number; at: number } | null>(null);
   const [sel, setSel] = useState<number | null>(null);
   const [noteMode, setNoteMode] = useState(false);
   const [notes, setNotes] = useState<Record<number, number[]>>({});
@@ -197,56 +200,64 @@ export function SudokuBoard({ view, game, seat, myTurn, move, nameOf, clockOffse
   useEffect(() => setLocal({}), [view]);
   const now = useNow(myTurn, clockOffset, 1000);
   const grid: number[] = view.grid.map((v: number, i: number) => local[i] ?? v);
-  const put = (v: number) => {
+  const put = (v: number, typing = false) => {
     if (sel === null || view.puzzle[sel] || !myTurn) return;
     if (noteMode && v) {
-      setNotes((n) => {
-        const cur = n[sel] ?? [];
-        return { ...n, [sel]: cur.includes(v) ? cur.filter((x) => x !== v) : [...cur, v].sort() };
+      setNotes((old) => {
+        const cur = old[sel] ?? [];
+        return { ...old, [sel]: cur.includes(v) ? cur.filter((x) => x !== v) : [...cur, v] };
       });
       return;
     }
-    const next = grid[sel] === v ? 0 : v;
+    const next = grid[sel] === v && !typing ? 0 : v;
     setLocal((l) => ({ ...l, [sel]: next }));
     move({ i: sel, v: next });
   };
   const onKey = (e: React.KeyboardEvent) => {
-    if (/^[1-9]$/.test(e.key)) put(Number(e.key));
-    else if (e.key === "Backspace" || e.key === "Delete" || e.key === "0") put(0);
+    if (/^\d$/.test(e.key) && sel !== null) {
+      // Ab 10: zwei Ziffern kurz nacheinander tippen
+      const last = typed.current;
+      const two = last?.cell === sel && Date.now() - last.at < 1000 && !noteMode ? last.v * 10 + Number(e.key) : 0;
+      const v = two && two <= n ? two : Number(e.key);
+      typed.current = { cell: sel, v, at: Date.now() };
+      if (v <= n) put(v, n > 9 && v > 0);
+    } else if (e.key === "Backspace" || e.key === "Delete") put(0);
     else {
-      const d = { ArrowUp: -9, ArrowDown: 9, ArrowLeft: -1, ArrowRight: 1 }[e.key];
+      const d = { ArrowUp: -n, ArrowDown: n, ArrowLeft: -1, ArrowRight: 1 }[e.key];
       if (!d || sel === null) return;
-      const n = sel + d;
-      if (n < 0 || n > 80 || (Math.abs(d) === 1 && Math.floor(n / 9) !== Math.floor(sel / 9))) return;
+      const to = sel + d;
+      if (to < 0 || to >= n * n || (Math.abs(d) === 1 && Math.floor(to / n) !== Math.floor(sel / n))) return;
       e.preventDefault();
-      setSel(n);
-      (e.currentTarget.children[n] as HTMLElement)?.focus();
+      setSel(to);
+      (e.currentTarget.children[to] as HTMLElement)?.focus();
     }
   };
-  const near = (i: number) => sel !== null && (Math.floor(i / 9) === Math.floor(sel / 9) || i % 9 === sel % 9 || (Math.floor(i / 27) === Math.floor(sel / 27) && Math.floor((i % 9) / 3) === Math.floor((sel % 9) / 3)));
+  const row = (i: number) => Math.floor(i / n);
+  const box = (i: number) => Math.floor(row(i) / bh) * n + Math.floor((i % n) / bw);
+  const near = (i: number) => sel !== null && (row(i) === row(sel) || i % n === sel % n || box(i) === box(sel));
   const mine = seat === null ? null : view.done[seat];
   return (
     <Stack gap="xs">
       {(game.seats.length > 1 || !myTurn) && (
         <SeatChips game={game} turn={null} nameOf={nameOf} info={(i) => (view.done[i] === null ? (view.coop ? "" : `${view.progress[i]}/${view.open}`) : view.done[i] < 0 ? t("gave up") : `✓ ${formatClock(view.done[i])}`)} />
       )}
-      <div className={classes.sudoku} onKeyDown={onKey} role="grid" aria-label="Sudoku">
-        {range(81).map((i) => {
+      <div className={classes.sudoku} data-large={n > 9 || undefined} style={{ gridTemplateColumns: `repeat(${n}, 1fr)` }} onKeyDown={onKey} role="grid" aria-label="Sudoku">
+        {range(n * n).map((i) => {
           const v = view.solution && mine !== null && mine < 0 ? view.solution[i] : grid[i];
           const flag = (x: boolean) => (x ? true : undefined);
           return (
             <button
-              key={i} type="button" className={classes.sudokuCell} onClick={() => setSel(i)} aria-label={`${Math.floor(i / 9) + 1}/${(i % 9) + 1}: ${v || "–"}`}
-              data-right={flag(i % 9 === 2 || i % 9 === 5)} data-bottom={flag(Math.floor(i / 9) === 2 || Math.floor(i / 9) === 5)} data-given={flag(!!view.puzzle[i])}
+              key={i} type="button" className={classes.sudokuCell} onClick={() => setSel(i)} aria-label={`${row(i) + 1}/${(i % n) + 1}: ${v || "–"}`}
+              data-right={flag((i + 1) % bw === 0 && (i + 1) % n !== 0)} data-bottom={flag((row(i) + 1) % bh === 0 && row(i) !== n - 1)} data-given={flag(!!view.puzzle[i])}
               data-near={flag(near(i))} data-same={flag(sel !== null && !!v && v === grid[sel])} data-selected={flag(sel === i)} data-wrong={flag(view.wrong.includes(i) && local[i] === undefined)}
             >
-              {v || (notes[i]?.length ? <span className={classes.notes}>{range(9).map((k) => <span key={k}>{notes[i].includes(k + 1) ? k + 1 : ""}</span>)}</span> : "")}
+              {v || (notes[i]?.length ? <span className={classes.notes} style={{ gridTemplateColumns: `repeat(${bw}, 1fr)` }}>{range(n).map((k) => <span key={k}>{notes[i].includes(k + 1) ? k + 1 : ""}</span>)}</span> : "")}
             </button>
           );
         })}
       </div>
       <Group justify="center" gap={5}>
-        {range(9).map((k) => <Button key={k} className={classes.key} px={0} variant={noteMode ? "light" : "default"} disabled={!myTurn || sel === null} onClick={() => put(k + 1)}>{k + 1}</Button>)}
+        {range(n).map((k) => <Button key={k} className={classes.key} px={0} variant={noteMode ? "light" : "default"} disabled={!myTurn || sel === null} onClick={() => put(k + 1)}>{k + 1}</Button>)}
         <Button variant="default" size="sm" disabled={!myTurn || sel === null} onClick={() => put(0)} aria-label={t("Delete")}>⌫</Button>
       </Group>
       <Group justify="center">
