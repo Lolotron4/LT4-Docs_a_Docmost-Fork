@@ -1,6 +1,6 @@
 # Mini-Games im Chat (LT4 v1.40.1)
 
-53 Spiele direkt im Chat, mit Freunden, in Gruppen, allein oder gegen den Computer. Alles läuft auf dem
+54 Spiele direkt im Chat, mit Freunden, in Gruppen, allein oder gegen den Computer. Alles läuft auf dem
 eigenen Server, es werden keine fremden Dienste aufgerufen.
 
 ## Spiele
@@ -60,6 +60,7 @@ eigenen Server, es werden keine fremden Dienste aufgerufen.
 | Hardware-Klicker (ab v1.40.1) | 1–8 | nein | Clicker-Spiele |
 | Hardware-Tycoon (Solo, Versus oder Koop) | 1–6 | bis zu 15 Konkurrenzfirmen | |
 | Rotes Telefon (USA gegen UdSSR) | 2 | ja | |
+| Sperrstunde (ab v1.40.1) | 1–6 | nein | Zombie-Apokalypse-Simulator |
 
 Bei Markenspielen verwendet LT4-Docs eigene Namen, eigene Grafiken und eigene Regeltexte. Die Suche in
 der Spielauswahl findet sie auch unter dem bekannten Namen.
@@ -113,6 +114,7 @@ der Spielauswahl findet sie auch unter dem bekannten Namen.
   Planeten wählt man mit einem Rahmen aus, den man im freien Raum aufzieht. Mit **Umschalt** kommen weitere dazu.
 - **Hardware-Tycoon**: siehe unten.
 - **Rotes Telefon**: siehe unten.
+- **Sperrstunde**: siehe unten.
 
 Minensuche, Flipper, Blocksturz, Bit-Battle, Steinbrecher, 2048, Kistenschieber, Farbcode knacken, Minigolf,
 Subnetz-Rennen, Port-Alarm, Lückenfüller, Wasser sortieren, Hardware Defence, Seifenblasen, Geheimschrift und Hardware-Klicker spielt jede Person für sich, wann sie möchte. Alle haben dasselbe Feld, dieselben Steine
@@ -224,6 +226,32 @@ und Texte sind eigene.
 - Die Karte lässt sich auf Kontinente vergrößern, Regionen findet man auch über die Suche. Verbündete erkennt man zusätzlich
   zur Farbe an der Form: Quadrat (USA), Raute (UdSSR), Kreis (offen).
 
+### Sperrstunde
+
+Eine Stadt bei Nacht, in der jede Person einzeln simuliert wird: Sie geht ihrem Alltag nach, flieht, versteckt sich, wird
+gebissen und verwandelt sich. Du verteidigst die Stadt, bis nach fünf Minuten die Armee kommt. Leben dann noch mindestens
+50 %, ist sie gerettet.
+
+- **Befehl an alle**: Alltag, Ausgangssperre (alle verstecken sich in Häusern) oder Evakuieren (alle gehen zum nächsten
+  Landeplatz). Der Hubschrauber bringt Menschen in Sicherheit, sein Lärm lockt aber Zombies aus der ganzen Stadt an.
+- **Bauen**: Barrikade, Schleuse (nur Menschen kommen durch), Stacheldraht, Mine, Geschütz, Scharfschütze, Landeplatz und
+  Lautsprecher (lockt Zombies an).
+- **Eingreifen**: Trupps an jeden Ort schicken, Luftschlag, Gegenmittel für Gebissene, Brücken sprengen.
+- **Häuser** haben Türen und begrenzten Platz. Ist jemand Gebissenes dabei, breitet sich die Seuche innen aus. In der Nähe
+  des Krankenhauses werden viele geheilt.
+- **Verlauf der Seuche** zeigt als Diagramm, wie viele Menschen gesund, gebissen, verwandelt, ausgeflogen oder tot sind.
+
+| Art | So geht es |
+| --- | --- |
+| Gemeinsam verteidigen (oder allein) | Alle bauen an derselben Stadt, jede Person hat eigenes Geld |
+| Gegeneinander | Jede Person rettet dieselbe Stadt für sich, wann sie möchte. Die meisten Überlebenden gewinnen |
+| Eine Person gegen alle | Wer einlädt, lenkt die Zombies: neue Ausbrüche setzen, sie anlocken und weiterentwickeln. Ohne Pause |
+| Freie Simulation | Ohne Geld und Ziel ausprobieren, auch Zombies aussetzen |
+
+Einstellbar sind außerdem die Stadt (Fluss, Raster, Dorf, Insel oder Zufall, jedes Mal neu erzeugt), die Größe (350, 700
+oder 1.200 Menschen), die Schwierigkeit, die Zombie-Art und die Zeit vom Biss bis zur Verwandlung (4, 8 oder 20 Sekunden).
+Mit der **Leertaste** pausieren, 1×, 2× oder 4× stellt das Tempo ein. Bauen geht auch in der Pause.
+
 ## Spielen
 
 1. Im Chat auf **+** und dann **Spiel spielen** klicken, ein Spiel aussuchen und einstellen.
@@ -269,7 +297,7 @@ lange wiederholen, bis er passt.
 
 Nicht möglich ist das, sobald ein zweiter Mensch mitspielt, nach dem Aufgeben und bei Spielen in Echtzeit
 (Flipper, Blocksturz, Bit-Battle, Schlange, Steinbrecher, Quizduell, Port-Alarm, Tipp-Rennen,
-Grenzgänger, Planetenschwarm, Hardware Defence, Hardware-Klicker) sowie bei Minigolf, Farbcode knacken, Subnetz-Rennen, Blackjack und
+Grenzgänger, Planetenschwarm, Hardware Defence, Hardware-Klicker, Sperrstunde) sowie bei Minigolf, Farbcode knacken, Subnetz-Rennen, Blackjack und
 Geheimschrift. Kistenschieber, Wasser sortieren und Solitär haben eigene Knöpfe auf dem Spielfeld.
 
 ### Nach dem Spiel
@@ -346,3 +374,7 @@ verschwindet auch das Spiel. Gespeicherte Spielstände vom Hardware-Tycoon sind 
 - Rotes Telefon: Regionen, Preise, Chancen und die Prüfung der Befehle stehen in `packages/editor-ext/src/lib/arcade/redphone.ts`
   (für Server und Anzeige), Ablauf, Schlagzeilen und Computer in `engines/redphone.ts`, Namen und Texte in
   `boards/redphone-texts.ts`. Die Umrisse in `boards/redphone-map.ts` stammen aus Natural Earth (gemeinfrei). Tests: `redphone.spec.ts`.
+- Sperrstunde: Der Server speichert nur Startzahl, Uhr und die Liste der Befehle. Stadt (`outbreak-city.ts`) und Simulation
+  (`outbreak.ts`, beide in `packages/editor-ext/src/lib/arcade`) rechnen Browser und Server mit demselben Code aus. Dort sind
+  darum nur Grundrechenarten und `Math.sqrt` erlaubt, kein `Math.random` und kein `Math.sin`. Kommt ein Befehl verspätet
+  an, rechnet `use-outbreak.ts` ab dem letzten gemerkten Stand neu.

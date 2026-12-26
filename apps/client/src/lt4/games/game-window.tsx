@@ -54,6 +54,7 @@ import { ClickerBoard } from "./boards/clicker-board";
 import { formatBig } from "./big-number";
 import { TycoonBoard } from "./boards/tycoon-board";
 import { RedPhoneBoard } from "./boards/redphone-board";
+import { OutbreakBoard } from "./boards/outbreak-board";
 import { useMoney } from "./use-money";
 import classes from "./games.module.css";
 
@@ -67,7 +68,7 @@ const BOARDS: Record<string, (p: BoardProps) => ReactNode> = {
   drawing: DrawingBoard, snake: SnakeBoard, bricks: BricksBoard, quizduel: QuizBoard, cables: CablesBoard,
   merge: MergeBoard, crates: CratesBoard, codebreaker: CodebreakerBoard, fivedice: DiceBoard, reversi: ReversiBoard, dots: DotsBoard,
   golf: GolfBoard, subnets: SubnetsBoard, ports: PortsBoard, typing: TypingBoard,
-  blackjack: BlackjackBoard, craters: CratersBoard, gaps: GapsBoard, water: WaterBoard, land: LandBoard, defense: DefenseBoard, bubbles: BubblesBoard, cipher: CipherBoard, planets: PlanetsBoard, clicker: ClickerBoard, tycoon: TycoonBoard, redphone: RedPhoneBoard,
+  blackjack: BlackjackBoard, craters: CratersBoard, gaps: GapsBoard, water: WaterBoard, land: LandBoard, defense: DefenseBoard, bubbles: BubblesBoard, cipher: CipherBoard, planets: PlanetsBoard, clicker: ClickerBoard, tycoon: TycoonBoard, redphone: RedPhoneBoard, outbreak: OutbreakBoard,
 };
 
 /** Deutsche Kürzel der Schachfiguren (Felder sind immer klein geschrieben). */
