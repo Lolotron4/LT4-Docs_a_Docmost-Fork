@@ -20,3 +20,4 @@ export * from "./land";
 export * from "./planets";
 export * from "./defense";
 export * from "./clicker";
+export * from "./tycoon";

@@ -25,6 +25,7 @@ import { canUndo, forgetUndo, moveWithUndo, undoCount, undoMove, undoRng } from 
 import { GameRow, gamesOf, Seat, summarize } from './game-summary';
 import { QuizPagesService } from './quiz-pages.service';
 import { isExamChatLocked } from '../exam/exam-gate';
+import { GameSavesService } from './game-saves.service';
 
 export const GAME_TURN_TYPE = 'lt4.game_turn';
 export const TURN_MINUTES = [5, 60, 1440];
@@ -40,7 +41,7 @@ const json = (v: unknown) => sql`${JSON.stringify(v)}::text::jsonb` as any;
 const auto = (s: Seat) => !!(s.bot || s.left || s.away);
 const human = (s: Seat) => !s.bot && !s.left;
 /** Spiele, in denen jede Person für sich spielt (Solitär, Sudoku): aufgeben beendet nur das eigene. */
-const solo = (e: GameEngine) => e.min === 1 && !e.bots;
+const solo = (e: GameEngine) => e.min === 1 && !e.bots && !e.leave;
 
 @Injectable()
 export class GamesService implements OnModuleInit, OnModuleDestroy {
@@ -57,6 +58,7 @@ export class GamesService implements OnModuleInit, OnModuleDestroy {
     private readonly notifications: NotificationService,
     private readonly ws: WsGateway,
     private readonly quizPages: QuizPagesService,
+    private readonly saves: GameSavesService,
   ) {}
 
   onModuleInit() {
@@ -101,11 +103,13 @@ export class GamesService implements OnModuleInit, OnModuleDestroy {
   /** Ändert ein Spiel unter Zeilensperre. fn gibt false zurück, wenn nichts zu tun ist. */
   private async change(id: string, fn: (g: GameRow, e: GameEngine) => boolean | void, quiet = false): Promise<GameRow | null> {
     let before: number[] = [];
+    let mark: number | null = null;
     const next = await this.db.transaction().execute(async (trx) => {
       const g = (await trx.selectFrom('lt4ChatGames').selectAll().where('id', '=', id).forUpdate().executeTakeFirst()) as unknown as GameRow;
       if (!g) return null;
       const e = engineOf(g.game);
       before = g.status === 'running' ? e.active(g.state) : [];
+      mark = g.status === 'running' ? (e.checkpoint?.(g.state) ?? null) : null;
       try {
         if (fn(g, e) === false) return null;
       } catch (err) {
@@ -132,6 +136,9 @@ export class GamesService implements OnModuleInit, OnModuleDestroy {
     this.schedule(next);
     if (!quiet || next.status !== 'running') await this.emit(next);
     this.scheduleNotify(next, before);
+    if (mark !== null && next.status === 'running' && engineOf(next.game).checkpoint!(next.state) !== mark) {
+      await this.saves.auto(next).catch((err) => this.logger.warn(`Autosave failed: ${(err as Error).message}`));
+    }
     return next;
   }
 
@@ -253,10 +260,25 @@ export class GamesService implements OnModuleInit, OnModuleDestroy {
   // --------------------------------------------------------------- Aktionen
 
   async create(user: User, input: { conversationId: string; game: string; options?: unknown; bots?: number; turnMinutes?: number }) {
-    const conv = await this.chat.access(user, input.conversationId);
+    const e = await this.assertCanCreate(user, input.conversationId, input.game);
+    const options = cleanOptions(e, input.options);
+    // Fragen aus Seiten jetzt laden, mit den Rechten der einladenden Person. Bis zum Start liegen sie im Spielstand.
+    const extra = e.id === 'quizduel' && options.topic === 'pages' ? await this.quizPages.questions(user, String(options.pages)) : null;
+    const bots = e.bots ? Math.min(Math.max(0, input.bots ?? 0), e.max - 1) : 0;
+    const seats: Seat[] = [{ u: user.id }, ...Array.from({ length: bots }, () => ({ u: null, bot: true }))];
+    const row = { id: await this.insert(user, input.conversationId, e, options, seats, input.turnMinutes, extra) };
+    // Voll besetzt (nur mit Computern): gleich starten
+    const g = await this.change(row.id, (x, eng) => {
+      if (x.seats.length === eng.max) this.begin(x, eng);
+    });
+    return { id: row.id, status: g?.status };
+  }
+
+  private async assertCanCreate(user: User, conversationId: string, game: string): Promise<GameEngine> {
+    const conv = await this.chat.access(user, conversationId);
     let e: GameEngine;
     try {
-      e = engineOf(input.game);
+      e = engineOf(game);
     } catch {
       throw new BadRequestException('Unknown game');
     }
@@ -269,31 +291,52 @@ export class GamesService implements OnModuleInit, OnModuleDestroy {
       .where('status', 'in', ['open', 'running'])
       .executeTakeFirstOrThrow();
     if (Number(n) >= MAX_GAMES_PER_CHAT) throw new BadRequestException('Too many open games in this chat');
-    const options = cleanOptions(e, input.options);
-    // Fragen aus Seiten jetzt laden, mit den Rechten der einladenden Person. Bis zum Start liegen sie im Spielstand.
-    const extra = e.id === 'quizduel' && options.topic === 'pages' ? await this.quizPages.questions(user, String(options.pages)) : null;
-    const bots = e.bots ? Math.min(Math.max(0, input.bots ?? 0), e.max - 1) : 0;
-    const seats: Seat[] = [{ u: user.id }, ...Array.from({ length: bots }, () => ({ u: null, bot: true }))];
+    return e;
+  }
+
+  /** Legt das Spiel samt Chat-Nachricht an, noch nicht gestartet. */
+  private async insert(user: User, conversationId: string, e: GameEngine, options: GameRow['options'], seats: Seat[], turnMinutes?: number, state?: unknown) {
     const row = await this.db
       .insertInto('lt4ChatGames')
       .values({
-        workspaceId: user.workspaceId, conversationId: conv.id, game: e.id, options: json(options), ...(extra ? { state: json(extra) } : {}),
-        seats: json(seats), createdBy: user.id, turnMinutes: TURN_MINUTES.includes(input.turnMinutes!) ? input.turnMinutes! : 1440,
+        workspaceId: user.workspaceId, conversationId, game: e.id, options: json(options), ...(state ? { state: json(state) } : {}),
+        seats: json(seats), createdBy: user.id, turnMinutes: TURN_MINUTES.includes(turnMinutes!) ? turnMinutes! : 1440,
       })
       .returning(['id'])
       .executeTakeFirstOrThrow();
     try {
-      const message = await this.chat.insertMessage(user, conv.id, user.workspaceId, 'game', e.id, { gameId: row.id, game: e.id });
+      const message = await this.chat.insertMessage(user, conversationId, user.workspaceId, 'game', e.id, { gameId: row.id, game: e.id });
       await this.db.updateTable('lt4ChatGames').set({ messageId: message.id }).where('id', '=', row.id).execute();
     } catch (err) {
       await this.db.deleteFrom('lt4ChatGames').where('id', '=', row.id).execute();
       throw err;
     }
-    // Voll besetzt (nur mit Computern): gleich starten
-    const g = await this.change(row.id, (x, eng) => {
-      if (x.seats.length === eng.max) this.begin(x, eng);
+    return row.id;
+  }
+
+  /** Aktuellen Stand unter einem Namen merken. Nur wer mitspielt, darf das. */
+  async save(user: User, id: string, name: string) {
+    const g = await this.load(user, id);
+    if (!g.seats.some((s) => s.u === user.id && human(s))) throw new ForbiddenException('You are not playing in this game');
+    return this.saves.save(user, g, name);
+  }
+
+  /**
+   * Spielstand in einem Chat fortsetzen. Wer damals mitspielte und in diesem Chat ist, sitzt wieder auf dem alten
+   * Platz, für alle anderen übernimmt der Computer.
+   */
+  async loadSave(user: User, saveId: string, conversationId: string) {
+    const { game, data } = await this.saves.open(user, saveId);
+    const e = await this.assertCanCreate(user, conversationId, game);
+    const members = await this.db.selectFrom('lt4ChatMembers').select('userId').where('conversationId', '=', conversationId).execute();
+    const seats: Seat[] = data.seats.map((s) => ({ u: s.u, ...(s.left || !members.some((m) => m.userId === s.u) ? { left: true } : {}) }));
+    if (!seats.some((s) => s.u === user.id && human(s))) throw new BadRequestException('You are not playing in this saved game');
+    e.reseat?.(data.state, seats.map(human));
+    const id = await this.insert(user, conversationId, e, data.options, seats, data.turnMinutes, data.state);
+    await this.change(id, (g) => {
+      g.status = 'running';
     });
-    return { id: row.id, status: g?.status };
+    return { id };
   }
 
   private begin(g: GameRow, e: GameEngine) {
@@ -346,6 +389,11 @@ export class GamesService implements OnModuleInit, OnModuleDestroy {
         return;
       }
       g.seats[seat].left = true;
+      if (e.leave) {
+        e.leave(g.state, seat);
+        forgetUndo(g.state);
+        return;
+      }
       const rest = g.seats.map((s, i) => ({ s, i })).filter((x) => human(x.s));
       if (g.seats.length === 2) this.finish(g, { winners: [1 - seat], reason: 'The other side gave up' });
       else if (!rest.length) g.status = 'cancelled';

@@ -1,6 +1,6 @@
 # Mini-Games im Chat (LT4 v1.40.1)
 
-51 Spiele direkt im Chat, mit Freunden, in Gruppen, allein oder gegen den Computer. Alles läuft auf dem
+52 Spiele direkt im Chat, mit Freunden, in Gruppen, allein oder gegen den Computer. Alles läuft auf dem
 eigenen Server, es werden keine fremden Dienste aufgerufen.
 
 ## Spiele
@@ -58,6 +58,7 @@ eigenen Server, es werden keine fremden Dienste aufgerufen.
 | Geheimschrift | 1–8 | nein | Cryptogram |
 | Planetenschwarm | 1–6 | bis zu 3 | Galcon |
 | Hardware-Klicker (ab v1.40.1) | 1–8 | nein | Clicker-Spiele |
+| Hardware-Tycoon (Solo, Versus oder Koop) | 1–6 | bis zu 9 Konkurrenzfirmen | |
 
 Bei Markenspielen verwendet LT4-Docs eigene Namen, eigene Grafiken und eigene Regeltexte. Die Suche in
 der Spielauswahl findet sie auch unter dem bekannten Namen.
@@ -109,6 +110,7 @@ der Spielauswahl findet sie auch unter dem bekannten Namen.
   Texte und 3, 5 oder beliebig viele Fehler.
 - **Planetenschwarm**: Computer und ihre Stärke, Zahl der Planeten, Runden. Allein braucht es mindestens einen Computer. Mehrere eigene
   Planeten wählt man mit einem Rahmen aus, den man im freien Raum aufzieht. Mit **Umschalt** kommen weitere dazu.
+- **Hardware-Tycoon**: siehe unten.
 
 Minensuche, Flipper, Blocksturz, Bit-Battle, Steinbrecher, 2048, Kistenschieber, Farbcode knacken, Minigolf,
 Subnetz-Rennen, Port-Alarm, Lückenfüller, Wasser sortieren, Hardware Defence, Seifenblasen, Geheimschrift und Hardware-Klicker spielt jede Person für sich, wann sie möchte. Alle haben dasselbe Feld, dieselben Steine
@@ -151,6 +153,34 @@ Es gelten die Rechte der einladenden Person: Seiten ohne Zugriff und Seiten eine
 nehmen, und Fragen mit verborgener Lösung fallen weg. Die Mitspielenden sehen die Fragen im Spiel, auch wenn sie die
 Seite selbst nicht öffnen dürfen. Punkte zählen nur im Spiel, nicht in der Notenübersicht.
 
+### Hardware-Tycoon
+
+Du gründest 1975 in einer Garage eine Hardware-Firma und führst sie bis 2028. Wer am Ende die wertvollste Firma hat,
+gewinnt.
+
+- **Zu mehreren**: Bei **Versus** hat jede Person ihre eigene Firma, Geld, Forschung und Entwürfe der anderen bleiben
+  geheim. Bei **Koop** führen alle gemeinsam eine Firma gegen die Computer-Konkurrenz.
+- **Zeitraum**: 1975 bis 2028 oder nur ein Teil davon. Eine Runde dauert ein Quartal, ein halbes Jahr oder ein Jahr. Alle
+  planen gleichzeitig, die Zeit läuft weiter, wenn alle fertig sind.
+- **Schwierigkeit** und **Konkurrenzfirmen**: keine, bis zu 5, bis zu 9 oder bis zu 14. Es gibt 28 erfundene Firmen. Sie kommen
+  und gehen im Lauf der Jahrzehnte.
+- **Geräte**: Computer, Prozessor, Spielkonsole, Laptop, Server, Grafikkarte, Handy, Tablet und Smartwatch, jeweils ab dem
+  Jahr, in dem es sie gab. Man wählt Bauteile, verteilt Entwicklungspunkte, legt Preis und Werbung fest und sieht vorher
+  eine Schätzung der Verkäufe. Eigene Prozessoren und Grafikkarten lassen sich in eigene Geräte einbauen.
+- **Forschung** bringt neue Technik früher als der Konkurrenz. Ohne Forschung kommt sie drei Jahre später als Standardteil.
+- **Firma**: Labor, Studio, Fabrik und Kundendienst ausbauen, Dauerwerbung schalten, Kredite aufnehmen. Große Firmen können
+  kleinere übernehmen. Dazu kommen Aufträge, Rückrufe und Ereignisse aus der Computergeschichte.
+- Der Knopf mit den zwei Pfeilen lässt die Zeit laufen, bis etwas passiert.
+
+**Spielstände**: **Speichern** legt den Stand unter einem Namen ab, bis zu 20 pro Person. Zusätzlich wird einmal pro
+Spieljahr automatisch gespeichert, die neuesten fünf bleiben. Weiter geht es über **+ > Spiel spielen > Hardware-Tycoon**
+in jedem Chat. Wer damals dabei war und in diesem Chat ist, bekommt den alten Platz zurück, für alle anderen übernimmt der
+Computer. Gespeicherte Stände bleiben auch dann erhalten, wenn der Chat gelöscht wird.
+
+**Konzepte**: Mit **Als Konzept speichern** merkt sich die App einen Entwurf, bis zu 100 pro Person. Unter **Meine
+Konzepte** steht er in jeder Partie bereit. Gibt es ein Bauteil in der Partie noch nicht, nimmt die App das beste
+verfügbare.
+
 ## Spielen
 
 1. Im Chat auf **+** und dann **Spiel spielen** klicken, ein Spiel aussuchen und einstellen.
@@ -191,7 +221,7 @@ die Mitspielenden hören davon nichts. Liegt der Tab im Hintergrund, macht die M
 
 Wer allein oder nur gegen Computer spielt, kann Züge zurücknehmen: mit **Rückgängig** im Spielfenster oder
 **Strg+Z**. Das nimmt den letzten eigenen Zug und die Computer-Züge danach zurück, bis zu 50 Züge weit und
-auch nach dem Spielende. Würfel und Karten fallen danach wieder gleich, ein Wurf lässt sich also nicht so
+auch nach dem Spielende. Beim Hardware-Tycoon sind es wegen des großen Spielstands nur rund zehn. Würfel und Karten fallen danach wieder gleich, ein Wurf lässt sich also nicht so
 lange wiederholen, bis er passt.
 
 Nicht möglich ist das, sobald ein zweiter Mensch mitspielt, nach dem Aufgeben und bei Spielen in Echtzeit
@@ -218,7 +248,7 @@ wieder selbst spielen.
 - **Abgeschaltete Spiele**: einzelne Spiele sperren, zum Beispiel Poker an einer Schule.
 
 Spiele hängen an ihrer Chatnachricht: Wird sie gelöscht oder läuft die Speicherdauer des Chats ab,
-verschwindet auch das Spiel. Pro Chat sind höchstens 20 offene Spiele möglich.
+verschwindet auch das Spiel. Gespeicherte Spielstände vom Hardware-Tycoon sind davon nicht betroffen. Pro Chat sind höchstens 20 offene Spiele möglich.
 
 ## Technik
 
@@ -266,3 +296,7 @@ verschwindet auch das Spiel. Pro Chat sind höchstens 20 offene Spiele möglich.
   Hintergrund in `boards/pinball-themes.ts`, Name in `catalog.ts`. `games.spec.ts` prüft, ob alles erreichbar ist.
 - Neue Karte für Weltenreich: `engines/conquest-maps.ts` und die Auswahl in `catalog.ts`.
 - Neues Spiel ergänzen: Regel-Datei, `registry.ts`, `catalog.ts`, `rules.ts`, Brett und Übersetzungen, Stimmung der Musik, bei Bedarf eigene Klänge.
+- Hardware-Tycoon: Zahlen, Firmen und Ereignisse stehen in `packages/editor-ext/src/lib/arcade/tycoon-data.ts`, die Formeln
+  für Server und Vorschau in `tycoon.ts`, der Ablauf in `engines/tycoon.ts`. Spielstände und Konzepte liegen in
+  `lt4_game_saves` (Migration `20261226T150000-lt4-game-saves`, Code in `game-saves.service.ts`). Ein anderes Spiel bekommt
+  Spielstände mit `saves: true` in der Regel-Datei und in `catalog.ts`.

@@ -31,6 +31,7 @@ Die Versionsnummer von LT4-Docs steht in den Einstellungen unter der Docmost-Ver
 - **Datei-Manager und Duplizieren** richten sich jetzt auch nach Prüfungen und Lernpfaden
 - **Musik-Bereich mit Playlisten und Alben**: neuer Punkt „Musik“ auf der Startseite. Playlisten gehören jeder Person selbst, Alben können alle abspielen. Titel hochladen, aus gespeicherter Musik oder als Web-Stream hinzufügen, oder direkt aus einem Musik-Player auf einer Seite übernehmen. Die Musik läuft im Mini-Player weiter. Neue Rollenrechte „Alben anlegen“ und „Alben verwalten“ ([Anleitung](docs/lt4/musik.md))
 - **Hardware-Klicker**: neues Mini-Game im Chat. Chips anklicken, Geräte kaufen, Strukturen verkleinern und mit jeder neuen Generation Patente sammeln, allein ohne Ende oder zu mehreren auf Zeit oder bis zu einem Ziel. Die Fabrik läuft weiter, wenn das Fenster zu ist ([Anleitung](docs/lt4/mini-games.md#hardware-klicker))
+- **Hardware-Tycoon**: neues Spiel im Freunde-Chat. Baue von 1975 bis 2028 deine eigene Hardware-Firma auf, vom Bausatz-Computer bis zur Smartwatch: Geräte entwerfen, forschen, Gebäude ausbauen, werben und Konkurrenz übernehmen. Solo, Versus (jede Person hat eine Firma) oder Koop (eine Firma für alle), gegen bis zu 9 erfundene Konkurrenzfirmen. Spielstände lassen sich speichern und in jedem Chat fortsetzen, Entwürfe als Konzept merken ([Anleitung](docs/lt4/mini-games.md#hardware-tycoon))
 
 ## Neu in v1.40.0
 

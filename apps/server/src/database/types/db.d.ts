@@ -1002,6 +1002,20 @@ export interface Lt4ChatGames {
   turnAt: Generated<Timestamp>;
 }
 
+export interface Lt4GameSaves {
+  id: Generated<string>;
+  workspaceId: string;
+  userId: string;
+  game: string;
+  kind: string;
+  name: string;
+  info: Json;
+  data: Json;
+  sourceId: string | null;
+  createdAt: Generated<Timestamp>;
+  updatedAt: Generated<Timestamp>;
+}
+
 export interface Lt4ChatFiles {
   id: Generated<string>;
   workspaceId: string;
@@ -1607,6 +1621,7 @@ export interface DB {
   lt4MusicTracks: Lt4MusicTracks;
   lt4ChatFiles: Lt4ChatFiles;
   lt4ChatGames: Lt4ChatGames;
+  lt4GameSaves: Lt4GameSaves;
   lt4ChatPollVotes: Lt4ChatPollVotes;
   lt4UserBlocks: Lt4UserBlocks;
   lt4GifFavorites: Lt4GifFavorites;
