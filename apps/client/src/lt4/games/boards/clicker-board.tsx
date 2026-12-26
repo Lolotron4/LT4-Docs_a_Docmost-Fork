@@ -12,6 +12,7 @@ import { BoardProps } from "../board-types";
 import { formatBig } from "../big-number";
 import { playSound } from "../game-sound";
 import { SeatChips } from "../parts";
+import { SaveButton } from "../tycoon-saves";
 import { useClicker } from "../use-clicker";
 import { DevicePicture, Processor } from "./clicker-art";
 import classes from "./clicker.module.css";
@@ -194,6 +195,14 @@ export function ClickerBoard({ view, game, seat, myTurn, busy, move, nameOf, clo
         </div>
 
         <Stack gap={8}>
+          {can && r.start > 0 && (
+            <Group justify="flex-end">
+              <SaveButton
+                id={game.id} game="clicker" suggestion={t("Factory generation {{n}}", { n: r.gens + 1 })} onOpen={c.sync}
+                hint={t("You can continue the saved factory in any chat: + > Play a game. It stands still until then and stays even if the chat is deleted. While you play, it is also saved automatically every 10 minutes.")}
+              />
+            </Group>
+          )}
           <SegmentedControl
             size="xs" fullWidth value={tab} onChange={(x) => setTab(String(x))}
             data={[{ value: "devices", label: t("Devices") }, { value: "research", label: t("Research") }, { value: "patents", label: `${t("Patents")}${free ? ` (${big(free)})` : ""}` }, { value: "goals", label: t("Goals") }]}

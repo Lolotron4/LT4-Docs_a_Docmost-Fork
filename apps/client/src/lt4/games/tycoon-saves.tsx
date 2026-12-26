@@ -10,13 +10,14 @@ import { useTranslation } from "react-i18next";
 import api from "@/lib/api-client";
 import { formattedDate } from "@/lib/time.ts";
 import { errorText } from "../friends/friends-service";
+import { formatBig } from "./big-number";
 import { useMoney } from "./use-money";
 
 export interface GameSave {
   id: string;
   kind: "save" | "auto";
   name: string;
-  info: { year?: number; quarter?: number; coop?: boolean; firms?: string[]; value?: number; players?: number };
+  info: { year?: number; quarter?: number; coop?: boolean; firms?: string[]; value?: number; players?: number; chips?: number; generation?: number };
   updatedAt: string;
 }
 export interface GameConcept<T = any> {
@@ -59,7 +60,7 @@ export function DeleteSave({ id, name }: { id: string; name: string }) {
 }
 
 /** Knopf im Spiel: Stand unter einem Namen merken, gleicher Name überschreibt */
-export function SaveButton({ id, game, suggestion }: { id: string; game: string; suggestion: string }) {
+export function SaveButton({ id, game, suggestion, hint, onOpen }: { id: string; game: string; suggestion: string; hint?: string; onOpen?: () => void }) {
   const { t } = useTranslation();
   const [opened, setOpened] = useState(false);
   const [name, setName] = useState("");
@@ -68,12 +69,12 @@ export function SaveButton({ id, game, suggestion }: { id: string; game: string;
   const submit = () => save.mutate({ id, name: name.trim() }, { onSuccess: () => setOpened(false) });
   return (
     <>
-      <Button size="xs" variant="default" leftSection={<IconDeviceFloppy size={16} />} onClick={() => { setName(suggestion); setOpened(true); }}>{t("Save")}</Button>
+      <Button size="xs" variant="default" leftSection={<IconDeviceFloppy size={16} />} onClick={() => { onOpen?.(); setName(suggestion); setOpened(true); }}>{t("Save")}</Button>
       <Modal opened={opened} onClose={() => setOpened(false)} title={t("Save game")} zIndex={450} size="sm">
         <Stack gap="sm">
           <TextInput label={t("Name")} maxLength={60} value={name} onChange={(e) => setName(e.currentTarget.value)} onKeyDown={(e) => e.key === "Enter" && name.trim() && submit()} data-autofocus />
           {list.some((s) => s.name === name.trim()) && <Text size="xs" c="orange">{t("This name exists already and will be overwritten.")}</Text>}
-          <Text size="xs" c="dimmed">{t("You can continue the saved game in any chat: + > Play a game. It stays even if the chat is deleted. The game is also saved automatically once a year.")}</Text>
+          <Text size="xs" c="dimmed">{hint ?? t("You can continue the saved game in any chat: + > Play a game. It stays even if the chat is deleted. The game is also saved automatically once a year.")}</Text>
           <Group justify="flex-end"><Button disabled={!name.trim()} loading={save.isPending} onClick={submit}>{t("Save")}</Button></Group>
         </Stack>
       </Modal>
@@ -83,7 +84,7 @@ export function SaveButton({ id, game, suggestion }: { id: string; game: string;
 
 /** Liste in der Spielauswahl */
 export function SavedGames({ game, conversationId, onLoaded }: { game: string; conversationId: string; onLoaded: (id: string) => void }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const money = useMoney();
   const saves = useGameSaves(game).data?.saves ?? [];
   const load = useLoadGame();
@@ -99,7 +100,7 @@ export function SavedGames({ game, conversationId, onLoaded }: { game: string; c
             <div style={{ minWidth: 0 }}>
               <Group gap={6} wrap="nowrap"><Text size="sm" fw={500} truncate>{title}</Text>{s.kind === "auto" && <Badge size="xs" variant="light" color="gray" style={{ flexShrink: 0 }}>{t("Automatic")}</Badge>}</Group>
               <Text size="xs" c="dimmed">
-                {[s.info.year, s.info.value !== undefined && money(s.info.value), s.info.players! > 1 && t("{{n}} players", { n: s.info.players }), formattedDate(new Date(s.updatedAt))].filter(Boolean).join(" · ")}
+                {[s.info.year, s.info.chips !== undefined && t("{{n}} chips made", { n: formatBig(s.info.chips, i18n.language) }), s.info.generation !== undefined && `${t("Generation")} ${s.info.generation}`, s.info.value !== undefined && money(s.info.value), s.info.players! > 1 && t("{{n}} players", { n: s.info.players }), formattedDate(new Date(s.updatedAt))].filter(Boolean).join(" · ")}
               </Text>
             </div>
             <Group gap={4} wrap="nowrap">
@@ -110,7 +111,7 @@ export function SavedGames({ game, conversationId, onLoaded }: { game: string; c
         );
       })}
       {saves.length > 4 && !all && <Button size="compact-xs" variant="subtle" onClick={() => setAll(true)}>{t("Show all ({{n}})", { n: saves.length })}</Button>}
-      <Text size="xs" c="dimmed">{t("Everyone who played and is in this chat gets their place back. The computer takes over for the others.")}</Text>
+      <Text size="xs" c="dimmed">{game === "clicker" ? t("Everyone who played and is in this chat gets their factory back. The others' factories stand still.") : t("Everyone who played and is in this chat gets their place back. The computer takes over for the others.")}</Text>
     </Stack>
   );
 }

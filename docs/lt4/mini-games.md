@@ -144,6 +144,11 @@ Nachtschicht bis zu 24 Stunden voll. Die Speicherdauer des Chats zählt bei eine
 und nicht ab der Einladung. Wer länger nicht spielt, als Nachrichten aufbewahrt werden, verliert die Fabrik.
 Mehr als 16 Klicks pro Sekunde zählen nicht.
 
+**Speichern** merkt den Stand unter einem Namen, bis zu 20 pro Person. Fortsetzen lässt er sich in jedem Chat über **+ > Spiel
+spielen > Hardware-Klicker**, auch wenn der alte Chat gelöscht ist. Zwischen Speichern und Fortsetzen steht die Fabrik still,
+auch eine Spielzeit läuft nicht weiter. Beim Spielen speichert der Server zusätzlich alle 10 Minuten automatisch, die Stände
+der letzten fünf Spiele bleiben.
+
 ### Quizduell mit eigenen Fragen
 
 Unter **Fragen** gibt es eingebaute Themen (IT und Netzwerke, Allgemeinwissen, Mathe und Naturwissenschaft) und

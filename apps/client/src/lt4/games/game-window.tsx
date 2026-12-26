@@ -156,7 +156,7 @@ function Content({ state, fetchedAt, onOpen, onPick }: { state: IGameState; fetc
       onConfirm: () => action.mutate({ action: "leave" }),
     });
   const solo = gameInfo(game.game)?.players[0] === 1 && !gameInfo(game.game)?.bots;
-  const canGiveUp = playing && game.status === "running" && (!solo || myTurn || !!gameInfo(game.game)?.saves);
+  const canGiveUp = playing && game.status === "running" && (!solo || myTurn || (game.game !== "clicker" && !!gameInfo(game.game)?.saves));
 
   return (
     <div className={classes.layout}>
