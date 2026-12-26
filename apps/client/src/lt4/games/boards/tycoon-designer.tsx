@@ -1,21 +1,31 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 // "Hardware-Tycoon": Entwurf eines Geräts mit Vorschau, dazu gespeicherte Konzepte.
-import { useState } from "react";
-import { Alert, Badge, Button, Collapse, Group, NumberInput, Paper, Select, SegmentedControl, SimpleGrid, Slider, Stack, Text, TextInput, Tooltip } from "@mantine/core";
+import { useRef, useState } from "react";
+import { Alert, Badge, Button, Collapse, Group, NumberInput, Paper, Select, SegmentedControl, SimpleGrid, Slider, Stack, Switch, Text, TextInput, Tooltip } from "@mantine/core";
 import { IconBulb, IconDeviceFloppy, IconMinus, IconPlus } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import {
-  bestLevel, chipFor, emptyDesign, fitDesign, forecast, launchCost, rateDesign, suggestPrice, TYCOON_CATS, TYCOON_CAT_IDS, TYCOON_COLORS, TYCOON_FOCUS_POINTS, TYCOON_LINES, TYCOON_SEGMENTS,
+  bestLevel, chipFor, componentPlaces, emptyDesign, fitDesign, forecast, isComponent, launchCost, rateDesign, sellable, suggestPrice, TYCOON_CATS, TYCOON_COLORS, TYCOON_COMPONENTS, TYCOON_DEVICES, TYCOON_FOCUS_POINTS, TYCOON_LINES, TYCOON_SEGMENTS,
   TycoonCat, tycoonCat, TycoonDesign, TycoonLine, tycoonParts, unitCost, usualLevel, usualTech, focusMatch,
 } from "@docmost/editor-ext";
 import { DeleteSave, useGameSaves, useSaveConcept } from "../tycoon-saves";
 import { useCount, useMoney } from "../use-money";
 import { DevicePicture } from "./tycoon-art";
-import { CAT_NAMES, CLOCK_NAMES, FOCUS_HELP, FOCUS_NAMES, LAUNCH_NAMES, LINE_ICONS, LINE_NAMES, SEGMENT_NAMES } from "./tycoon-names";
+import { CAT_NAMES, CLOCK_NAMES, FOCUS_HELP, FOCUS_NAMES, LAUNCH_NAMES, LINE_ICONS, LINE_NAMES, SEGMENT_NAMES, TUNING_LEVELS, TUNING_NAMES } from "./tycoon-names";
 import classes from "./tycoon.module.css";
 
 export const CAT_SINCE = (cat: TycoonCat) => TYCOON_CATS[cat].from;
-const CHIP: TycoonCat[] = ["cpu", "gpu"];
+
+/** Warum sich eine Komponente noch nicht einzeln verkaufen lässt, sonst null */
+export function useSaleHint() {
+  const { t } = useTranslation();
+  return (cat: TycoonCat, now: number, tech: Partial<Record<TycoonLine, number>>) => {
+    if (sellable(cat, now, tech)) return null;
+    const { sell, from } = tycoonCat(cat);
+    if (sell && (tech[sell.line] ?? 0) < sell.level) return t("Separate sale needs this research: {{line}}, {{tech}}", { line: t(LINE_NAMES[sell.line]), tech: t(TYCOON_LINES[sell.line][sell.level][1]) });
+    return t("Shops sell these separately from {{year}}", { year: Math.ceil(from) });
+  };
+}
 
 /** Vergleich mit dem Üblichen in Worten; ein halbes Jahr hin oder her fällt niemandem auf */
 export function useLead() {
@@ -35,6 +45,10 @@ export function Designer({ view, first, playing, busy, move, onSent }: {
   const me = view.me;
   const now = view.q / 4;
   const [d, setD] = useState<TycoonDesign>(() => (first ? withPrice(fitDesign(first, now, me.tech, me, true)) : emptyDesign("desktop", now, me.tech, me)));
+  // Der angefangene Entwurf der anderen Sorte bleibt liegen: erst das Gerät, dann schnell ein Bauteil dafür
+  const other = useRef<TycoonDesign | null>(null);
+  const [wantSale, setWantSale] = useState(true);
+  const saleHint = useSaleHint();
   const [launch, setLaunch] = useState(0);
   // Solange niemand selbst einen Preis eintippt, folgt er dem Entwurf
   const [ownPrice, setOwnPrice] = useState(false);
@@ -47,11 +61,19 @@ export function Designer({ view, first, playing, busy, move, onSent }: {
   }
   const change = (x: Partial<TycoonDesign>) => setD((old) => (ownPrice ? { ...old, ...x } : withPrice({ ...old, ...x })));
   const setCat = (cat: TycoonCat) => {
+    if (cat === d.cat) return;
     setOwnPrice(false);
+    if (isComponent(cat) !== isComponent(d.cat)) {
+      const back = other.current;
+      other.current = d;
+      if (back?.cat === cat) return setD(withPrice(back));
+      return setD({ ...emptyDesign(cat, now, me.tech, me), color: d.color });
+    }
     setD({ ...emptyDesign(cat, now, me.tech, me), name: d.name, color: d.color });
   };
   const load = (x: TycoonDesign) => {
     setOwnPrice(false);
+    if (isComponent(x.cat) !== chip) other.current = d;
     setD(withPrice({ ...emptyDesign(x.cat, now, me.tech, me), ...fitDesign(x, now, me.tech, me, false) }));
     setListed(false);
   };
@@ -61,25 +83,32 @@ export function Designer({ view, first, playing, busy, move, onSent }: {
   const sums = view.market[d.cat]?.sums ?? [];
   const f = forecast(d, r, launch, now, me, sums);
   const lead = r.tech - usualTech(d.cat, now);
-  const price = r.dev + launchCost(launch, r.dev);
   const left = TYCOON_FOCUS_POINTS - d.focus.reduce((a, b) => a + b, 0);
-  const chip = CHIP.includes(d.cat);
+  const chip = isComponent(d.cat);
+  const locked = chip ? saleHint(d.cat, now, me.tech) : null;
+  const sell = !chip || (wantSale && !locked);
+  const price = r.dev + (sell ? launchCost(launch, r.dev) : 0);
   const slow = tycoonParts(d.cat).filter(([l]) => r.years[l]! < r.tech - 3.5).map(([l]) => t(LINE_NAMES[l]));
-  const full = me.dev.length >= me.studio;
+  const full = me.dev.filter((x: { cat: TycoonCat }) => isComponent(x.cat) === chip).length >= (chip ? componentPlaces(me.studio) : me.studio);
   const send = () => {
-    move({ t: "develop", design: { ...d, name: d.name.trim() }, launch });
+    move({ t: "develop", design: { ...d, name: d.name.trim() }, launch: sell ? launch : 0, ...(chip ? { sell } : {}) });
     onSent();
   };
   const top = Math.max(...f.segments, 1);
 
   return (
     <Stack gap="sm">
-      <SimpleGrid cols={{ base: 3, sm: 5, md: 9 }} spacing={6}>
-        {TYCOON_CAT_IDS.map((c) => {
-          const later = CAT_SINCE(c) > now;
+      <SegmentedControl
+        fullWidth value={chip ? "part" : "device"} onChange={(v) => setCat(v === (chip ? "part" : "device") ? d.cat : (other.current?.cat ?? (v === "part" ? "cpu" : "desktop")))}
+        data={[{ value: "device", label: t("Devices") }, { value: "part", label: t("Own components") }]}
+      />
+      {chip && <Text size="sm" c="dimmed">{t("Your own components are cheaper than standard parts and can be newer. Choose them as parts in your devices, and sell them separately once your research is far enough.")}</Text>}
+      <SimpleGrid cols={chip ? { base: 3, sm: 5 } : { base: 3, sm: 4, md: 7 }} spacing={6}>
+        {(chip ? TYCOON_COMPONENTS : TYCOON_DEVICES).map((c) => {
+          const later = !chip && CAT_SINCE(c) > now;
           return (
             <button key={c} type="button" className={classes.pick} data-on={d.cat === c} aria-pressed={d.cat === c} disabled={later} style={later ? { opacity: 0.45 } : undefined} onClick={() => setCat(c)}>
-              <DevicePicture cat={c} year={Math.max(now, CAT_SINCE(c))} color={d.cat === c ? d.color : "#adb5bd"} size={52} />
+              <DevicePicture cat={c} year={chip ? now : Math.max(now, CAT_SINCE(c))} color={d.cat === c ? d.color : "#adb5bd"} size={52} />
               {t(CAT_NAMES[c])}
               {later && <span style={{ fontSize: 11 }}>{t("from {{year}}", { year: Math.ceil(CAT_SINCE(c)) })}</span>}
             </button>
@@ -103,7 +132,7 @@ export function Designer({ view, first, playing, busy, move, onSent }: {
           <SimpleGrid cols={{ base: 1, sm: 2 }} spacing={6}>
             {concepts.map((c) => {
               const x = c.data as TycoonDesign;
-              const later = !TYCOON_CATS[x.cat] || CAT_SINCE(x.cat) > now;
+              const later = !TYCOON_CATS[x.cat] || (!isComponent(x.cat) && CAT_SINCE(x.cat) > now);
               return (
                 <Group key={c.id} className={classes.card} wrap="nowrap" gap="xs" p={6}>
                   <DevicePicture cat={x.cat} year={now} color={x.color} size={44} />
@@ -133,14 +162,14 @@ export function Designer({ view, first, playing, busy, move, onSent }: {
       <Group justify="space-between"><Text size="sm" fw={600}>{t("Parts")}</Text><Button size="compact-xs" variant="subtle" onClick={() => change({ parts: fitDesign(d, now, me.tech, me, true).parts })}>{t("Use the newest parts")}</Button></Group>
       <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xs" verticalSpacing="xs">
         {tycoonParts(d.cat).map(([l, w]) => (
-          <PartSelect key={l} line={l} weight={w} value={d.parts[l]!} view={view} onChange={(p) => change({ parts: { ...d.parts, [l]: p } })} />
+          <PartSelect key={l} cat={d.cat} line={l} weight={w} value={d.parts[l]!} view={view} onChange={(p) => change({ parts: { ...d.parts, [l]: p } })} onOwn={setCat} />
         ))}
       </SimpleGrid>
       {chip && (
         <div>
-          <Text size="sm" fw={500}>{t("Clock speed")}: {t(CLOCK_NAMES[d.clock - 1])}</Text>
-          <Slider min={1} max={5} step={1} value={d.clock} onChange={(clock) => change({ clock })} label={null} aria-label={t("Clock speed")} marks={[1, 2, 3, 4, 5].map((value) => ({ value }))} />
-          <Text size="xs" c="dimmed" mt={6}>{t("More speed raises the technology level, but also the cost and the number of faults.")}</Text>
+          <Text size="sm" fw={500}>{t(TUNING_NAMES[d.cat] ?? "Clock speed")}: {t((TUNING_NAMES[d.cat] === "Clock speed" ? CLOCK_NAMES : TUNING_LEVELS)[d.clock - 1])}</Text>
+          <Slider min={1} max={5} step={1} value={d.clock} onChange={(clock) => change({ clock })} label={null} aria-label={t(TUNING_NAMES[d.cat] ?? "Clock speed")} marks={[1, 2, 3, 4, 5].map((value) => ({ value }))} />
+          <Text size="xs" c="dimmed" mt={6}>{t("More raises the technology level, but also the cost and the number of faults.")}</Text>
         </div>
       )}
 
@@ -168,21 +197,27 @@ export function Designer({ view, first, playing, busy, move, onSent }: {
         </SimpleGrid>
       </div>
 
+      {chip && (
+        <Switch
+          checked={sell} disabled={!!locked} onChange={(e) => setWantSale(e.currentTarget.checked)} label={t("Also sell it separately")}
+          description={locked ?? (sell ? t("It goes on sale as soon as it is finished.") : t("Only for your own devices. You can put it on sale later."))}
+        />
+      )}
       <Paper withBorder p="sm" radius="md">
         <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="lg">
           <Stack gap={4}>
             <Row label={t("Technology")}><Badge variant="light" color={lead > 0.5 ? "teal" : lead < -2 ? "red" : "gray"} tt="none">{leadText(lead)}</Badge></Row>
-            <Row label={t("Faulty devices")}>{count(Math.round(r.defect * 1000) / 10)} %</Row>
-            <Row label={t("Development time")}>{t("{{n}} quarters", { n: r.time })}</Row>
+            <Row label={chip ? t("Faulty units") : t("Faulty devices")}>{count(Math.round(r.defect * 1000) / 10)} %</Row>
+            <Row label={t("Development time")}>{r.time === 1 ? t("1 quarter") : t("{{n}} quarters", { n: r.time })}</Row>
             <Row label={t("Production cost per unit")}>{money(cost)}</Row>
-            <NumberInput
+            {sell && <NumberInput
               label={t("Selling price")} min={1} max={1_000_000} allowDecimal={false} hideControls suffix=" €" thousandSeparator=" " value={d.price}
               description={ownPrice ? undefined : t("Suggestion, follows your design")}
               onChange={(v) => { setOwnPrice(true); setD((x) => ({ ...x, price: Number(v) || 0 })); }}
-            />
-            {ownPrice && <Button size="compact-xs" variant="subtle" onClick={() => { setOwnPrice(false); setD(withPrice(d)); }}>{t("Use suggested price")}</Button>}
+            />}
+            {sell && ownPrice && <Button size="compact-xs" variant="subtle" onClick={() => { setOwnPrice(false); setD(withPrice(d)); }}>{t("Use suggested price")}</Button>}
           </Stack>
-          <Stack gap={6}>
+          {!sell ? <InDevices d={d} view={view} /> : <Stack gap={6}>
             <Text size="sm" fw={600}>{t("Expected buyers in the first quarter")}</Text>
             {TYCOON_SEGMENTS.map((s, i) => (
               <div key={s.id}>
@@ -195,12 +230,12 @@ export function Designer({ view, first, playing, busy, move, onSent }: {
             ))}
             <Row label={t("Profit per quarter, about")}><b>{money(Math.round(f.units * (d.price - cost * (1 + 1.5 * r.defect)) - f.units * d.price * 0.14))}</b></Row>
             <Text size="xs" c="dimmed">{t("Estimate for today. By the launch the competition may already be further ahead.")}</Text>
-          </Stack>
+          </Stack>}
         </SimpleGrid>
       </Paper>
       {slow.length > 0 && <Alert color="orange" p="xs">{t("Outdated parts slow the whole device down: {{parts}}", { parts: slow.join(", ") })}</Alert>}
 
-      <SegmentedControl fullWidth value={String(launch)} onChange={(v) => setLaunch(Number(v))} data={LAUNCH_NAMES.map((n, i) => ({ value: String(i), label: `${t(n)}${i ? ` (${money(launchCost(i, r.dev))})` : ""}` }))} />
+      {sell && <SegmentedControl fullWidth value={String(launch)} onChange={(v) => setLaunch(Number(v))} data={LAUNCH_NAMES.map((n, i) => ({ value: String(i), label: `${t(n)}${i ? ` (${money(launchCost(i, r.dev))})` : ""}` }))} />}
       <Group justify="flex-end" gap="sm">
         <Text size="sm" c={price > me.cash ? "red" : "dimmed"}>
           {!playing ? "" : full ? t("The studio is busy. Wait for a project to finish or enlarge the studio.") : price > me.cash ? t("Not enough money") : !d.name.trim() ? t("Please enter a name") : left ? t("Distribute all 10 development points") : ""}
@@ -215,22 +250,42 @@ export function Row({ label, children }: { label: string; children: React.ReactN
   return <Group justify="space-between" gap="xs" wrap="nowrap"><Text size="sm" c="dimmed">{label}</Text><Text size="sm" component="div" className={classes.num}>{children}</Text></Group>;
 }
 
-function PartSelect({ line, weight, value, view, onChange }: { line: TycoonLine; weight: number; value: number | string; view: any; onChange: (p: number | string) => void }) {
+/** Wo eine Komponente gebraucht wird, solange sie nur für eigene Geräte da ist */
+function InDevices({ d, view }: { d: TycoonDesign; view: any }) {
+  const { t } = useTranslation();
+  const now = view.q / 4;
+  const uses = TYCOON_DEVICES.filter((c) => CAT_SINCE(c) <= now + 2)
+    .map((c) => ({ c, w: tycoonParts(c).filter(([l]) => chipFor(l, c) === d.cat).reduce((a, x) => a + x[1], 0) }))
+    .filter((x) => x.w > 0);
+  return (
+    <Stack gap={6}>
+      <Text size="sm" fw={600}>{t("Fits into")}</Text>
+      {uses.map(({ c, w }) => <Row key={c} label={t(CAT_NAMES[c])}>{t("{{n}} % of the device", { n: Math.round(w * 100) })}</Row>)}
+      <Text size="xs" c="dimmed">{t("An own component costs 40 % less than a standard part of the same level. Its faults carry over to the device.")}</Text>
+    </Stack>
+  );
+}
+
+function PartSelect({ cat, line, weight, value, view, onChange, onOwn }: { cat: TycoonCat; line: TycoonLine; weight: number; value: number | string; view: any; onChange: (p: number | string) => void; onOwn: (cat: TycoonCat) => void }) {
   const { t } = useTranslation();
   const now = view.q / 4;
   const best = bestLevel(line, now, view.me.tech);
   const usual = usualLevel(line, now);
   const levels = Array.from({ length: best + 1 }, (_, i) => best - i).slice(0, 6);
   if (typeof value === "number" && !levels.includes(value)) levels.push(value);
-  const chips = view.me.chips.filter((c: { cat: string }) => c.cat === chipFor(line));
+  const kind = chipFor(line, cat);
+  const chips = view.me.chips.filter((c: { cat: string }) => c.cat === kind);
   const data = [
-    ...[...chips].reverse().map((c: { id: string; name: string }) => ({ value: c.id, label: `⭐ ${c.name} (${t("own chip")})` })),
+    ...[...chips].reverse().map((c: { id: string; name: string }) => ({ value: c.id, label: `⭐ ${c.name} (${t("own component")})` })),
     ...levels.map((i) => ({ value: String(i), label: `${t(TYCOON_LINES[line][i][1])}${i > usual ? ` – ${t("ahead of its time")}` : i < usual - 1 ? ` – ${t("outdated")}` : ""}` })),
   ];
   return (
+    <div>
     <Select
-      label={`${LINE_ICONS[line]} ${t(LINE_NAMES[line])}`} description={t("{{n}} % of the device", { n: Math.round(weight * 100) })} allowDeselect={false} comboboxProps={{ zIndex: 500 }} data={data} value={String(value)}
+      label={`${LINE_ICONS[line]} ${t(LINE_NAMES[line])}`} description={t(isComponent(cat) ? "{{n}} % of the component" : "{{n}} % of the device", { n: Math.round(weight * 100) })} allowDeselect={false} comboboxProps={{ zIndex: 500 }} data={data} value={String(value)}
       onChange={(v) => v !== null && onChange(/^\d+$/.test(v) ? Number(v) : v)}
     />
+    {kind && <Button size="compact-xs" variant="subtle" mt={2} onClick={() => onOwn(kind)}>{t("Design your own: {{name}}", { name: t(CAT_NAMES[kind]) })}</Button>}
+    </div>
   );
 }
