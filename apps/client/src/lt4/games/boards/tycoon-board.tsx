@@ -1,12 +1,12 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 // Brett für "Hardware-Tycoon": Kopfzeile mit Datum und Geld, Firmengelände, dann Reiter.
 import { useEffect, useRef, useState } from "react";
-import { ActionIcon, Badge, Button, Group, NumberInput, Paper, Progress, SegmentedControl, SimpleGrid, Stack, Table, Tabs, Text, TextInput, Tooltip } from "@mantine/core";
+import { ActionIcon, Anchor, Badge, Button, Group, NumberInput, Paper, Progress, SegmentedControl, SimpleGrid, Stack, Table, Tabs, Text, TextInput, Tooltip } from "@mantine/core";
 import { modals } from "@mantine/modals";
 import { IconPlayerTrackNext, IconPlayerPause, IconPlayerPlay, IconX } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import {
-  adCost, bestLevel, buildCost, componentPlaces, isComponent, researchOf, sellable, suggestPrice, TYCOON_AHEAD, TYCOON_BUILDINGS, TYCOON_CAT_IDS, TYCOON_COLORS, TYCOON_COMPONENTS, TYCOON_DEVICES, TYCOON_LINES, TYCOON_RESEARCH, TYCOON_RIVALS, TycoonBuilding, TycoonCat, TycoonDesign,
+  adCost, bestLevel, buildCost, componentPlaces, isComponent, researchOf, sellable, suggestPrice, TYCOON_AHEAD, TYCOON_BUILDINGS, TYCOON_CAT_IDS, TYCOON_COLORS, TYCOON_COMPONENTS, TYCOON_DEVICES, TYCOON_LINES, TYCOON_RESEARCH, TYCOON_RIVALS, TycoonBuilding, TycoonCat, TycoonChip, TycoonDesign,
   tycoonCat, tycoonPrice, TycoonProduct, unitCost, upkeep, usualLevel, usualTech, tycoonParts, TycoonLine,
 } from "@docmost/editor-ext";
 import { BoardProps } from "../board-types";
@@ -14,7 +14,8 @@ import { useSoundOn } from "../game-sound";
 import { SaveButton } from "../tycoon-saves";
 import { useCount, useMoney } from "../use-money";
 import { Campus, DevicePicture, Series, ValueChart } from "./tycoon-art";
-import { CAT_SINCE, Designer, Row, useLead, useSaleHint } from "./tycoon-designer";
+import { Catalog, useDate, useLead } from "./tycoon-catalog";
+import { CAT_SINCE, Designer, Row, useSaleHint } from "./tycoon-designer";
 import { ADS_NAMES, BUILDING_INFO, CAT_NAMES, LINE_ICONS, LINE_NAMES } from "./tycoon-names";
 import classes from "./tycoon.module.css";
 
@@ -28,10 +29,6 @@ function useNews() {
   return (n: { k: string; v?: Record<string, string | number> }) =>
     t(n.k, { ...n.v, ...(n.v?.money !== undefined ? { money: money(Number(n.v.money)) } : {}), ...(n.v?.tech ? { tech: t(String(n.v.tech)) } : {}), ...(n.v?.client ? { client: t(String(n.v.client)) } : {}) });
 }
-const useDate = () => {
-  const { t } = useTranslation();
-  return (q: number) => t("Q{{q}} {{year}}", { q: (q % 4) + 1, year: Math.floor(q / 4) });
-};
 
 export function TycoonBoard(p: BoardProps) {
   const { view, game, seat, myTurn, busy, move, nameOf } = p;
@@ -313,7 +310,34 @@ function Products({ view, playing, busy, move, onDesign, onSucceed }: P & { onDe
         );
       })}
       {!me.products.length && !me.dev.length && <Text size="sm" c="dimmed">{t("You have nothing to sell yet. Design your first device!")}</Text>}
-      {me.chips.length > 0 && <Shelf view={view} playing={playing} busy={busy} move={move} onSucceed={onSucceed} />}
+      {me.chips.some((c: TycoonChip) => c.from !== undefined) && <Bought view={view} />}
+      {me.chips.some((c: TycoonChip) => c.from === undefined) && <Shelf view={view} playing={playing} busy={busy} move={move} onSucceed={onSucceed} />}
+    </Stack>
+  );
+}
+const devicesWith = (me: any, id: string): string[] => [...me.products, ...me.dev].filter((p: TycoonDesign) => Object.values(p.parts).includes(id)).map((p: TycoonDesign) => p.name);
+/** Bei der Konkurrenz gekaufte Komponenten und was die Lieferfirmen daran verdienen */
+function Bought({ view }: { view: any }) {
+  const { t } = useTranslation();
+  const money = useMoney();
+  const leadText = useLead();
+  const now = view.q / 4;
+  return (
+    <Stack gap="xs">
+      <Text size="sm" fw={600}>{t("Bought components")}</Text>
+      <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xs">
+        {view.me.chips.filter((c: TycoonChip) => c.from !== undefined).map((c: TycoonChip & { from: number; paid?: number }) => (
+          <Group key={c.id} className={classes.card} wrap="nowrap" align="flex-start" gap="xs">
+            <DevicePicture cat={c.cat} year={now} color={TYCOON_RIVALS[c.from].color} size={52} />
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <Text size="sm" fw={600} truncate>{c.name}</Text>
+              <Text size="xs" c="dimmed">{TYCOON_RIVALS[c.from].name} · {t(CAT_NAMES[c.cat])} · {leadText(c.tech - usualTech(c.cat, now))}</Text>
+              <Text size="xs" c="dimmed" lineClamp={2}>{t("Built into: {{list}}", { list: devicesWith(view.me, c.id).join(", ") || "–" })}</Text>
+              <Text size="xs">{t("The supplier has earned {{money}} so far.", { money: money(c.paid ?? 0) })}</Text>
+            </div>
+          </Group>
+        ))}
+      </SimpleGrid>
     </Stack>
   );
 }
@@ -325,12 +349,12 @@ function Shelf({ view, playing, busy, move, onSucceed }: Pick<P, "view" | "playi
   const saleHint = useSaleHint();
   const me = view.me;
   const now = view.q / 4;
-  const usedBy = (id: string) => [...me.products, ...me.dev].filter((p: TycoonDesign) => Object.values(p.parts).includes(id)).map((p: TycoonDesign) => p.name);
+  const usedBy = (id: string) => devicesWith(me, id);
   return (
     <Stack gap="xs">
       <Text size="sm" fw={600}>{t("Own components")}</Text>
       <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xs">
-        {[...me.chips].reverse().map((c: any) => {
+        {me.chips.filter((c: TycoonChip) => c.from === undefined).reverse().map((c: any) => {
           const cat = c.cat as TycoonCat;
           const design: TycoonDesign | null = c.design ? { ...c.design, cat, name: c.name, price: 0 } : null;
           const used = usedBy(c.id);
@@ -492,16 +516,12 @@ function Markets({ view, playing, busy, move }: P) {
   const { t } = useTranslation();
   const money = useMoney();
   const count = useCount();
-  const date = useDate();
-  const leadText = useLead();
   const now = view.q / 4;
   const cats = TYCOON_CAT_IDS.filter((c) => view.market[c]);
   const [cat, setCat] = useState<TycoonCat>(cats[0]);
   const m = view.market[cat];
-  const devices = [
-    ...view.firms.flatMap((f: any, i: number) => f.products.filter((x: any) => x.cat === cat).map((x: any) => ({ ...x, by: f.name, own: i === view.mine }))),
-    ...view.rivals.flatMap((r: any) => r.products.filter((x: any) => x.cat === cat).map((x: any) => ({ ...x, by: TYCOON_RIVALS[r.i].name, color: TYCOON_RIVALS[r.i].color, own: false }))),
-  ].sort((a, b) => b.units * b.price - a.units * a.price).slice(0, 12);
+  const [part, setPart] = useState("products");
+  const [firm, setFirm] = useState("rivals");
   const buy = (r: any) =>
     modals.openConfirmModal({
       title: t("Take over {{name}}?", { name: TYCOON_RIVALS[r.i].name }),
@@ -510,52 +530,42 @@ function Markets({ view, playing, busy, move }: P) {
     });
   return (
     <Stack gap="md">
-      {[TYCOON_DEVICES, TYCOON_COMPONENTS].map((group, i) => (
-        <div key={i}>
-          <Text size="xs" c="dimmed" mb={4}>{i ? t("Single components") : t("Devices")}</Text>
-          <Group gap={6}>
-            {group.filter((c) => cats.includes(c)).map((c) => <button key={c} type="button" className={classes.pick} data-on={cat === c} aria-pressed={cat === c} onClick={() => setCat(c)}><DevicePicture cat={c} year={now} color="#adb5bd" size={44} />{t(CAT_NAMES[c])}</button>)}
-          </Group>
-        </div>
-      ))}
-      <SimpleGrid cols={{ base: 1, sm: 2 }}>
-        <Stack gap={6}>
-          <Text size="sm" fw={600}>{t("Market shares")}</Text>
-          {m.shares.length ? m.shares.slice(0, 8).map(([k, v]: [string, number]) => {
-            const f = firmInfo(view, k);
-            return (
-              <div key={k}>
-                <Group justify="space-between"><Text size="xs" fw={f.own ? 700 : 400}>{f.name}</Text><Text size="xs" className={classes.num}>{count(Math.round(v * 1000) / 10)} %</Text></Group>
-                <div className={classes.meter} data-mine={f.own}><div style={{ width: `${v * 100}%` }} /></div>
-              </div>
-            );
-          }) : <Text size="sm" c="dimmed">{t("The first figures come after the first round.")}</Text>}
-        </Stack>
-        <Stack gap={4}>
-          <Text size="sm" fw={600}>{t("Last quarter")}</Text>
-          <Row label={t("Devices sold")}>{count(m.units)}</Row>
-          <Row label={t("Sales")}>{money(m.revenue)}</Row>
-          <Row label={t("Usual price")}>{money(tycoonPrice(cat, now))}</Row>
-          <Text size="xs" c="dimmed">{t("Only the larger manufacturers. Many buyers choose small companies or wait.")}</Text>
-        </Stack>
-      </SimpleGrid>
-      {devices.length > 0 && (
-        <Table.ScrollContainer minWidth={520}>
-          <Table fz="xs" verticalSpacing={4}>
-            <Table.Thead><Table.Tr><Table.Th>{t("Device")}</Table.Th><Table.Th>{t("Manufacturer")}</Table.Th><Table.Th ta="right">{t("Price")}</Table.Th><Table.Th ta="right">{t("Sold")}</Table.Th><Table.Th>{t("Technology")}</Table.Th><Table.Th>{t("Since")}</Table.Th></Table.Tr></Table.Thead>
-            <Table.Tbody>
-              {devices.map((x, i) => (
-                <Table.Tr key={i} fw={x.own ? 700 : undefined}>
-                  <Table.Td><Group gap={6} wrap="nowrap"><DevicePicture cat={cat} year={x.since / 4} color={x.color} size={30} />{x.name}</Group></Table.Td>
-                  <Table.Td>{x.by}</Table.Td><Table.Td ta="right">{money(x.price)}</Table.Td><Table.Td ta="right">{count(x.units)}</Table.Td><Table.Td>{leadText(x.lead)}</Table.Td><Table.Td>{date(x.since)}</Table.Td>
-                </Table.Tr>
-              ))}
-            </Table.Tbody>
-          </Table>
-        </Table.ScrollContainer>
+      <SegmentedControl fullWidth value={part} onChange={(v) => setPart(v)} data={[{ value: "products", label: t("On sale") }, { value: "shares", label: t("Market shares") }, { value: "firms", label: t("Companies") }]} />
+      {part === "products" && <Catalog view={view} firm={firm} onFirm={setFirm} />}
+      {part === "shares" && (
+        <>
+          {[TYCOON_DEVICES, TYCOON_COMPONENTS].map((group, i) => (
+            <div key={i}>
+              <Text size="xs" c="dimmed" mb={4}>{i ? t("Single components") : t("Devices")}</Text>
+              <Group gap={6}>
+                {group.filter((c) => cats.includes(c)).map((c) => <button key={c} type="button" className={classes.pick} data-on={cat === c} aria-pressed={cat === c} onClick={() => setCat(c)}><DevicePicture cat={c} year={now} color="#adb5bd" size={44} />{t(CAT_NAMES[c])}</button>)}
+              </Group>
+            </div>
+          ))}
+          <SimpleGrid cols={{ base: 1, sm: 2 }}>
+            <Stack gap={6}>
+              <Text size="sm" fw={600}>{t("Market shares")}</Text>
+              {m.shares.length ? m.shares.slice(0, 8).map(([k, v]: [string, number]) => {
+                const f = firmInfo(view, k);
+                return (
+                  <div key={k}>
+                    <Group justify="space-between"><Text size="xs" fw={f.own ? 700 : 400}>{f.name}</Text><Text size="xs" className={classes.num}>{count(Math.round(v * 1000) / 10)} %</Text></Group>
+                    <div className={classes.meter} data-mine={f.own}><div style={{ width: `${v * 100}%` }} /></div>
+                  </div>
+                );
+              }) : <Text size="sm" c="dimmed">{t("The first figures come after the first round.")}</Text>}
+            </Stack>
+            <Stack gap={4}>
+              <Text size="sm" fw={600}>{t("Last quarter")}</Text>
+              <Row label={t("Devices sold")}>{count(m.units)}</Row>
+              <Row label={t("Sales")}>{money(m.revenue)}</Row>
+              <Row label={t("Usual price")}>{money(tycoonPrice(cat, now))}</Row>
+              <Text size="xs" c="dimmed">{t("Only the larger manufacturers. Many buyers choose small companies or wait.")}</Text>
+            </Stack>
+          </SimpleGrid>
+        </>
       )}
-      <Stack gap={4}>
-        <Text size="sm" fw={600}>{t("All companies")}</Text>
+      {part === "firms" && (
         <Table.ScrollContainer minWidth={480}>
           <Table fz="xs" verticalSpacing={4}>
             <Table.Thead><Table.Tr><Table.Th>#</Table.Th><Table.Th>{t("Company")}</Table.Th><Table.Th ta="right">{t("Company value")}</Table.Th><Table.Th ta="right">{t("Sales per year")}</Table.Th><Table.Th ta="right">{t("Reputation")}</Table.Th><Table.Th /></Table.Tr></Table.Thead>
@@ -566,7 +576,11 @@ function Markets({ view, playing, busy, move }: P) {
                 return (
                   <Table.Tr key={key} fw={f.own ? 700 : undefined}>
                     <Table.Td>{i + 1}</Table.Td>
-                    <Table.Td>{f.person ? "👤 " : ""}{f.name}{f.bust ? ` (${t("bankrupt")})` : ""}</Table.Td>
+                    <Table.Td>
+                      {f.person ? "👤 " : ""}
+                      <Anchor component="button" type="button" ta="left" fz="xs" fw="inherit" title={t("Show the products of {{name}}", { name: f.name })} onClick={() => { setFirm(key); setPart("products"); }}>{f.name}</Anchor>
+                      {f.bust ? ` (${t("bankrupt")})` : ""}
+                    </Table.Td>
                     <Table.Td ta="right">{money(value)}</Table.Td><Table.Td ta="right">{money(r.revenue)}</Table.Td><Table.Td ta="right">{r.brand}</Table.Td>
                     <Table.Td ta="right">{key[0] === "r" && view.me && <Button size="compact-xs" variant="subtle" disabled={!playing || r.cost > view.me.cash} loading={busy} onClick={() => buy(r)}>{t("Take over for {{money}}", { money: money(r.cost) })}</Button>}</Table.Td>
                   </Table.Tr>
@@ -575,7 +589,7 @@ function Markets({ view, playing, busy, move }: P) {
             </Table.Tbody>
           </Table>
         </Table.ScrollContainer>
-      </Stack>
+      )}
     </Stack>
   );
 }

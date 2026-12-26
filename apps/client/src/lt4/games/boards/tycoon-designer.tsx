@@ -6,11 +6,12 @@ import { IconBulb, IconDeviceFloppy, IconMinus, IconPlus } from "@tabler/icons-r
 import { useTranslation } from "react-i18next";
 import {
   bestLevel, chipFor, componentPlaces, emptyDesign, fitDesign, forecast, isComponent, launchCost, rateDesign, sellable, suggestPrice, TYCOON_CATS, TYCOON_COLORS, TYCOON_COMPONENTS, TYCOON_DEVICES, TYCOON_FOCUS_POINTS, TYCOON_LINES, TYCOON_SEGMENTS,
-  TycoonCat, tycoonCat, TycoonDesign, TycoonLine, tycoonParts, unitCost, usualLevel, usualTech, focusMatch,
+  TycoonCat, tycoonCat, TycoonDesign, TycoonLine, TycoonOwn, partCosts, tycoonParts, TYCOON_RIVALS, unitCost, withSuppliers, usualLevel, usualTech, focusMatch,
 } from "@docmost/editor-ext";
 import { DeleteSave, useGameSaves, useSaveConcept } from "../tycoon-saves";
 import { useCount, useMoney } from "../use-money";
 import { DevicePicture } from "./tycoon-art";
+import { RivalOffers, useLead } from "./tycoon-catalog";
 import { CAT_NAMES, CLOCK_NAMES, FOCUS_HELP, FOCUS_NAMES, LAUNCH_NAMES, LINE_ICONS, LINE_NAMES, SEGMENT_NAMES, TUNING_LEVELS, TUNING_NAMES } from "./tycoon-names";
 import classes from "./tycoon.module.css";
 
@@ -27,14 +28,6 @@ export function useSaleHint() {
   };
 }
 
-/** Vergleich mit dem Üblichen in Worten; ein halbes Jahr hin oder her fällt niemandem auf */
-export function useLead() {
-  const { t } = useTranslation();
-  const count = useCount();
-  return (lead: number) =>
-    Math.abs(lead) < 0.5 ? t("up to date") : lead > 0 ? t("{{n}} years ahead", { n: count(Math.round(lead * 10) / 10) }) : t("{{n}} years behind", { n: count(Math.round(-lead * 10) / 10) });
-}
-
 export function Designer({ view, first, playing, busy, move, onSent }: {
   view: any; first: TycoonDesign | null; playing: boolean; busy: boolean; move: (m: object) => void; onSent: () => void;
 }) {
@@ -42,7 +35,8 @@ export function Designer({ view, first, playing, busy, move, onSent }: {
   const money = useMoney();
   const count = useCount();
   const leadText = useLead();
-  const me = view.me;
+  // Zugekauft werden kann alles, was die Konkurrenz gerade an Komponenten verkauft
+  const me = withSuppliers(view.me as TycoonOwn & { tech: Partial<Record<TycoonLine, number>>; [key: string]: any }, view.rivals);
   const now = view.q / 4;
   const [d, setD] = useState<TycoonDesign>(() => (first ? withPrice(fitDesign(first, now, me.tech, me, true)) : emptyDesign("desktop", now, me.tech, me)));
   // Der angefangene Entwurf der anderen Sorte bleibt liegen: erst das Gerät, dann schnell ein Bauteil dafür
@@ -159,10 +153,12 @@ export function Designer({ view, first, playing, busy, move, onSent }: {
         </Stack>
       </Group>
 
+      <RivalOffers key={d.cat} view={view} cat={d.cat} />
+
       <Group justify="space-between"><Text size="sm" fw={600}>{t("Parts")}</Text><Button size="compact-xs" variant="subtle" onClick={() => change({ parts: fitDesign(d, now, me.tech, me, true).parts })}>{t("Use the newest parts")}</Button></Group>
       <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xs" verticalSpacing="xs">
         {tycoonParts(d.cat).map(([l, w]) => (
-          <PartSelect key={l} cat={d.cat} line={l} weight={w} value={d.parts[l]!} view={view} onChange={(p) => change({ parts: { ...d.parts, [l]: p } })} onOwn={setCat} />
+          <PartSelect key={l} d={d} line={l} weight={w} me={me} now={now} onChange={(p) => change({ parts: { ...d.parts, [l]: p } })} onOwn={setCat} />
         ))}
       </SimpleGrid>
       {chip && (
@@ -266,26 +262,37 @@ function InDevices({ d, view }: { d: TycoonDesign; view: any }) {
   );
 }
 
-function PartSelect({ cat, line, weight, value, view, onChange, onOwn }: { cat: TycoonCat; line: TycoonLine; weight: number; value: number | string; view: any; onChange: (p: number | string) => void; onOwn: (cat: TycoonCat) => void }) {
+function PartSelect({ d, line, weight, me, now, onChange, onOwn }: {
+  d: TycoonDesign; line: TycoonLine; weight: number; me: TycoonOwn & { tech: Partial<Record<TycoonLine, number>> }; now: number; onChange: (p: number | string) => void; onOwn: (cat: TycoonCat) => void;
+}) {
   const { t } = useTranslation();
-  const now = view.q / 4;
-  const best = bestLevel(line, now, view.me.tech);
+  const money = useMoney();
+  const leadText = useLead();
+  const { cat } = d;
+  const value = d.parts[line]!;
+  const best = bestLevel(line, now, me.tech);
   const usual = usualLevel(line, now);
   const levels = Array.from({ length: best + 1 }, (_, i) => best - i).slice(0, 6);
   if (typeof value === "number" && !levels.includes(value)) levels.push(value);
   const kind = chipFor(line, cat);
-  const chips = view.me.chips.filter((c: { cat: string }) => c.cat === kind);
+  const chips = me.chips.filter((c) => c.cat === kind).sort((a, b) => b.tech - a.tech);
+  const cost = (p: number | string) => partCosts({ ...d, parts: { ...d.parts, [line]: p } }, now, me).find(([l]) => l === line)![1];
+  const option = (p: number | string, label: string) => ({ value: String(p), label: `${label} · ${money(cost(p))}` });
+  const lead = (tech: number) => leadText(tech - usualTech(kind!, now));
   const data = [
-    ...[...chips].reverse().map((c: { id: string; name: string }) => ({ value: c.id, label: `⭐ ${c.name} (${t("own component")})` })),
-    ...levels.map((i) => ({ value: String(i), label: `${t(TYCOON_LINES[line][i][1])}${i > usual ? ` – ${t("ahead of its time")}` : i < usual - 1 ? ` – ${t("outdated")}` : ""}` })),
-  ];
+    { group: t("Own components"), items: chips.filter((c) => c.from === undefined).map((c) => option(c.id, `⭐ ${c.name} (${lead(c.tech)})`)) },
+    { group: t("From competitors"), items: chips.filter((c) => c.from !== undefined).map((c) => option(c.id, `🤝 ${c.name} (${lead(c.tech)})`)) },
+    { group: t("Standard parts"), items: levels.map((i) => option(i, `${t(TYCOON_LINES[line][i][1])}${i > usual ? ` – ${t("ahead of its time")}` : i < usual - 1 ? ` – ${t("outdated")}` : ""}`)) },
+  ].filter((g) => g.items.length);
+  const supplier = chips.find((c) => c.id === value)?.from;
   return (
     <div>
-    <Select
-      label={`${LINE_ICONS[line]} ${t(LINE_NAMES[line])}`} description={t(isComponent(cat) ? "{{n}} % of the component" : "{{n}} % of the device", { n: Math.round(weight * 100) })} allowDeselect={false} comboboxProps={{ zIndex: 500 }} data={data} value={String(value)}
-      onChange={(v) => v !== null && onChange(/^\d+$/.test(v) ? Number(v) : v)}
-    />
-    {kind && <Button size="compact-xs" variant="subtle" mt={2} onClick={() => onOwn(kind)}>{t("Design your own: {{name}}", { name: t(CAT_NAMES[kind]) })}</Button>}
+      <Select
+        label={`${LINE_ICONS[line]} ${t(LINE_NAMES[line])}`} description={t(isComponent(cat) ? "{{n}} % of the component" : "{{n}} % of the device", { n: Math.round(weight * 100) })} allowDeselect={false} comboboxProps={{ zIndex: 500 }} maxDropdownHeight={300}
+        data={data.length > 1 ? data : data[0].items} value={String(value)} onChange={(v) => v !== null && onChange(/^\d+$/.test(v) ? Number(v) : v)}
+      />
+      {supplier !== undefined && <Text size="xs" c="orange" mt={2}>{t("{{name}} earns {{money}} on every unit you sell.", { name: TYCOON_RIVALS[supplier].name, money: money(cost(value)) })}</Text>}
+      {kind && <Button size="compact-xs" variant="subtle" mt={2} onClick={() => onOwn(kind)}>{t("Design your own: {{name}}", { name: t(CAT_NAMES[kind]) })}</Button>}
     </div>
   );
 }

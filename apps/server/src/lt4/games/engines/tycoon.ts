@@ -9,7 +9,7 @@ import {
   adCost, appeal, appealExtra, bestLevel, buildCost, chipFor, componentPlaces, focusMatch, isComponent, launchCost, marketSize, niceMoney, rateDesign, researchOf, sellable, suggestPrice,
   TYCOON_BUILDINGS, TYCOON_CAT_IDS, TYCOON_CATS, TYCOON_CLIENTS, TYCOON_COLORS, TYCOON_COMPONENTS, TYCOON_DEVICES, TYCOON_EVENTS, TYCOON_FIRM_NAMES, TYCOON_FOCUS_POINTS, TYCOON_INTEREST, TYCOON_LINES,
   TYCOON_MAX_PRODUCTS, TYCOON_RESEARCH, TYCOON_RIVALS, TYCOON_SEGMENTS, TycoonBuilding, TycoonCat, tycoonCat, TycoonDesign, emptyDesign, TycoonLine, TycoonOwn,
-  tycoonParts, tycoonOthers, tycoonPrice, TycoonProduct, tycoonScale, tycoonTime, unitCost, upkeep, usualLevel, usualTech,
+  tycoonParts, tycoonOthers, supplierShares, tycoonPrice, TycoonProduct, tycoonScale, tycoonTime, unitCost, upkeep, usualLevel, usualTech, withSuppliers,
 } from '@docmost/editor-ext';
 import { fail, GameEngine, index, log, LogEntry, pick, range, Rng, shuffle } from '../types';
 
@@ -21,7 +21,7 @@ export interface TycoonDev extends TycoonDesign {
   left: number;
   total: number;
 }
-/** Fertige eigene Komponente. Ältere Spielstände kennen nur die ersten vier Felder. */
+/** Fertige eigene oder zugekaufte Komponente. Ältere Spielstände kennen nur die ersten vier Felder. */
 export interface TycoonComponent {
   id: string;
   cat: TycoonCat;
@@ -31,6 +31,10 @@ export interface TycoonComponent {
   /** Quartal der Fertigstellung */
   since?: number;
   design?: Pick<TycoonDesign, 'color' | 'parts' | 'focus' | 'clock'>;
+  /** Zukauf: Lieferfirma, Preis im Vergleich zum Standardteil und was sie bisher daran verdient hat */
+  from?: number;
+  rate?: number;
+  paid?: number;
 }
 interface Offer {
   id: number;
@@ -242,9 +246,24 @@ const note = (f: TycoonFirm, m: Note['m'], k: string, v?: Note['v']) => {
 const SHELF = 3;
 function tidy(f: TycoonFirm, cat: TycoonCat) {
   const used = new Set<unknown>([...f.products.map((p) => p.id), ...[...f.products, ...f.dev].flatMap((p) => Object.values(p.parts))]);
-  const spare = f.chips.filter((c) => c.cat === cat && !used.has(c.id));
+  const spare = f.chips.filter((c) => c.from === undefined && c.cat === cat && !used.has(c.id));
   const old = new Set(spare.slice(0, Math.max(0, spare.length - SHELF)));
   f.chips = f.chips.filter((c) => !old.has(c));
+}
+/** Lieferverträge enden, sobald kein Gerät das Teil mehr braucht */
+function endContracts(f: TycoonFirm) {
+  const used = new Set<unknown>([...f.products, ...f.dev].flatMap((p) => Object.values(p.parts)));
+  f.chips = f.chips.filter((c) => c.from === undefined || used.has(c.id));
+}
+/** Lieferfirmen verdienen an jedem Gerät mit */
+function paySuppliers(s: TycoonState, f: TycoonFirm, p: TycoonProduct, units: number, earn: (r: Rival, n: number) => void) {
+  for (const { chip, cost } of supplierShares(p, tycoonTime(s.q), ownOf(f))) {
+    const n = Math.round(units * cost);
+    const c = f.chips.find((x) => x.id === chip.id)!;
+    c.paid = (c.paid ?? 0) + n;
+    const r = s.rivals.find((x) => x.i === chip.from);
+    if (r) earn(r, n);
+  }
 }
 function work(s: TycoonState, f: TycoonFirm) {
   for (const j of f.jobs) if (--j.left <= 0) {
@@ -283,6 +302,7 @@ function quarter(s: TycoonState, rng: Rng) {
   for (const f of alive) {
     if (f.auto) manage(s, f, rng);
     work(s, f);
+    endContracts(f);
   }
   rivalsOf(s, rng);
   for (const r of s.rivals) {
@@ -347,6 +367,7 @@ function quarter(s: TycoonState, rng: Rng) {
       a.revenue += money;
       a.units += p.units;
       a.making += making;
+      paySuppliers(s, f, p, p.units, (r, n) => earn(`r${r.i}`, n));
       a.faults += p.units * p.defect;
       p.sold += p.units;
       p.earned += money - making;
@@ -497,7 +518,7 @@ function checkDesign(s: TycoonState, f: TycoonFirm, raw: any): TycoonDesign {
   for (const [l] of tycoonParts(cat)) {
     const p = raw.parts?.[l];
     if (typeof p === 'string') {
-      if (!f.chips.some((c) => c.id === p && c.cat === chipFor(l, cat))) fail();
+      if (!withSuppliers(ownOf(f), s.rivals).chips.some((c) => c.id === p && c.cat === chipFor(l, cat))) fail();
       parts[l] = p;
     } else parts[l] = index(p, bestLevel(l, t, f.tech) + 1);
   }
@@ -516,9 +537,12 @@ function develop(s: TycoonState, f: TycoonFirm, d: TycoonDesign, launch: number,
   if (busy(f, component) >= (component ? componentPlaces(f.studio) : f.studio)) fail('The studio is busy');
   if (component && sell && !sellable(d.cat, t, f.tech)) fail('Your research is not far enough to sell this component separately');
   if ((sell || !component) && onSale(f) >= TYCOON_MAX_PRODUCTS) fail('Too many products. Discontinue an old one first.');
-  const r = rateDesign(d, t, ownOf(f));
+  const own = withSuppliers(ownOf(f), s.rivals);
+  const r = rateDesign(d, t, own);
   const show = component && !sell ? 0 : launch;
   pay(f, r.dev + launchCost(show, r.dev));
+  // Zugekaufte Teile bleiben lieferbar, auch wenn die Konkurrenz längst etwas Neueres hat
+  for (const c of own.chips) if (c.from !== undefined && !f.chips.includes(c as TycoonComponent) && Object.values(d.parts).includes(c.id)) f.chips.push(c as TycoonComponent);
   f.dev.push({ ...d, id: `p${s.next++}`, launch: show, left: r.time, total: r.time, ...(component ? { sell } : {}) });
 }
 /** Bringt eine fertige eigene Komponente aus dem Regal einzeln in den Handel */
@@ -589,7 +613,7 @@ export function manage(s: TycoonState, f: TycoonFirm, rng: Rng) {
   const fits = new Set(f.products.flatMap((p) => tycoonParts(p.cat).map(([l]) => chipFor(l, p.cat))));
   const part = TYCOON_COMPONENTS.filter((c) => (sellable(c, t, f.tech) || fits.has(c)) && !f.dev.some((d) => d.cat === c))
     .map((c) => {
-      const last = Math.max(-1e9, ...f.chips.filter((x) => x.cat === c).map((x) => x.since ?? 0));
+      const last = Math.max(-1e9, ...f.chips.filter((x) => x.cat === c && x.from === undefined).map((x) => x.since ?? 0));
       return { c, n: s.q - last < 8 ? 0 : (sellable(c, t, f.tech) ? 1 : 0.2) * marketSize(c, Math.max(t, tycoonCat(c).from)) * tycoonPrice(c, t) * spread(rng, 0.6, 1.2) };
     })
     .filter((x) => x.n > 0)
@@ -624,6 +648,10 @@ function deliver(s: TycoonState, f: TycoonFirm, id: unknown) {
   f.cash += profit;
   p.sold += o!.units;
   p.earned += profit;
+  paySuppliers(s, f, p, o!.units, (r, n) => {
+    r.cash += Math.round(n * 0.07);
+    r.revenues = [...r.revenues.slice(0, -1), (r.revenues[r.revenues.length - 1] ?? 0) + n];
+  });
   f.brand = Math.min(97, f.brand + 1);
   f.offers = f.offers.filter((x) => x !== o);
 }
@@ -739,6 +767,8 @@ export const tycoon: GameEngine<TycoonState> = {
         const info = TYCOON_RIVALS[r!.i];
         s.rivals = s.rivals.filter((x) => x !== r);
         s.closed.push(r!.i);
+        // Zugekaufte Teile dieser Firma sind jetzt eigene
+        for (const c of f.chips) if (c.from === r!.i) for (const k of ['from', 'rate', 'paid'] as const) delete c[k];
         f.brand = Math.min(97, f.brand + r!.brand * 0.12);
         // Das Wissen kommt mit: übliche Technik aller Bauteile dieser Firma
         for (const c of info.cats) for (const [l] of tycoonParts(c)) if (TYCOON_RESEARCH.includes(l)) f.tech[l] = Math.max(f.tech[l] ?? 0, usualLevel(l, tycoonTime(s.q)));
@@ -778,7 +808,11 @@ export const tycoon: GameEngine<TycoonState> = {
       })),
       rivals: s.rivals.map((r) => ({
         i: r.i, brand: Math.round(r.brand), value: r.value, revenue: Math.round(sum(r.revenues)), years: r.years, cost: takeoverPrice(r),
-        products: r.products.map((p) => ({ name: p.name, cat: p.cat, price: p.price, units: p.units, since: p.since, lead: Math.round((p.tech - usualTech(p.cat, t)) * 10) / 10 })),
+        products: r.products.map((p) => ({
+          name: p.name, cat: p.cat, price: p.price, units: p.units, since: p.since, lead: Math.round((p.tech - usualTech(p.cat, t)) * 10) / 10,
+          // Komponenten lassen sich zukaufen, dafür braucht der Entwurf den genauen Stand
+          ...(isComponent(p.cat) ? { tech: p.tech } : {}),
+        })),
       })),
       ranking: ranking(s),
     };
