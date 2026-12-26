@@ -11,6 +11,23 @@ export const cleanDuration = (v: unknown) => {
   return Number.isFinite(n) ? Math.min(24 * 3600, Math.max(0, n)) : 0;
 };
 
+/**
+ * Musik eines Mini-Games. Es gibt keine Datei dazu, der Browser berechnet das Stück.
+ * In der Datenbank steht sie wie ein Stream mit dieser eigenen Adresse.
+ */
+export const GAME_SRC = 'lt4-game:';
+export const gameSrc = (game: unknown) =>
+  typeof game === 'string' && /^[a-z0-9]{1,30}$/.test(game) ? GAME_SRC + game : null;
+
+/** Das mitgelieferte Album kennt nur der Browser, merken lässt es sich trotzdem. */
+export const GAME_ALBUM_ID = 'mini-games';
+
+/** Gemerkte Alben einer Person (in users.settings), neue zuerst. */
+export const savedAlbums = (user: User): string[] => {
+  const ids = (user.settings as any)?.savedAlbums;
+  return Array.isArray(ids) ? ids.filter((id) => typeof id === 'string') : [];
+};
+
 export const canManageAlbums = (user: User) => hasPermission(user, 'albums');
 export const canCreateAlbums = (user: User) => canManageAlbums(user) || hasPermission(user, 'albums_create');
 

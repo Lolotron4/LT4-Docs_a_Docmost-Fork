@@ -5063,7 +5063,6 @@
   "e.g. Quiet work": "e.g. Quiet work",
   "The music could not be loaded.": "The music could not be loaded.",
   "Nothing found.": "Nothing found.",
-  "There are no albums yet. Everyone in this workspace can open and play albums.": "There are no albums yet. Everyone in this workspace can open and play albums.",
   "You have no playlists yet. Only you can see your playlists.": "You have no playlists yet. Only you can see your playlists.",
   "This playlist or album does not exist (any more).": "This playlist or album does not exist (any more).",
   "Delete album": "Delete album",
@@ -5087,5 +5086,10 @@
   "Manage albums": "Manage albums",
   "Change and delete albums of others": "Change and delete albums of others",
   "Music": "Music",
-  "Shuffle": "Shuffle"
+  "Shuffle": "Shuffle",
+  "Mini-game music": "Mini-game music",
+  "Saved albums": "Saved albums",
+  "Save album": "Save album",
+  "Remove from saved albums": "Remove from saved albums",
+  "You have not saved any albums yet. Choose the bookmark on an album under “Albums”.": "You have not saved any albums yet. Choose the bookmark on an album under “Albums”."
 }

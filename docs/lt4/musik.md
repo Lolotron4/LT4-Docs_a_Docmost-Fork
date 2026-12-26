@@ -9,6 +9,17 @@ Gespielt wird im Mini-Player unten rechts, die Musik läuft beim Seitenwechsel w
 | Anlegen | jede Person | Rollenrecht „Alben anlegen“ (standardmäßig jede Rolle) |
 | Ändern und löschen | die Person selbst | wer das Album angelegt hat, sonst Rollenrecht „Alben verwalten“ |
 
+## Gespeicherte Alben
+
+Das Lesezeichen am Album (oder **Speichern** im geöffneten Album) legt es unter **Gespeicherte Alben** ab. Die Auswahl gilt
+nur für die eigene Person, zuletzt gespeicherte Alben stehen vorn. Wird ein Album gelöscht, verschwindet es auch dort.
+
+## Album „Mini-Game-Musik“
+
+Dieses Album ist immer da und enthält die Musik aller [Mini-Games](mini-games.md), auch neuer. Es lässt sich nicht ändern
+oder löschen, einzelne Stücke passen aber in eigene Playlisten und Alben. Es belegt keinen Speicher: Der Browser berechnet
+ein Stück beim Abspielen, darum dauert der Start ein bis zwei Sekunden.
+
 ## Titel hinzufügen
 
 - **Hinzufügen** in der geöffneten Liste: Audiodateien hochladen (auch hineinziehen), **Gespeicherte Musik** von Seiten
