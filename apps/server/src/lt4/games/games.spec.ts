@@ -1213,6 +1213,26 @@ describe('Mini-Games: die neun Neuen', () => {
     expect(clickerStep(r, 9, ['z' as any, r.t])).toBeNull();
   });
 
+  it('Hardware-Klicker: gespeicherte Fabrik steht bis zum Laden still', () => {
+    const { e, s } = make('clicker', 2, { end: 'm60' });
+    const t0 = 10_000_000;
+    e.move(s, 0, { t: 'go', from: 0, q: [['c', t0, 40], ['b', t0 + 10, 0, 1]] }, seeded(1), t0 + 10);
+    s.seats[0].run.boost = { k: 'rate', until: t0 + 5_000 };
+    const later = JSON.parse(JSON.stringify(s));
+    e.reseat!(later, [true, false]);
+    e.shift!(later, 5 * 86_400_000);
+    expect(e.active(later)).toEqual([0]);
+    expect(later.seats[1].run.start).toBe(0);
+    expect(e.deadline!(later)! - e.deadline!(s)!).toBe(5 * 86_400_000);
+    clickerTo(s.seats[0].run, t0 + 60_000);
+    clickerTo(later.seats[0].run, t0 + 60_000 + 5 * 86_400_000);
+    expect(later.seats[0].run.chips).toBeCloseTo(s.seats[0].run.chips, 6);
+    const mark = e.checkpoint!(later);
+    e.move(later, 0, { t: 'go', from: 2, q: [['h', t0 + 900_000 + 5 * 86_400_000]] }, seeded(1), t0 + 900_000 + 5 * 86_400_000);
+    expect(e.checkpoint!(later)).toBeGreaterThan(mark);
+    expect(e.info!(later, 0)).toMatchObject({ generation: 1 });
+  });
+
   it('Hardware-Klicker: Server rechnet nach, Zeitlimit, Ziel und doppelte Pakete', () => {
     const { e, s } = make('clicker', 2, { end: 'm10' });
     const t0 = 10_000_000;

@@ -70,10 +70,12 @@ export interface GameEngine<S = any> {
   saves?: boolean;
   /** Ändert sich der Wert, legt der Server einen automatischen Spielstand an */
   checkpoint?(s: S): number;
-  /** Kurzangaben für die Liste der Spielstände */
-  info?(s: S): Record<string, unknown>;
+  /** Kurzangaben für die Liste der Spielstände, seat = Platz der Person, der die Liste gehört */
+  info?(s: S, seat: number): Record<string, unknown>;
   /** Geladenen Stand an die Plätze anpassen, die noch besetzt sind */
   reseat?(s: S, keep: boolean[]): void;
+  /** Uhrzeiten im geladenen Stand um ms verschieben, damit die Zeit seit dem Speichern nicht zählt */
+  shift?(s: S, ms: number): void;
   /** Zug des Computers (auch für Ausgestiegene). */
   auto(s: S, seat: number, rng: Rng): any;
 }

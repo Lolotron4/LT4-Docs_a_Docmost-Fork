@@ -314,7 +314,7 @@ export const GAMES: GameInfo[] = [
     ],
   },
   {
-    id: "clicker", name: "Hardware Clicker", icon: "🖱️", about: "Make chips by clicking and grow a chip factory", players: [1, 8], bots: false, search: "hardware klicker clicker cookie idle incremental chips fabrik",
+    id: "clicker", saves: true, name: "Hardware Clicker", icon: "🖱️", about: "Make chips by clicking and grow a chip factory", players: [1, 8], bots: false, search: "hardware klicker clicker cookie idle incremental chips fabrik",
     options: [
       {
         key: "end", label: "The game ends",

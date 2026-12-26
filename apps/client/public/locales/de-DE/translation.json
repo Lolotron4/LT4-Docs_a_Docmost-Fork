@@ -9685,5 +9685,8 @@
   "{{n}} % saved": "{{n}} % gerettet",
   "{{n}} of {{m}} people have survived ({{p}} %).": "{{n}} von {{m}} Menschen haben überlebt ({{p}} %).",
   "{{n}} people have been flown out.": "{{n}} Menschen sind ausgeflogen.",
-  "Stay indoors": "Ausgangssperre"
+  "Stay indoors": "Ausgangssperre",
+  "Factory generation {{n}}": "Fabrik Generation {{n}}",
+  "You can continue the saved factory in any chat: + > Play a game. It stands still until then and stays even if the chat is deleted. While you play, it is also saved automatically every 10 minutes.": "Die gespeicherte Fabrik kannst du in jedem Chat fortsetzen: + > Spiel spielen. Bis dahin steht sie still, und sie bleibt auch erhalten, wenn der Chat gelöscht wird. Beim Spielen wird zusätzlich alle 10 Minuten automatisch gespeichert.",
+  "Everyone who played and is in this chat gets their factory back. The others' factories stand still.": "Wer mitgespielt hat und in diesem Chat ist, bekommt die eigene Fabrik zurück. Die Fabriken der anderen stehen still."
 }

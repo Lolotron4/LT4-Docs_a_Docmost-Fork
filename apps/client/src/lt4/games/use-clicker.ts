@@ -172,6 +172,13 @@ export function useClicker({ view, own, busy, active, others, clockOffset, send,
       s.clicks++;
       return true;
     },
+    /** Alles sofort an den Server schicken, z. B. vor dem Speichern */
+    sync: () => {
+      if (!s || !active || s.over) return;
+      flush(s);
+      if (busy) s.due = 0;
+      else post(s);
+    },
     act: (kind: ClickerStep[0], a?: number, b?: number) => {
       if (!s || !active) return false;
       flush(s);

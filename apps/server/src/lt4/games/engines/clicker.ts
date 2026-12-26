@@ -9,6 +9,8 @@ const LATE_MS = 10 * 60_000;
 /** Spielraum für eine leicht vorgehende Uhr */
 const EARLY_MS = 2_000;
 const MAX_STEPS = 200;
+/** So oft gibt es einen automatischen Spielstand */
+const SAVE_MS = 10 * 60_000;
 
 export interface ClickerState {
   seed: number;
@@ -61,6 +63,25 @@ export const clicker: GameEngine<ClickerState> = {
       if (!clickerStep(me.run, s.seed, step)) fail();
       if (step[0] === 'g') log(s, seat, 'starts generation {{n}} (patents: {{m}})', { n: me.run.gens + 1, m: me.run.patents });
       if (s.goal && me.run.total >= s.goal) return finish(s, seat, step[1]);
+    }
+  },
+  saves: true,
+  checkpoint: (s) => s.seats.reduce((n, x) => n + Math.floor(x.run.t / SAVE_MS), 0),
+  info(s, seat) {
+    const run = { ...(s.seats[seat]?.run ?? newClickerRun()) };
+    if (!s.seats[seat]?.done) clickerTo(run, Math.min(Date.now(), endOf(s, run)));
+    return { chips: run.total, generation: run.gens + 1 };
+  },
+  /** Fabriken von Personen, die nicht mehr dabei sind, stehen still */
+  reseat(s, keep) {
+    s.seats.forEach((x, i) => keep[i] || (x.done = true));
+  },
+  shift(s, ms) {
+    for (const { run } of s.seats) {
+      if (!run.start) continue;
+      run.start += ms;
+      run.t += ms;
+      if (run.boost) run.boost.until += ms;
     }
   },
   /** Die anderen brauchen nicht jeden Klick, ihr Browser rechnet die Produktion selbst weiter */

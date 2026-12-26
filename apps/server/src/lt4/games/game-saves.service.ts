@@ -29,6 +29,8 @@ export interface SaveData {
   seats: Seat[];
   turnMinutes: number;
   state: any;
+  /** Zeitpunkt des Speicherns in ms */
+  at?: number;
 }
 
 @Injectable()
@@ -52,11 +54,11 @@ export class GameSavesService {
     return { saves: rows.filter((r) => r.kind !== 'concept').map(({ data: _, ...r }) => r), concepts: rows.filter((r) => r.kind === 'concept') };
   }
 
-  private snapshot(g: GameRow): { data: SaveData; info: Record<string, unknown> } {
+  private snapshot(g: GameRow, userId: string): { data: SaveData; info: Record<string, unknown> } {
     const { undoLog: _, ...state } = g.state;
     return {
-      data: { options: g.options, seats: g.seats, turnMinutes: g.turnMinutes, state },
-      info: { ...engineOf(g.game).info?.(g.state), players: g.seats.length },
+      data: { options: g.options, seats: g.seats, turnMinutes: g.turnMinutes, state, at: Date.now() },
+      info: { ...engineOf(g.game).info?.(g.state, g.seats.findIndex((s) => s.u === userId)), players: g.seats.length },
     };
   }
 
@@ -65,7 +67,7 @@ export class GameSavesService {
     if (!name) throw new BadRequestException('Please enter a name');
     if (g.status !== 'running' || !engineOf(g.game).saves) throw new BadRequestException('This game cannot be saved');
     await this.assertRoom(user, g.game, 'save', name, MAX_SAVES, 'You can keep at most 20 saved games. Delete an old one first.');
-    const { data, info } = this.snapshot(g);
+    const { data, info } = this.snapshot(g, user.id);
     await this.put(user.id, user.workspaceId, g.game, 'save', name, info, data, g.id);
     return { ok: true };
   }
@@ -74,8 +76,8 @@ export class GameSavesService {
   async auto(g: GameRow) {
     const people = g.seats.filter((s) => s.u && !s.left).map((s) => s.u!);
     if (!people.length || !engineOf(g.game).saves) return;
-    const { data, info } = this.snapshot(g);
     for (const userId of people) {
+      const { data, info } = this.snapshot(g, userId);
       await this.put(userId, g.workspaceId, g.game, 'auto', g.id, info, data, g.id);
       await this.db
         .deleteFrom('lt4GameSaves')

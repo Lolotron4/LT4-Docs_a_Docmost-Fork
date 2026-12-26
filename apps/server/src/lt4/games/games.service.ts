@@ -332,6 +332,7 @@ export class GamesService implements OnModuleInit, OnModuleDestroy {
     const seats: Seat[] = data.seats.map((s) => ({ u: s.u, ...(s.left || !members.some((m) => m.userId === s.u) ? { left: true } : {}) }));
     if (!seats.some((s) => s.u === user.id && human(s))) throw new BadRequestException('You are not playing in this saved game');
     e.reseat?.(data.state, seats.map(human));
+    if (data.at) e.shift?.(data.state, Date.now() - data.at);
     const id = await this.insert(user, conversationId, e, data.options, seats, data.turnMinutes, data.state);
     await this.change(id, (g) => {
       g.status = 'running';
