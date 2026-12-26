@@ -50,6 +50,8 @@ export interface TycoonProduct extends TycoonDesign {
   sold: number;
   earned: number;
   units: number;
+  /** Komponenten: im letzten Quartal an Gerätehersteller geliefert */
+  supplied?: number;
   /** Quartal der letzten Werbekampagne nach dem Start */
   promo?: number;
   /** weitere Farben neben der ersten */
@@ -186,6 +188,37 @@ export function partsAt(cat: TycoonCat, tech: number): [TycoonLine, number][] {
   let t = 1970;
   while (t < 2040 && usualTech(cat, t + 0.25) <= tech + 0.05) t += 0.25;
   return tycoonParts(cat).map(([l]) => [l, usualLevel(l, t)]);
+}
+
+/** Womit sich eine Komponente vergleichen lässt: das beste Standardteil, das sie erreicht. In Handys zählt die mobile Reihe. */
+export function specOf(cat: TycoonCat, tech: number, line?: TycoonLine): string {
+  const l = line ?? (Object.keys(TYCOON_FITS) as TycoonLine[]).find((x) => TYCOON_FITS[x] === cat)!;
+  const levels = TYCOON_LINES[l] as [number, string][];
+  return (levels.filter(([year]) => year <= tech + 0.01).pop() ?? levels[0])[1];
+}
+
+/** Bauteil in einem Gerät der Konkurrenz, das eine andere Firma liefert */
+export interface TycoonSupply {
+  cat: TycoonCat;
+  name: string;
+  /** Lieferfirma wie in der Rangliste: f0… gespielt, r0… Konkurrenz */
+  by: string;
+  /** Produkt der gespielten Firma */
+  id?: string;
+  /** Stückpreis im Einkauf; bei gespielten Firmen zählt ihr aktueller Preis */
+  price: number;
+  /** so viel höher ist der Technikstand des Geräts dadurch */
+  gain: number;
+}
+/** Großkunden zahlen weniger als der Laden */
+export const TYCOON_BULK = 0.7;
+/** Mehr als das 1,6-Fache des Üblichen zahlt niemand, für bessere Technik etwas mehr */
+export const supplyLimit = (cat: TycoonCat, lead: number, t: number) => tycoonPrice(cat, t) * (1.6 + 0.15 * Math.max(0, Math.min(4, lead)));
+/** Lohnt sich das Teil? Vorsprung in Jahren gegenüber dem eigenen, Mängel und Preis abgezogen; null = nein */
+export function supplyScore(chip: { cat: TycoonCat; tech: number; price: number; defect?: number }, base: number, t: number): number | null {
+  if (chip.tech < base + 0.3 || chip.price > supplyLimit(chip.cat, chip.tech - usualTech(chip.cat, t), t)) return null;
+  const score = Math.min(4, chip.tech - base) - 1.2 * Math.log(chip.price / tycoonPrice(chip.cat, t)) - 15 * Math.max(0, (chip.defect ?? 0.03) - 0.03);
+  return score > 0 ? score : null;
 }
 
 /** Fehlt ein Teil (Geräte aus älteren Spielständen), zählt das Übliche */

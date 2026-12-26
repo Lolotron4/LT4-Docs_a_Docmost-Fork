@@ -10,7 +10,7 @@ import {
   rateDesign, researchOf, sellable, suggestPrice, teamOf, titlesOf,
   TYCOON_BUILDINGS, TYCOON_CAT_IDS, TYCOON_CATS, TYCOON_CLIENTS, TYCOON_COLORS, TYCOON_COMPONENTS, TYCOON_DEVICES, TYCOON_EVENTS, TYCOON_FIRM_NAMES, TYCOON_FOCUS_POINTS, TYCOON_GENRES, TYCOON_INTEREST, TYCOON_LINES,
   TYCOON_MAX_COLORS, TYCOON_MAX_PRODUCTS, TYCOON_PORT_TIME, TYCOON_PROMO_PAUSE, TYCOON_SPECIAL_PAUSE, TYCOON_SYSTEMS, TYCOON_RESEARCH, TYCOON_RIVALS, TYCOON_SEGMENTS, TYCOON_SOFTWARE, TycoonBuilding, TycoonCat, tycoonCat, TycoonDesign, emptyDesign, TycoonLine, TycoonOwn,
-  tycoonParts, tycoonOthers, supplierShares, tycoonPrice, TycoonProduct, tycoonScale, tycoonTime, unitCost, upkeep, usualDev, usualLevel, usualTech, withSuppliers,
+  tycoonParts, tycoonOthers, supplierShares, supplyLimit, supplyScore, tycoonPrice, TycoonProduct, TycoonSupply, TYCOON_BULK, tycoonScale, tycoonTime, unitCost, upkeep, usualDev, usualLevel, usualTech, withSuppliers,
 } from '@docmost/editor-ext';
 import { fail, GameEngine, index, log, LogEntry, pick, range, Rng, shuffle } from '../types';
 
@@ -116,6 +116,8 @@ interface RivalProduct {
   price: number;
   since: number;
   units: number;
+  /** Teile von anderen Firmen; fehlt, wenn alles Standard ist */
+  uses?: TycoonSupply[];
 }
 interface Rival {
   /** Nummer in TYCOON_RIVALS */
@@ -231,6 +233,53 @@ function rivalProduct(s: TycoonState, r: Rival, cat: TycoonCat, rng: Rng) {
     name: `${info.series} ${r.models * 100}`, cat, tech: usualTech(cat, t) + info.skill + LEVELS[s.level].skill + spread(rng, -0.5, 0.9), since: s.q, units: 0,
     price: niceMoney(tycoonPrice(cat, t) * info.price * spread(rng, 0.9, 1.1)),
   });
+  if (teamOf(cat) === 'device') shop(s, r, r.products[r.products.length - 1], rng);
+}
+/** Ein neues Gerät bekommt Teile anderer Firmen, wo sie besser sind als die eigenen und der Preis stimmt */
+function shop(s: TycoonState, r: Rival, p: RivalProduct, rng: Rng) {
+  const t = tycoonTime(s.q);
+  const lead = p.tech - usualTech(p.cat, t);
+  type Item = Omit<TycoonSupply, 'gain'> & { tech: number; defect?: number; known: number };
+  const items: Item[] = [
+    ...s.firms.flatMap((f, i) => (f.bust ? [] : f.products.filter((x) => teamOf(x.cat) === 'component').map((x): Item => ({ cat: x.cat, name: x.name, by: `f${i}`, id: x.id, price: x.price, tech: x.tech, defect: x.defect, known: popularity(ownOf(f), t) })))),
+    ...s.rivals.flatMap((o) => (o === r ? [] : o.products.filter((x) => teamOf(x.cat) === 'component').map((x): Item => ({ cat: x.cat, name: x.name, by: `r${o.i}`, price: x.price, tech: x.tech, known: popularity(o, t) })))),
+  ];
+  const uses: TycoonSupply[] = [];
+  for (const [l, w] of tycoonParts(p.cat)) {
+    const kind = chipFor(l, p.cat);
+    // Was die Firma selbst herstellt, kauft sie nicht
+    if (!kind || TYCOON_RIVALS[r.i].cats.includes(kind)) continue;
+    const base = TYCOON_LINES[l][usualLevel(l, t)][0] + lead;
+    const [best] = items.filter((x) => x.cat === kind).map((x) => ({ x, score: supplyScore(x, base, t) })).filter((x) => x.score !== null).sort((a, b) => b.score! - a.score!);
+    // Bekannte Firmen kommen leichter ins Geschäft. Untereinander zählt der Vorsprung halb, denn gute Zulieferer sind im üblichen Stand schon enthalten.
+    if (!best || !chance(rng, 0.45 + 0.8 * best.x.known)) continue;
+    const { cat, name, by, id, price } = best.x;
+    uses.push({ cat, name, by, ...(id ? { id } : {}), price, gain: Math.round(w * Math.min(4, best.x.tech - base) * (id ? 1 : 0.5) * 100) / 100 });
+    if (id) {
+      note(s.firms[Number(by.slice(1))], 1, '{{firm}} builds your {{part}} into the {{name}}.', { firm: TYCOON_RIVALS[r.i].name, part: name, name: p.name });
+    }
+  }
+  if (!uses.length) return;
+  p.uses = uses;
+  p.tech += sum(uses.map((u) => u.gain));
+}
+/** Verträge mit gespielten Firmen enden, wenn das Teil nicht mehr verkauft wird oder zu teuer geworden ist */
+function endSupplies(s: TycoonState) {
+  const t = tycoonTime(s.q);
+  for (const r of s.rivals) for (const p of r.products) {
+    if (!p.uses) continue;
+    p.uses = p.uses.filter((u) => {
+      if (u.by[0] !== 'f') return true;
+      const f = s.firms[Number(u.by.slice(1))];
+      const x = f.products.find((y) => y.id === u.id);
+      // Beim Vertragsabschluss galt dieselbe Grenze; Preise fallen mit der Zeit von selbst, darum etwas Spielraum
+      if (x && !f.bust && x.price <= Math.max(u.price, supplyLimit(x.cat, x.tech - usualTech(x.cat, t), t))) return true;
+      p.tech -= u.gain;
+      note(f, -1, '{{firm}} no longer buys your {{part}}.', { firm: TYCOON_RIVALS[r.i].name, part: u.name });
+      return false;
+    });
+    if (!p.uses.length) delete p.uses;
+  }
 }
 /** Firmen kommen und gehen mit der Zeit; jede Branche hat ihre Obergrenze, die bekanntesten kommen zuerst */
 function rivalsOf(s: TycoonState, rng: Rng, first = false) {
@@ -360,6 +409,7 @@ function quarter(s: TycoonState, rng: Rng) {
     endContracts(f);
   }
   rivalsOf(s, rng);
+  endSupplies(s);
   for (const r of s.rivals) {
     const info = TYCOON_RIVALS[r.i];
     for (const c of info.cats) {
@@ -375,7 +425,8 @@ function quarter(s: TycoonState, rng: Rng) {
   const earn = (key: string, n: number) => income.set(key, (income.get(key) ?? 0) + n);
   // Wer einen Markt beherrscht, bekommt Gegenwind: Die Konkurrenz wirbt und verbessert ihre Geräte
   const fight = Object.fromEntries(TYCOON_CAT_IDS.map((c) => [c, sum((s.market[c]?.shares ?? []).filter(([k]) => k[0] === 'f').map((x) => x[1]))]));
-  const acc = s.firms.map(() => ({ revenue: 0, units: 0, making: 0, eco: 0, orders: 0, faults: 0 }));
+  const acc = s.firms.map(() => ({ revenue: 0, units: 0, supplied: 0, making: 0, eco: 0, orders: 0, faults: 0 }));
+  for (const f of s.firms) for (const p of f.products) if (p.supplied) p.supplied = 0;
   s.market = {};
   for (const cat of TYCOON_CAT_IDS) {
     const size = marketSize(cat, t);
@@ -414,7 +465,28 @@ function quarter(s: TycoonState, rng: Rng) {
       m.revenue += money;
       by.set(x.key, (by.get(x.key) ?? 0) + money);
       earn(x.key, money);
-      if (x.f < 0) continue;
+      if (x.f < 0) {
+        for (const u of (x.p as RivalProduct).uses ?? []) {
+          const i = Number(u.by.slice(1));
+          if (u.by[0] === 'r') {
+            if (s.rivals.some((r) => r.i === i)) earn(u.by, Math.round(x.p.units * u.price * TYCOON_BULK));
+            continue;
+          }
+          // Die gespielte Firma stellt das Teil her und verkauft es zum Mengenpreis
+          const own = s.firms[i].products.find((y) => y.id === u.id);
+          if (!own) continue;
+          const got = Math.round(x.p.units * own.price * TYCOON_BULK);
+          const cost = Math.round(x.p.units * unitCost(own, t, ownOf(s.firms[i])));
+          acc[i].revenue += got;
+          acc[i].supplied += x.p.units;
+          acc[i].making += cost;
+          own.supplied = (own.supplied ?? 0) + x.p.units;
+          own.sold += x.p.units;
+          own.earned += got - cost;
+          earn(u.by, got);
+        }
+        continue;
+      }
       const f = s.firms[x.f];
       const p = x.p as TycoonProduct;
       const a = acc[x.f];
@@ -468,7 +540,7 @@ function quarter(s: TycoonState, rng: Rng) {
     f.cash += profit;
     const old = f.report;
     f.report = {
-      revenue: (old?.revenue ?? 0) + a.revenue, units: (old?.units ?? 0) + a.units, making: (old?.making ?? 0) + a.making, eco: (old?.eco ?? 0) + a.eco, orders: old?.orders ?? 0,
+      revenue: (old?.revenue ?? 0) + a.revenue, units: (old?.units ?? 0) + a.units + a.supplied, making: (old?.making ?? 0) + a.making, eco: (old?.eco ?? 0) + a.eco, orders: old?.orders ?? 0,
       running: (old?.running ?? 0) + run, ads: (old?.ads ?? 0) + ads, interest: (old?.interest ?? 0) + interest, profit: (old?.profit ?? 0) + profit,
     };
     f.profits = [...f.profits, profit].slice(-4);
@@ -1034,6 +1106,7 @@ export const tycoon: GameEngine<TycoonState> = {
           name: p.name, cat: p.cat, price: p.price, units: p.units, since: p.since, lead: Math.round((p.tech - usualTech(p.cat, t)) * 10) / 10,
           // Komponenten lassen sich zukaufen, dafür braucht der Entwurf den genauen Stand
           ...(teamOf(p.cat) === 'component' ? { tech: p.tech } : {}),
+          ...(p.uses ? { uses: p.uses.map(({ cat, name, by, id }) => ({ cat, name, by, id })) } : {}),
         })),
       })),
       ranking: ranking(s),

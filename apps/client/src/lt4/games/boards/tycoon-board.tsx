@@ -15,7 +15,7 @@ import { useSoundOn } from "../game-sound";
 import { SaveButton } from "../tycoon-saves";
 import { useCount, useMoney } from "../use-money";
 import { Campus, DevicePicture, Series, ValueChart } from "./tycoon-art";
-import { Catalog, Colors, useDate, useLead } from "./tycoon-catalog";
+import { Catalog, Colors, useDate, useLead, useSpec } from "./tycoon-catalog";
 import { CAT_SINCE, Designer, Row, Swatches, useSaleHint } from "./tycoon-designer";
 import { ADS_NAMES, BUILDING_INFO, CAT_NAMES, LAUNCH_NAMES, LINE_ICONS, LINE_NAMES, PLATFORM_HELP, PLATFORM_NAMES } from "./tycoon-names";
 import classes from "./tycoon.module.css";
@@ -267,16 +267,59 @@ function Ranking({ view }: { view: any }) {
 
 // ---------------------------------------------------------------- Produkte
 
+type Match = (x: { cat: TycoonCat }) => boolean;
+interface Filter {
+  team: string;
+  kind: string;
+  sort: string;
+}
+const PRODUCT_SORTS: Record<string, { name: string; by: (a: TycoonProduct, b: TycoonProduct) => number }> = {
+  fresh: { name: "Newest first", by: (a, b) => b.since - a.since },
+  sales: { name: "Best sales", by: (a, b) => b.units * b.price - a.units * a.price },
+  earned: { name: "Most earned", by: (a, b) => b.earned - a.earned },
+  old: { name: "Oldest first", by: (a, b) => a.since - b.since },
+};
+const TEAMS = { device: "Devices", component: "Single components", software: "Software and games" } as const;
+/** Gruppe, Art und Reihenfolge der eigenen Produkte; angeboten wird nur, was es in der Firma gibt */
+function ProductFilter({ cats, filter, onChange }: { cats: TycoonCat[]; filter: Filter; onChange: (f: Filter) => void }) {
+  const { t } = useTranslation();
+  const teams = (Object.keys(TEAMS) as (keyof typeof TEAMS)[]).filter((x) => cats.some((c) => teamOf(c) === x));
+  const kinds = [...new Set(cats)].filter((c) => filter.team === "all" || teamOf(c) === filter.team);
+  const common = { size: "xs", w: 170, allowDeselect: false, comboboxProps: { zIndex: 500 } } as const;
+  const button = (id: string, label: string) => (
+    <Button key={id} size="compact-sm" radius="xl" variant={filter.team === id ? "filled" : "default"} aria-pressed={filter.team === id} onClick={() => onChange({ ...filter, team: id, kind: "all" })}>{label}</Button>
+  );
+  return (
+    <Group justify="space-between" align="flex-end" gap="xs">
+      <Group gap={6} role="group" aria-label={t("Group")}>
+        {button("all", t("Everything"))}
+        {teams.length > 1 && teams.map((x) => button(x, t(TEAMS[x])))}
+      </Group>
+      <Group gap="xs">
+        <Select {...common} aria-label={t("Kind")} value={filter.kind} onChange={(v) => v && onChange({ ...filter, kind: v })} data={[{ value: "all", label: t("All kinds") }, ...kinds.map((c) => ({ value: c as string, label: t(CAT_NAMES[c]) }))]} />
+        <Select {...common} aria-label={t("Sort by")} value={filter.sort} onChange={(v) => v && onChange({ ...filter, sort: v })} data={Object.entries(PRODUCT_SORTS).map(([value, x]) => ({ value, label: t(x.name) }))} />
+      </Group>
+    </Group>
+  );
+}
 function Products({ view, playing, busy, move, onDesign, onSucceed }: P & { onDesign: () => void; onSucceed: (d: TycoonDesign) => void }) {
   const { t } = useTranslation();
   const money = useMoney();
   const count = useCount();
   const date = useDate();
   const leadText = useLead();
+  const spec = useSpec();
   const me = view.me;
   const now = view.q / 4;
   const busyIn = (team: "device" | "component" | "software") => me.dev.filter((d: { cat: TycoonCat }) => teamOf(d.cat) === team).length + (team === "software" ? (me.ports?.length ?? 0) : 0);
   const [editing, setEditing] = useState<string | null>(null);
+  const [filter, setFilter] = useState<Filter>({ team: "all", kind: "all", sort: "fresh" });
+  const cats: TycoonCat[] = [me.products, me.dev, me.archive ?? [], me.open ?? [], me.chips].flatMap((l: { cat: TycoonCat }[]) => l.map((x) => x.cat));
+  // Was es nicht mehr gibt, filtert auch nicht mehr
+  const team = cats.some((c) => teamOf(c) === filter.team) ? filter.team : "all";
+  const kind = cats.some((c) => c === filter.kind && (team === "all" || teamOf(c) === team)) ? filter.kind : "all";
+  const match: Match = (x) => (team === "all" || teamOf(x.cat) === team) && (kind === "all" || x.cat === kind);
+  const products = [...me.products].reverse().filter(match).sort(PRODUCT_SORTS[filter.sort].by) as TycoonProduct[];
   const stopDev = (d: { id: string; name: string }) =>
     modals.openConfirmModal({ title: t("Stop developing {{name}}?", { name: d.name }), children: <Text size="sm">{t("The money already spent is lost.")}</Text>, labels: { confirm: t("Stop development"), cancel: t("Cancel") }, confirmProps: { color: "red" }, zIndex: 450, onConfirm: () => move({ t: "stop", id: d.id }) });
   const endProduct = (d: { id: string; name: string }) =>
@@ -284,7 +327,8 @@ function Products({ view, playing, busy, move, onDesign, onSucceed }: P & { onDe
   return (
     <Stack gap="sm">
       <Group justify="space-between"><Text size="sm" c="dimmed">{t("In development: {{a}} of {{b}} devices, {{c}} of {{d}} components, {{e}} of {{f}} programs", { a: busyIn("device"), b: placesOf("device", me.studio), c: busyIn("component"), d: placesOf("component", me.studio), e: busyIn("software"), f: placesOf("software", me.studio) })}</Text><Button size="xs" onClick={onDesign}>{t("Design a device")}</Button></Group>
-      {me.dev.map((d: any) => (
+      {cats.length > 1 && <ProductFilter cats={cats} filter={{ ...filter, team, kind }} onChange={setFilter} />}
+      {me.dev.filter(match).map((d: any) => (
         <Group key={d.id} className={classes.card} wrap="nowrap">
           <DevicePicture cat={d.cat} year={now} color={d.color} size={60} />
           <div style={{ flex: 1, minWidth: 0 }}>
@@ -295,7 +339,7 @@ function Products({ view, playing, busy, move, onDesign, onSucceed }: P & { onDe
           <ActionIcon variant="subtle" color="red" disabled={!playing} aria-label={t("Stop developing {{name}}?", { name: d.name })} onClick={() => stopDev(d)}><IconX size={16} /></ActionIcon>
         </Group>
       ))}
-      {portsOf(me).map((p) => (
+      {portsOf(me).filter((p) => match(p.x)).map((p) => (
         <Group key={p.key} className={classes.card} wrap="nowrap">
           <DevicePicture cat={p.x.cat} year={now} color={p.x.color} size={60} />
           <div style={{ flex: 1, minWidth: 0 }}>
@@ -309,7 +353,7 @@ function Products({ view, playing, busy, move, onDesign, onSucceed }: P & { onDe
           ><IconX size={16} /></ActionIcon>
         </Group>
       ))}
-      {[...me.products].reverse().map((x: TycoonProduct) => {
+      {products.map((x) => {
         const cost = unitCost(x, now, me);
         return (
           <div key={x.id} className={classes.card}>
@@ -318,7 +362,9 @@ function Products({ view, playing, busy, move, onDesign, onSucceed }: P & { onDe
               <div style={{ flex: 1, minWidth: 0 }}>
                 <Text size="sm" fw={600} truncate>{x.name}</Text>
                 <Text size="xs" c="dimmed">{t(CAT_NAMES[x.cat])} · {t("since {{date}}", { date: date(x.since) })} · {leadText(x.tech - usualTech(x.cat, now))}</Text>
+                {teamOf(x.cat) === "component" && <Text size="xs">{spec(x.cat, x.tech)}</Text>}
                 <Colors x={x} />
+                <SoldTo x={x} view={view} />
                 <RunsOn x={x} now={now} />
                 <SimpleGrid cols={{ base: 2, sm: 4 }} spacing="xs" mt={4}>
                   <Small label={t("Last quarter")} value={t("{{n}} units", { n: count(x.units) })} />
@@ -345,10 +391,10 @@ function Products({ view, playing, busy, move, onDesign, onSucceed }: P & { onDe
         );
       })}
       {!me.products.length && !me.dev.length && <Text size="sm" c="dimmed">{t("You have nothing to sell yet. Design your first device!")}</Text>}
-      {me.archive?.length > 0 && <Archive view={view} playing={playing} busy={busy} move={move} onSucceed={onSucceed} />}
-      {me.open?.length > 0 && <OpenList view={view} onSucceed={onSucceed} />}
-      {me.chips.some((c: TycoonChip) => c.from !== undefined) && <Bought view={view} />}
-      {me.chips.some((c: TycoonChip) => c.from === undefined) && <Shelf view={view} playing={playing} busy={busy} move={move} onSucceed={onSucceed} />}
+      {me.archive?.some(match) && <Archive match={match} view={view} playing={playing} busy={busy} move={move} onSucceed={onSucceed} />}
+      {me.open?.some(match) && <OpenList match={match} view={view} onSucceed={onSucceed} />}
+      {me.chips.some((c: TycoonChip) => c.from !== undefined && match(c)) && <Bought match={match} view={view} />}
+      {me.chips.some((c: TycoonChip) => c.from === undefined && match(c)) && <Shelf match={match} view={view} playing={playing} busy={busy} move={move} onSucceed={onSucceed} />}
     </Stack>
   );
 }
@@ -385,6 +431,14 @@ function Promote({ x, view, playing, busy, move }: { x: TycoonProduct } & Act) {
       </Menu.Dropdown>
     </Menu>
   );
+}
+/** Welche Geräte der Konkurrenz diese Komponente enthalten */
+function SoldTo({ x, view }: { x: TycoonProduct; view: any }) {
+  const { t } = useTranslation();
+  const count = useCount();
+  const list = view.rivals.flatMap((r: any) => r.products.filter((p: any) => p.uses?.some((u: any) => u.by === `f${view.mine}` && u.id === x.id)).map((p: any) => `${p.name} (${TYCOON_RIVALS[r.i].name})`));
+  if (!list.length) return null;
+  return <Text size="xs">🤝 {t("Competitors build it into: {{list}}", { list: list.join(", ") })}{x.supplied ? ` · ${t("{{n}} per quarter", { n: count(x.supplied) })}` : ""}</Text>;
 }
 function RunsOn({ x, now }: { x: TycoonProduct; now: number }) {
   const { t } = useTranslation();
@@ -502,13 +556,13 @@ function OpenSource({ x, view, playing, move, size = "compact-sm" }: { x: Tycoon
 }
 
 /** Fertige Produkte, die gerade nicht im Handel sind */
-function Archive({ view, playing, busy, move, onSucceed }: Act & Succeed) {
+function Archive({ match, view, playing, busy, move, onSucceed }: { match: Match } & Act & Succeed) {
   const { t } = useTranslation();
   return (
     <Stack gap="xs">
       <Text size="sm" fw={600}>📥 {t("Archived products")}</Text>
       <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xs" style={{ alignItems: "start" }}>
-        {[...view.me.archive].reverse().map((x: TycoonProduct) => <Archived key={x.id} x={x} view={view} playing={playing} busy={busy} move={move} onSucceed={onSucceed} />)}
+        {[...view.me.archive].filter(match).reverse().map((x: TycoonProduct) => <Archived key={x.id} x={x} view={view} playing={playing} busy={busy} move={move} onSucceed={onSucceed} />)}
       </SimpleGrid>
     </Stack>
   );
@@ -554,14 +608,14 @@ function Archived({ x, view, playing, busy, move, onSucceed }: { x: TycoonProduc
   );
 }
 /** Verschenkte Programme, sie bringen weiter Fans */
-function OpenList({ view, onSucceed }: { view: any } & Succeed) {
+function OpenList({ match, view, onSucceed }: { match: Match; view: any } & Succeed) {
   const { t } = useTranslation();
   const date = useDate();
   return (
     <Stack gap="xs">
       <Text size="sm" fw={600}>🎁 {t("Open source")}</Text>
       <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xs">
-        {[...view.me.open].reverse().map((x: { id: string; cat: TycoonCat; name: string; genre?: number; since: number; q: number }) => (
+        {[...view.me.open].filter(match).reverse().map((x: { id: string; cat: TycoonCat; name: string; genre?: number; since: number; q: number }) => (
           <Group key={x.id} className={classes.card} gap="xs" justify="flex-end">
             <DevicePicture cat={x.cat} year={x.since / 4} color={view.me.color} size={44} />
             <div style={{ flex: 1, minWidth: 110 }}>
@@ -577,21 +631,23 @@ function OpenList({ view, onSucceed }: { view: any } & Succeed) {
 }
 const devicesWith = (me: any, id: string): string[] => [...me.products, ...me.dev].filter((p: TycoonDesign) => Object.values(p.parts).includes(id)).map((p: TycoonDesign) => p.name);
 /** Bei der Konkurrenz gekaufte Komponenten und was die Lieferfirmen daran verdienen */
-function Bought({ view }: { view: any }) {
+function Bought({ match, view }: { match: Match; view: any }) {
   const { t } = useTranslation();
   const money = useMoney();
+  const spec = useSpec();
   const leadText = useLead();
   const now = view.q / 4;
   return (
     <Stack gap="xs">
       <Text size="sm" fw={600}>{t("Bought components")}</Text>
       <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xs">
-        {view.me.chips.filter((c: TycoonChip) => c.from !== undefined).map((c: TycoonChip & { from: number; paid?: number }) => (
+        {view.me.chips.filter((c: TycoonChip) => c.from !== undefined && match(c)).map((c: TycoonChip & { from: number; paid?: number }) => (
           <Group key={c.id} className={classes.card} wrap="nowrap" align="flex-start" gap="xs">
             <DevicePicture cat={c.cat} year={now} color={TYCOON_RIVALS[c.from].color} size={52} />
             <div style={{ flex: 1, minWidth: 0 }}>
               <Text size="sm" fw={600} truncate>{c.name}</Text>
               <Text size="xs" c="dimmed">{TYCOON_RIVALS[c.from].name} · {t(CAT_NAMES[c.cat])} · {leadText(c.tech - usualTech(c.cat, now))}</Text>
+              <Text size="xs">{spec(c.cat, c.tech)}</Text>
               <Text size="xs" c="dimmed" lineClamp={2}>{t("Built into: {{list}}", { list: devicesWith(view.me, c.id).join(", ") || "–" })}</Text>
               <Text size="xs">{t("The supplier has earned {{money}} so far.", { money: money(c.paid ?? 0) })}</Text>
             </div>
@@ -602,9 +658,10 @@ function Bought({ view }: { view: any }) {
   );
 }
 /** Fertige eigene Komponenten: in welchen Geräten sie stecken und ob sie einzeln verkauft werden */
-function Shelf({ view, playing, busy, move, onSucceed }: Pick<P, "view" | "playing" | "busy" | "move"> & { onSucceed: (d: TycoonDesign) => void }) {
+function Shelf({ match, view, playing, busy, move, onSucceed }: { match: Match } & Pick<P, "view" | "playing" | "busy" | "move"> & { onSucceed: (d: TycoonDesign) => void }) {
   const { t } = useTranslation();
   const money = useMoney();
+  const spec = useSpec();
   const leadText = useLead();
   const saleHint = useSaleHint();
   const me = view.me;
@@ -614,7 +671,7 @@ function Shelf({ view, playing, busy, move, onSucceed }: Pick<P, "view" | "playi
     <Stack gap="xs">
       <Text size="sm" fw={600}>{t("Own components")}</Text>
       <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xs">
-        {me.chips.filter((c: TycoonChip) => c.from === undefined).reverse().map((c: any) => {
+        {me.chips.filter((c: TycoonChip) => c.from === undefined && match(c)).reverse().map((c: any) => {
           const cat = c.cat as TycoonCat;
           const design: TycoonDesign | null = c.design ? { ...c.design, cat, name: c.name, price: 0 } : null;
           const used = usedBy(c.id);
@@ -629,6 +686,7 @@ function Shelf({ view, playing, busy, move, onSucceed }: Pick<P, "view" | "playi
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <Text size="sm" fw={600} truncate>{c.name}</Text>
                   <Text size="xs" c="dimmed">{t(CAT_NAMES[cat])} · {leadText(c.tech - usualTech(cat, now))}</Text>
+                  <Text size="xs">{spec(cat, c.tech)}</Text>
                   <Text size="xs" c="dimmed" lineClamp={2}>{used.length ? t("Built into: {{list}}", { list: used.join(", ") }) : t("Not in any device yet")}</Text>
                 </div>
               </Group>
