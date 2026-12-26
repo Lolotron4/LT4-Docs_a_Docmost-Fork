@@ -5361,5 +5361,6 @@
   "{{n}} % saved": "{{n}} % saved",
   "{{n}} of {{m}} people have survived ({{p}} %).": "{{n}} of {{m}} people have survived ({{p}} %).",
   "{{n}} people have been flown out.": "{{n}} people have been flown out.",
-  "Stay indoors": "Stay indoors"
+  "Stay indoors": "Stay indoors",
+  "Mouse wheel or two fingers zoom the map, dragging moves it": "Mouse wheel or two fingers zoom the map, dragging moves it"
 }

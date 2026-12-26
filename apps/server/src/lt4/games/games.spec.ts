@@ -34,7 +34,7 @@ import {
   solveWater, startDefenseWave, stepDefense, stepLand, stepPlanets, TOWERS, upgradeCost, WATER_COLORS, waterDone,
 } from '@docmost/editor-ext';
 import { clickerAway, clickerCost, clickerMax, clickerOffer, clickerPatents, clickerStep, ClickerStep, clickerTo, newClickerRun } from '@docmost/editor-ext';
-import { emptyDesign, rateDesign, TYCOON_CATS, TYCOON_COMPONENTS, TYCOON_LINES, unitCost } from '@docmost/editor-ext';
+import { emptyDesign, partsAt, rateDesign, TYCOON_CAT_IDS, TYCOON_CATS, TYCOON_COMPONENTS, TYCOON_LINES, tycoonParts, unitCost, usualLevel, usualTech } from '@docmost/editor-ext';
 import {
   acrossRoad, applyOrder, bridgeCells, canBuild, cityWalkable, copyOutbreak, GROUND, lineCells, makeCity, newOutbreak, outbreakAlive, outbreakCount, outbreakMoney, OutbreakOrder, OutbreakSetup, runOutbreak, stepOutbreak,
 } from '@docmost/editor-ext';
@@ -1504,6 +1504,63 @@ describe('Hardware-Tycoon', () => {
     const own = (defect: number) => ({ ...s.firms[0], chips: [{ id: 'x', cat: 'cpu' as const, tech: 1975, defect }] });
     const d = design(s, { parts: { ...design(s).parts, cpu: 'x' } });
     expect(rateDesign(d, 1975, own(0.1)).defect).toBeGreaterThan(rateDesign(d, 1975, own(0.01)).defect);
+  });
+
+  it('nennt zu jedem Produkt der Konkurrenz Bauteile, die zu seinem Technikstand passen', () => {
+    const { s } = start();
+    for (const cat of TYCOON_CAT_IDS) {
+      const old = Object.fromEntries(partsAt(cat, usualTech(cat, 2000) - 5));
+      const usual = Object.fromEntries(partsAt(cat, usualTech(cat, 2000)));
+      for (const [l] of tycoonParts(cat)) {
+        expect(usual[l]).toBe(usualLevel(l, 2000));
+        expect(old[l]).toBeLessThanOrEqual(usual[l]!);
+      }
+    }
+    // Was der Browser dafür braucht, steht in der Sicht jeder Person
+    const view = engineOf('tycoon').view(s, 0) as { rivals: { products: Record<string, unknown>[] }[] };
+    expect(view.rivals.flatMap((r) => r.products)[0]).toEqual(expect.objectContaining({ name: expect.any(String), cat: expect.any(String), price: expect.any(Number), lead: expect.any(Number) }));
+  });
+
+  it('kauft Komponenten bei der Konkurrenz, die daran mitverdient', () => {
+    const { e, s, go } = start(1, { step: 1 });
+    const intel = s.rivals.find((r: any) => r.products.some((p: any) => p.cat === 'cpu'));
+    const id = `r${intel.i}-${intel.products[0].name}`;
+    const parts = { ...design(s).parts, cpu: id };
+    expect(() => go(0, { t: 'develop', design: design(s, { parts: { ...parts, cpu: undefined, ram: id } }), launch: 0 })).toThrow();
+    const income = (r: any) => r.revenues.reduce((a: number, b: number) => a + b, 0);
+    // dieselbe Partie ohne Zukauf zum Vergleich
+    const other = start(1, { step: 1 });
+    go(0, { t: 'develop', design: design(s, { parts }), launch: 0 });
+    other.go(0, { t: 'develop', design: design(other.s), launch: 0 });
+    for (let i = 0; i < 3; i++) {
+      go(0, { t: 'ready' });
+      other.go(0, { t: 'ready' });
+    }
+    const f = s.firms[0];
+    const chip = f.chips.find((c: any) => c.id === id);
+    expect(chip.paid).toBeGreaterThan(0);
+    expect(income(intel)).toBeGreaterThan(income(other.s.rivals.find((r: any) => r.i === intel.i)));
+    // Der Vertrag läuft weiter, wenn die Konkurrenz etwas Neueres hat, und endet mit dem Gerät
+    intel.products = [];
+    go(0, { t: 'ready' });
+    expect(f.chips).toContain(chip);
+    expect((e.view(s, 0) as any).me.chips.length).toBe(1);
+    go(0, { t: 'end', id: f.products[0].id });
+    go(0, { t: 'ready' });
+    expect(f.chips).toHaveLength(0);
+  });
+
+  it('macht zugekaufte Komponenten zu eigenen, wenn die Lieferfirma übernommen wird', () => {
+    const { s, go } = start();
+    const r = s.rivals.find((x: any) => x.products.some((p: any) => p.cat === 'cpu'));
+    const id = `r${r.i}-${r.products[0].name}`;
+    go(0, { t: 'develop', design: design(s, { parts: { ...design(s).parts, cpu: id } }), launch: 0 });
+    const f = s.firms[0];
+    const before = unitCost(f.dev[0], 1975, f);
+    f.cash = 1e12;
+    go(0, { t: 'buy', i: r.i });
+    expect(f.chips[0].from).toBeUndefined();
+    expect(unitCost(f.dev[0], 1975, f)).toBeLessThan(before);
   });
 
   it('spielt Stände von vor den Komponenten weiter', () => {

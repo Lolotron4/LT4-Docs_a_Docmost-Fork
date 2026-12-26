@@ -15,6 +15,7 @@ import { AudioControl } from "./audio-control";
 import { BoardProps } from "./board-types";
 import { gameInfo } from "./catalog";
 import { GamePicker } from "./game-picker";
+import { GameMusicPlayer, useHasMusic } from "./game-music-player";
 import { useStateSounds } from "./game-sound";
 import { IGame, IGameState, useCreateGame, useGame, useGameAction, useMove, useUndo } from "./games-service";
 import { useGameLabel, useOptionText, useResultText, useSeatName } from "./game-names";
@@ -83,9 +84,11 @@ export default function GameWindow({ id, onOpen, onClose }: { id: string; onOpen
   const [picking, setPicking] = useState(false);
   const status = query.data?.game.status;
   const chat = useFriendsOverview(status === "finished" || status === "cancelled").data?.chat;
+  const music = useHasMusic();
   const label = useGameLabel()(query.data?.game.game ?? "");
+  // Nur "fade": eine Verschiebung (transform) würde den Mini-Player an das Fenster statt an den Bildschirm heften
   return (
-    <Modal.Root opened onClose={onClose} size={1120} yOffset="2dvh" fullScreen={small} zIndex={350} closeOnClickOutside={false} closeOnEscape={!menu && !picking}>
+    <Modal.Root transitionProps={{ transition: "fade" }} opened onClose={onClose} size={1120} yOffset="2dvh" fullScreen={small} zIndex={350} closeOnClickOutside={false} closeOnEscape={!menu && !picking}>
       <Modal.Overlay />
       <Modal.Content>
         <Modal.Header>
@@ -95,13 +98,14 @@ export default function GameWindow({ id, onOpen, onClose }: { id: string; onOpen
             <Modal.CloseButton aria-label={t("Close")} />
           </Group>
         </Modal.Header>
-        <Modal.Body>
+        <Modal.Body className={music ? classes.withPlayer : undefined}>
           {query.data ? (
             <Content key={id} state={query.data} fetchedAt={query.dataUpdatedAt} onOpen={onOpen} onPick={chat?.gamesEnabled ? () => setPicking(true) : undefined} />
           ) : (
             <Center mih={200}>{query.isError ? <Text c="red">{t(errorText(query.error))}</Text> : <Loader />}</Center>
           )}
         </Modal.Body>
+        {music && <GameMusicPlayer />}
       </Modal.Content>
       {query.data && (
         <GamePicker

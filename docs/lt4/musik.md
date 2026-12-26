@@ -2,6 +2,7 @@
 
 Der Punkt **Musik** in der linken Leiste der Startseite (`/home`) führt zu den eigenen Playlisten und zu den Alben.
 Gespielt wird im Mini-Player unten rechts, die Musik läuft beim Seitenwechsel weiter.
+Er lässt sich auch in den [Mini-Games](mini-games.md#musik-und-soundeffekte) bedienen, die Spielmusik schweigt dann.
 
 | | Playlisten | Alben |
 | --- | --- | --- |

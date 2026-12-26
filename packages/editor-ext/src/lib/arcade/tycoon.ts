@@ -2,12 +2,12 @@
 // Rechenregeln für "Hardware-Tycoon", die Server (Quartalsabrechnung) und Browser (Vorschau im Entwurf) brauchen.
 // Zeit t ist ein Jahr mit Bruchteil: 1983.25 = zweites Quartal 1983.
 import {
-  Curve, TYCOON_BOUGHT, TYCOON_BUILDINGS, TYCOON_CATS, TYCOON_FITS, TYCOON_EVENTS, TYCOON_LINES, TYCOON_SCALE, TYCOON_SEGMENTS, TycoonBuilding, TycoonCat, TycoonCategory, TycoonLine,
+  Curve, TYCOON_BOUGHT, TYCOON_BUILDINGS, TYCOON_RIVALS, TYCOON_CATS, TYCOON_FITS, TYCOON_EVENTS, TYCOON_LINES, TYCOON_SCALE, TYCOON_SEGMENTS, TycoonBuilding, TycoonCat, TycoonCategory, TycoonLine,
 } from "./tycoon-data";
 
 export * from "./tycoon-data";
 
-/** Bauteil: Stufe der Technik-Reihe oder Kennung einer eigenen Komponente */
+/** Bauteil: Stufe der Technik-Reihe oder Kennung einer eigenen oder bei der Konkurrenz gekauften Komponente */
 export type TycoonPart = number | string;
 export interface TycoonDesign {
   name: string;
@@ -34,6 +34,19 @@ export interface TycoonProduct extends TycoonDesign {
   earned: number;
   units: number;
 }
+/** Komponente, die in Geräte passt */
+export interface TycoonChip {
+  id: string;
+  cat: TycoonCat;
+  tech: number;
+  /** fehlt bei gekauften und in älteren Spielständen: Mängel wie bei einem Standardteil */
+  defect?: number;
+  name?: string;
+  /** Zukauf: Nummer der Lieferfirma in TYCOON_RIVALS */
+  from?: number;
+  /** Zukauf: Preis im Vergleich zum Standardteil auf demselben Stand */
+  rate?: number;
+}
 /** Was für Kosten und Technikstand über die eigene Firma bekannt sein muss */
 export interface TycoonOwn {
   brand: number;
@@ -42,8 +55,8 @@ export interface TycoonOwn {
   service: number;
   ads: number;
   exp: Partial<Record<TycoonCat, number>>;
-  /** fertige eigene Komponenten; ältere Spielstände kennen ihre Mängel nicht */
-  chips: { id: string; cat: TycoonCat; tech: number; defect?: number }[];
+  /** fertige eigene und zugekaufte Komponenten */
+  chips: TycoonChip[];
 }
 
 export const tycoonTime = (q: number) => q / 4;
@@ -93,6 +106,21 @@ export function sellable(cat: TycoonCat, t: number, tech: Partial<Record<TycoonL
   const c = tycoonCat(cat);
   return t >= c.from && (!c.sell || (tech[c.sell.line] ?? 0) >= c.sell.level);
 }
+/** Eine eigene Komponente kostet so viel vom Preis eines Standardteils auf demselben Stand */
+const OWN_RATE = 0.6;
+/** Was die Konkurrenz an Komponenten verkauft, passt auch in eigene Geräte. Teure Marken nehmen mehr. */
+export const supplierOffers = (rivals: { i: number; products: { name: string; cat: TycoonCat; tech?: number }[] }[]): TycoonChip[] =>
+  rivals.flatMap((r) =>
+    r.products.flatMap((p) =>
+      isComponent(p.cat) && p.tech !== undefined
+        ? [{ id: `r${r.i}-${p.name}`, cat: p.cat, tech: Math.round(p.tech * 100) / 100, name: p.name, from: r.i, rate: Math.round(90 * Math.pow(TYCOON_RIVALS[r.i].price, 0.4)) / 100 }]
+        : [],
+    ),
+  );
+/** Eigene Firma samt allem, was gerade zugekauft werden kann */
+export function withSuppliers<T extends TycoonOwn>(own: T, rivals: Parameters<typeof supplierOffers>[0]): T {
+  return { ...own, chips: [...own.chips, ...supplierOffers(rivals).filter((x) => !own.chips.some((c) => c.id === x.id))] };
+}
 /** Entwicklungsplätze für Komponenten; Geräte haben ihre eigenen */
 export const componentPlaces = (studio: number) => studio + 1;
 export const TYCOON_AHEAD = 4;
@@ -109,6 +137,13 @@ export function researchOf(line: TycoonLine, level: number, t: number, lab: numb
 }
 /** Üblicher Technikstand einer Geräteart als Jahr */
 export const usualTech = (cat: TycoonCat, t: number) => tycoonParts(cat).reduce((a, [l, w]) => a + w * TYCOON_LINES[l][usualLevel(l, t)][0], 0);
+
+/** Bauteile, die zu einem Technikstand passen. Von Geräten der Konkurrenz ist nur der Stand bekannt, nicht der Entwurf. */
+export function partsAt(cat: TycoonCat, tech: number): [TycoonLine, number][] {
+  let t = 1970;
+  while (t < 2040 && usualTech(cat, t + 0.25) <= tech + 0.05) t += 0.25;
+  return tycoonParts(cat).map(([l]) => [l, usualLevel(l, t)]);
+}
 
 /** Fehlt ein Teil (Geräte aus älteren Spielständen), zählt das Übliche */
 const partYear = (line: TycoonLine, p: TycoonPart | undefined, own: TycoonOwn, t: number): number =>
@@ -149,19 +184,26 @@ export function rateDesign(d: TycoonDesign, t: number, own: TycoonOwn): TycoonRa
     time: Math.max(1, Math.round((c.time + ahead * 0.4) * (1.12 - 0.08 * own.studio))),
   };
 }
-/** Herstellungskosten pro Stück */
-export function unitCost(d: TycoonDesign, t: number, own: TycoonOwn): number {
-  let k = 0;
-  for (const [l, w] of tycoonParts(d.cat)) {
-    const p = d.parts[l];
-    const gap = partYear(l, p, own, t) - TYCOON_LINES[l][usualLevel(l, t)][0];
-    k += w * Math.exp(0.16 * Math.max(-9, gap)) * (typeof p === "string" ? 0.6 : 1);
-  }
+/** Herstellungskosten pro Stück, aufgeteilt auf die Bauteile */
+export function partCosts(d: TycoonDesign, t: number, own: TycoonOwn): [TycoonLine, number][] {
   const chip = isComponent(d.cat);
   const extra = 1 + 0.012 * (d.focus[1] + d.focus[2]) + (chip ? 0.07 * (d.clock - 3) : 0);
   const part = tycoonCat(d.cat).making ?? (tycoonCat(d.cat).eco > 0.03 ? 0.62 : 0.5);
-  return Math.max(1, tycoonPrice(d.cat, t) * part * k * extra * (1 - 0.04 * own.factory) * costFactor(t));
+  const all = tycoonPrice(d.cat, t) * part * extra * (1 - 0.04 * own.factory) * costFactor(t);
+  return tycoonParts(d.cat).map(([l, w]) => {
+    const p = d.parts[l];
+    const gap = partYear(l, p, own, t) - TYCOON_LINES[l][usualLevel(l, t)][0];
+    const rate = typeof p === "string" ? (own.chips.find((c) => c.id === p)?.rate ?? OWN_RATE) : 1;
+    return [l, all * w * Math.exp(0.16 * Math.max(-9, gap)) * rate];
+  });
 }
+export const unitCost = (d: TycoonDesign, t: number, own: TycoonOwn): number => Math.max(1, partCosts(d, t, own).reduce((a, [, n]) => a + n, 0));
+/** Was die Lieferfirmen an einem verkauften Gerät verdienen */
+export const supplierShares = (d: TycoonDesign, t: number, own: TycoonOwn): { chip: TycoonChip; cost: number }[] =>
+  partCosts(d, t, own).flatMap(([l, cost]) => {
+    const chip = own.chips.find((c) => c.id === d.parts[l]);
+    return chip?.from === undefined ? [] : [{ chip, cost }];
+  });
 
 // ------------------------------------------------------------------ Markt
 
@@ -224,7 +266,7 @@ export function fitDesign(d: TycoonDesign, t: number, tech: Partial<Record<Tycoo
     const p = d.parts[l];
     const kind = chipFor(l, d.cat);
     // Eine eigene Komponente ist billiger, darum geht sie bei gleichem Stand vor
-    const mine = newest ? own.chips.filter((c) => c.cat === kind && c.tech >= TYCOON_LINES[l][best][0] - 0.5).sort((a, b) => b.tech - a.tech)[0] : undefined;
+    const mine = newest ? own.chips.filter((c) => c.from === undefined && c.cat === kind && c.tech >= TYCOON_LINES[l][best][0] - 0.5).sort((a, b) => b.tech - a.tech)[0] : undefined;
     if (mine) parts[l] = mine.id;
     else if (!newest && typeof p === "string" && own.chips.some((c) => c.id === p && c.cat === kind)) parts[l] = p;
     else parts[l] = newest || typeof p !== "number" ? best : Math.min(best, p);

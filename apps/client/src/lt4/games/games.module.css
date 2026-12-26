@@ -4,6 +4,10 @@
   gap: var(--mantine-spacing-md);
   align-items: flex-start;
 }
+/* Was unter dem Mini-Player liegt, lässt sich darüber hinaus scrollen */
+.withPlayer {
+  padding-bottom: 72px;
+}
 .board {
   flex: 1;
   min-width: 0;
