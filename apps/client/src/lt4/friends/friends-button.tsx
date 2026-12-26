@@ -96,7 +96,7 @@ export function FriendsButton() {
 
   if (!enabled) return null;
 
-  const count = (summary?.unread ?? 0) + (summary?.incoming ?? 0);
+  const count = (summary?.unread ?? 0) + (summary?.incoming ?? 0) + (summary?.gameInvites ?? 0);
   const friend = chat?.otherUserId
     ? overview.data?.friends.find((f) => f.userId === chat.otherUserId)
     : undefined;

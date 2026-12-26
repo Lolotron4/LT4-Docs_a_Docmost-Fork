@@ -199,7 +199,7 @@ export function ClickerBoard({ view, game, seat, myTurn, busy, move, nameOf, clo
             <Group justify="flex-end">
               <SaveButton
                 id={game.id} game="clicker" suggestion={t("Factory generation {{n}}", { n: r.gens + 1 })} onOpen={c.sync}
-                hint={t("You can continue the saved factory in any chat: + > Play a game. It stands still until then and stays even if the chat is deleted. While you play, it is also saved automatically every 10 minutes.")}
+                hint={t("You can continue the saved factory from the friends menu or in any chat: Play a game. It stands still until then and stays even if the chat is deleted. While you play, it is also saved automatically every 10 minutes.")}
               />
             </Group>
           )}

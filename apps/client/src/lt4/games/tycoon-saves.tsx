@@ -11,6 +11,7 @@ import api from "@/lib/api-client";
 import { formattedDate } from "@/lib/time.ts";
 import { errorText } from "../friends/friends-service";
 import { formatBig } from "./big-number";
+import type { GameTarget } from "./games-service";
 import { useMoney } from "./use-money";
 
 export interface GameSave {
@@ -45,7 +46,7 @@ function useAction<T, R = unknown>(fn: (x: T) => Promise<R>, done?: string) {
   });
 }
 export const useSaveGame = () => useAction((x: { id: string; name: string }) => post("save", x), "Game saved");
-export const useLoadGame = () => useAction((x: { id: string; conversationId: string }) => post<{ id: string }>("load", x));
+export const useLoadGame = () => useAction((x: { id: string } & GameTarget) => post<{ id: string }>("load", x));
 export const useSaveConcept = () => useAction((x: { game: string; name: string; data: object }) => post("concept", x), "Concept saved");
 export const useDeleteSave = () => useAction((id: string) => post("delete", { id }));
 
@@ -74,7 +75,7 @@ export function SaveButton({ id, game, suggestion, hint, onOpen }: { id: string;
         <Stack gap="sm">
           <TextInput label={t("Name")} maxLength={60} value={name} onChange={(e) => setName(e.currentTarget.value)} onKeyDown={(e) => e.key === "Enter" && name.trim() && submit()} data-autofocus />
           {list.some((s) => s.name === name.trim()) && <Text size="xs" c="orange">{t("This name exists already and will be overwritten.")}</Text>}
-          <Text size="xs" c="dimmed">{hint ?? t("You can continue the saved game in any chat: + > Play a game. It stays even if the chat is deleted. The game is also saved automatically once a year.")}</Text>
+          <Text size="xs" c="dimmed">{hint ?? t("You can continue the saved game from the friends menu or in any chat: Play a game. It stays even if the chat is deleted. The game is also saved automatically once a year.")}</Text>
           <Group justify="flex-end"><Button disabled={!name.trim()} loading={save.isPending} onClick={submit}>{t("Save")}</Button></Group>
         </Stack>
       </Modal>
@@ -83,7 +84,7 @@ export function SaveButton({ id, game, suggestion, hint, onOpen }: { id: string;
 }
 
 /** Liste in der Spielauswahl */
-export function SavedGames({ game, conversationId, onLoaded }: { game: string; conversationId: string; onLoaded: (id: string) => void }) {
+export function SavedGames({ game, target, onLoaded }: { game: string; target: GameTarget; onLoaded: (id: string) => void }) {
   const { t, i18n } = useTranslation();
   const money = useMoney();
   const saves = useGameSaves(game).data?.saves ?? [];
@@ -104,14 +105,16 @@ export function SavedGames({ game, conversationId, onLoaded }: { game: string; c
               </Text>
             </div>
             <Group gap={4} wrap="nowrap">
-              <Button size="compact-sm" variant="light" loading={load.isPending && load.variables?.id === s.id} onClick={() => load.mutate({ id: s.id, conversationId }, { onSuccess: (r) => onLoaded(r.id) })}>{t("Continue")}</Button>
+              <Button size="compact-sm" variant="light" loading={load.isPending && load.variables?.id === s.id} onClick={() => load.mutate({ id: s.id, ...target }, { onSuccess: (r) => onLoaded(r.id) })}>{t("Continue")}</Button>
               <DeleteSave id={s.id} name={title} />
             </Group>
           </Group>
         );
       })}
       {saves.length > 4 && !all && <Button size="compact-xs" variant="subtle" onClick={() => setAll(true)}>{t("Show all ({{n}})", { n: saves.length })}</Button>}
-      <Text size="xs" c="dimmed">{game === "clicker" ? t("Everyone who played and is in this chat gets their factory back. The others' factories stand still.") : t("Everyone who played and is in this chat gets their place back. The computer takes over for the others.")}</Text>
+      <Text size="xs" c="dimmed">{"invite" in target
+        ? game === "clicker" ? t("Friends you invite below get their factory back if they played. The others' factories stand still.") : t("Friends you invite below get their place back if they played. The computer takes over for the others.")
+        : game === "clicker" ? t("Everyone who played and is in this chat gets their factory back. The others' factories stand still.") : t("Everyone who played and is in this chat gets their place back. The computer takes over for the others.")}</Text>
     </Stack>
   );
 }

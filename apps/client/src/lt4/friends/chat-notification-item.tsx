@@ -20,6 +20,7 @@ export function isChatNotification(n: INotification) {
     n.type === "lt4.chat_message" ||
     n.type === "lt4.call" ||
     n.type === "lt4.game_turn" ||
+    n.type === "lt4.game_invite" ||
     n.type === "lt4.friend_request" ||
     n.type === "lt4.friend_accepted"
   );
@@ -42,7 +43,8 @@ export function ChatNotificationItem({
   const markRead = useMarkReadMutation();
   const openChat = useOpenChat();
   const openGame = useSetAtom(openGameAtom);
-  const isGame = n.type === "lt4.game_turn";
+  const isInvite = n.type === "lt4.game_invite";
+  const isGame = isInvite || n.type === "lt4.game_turn";
   const isMessage = n.type === "lt4.chat_message";
   const isCall = n.type === "lt4.call";
   const { data: conversations } = useConversations(isMessage);
@@ -55,7 +57,9 @@ export function ChatNotificationItem({
   const last = isUnread ? conversation?.lastMessage : null;
   const name = n.actor?.name ?? t("Former member");
 
-  const messageKey = isGame
+  const messageKey = isInvite
+    ? "<bold>{{name}}</bold> invites you to <bold>{{game}}</bold>"
+    : isGame
     ? "It is your turn in <bold>{{game}}</bold>"
     : isCall
     ? n.data?.missed || Date.now() - new Date(n.createdAt).getTime() > 60_000

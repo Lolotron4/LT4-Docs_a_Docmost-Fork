@@ -5,7 +5,7 @@ import { notifications } from "@mantine/notifications";
 import { atom, PrimitiveAtom } from "jotai";
 import { useTranslation } from "react-i18next";
 import api from "@/lib/api-client";
-import { errorText } from "../friends/friends-service";
+import { errorText, FRIENDS_SUMMARY_KEY } from "../friends/friends-service";
 
 export interface IGameResult {
   winners: number[];
@@ -36,7 +36,13 @@ export interface IGame {
   turnMinutes: number;
   result: IGameResult | null;
   createdBy: string | null;
+  /** aus dem Freunde-Menü gestartet, ohne Chat */
+  round: boolean;
+  /** nur ohne Chat: Eingeladene, die (noch) keinen Platz haben */
+  invited: { userId: string; name: string | null }[];
 }
+/** Wo gespielt wird: in einem Chat oder ohne Chat mit eingeladenen Personen (leer = allein) */
+export type GameTarget = { conversationId: string } | { invite: string[] };
 export interface IGameState {
   game: IGame;
   /** eigener Platz, null = nur zuschauen */
@@ -67,11 +73,14 @@ export function useGame(id: string) {
 export function useMyGames(enabled: boolean) {
   return useQuery({
     queryKey: [MY_GAMES_KEY],
-    queryFn: () => post<{ items: (IGame & { myTurn: boolean })[] }>("mine"),
+    queryFn: () => post<{ items: (IGame & { myTurn: boolean })[]; invites: IGame[] }>("mine"),
     enabled,
     refetchInterval: enabled ? 60_000 : false,
   });
 }
+
+/** Kennung der Meldung "… lädt dich zu einem Spiel ein" */
+export const inviteToast = (id: string) => `lt4-game-invite-${id}`;
 
 export const startGame = (id: string) => post("start", { id });
 
@@ -83,8 +92,7 @@ function useError() {
 export function useCreateGame() {
   const onError = useError();
   return useMutation({
-    mutationFn: (input: {
-      conversationId: string;
+    mutationFn: (input: GameTarget & {
       game: string;
       options: Record<string, unknown>;
       bots: number;
@@ -98,11 +106,13 @@ export function useGameAction(id: string) {
   const queryClient = useQueryClient();
   const onError = useError();
   return useMutation({
-    mutationFn: ({ action, ...body }: { action: "join" | "start" | "leave" | "replace" | "come-back"; seat?: number }) =>
+    mutationFn: ({ action, ...body }: { action: "join" | "decline" | "start" | "leave" | "replace" | "come-back"; seat?: number }) =>
       post(action, { id, ...body }),
     onSettled: () => {
+      notifications.hide(inviteToast(id));
       queryClient.invalidateQueries({ queryKey: [GAME_KEY, id] });
       queryClient.invalidateQueries({ queryKey: [MY_GAMES_KEY] });
+      queryClient.invalidateQueries({ queryKey: [FRIENDS_SUMMARY_KEY] });
     },
     onError,
   });

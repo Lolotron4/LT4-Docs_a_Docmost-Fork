@@ -168,7 +168,7 @@ export function useFriendsSummary() {
   return useQuery({
     queryKey: [FRIENDS_SUMMARY_KEY],
     queryFn: () =>
-      post<{ enabled: boolean; unread: number; incoming: number }>("summary"),
+      post<{ enabled: boolean; unread: number; incoming: number; gameInvites: number }>("summary"),
     enabled: can("friends"),
     refetchInterval: 120_000,
     staleTime: 10_000,
