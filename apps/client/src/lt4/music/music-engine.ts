@@ -7,11 +7,9 @@
 import { useSyncExternalStore } from "react";
 import {
   isHlsUrl,
-  musicListTracks,
   nextPosition,
   prevPosition,
   shuffledOrder,
-  type MusicPlaylist,
   type MusicRepeat,
   type MusicTrack,
 } from "@docmost/editor-ext";
@@ -25,13 +23,7 @@ export interface MusicSource {
   title: string;
   /** Link zur Seite mit dem Block (für "Zur Seite") */
   href?: string | null;
-  /** Titel der laufenden Liste */
   tracks: MusicTrack[];
-  /** Laufende Playlist (leer = alle Titel des Blocks) */
-  listId?: string;
-  /** Alle Playlisten und Titel des Blocks, damit auch der Mini-Player wechseln kann */
-  playlists?: MusicPlaylist[];
-  allTracks?: MusicTrack[];
   /** Fertige Bild-Adressen je trackId, "" = Bild der ganzen Liste */
   covers?: Record<string, string>;
   shuffle: boolean;
@@ -47,8 +39,7 @@ export type MusicAction =
   | { type: "next" }
   | { type: "prev" }
   | { type: "seek"; sec: number }
-  | { type: "playIndex"; index: number }
-  | { type: "playList"; id: string };
+  | { type: "playIndex"; index: number };
 export type MusicController = (action: MusicAction) => void;
 
 export interface MusicState {
@@ -436,22 +427,6 @@ class MusicEngine {
     this.errorsInRow = 0;
     this.set({ pos });
     void this.loadCurrent(true);
-  }
-
-  /** Andere Playlist desselben Blocks starten (leer = alle Titel). */
-  playList(id: string) {
-    if (this.controller) {
-      this.controller({ type: "playList", id });
-      return;
-    }
-    const source = this.state.source;
-    if (!source || !this.resolveUrl) return;
-    const tracks = musicListTracks(id, source.playlists ?? [], source.allTracks ?? source.tracks);
-    if (!tracks.length) return;
-    this.playSource(
-      { ...source, tracks, listId: id, resolveUrl: this.resolveUrl, nowPlaying: this.nowPlayingFn },
-      source.shuffle ? Math.floor(Math.random() * tracks.length) : 0,
-    );
   }
 
   next() {

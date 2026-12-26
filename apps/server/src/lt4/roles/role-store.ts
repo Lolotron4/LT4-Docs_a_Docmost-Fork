@@ -39,6 +39,8 @@ export const LT4_PERMISSIONS = [
   'shares_unrestricted', // Gastlinks ohne Ablauf/Passwort erstellen, auch wenn Regeln das verlangen
   'assignments', // Abgaben aller Personen verwalten: gesperrte Seiten freischalten, Frist verlängern
   'homework', // Hausaufgaben-Kalender: für alle Gruppen eintragen, Einträge anderer ändern, sehen wer erledigt hat
+  'albums_create', // Musik: Alben für alle anlegen und eigene ändern (Grundrecht)
+  'albums', // Musik: Alben anderer ändern und löschen
   'ai_manage', // KI-Assistent einrichten (Anbieter, Schlüssel, Freigabe)
   'ai_use', // KI-Assistent immer nutzen dürfen, auch wenn er eingeschränkt ist
   'api_use', // Eigene API-Schlüssel erstellen und nutzen (Grundrecht)
@@ -86,6 +88,7 @@ const IMPLIED: Partial<Record<Lt4Permission, Lt4Permission[]>> = {
   groups: ['groups_all'],
   api: ['api_use'],
   files: ['files_use'],
+  albums: ['albums_create'],
 };
 
 /** Behält je Stufengruppe nur die weiteste Stufe (so wird gespeichert und angezeigt). */
@@ -131,6 +134,7 @@ export const BASIC_PERMISSIONS: Lt4Permission[] = [
   'api_use',
   'files_use',
   'friends',
+  'albums_create',
 ];
 const MEMBER_DEFAULT: Lt4Permission[] = [...BASIC_PERMISSIONS];
 

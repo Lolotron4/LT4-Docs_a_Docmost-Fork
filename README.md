@@ -7,7 +7,7 @@
         <a href="docs/lt4"><strong>Anleitungen</strong></a> |
         <a href="https://github.com/Lolotron4/Docmost-LT4-Fork/releases/tag/client-latest"><strong>Client-App herunterladen</strong></a>
     </p>
-    <p><b>LT4-Docs v1.40.1</b> · basiert auf Docmost v0.98.0 · Client-App v0.26.1</p>
+    <p><b>LT4-Docs v1.40.1</b> · basiert auf Docmost v0.98.0 · Client-App v0.26.0</p>
 </div>
 <br />
 
@@ -25,7 +25,7 @@ Die Versionsnummer von LT4-Docs steht in den Einstellungen unter der Docmost-Ver
 
 ## Neu in v1.40.1
 
-- **Playlisten im Musik-Player**: Titel eines Musik-Players in benannte Playlisten sortieren, jede mit eigener Reihenfolge. Ein Titel kann in mehreren Playlisten liegen, ohne doppelt Speicher zu belegen. Wechseln geht im Block und im Mini-Player, auch bei gemeinsamer Wiedergabe (Web + Client-App 0.26.1, [Anleitung](docs/lt4/musik-player.md#playlisten))
+- **Musik-Bereich mit Playlisten und Alben**: neuer Punkt „Musik“ auf der Startseite. Playlisten gehören jeder Person selbst, Alben können alle abspielen. Titel hochladen, aus gespeicherter Musik oder als Web-Stream hinzufügen, oder direkt aus einem Musik-Player auf einer Seite übernehmen. Die Musik läuft im Mini-Player weiter. Neue Rollenrechte „Alben anlegen“ und „Alben verwalten“ ([Anleitung](docs/lt4/musik.md))
 
 ## Neu in v1.40.0
 

@@ -106,7 +106,7 @@ export class CallMusicClient {
           if (a.type === "toggle") this.send({ action: now.playing ? "pause" : "play" });
           else if (a.type === "seek") this.send({ action: "seek", sec: a.sec });
           else if (a.type === "playIndex") this.send({ action: "play", trackId: now.tracks[a.index]?.trackId });
-          else if (a.type !== "playList") this.send({ action: a.type }); // im Gespräch gibt es keine Playlisten
+          else this.send({ action: a.type });
         },
         false,
         (trackId) => this.host.request({ op: "music", action: "ended", trackId }).catch(() => undefined),

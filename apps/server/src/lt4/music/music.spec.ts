@@ -16,9 +16,6 @@ import {
   isMusicCoverFile,
   pruneMusicCovers,
   withMusicCover,
-  musicListTracks,
-  normalizeMusicPlaylists,
-  pruneMusicPlaylists,
 } from '@docmost/editor-ext';
 import { htmlToJson, jsonToHtml, jsonToNode } from '../../collaboration/collaboration.util';
 import { getAttachmentIds, replaceAttachmentIds } from '../../common/helpers/prosemirror/utils';
@@ -285,51 +282,5 @@ describe('Musik-Player: gemeinsame Wiedergabe', () => {
     expect(sharedExpected(st('b', 'stopped', 0, 0), list, 'off', true, T0 + 1)).toBeNull();
     expect(sharedExpected(st('weg', 'playing', 0, 0), list, 'off', true, T0 + 1)).toBeNull();
     expect(sharedExpected(st('s', 'playing', 0, 0), [tr('s', 0, 'stream')], 'off', true, T0 + 9e9)?.index).toBe(0);
-  });
-});
-
-describe('Musik-Player: Playlisten', () => {
-  const tracks = ['a', 'b', 'c'].map((id) => normalizeMusicTrack({ trackId: id, name: id.toUpperCase() }));
-  const lists = [{ id: 'p1', name: 'Ruhig', trackIds: ['c', 'weg', 'a'] }];
-  const ids = (l: { trackId: string }[]) => l.map((t) => t.trackId);
-
-  it('räumt beliebige Daten auf', () => {
-    expect(
-      normalizeMusicPlaylists([
-        { id: 'p1', name: '  Rock ', trackIds: ['a', 'a', 5, ''] },
-        { id: 'p1', name: 'doppelt', trackIds: [] },
-        null,
-        { id: 'p2' },
-      ]),
-    ).toEqual([
-      { id: 'p1', name: 'Rock', trackIds: ['a'] },
-      { id: 'p2', name: 'Playlist', trackIds: [] },
-    ]);
-    expect(normalizeMusicPlaylists('kein json')).toEqual([]);
-    expect(normalizeMusicPlaylists(undefined)).toEqual([]);
-  });
-
-  it('liefert die Titel in der Reihenfolge der Playlist, gelöschte fehlen', () => {
-    expect(ids(musicListTracks('p1', lists, tracks))).toEqual(['c', 'a']);
-    expect(ids(musicListTracks('', lists, tracks))).toEqual(['a', 'b', 'c']);
-    expect(ids(musicListTracks('gibt-es-nicht', lists, tracks))).toEqual(['a', 'b', 'c']);
-    expect(pruneMusicPlaylists(lists, tracks)[0].trackIds).toEqual(['c', 'a']);
-  });
-
-  it('übersteht HTML hin und zurück und steht im Suchtext', () => {
-    const doc = {
-      type: 'doc',
-      content: [
-        {
-          type: 'musicPlayer',
-          attrs: { playerId: 'x', title: 'Musik', playlists: [{ id: 'p1', name: 'Rock "&" <Pop>', trackIds: ['a'] }], sharedPlaylistId: 'p1' },
-          content: [{ type: 'musicTrack', attrs: { trackId: 'a', name: 'A', src: '/api/files/1/a.mp3' } }],
-        },
-      ],
-    };
-    const attrs = htmlToJson(jsonToHtml(doc as any)).content[0].attrs;
-    expect(attrs.playlists).toEqual(doc.content[0].attrs.playlists);
-    expect(attrs.sharedPlaylistId).toBe('p1');
-    expect(musicPlayerToPlainText('Musik', tracks, lists)).toContain('Playlisten: Ruhig');
   });
 });

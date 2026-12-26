@@ -56,28 +56,10 @@ Zufall und Wiederholen kann jede Person beim Hören für sich umschalten; die Ei
 
 Tasten am Gerät (Medientasten, Sperrbildschirm am Handy) steuern den Player über die Media-Session des Browsers.
 
-## Playlisten
+## Playlisten und Alben
 
-Ab v1.40.1. Unter der Anzeige des laufenden Titels steht eine Leiste mit **Alle Titel** und den Playlisten.
-
-- **Neue Playlist**: Namen eingeben und Titel ankreuzen. Danach ist die Playlist gleich geöffnet.
-- **⋮ am Titel → Zu Playlist hinzufügen…**: einen Titel in eine oder mehrere Playlisten legen oder herausnehmen.
-- Ist eine Playlist geöffnet, landen neu hochgeladene Dateien, gespeicherte Musik und Web-Streams auch gleich darin.
-- **⋮ an der Playlist**: umbenennen, Titel auswählen, Playlist nach links/rechts verschieben, löschen.
-- Jede Playlist hat eine **eigene Reihenfolge**: „Nach oben/unten“ am Titel gilt nur für die geöffnete Liste.
-
-Eine Playlist verweist nur auf die Titel des Blocks. Ein Titel in drei Playlisten belegt den Speicherplatz einmal, und
-**Aus Playlist entfernen** oder **Playlist löschen** löscht keine Datei. Ganz entfernen geht unter **Alle Titel** über
-„Aus Liste entfernen“, der Titel verschwindet dann aus allen Playlisten.
-
-Beim Ansehen einer anderen Playlist läuft die Musik weiter. Ein Klick auf einen Titel oder auf **Playlist abspielen**
-wechselt; Zufall, Wiederholen und „automatisch weiter“ gelten innerhalb der laufenden Playlist. Im **Mini-Player** stehen
-die Playlisten über der Wiedergabeliste.
-
-Anlegen und ändern darf, wer die Seite bearbeiten darf; hören und wechseln dürfen alle, auch Gäste. Bei
-**gemeinsamer Wiedergabe** wählt die Person mit Schreibrecht die Playlist für alle.
-
-Höchstens 50 Playlisten pro Block. Playlisten gelten für den Block, in dem sie angelegt sind, nicht über mehrere Seiten.
+Ab v1.40.1: **⋮ am Titel → Zu Playlist hinzufügen…** legt einen Titel in eine eigene Playlist, der Knopf neben
+**Wiedergeben** alle auf einmal. Das geht auch mit reinem Leserecht. Mehr dazu unter [musik.md](musik.md).
 
 ## Albumbild
 
@@ -101,7 +83,7 @@ Die Bilder sind normale Anhänge der Seite, es gilt dasselbe wie für die Musikd
 ## Mini-Player
 
 Sobald etwas läuft und der Block nicht mehr zu sehen ist, erscheint unten rechts ein kleiner Player mit
-Titel, Vor/Zurück, Zufall, Wiederholen, Lautstärke, Wiedergabeliste und Playlisten. Ein Klick auf den Namen der
+Titel, Vor/Zurück, Zufall, Wiederholen, Lautstärke und der Wiedergabeliste. Ein Klick auf den Namen der
 Liste führt zurück zur Seite mit dem Block. Der Player lässt sich einklappen oder mit ✕ stoppen.
 
 ## Web-Streams

@@ -25,7 +25,6 @@ import {
   IconPhotoStar,
   IconPlayerPlayFilled,
   IconPlaylistAdd,
-  IconPlaylistX,
   IconPlus,
   IconRadio,
   IconSettings,
@@ -39,20 +38,15 @@ import {
   createMusicId,
   formatMusicTime,
   getMusicCovers,
-  getMusicPlaylists,
   getMusicTracks,
   isMusicCoverFile,
   isMusicFile,
-  MUSIC_MAX_PLAYLISTS,
-  musicListTracks,
   musicTotalSec,
-  pruneMusicPlaylists,
   setMusicTracks,
   sharedExpected,
   titleFromFileName,
   withMusicCover,
   type MusicCover,
-  type MusicPlaylist,
   type MusicSharedState,
   type MusicPlayerSettings,
   type MusicTrack,
@@ -67,7 +61,6 @@ import {
 } from "./music-engine";
 import { MusicSettingsModal, MusicStreamModal, MusicTrackModal, type MusicStreamInspector } from "./music-dialogs";
 import { CoverArt, SeekBar, TransportButtons, VolumeControl } from "./music-controls";
-import { PlaylistChips, PlaylistHeader, PlaylistModal, TrackPlaylistsModal, type PlaylistDraft } from "./music-playlists";
 import { useCallMusicPlay } from "./music-call-bridge";
 import { MusicCompressModal } from "./music-compress-modal";
 import { MusicLibraryModal, type MusicLibrary, type MusicLibraryItem } from "./music-library-modal";
@@ -101,6 +94,8 @@ export type MusicBlockProps = NodeViewProps & {
   nowPlaying?: MusicNowPlayingFn | null;
   pageHref?: string | null;
   onError?: (message: string) => void;
+  /** Titel in eine eigene Playlist legen (nur angemeldet in der Web-Version) */
+  onAddToPlaylist?: (tracks: MusicTrack[]) => void;
   /** Uhrzeit für die gemeinsame Wiedergabe (Web: Server-Zeit) */
   now?: () => number;
 };
@@ -114,19 +109,10 @@ const VISIBLE_TRACKS = 30;
 
 const titleOnly = (fileName: string): MusicFileMeta => ({ ...titleFromFileName(fileName), durationSec: 0 });
 
-/** Tauscht den Eintrag an `index` mit seinem Nachbarn. */
-function swap<T>(list: T[], index: number, dir: -1 | 1): T[] {
-  const j = index + dir;
-  if (index < 0 || j < 0 || j >= list.length) return list;
-  const next = [...list];
-  [next[index], next[j]] = [next[j], next[index]];
-  return next;
-}
-
 type Pending = { id: string; name: string };
 
 export default function MusicPlayerBlock(props: MusicBlockProps) {
-  const { node, editor, getPos, updateAttributes, selected, canEdit, resolveUrl, resolveCoverUrl, downloadUrl, upload, library, imageLibrary, inspect, nowPlaying, pageHref, onError } =
+  const { node, editor, getPos, updateAttributes, selected, canEdit, resolveUrl, resolveCoverUrl, downloadUrl, upload, library, imageLibrary, inspect, nowPlaying, pageHref, onError, onAddToPlaylist } =
     props;
   const now = props.now ?? Date.now;
   const { t } = useTranslation();
@@ -134,7 +120,6 @@ export default function MusicPlayerBlock(props: MusicBlockProps) {
   const playerId = attrs.playerId || "";
   const tracks = useMemo(() => getMusicTracks(node), [node]);
   const covers = useMemo(() => getMusicCovers(node), [node]);
-  const playlists = useMemo(() => getMusicPlaylists(node), [node]);
   const [coverUrls, setCoverUrls] = useState<Record<string, string>>({});
   const coverFileRef = useRef<HTMLInputElement | null>(null);
   /** Wofür die Bildauswahl offen ist: trackId oder "" für die ganze Liste */
@@ -143,21 +128,6 @@ export default function MusicPlayerBlock(props: MusicBlockProps) {
   const state = useMusicState();
   const callMusic = useCallMusicPlay();
   const isCurrent = !!playerId && state.source?.id === playerId;
-  const shared = attrs.mode === "shared";
-  const sharedState = node.attrs as unknown as MusicSharedState;
-  const sharedListId = sharedState.sharedPlaylistId || "";
-  const knownList = (id: string | null | undefined) => (id && playlists.some((p) => p.id === id) ? id : "");
-  /** Liste, die gerade läuft ("" = alle Titel) */
-  const playingList = knownList(shared ? sharedListId : isCurrent ? state.source?.listId : "");
-  /** Liste, die der Block anzeigt; jede Person blättert für sich */
-  const [selectedList, setSelectedList] = useState(() =>
-    shared ? sharedListId : musicEngine.isSource(playerId) ? (musicEngine.state.source?.listId ?? "") : "",
-  );
-  const viewId = knownList(selectedList);
-  const view = playlists.find((p) => p.id === viewId) ?? null;
-  const list = useMemo(() => musicListTracks(viewId, playlists, tracks), [viewId, playlists, tracks]);
-  const [playlistDraft, setPlaylistDraft] = useState<PlaylistDraft | null>(null);
-  const [playlistsFor, setPlaylistsFor] = useState<MusicTrack | null>(null);
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [pending, setPending] = useState<Pending[]>([]);
@@ -203,20 +173,12 @@ export default function MusicPlayerBlock(props: MusicBlockProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Startet jemand für alle eine andere Playlist, zeigt der Block sie auch an.
-  useEffect(() => {
-    if (shared) setSelectedList(sharedListId);
-  }, [shared, sharedListId]);
-
   const source = useCallback(
-    (listId: string) => ({
+    () => ({
       id: playerId,
       title: attrs.title || t("Music"),
       href: pageHref ?? null,
-      tracks: musicListTracks(listId, playlists, tracks),
-      listId: playlists.some((p) => p.id === listId) ? listId : "",
-      playlists,
-      allTracks: tracks,
+      tracks,
       covers: coverUrls,
       shuffle: attrs.mode === "shared" ? false : !!attrs.shuffle,
       repeat: attrs.repeat || "off",
@@ -224,14 +186,13 @@ export default function MusicPlayerBlock(props: MusicBlockProps) {
       resolveUrl,
       nowPlaying,
     }),
-    [playerId, attrs.title, attrs.shuffle, attrs.mode, attrs.repeat, attrs.autoNext, tracks, playlists, coverUrls, resolveUrl, nowPlaying, pageHref, t],
+    [playerId, attrs.title, attrs.shuffle, attrs.mode, attrs.repeat, attrs.autoNext, tracks, coverUrls, resolveUrl, nowPlaying, pageHref, t],
   );
 
   // Änderungen am Block an den laufenden Player weitergeben.
   useEffect(() => {
-    if (!musicEngine.isSource(playerId)) return;
-    musicEngine.updateSource(source(shared ? sharedListId : (musicEngine.state.source?.listId ?? "")));
-  }, [source, playerId, shared, sharedListId]);
+    if (musicEngine.isSource(playerId)) musicEngine.updateSource(source());
+  }, [source, playerId]);
 
   // Sichtbarkeit melden: solange der Block zu sehen ist, braucht es keinen Mini-Player.
   useEffect(() => {
@@ -266,63 +227,22 @@ export default function MusicPlayerBlock(props: MusicBlockProps) {
     [editor, getPos],
   );
 
-  /* ---------- Playlisten ---------- */
-  /** Ändert die Playlisten auf Grundlage des aktuellen Stands im Dokument. */
-  const changePlaylists = (fn: (list: MusicPlaylist[]) => MusicPlaylist[]) => {
-    const pos = typeof getPos === "function" ? getPos() : undefined;
-    const cur = typeof pos === "number" ? editor.state.doc.nodeAt(pos) : null;
-    if (cur?.type.name !== "musicPlayer") return;
-    updateAttributes({ playlists: fn(pruneMusicPlaylists(getMusicPlaylists(cur), getMusicTracks(cur))) });
-  };
-
-  const changePlaylist = (id: string, fn: (p: MusicPlaylist) => MusicPlaylist) =>
-    changePlaylists((l) => l.map((p) => (p.id === id ? fn(p) : p)));
-
-  /** Hängt neue Titel an; ist eine Playlist offen, kommen sie auch dort hinein. */
-  const appendTracks = (added: MusicTrack[], listId: string) => {
-    const pos = typeof getPos === "function" ? getPos() : undefined;
-    const cur = typeof pos === "number" ? editor.state.doc.nodeAt(pos) : null;
-    if (typeof pos !== "number" || cur?.type.name !== "musicPlayer") return;
-    const next = listId
-      ? getMusicPlaylists(cur).map((p) =>
-          p.id === listId ? { ...p, trackIds: [...p.trackIds, ...added.map((x) => x.trackId)] } : p,
-        )
-      : undefined;
-    setMusicTracks(editor, pos, [...getMusicTracks(cur), ...added], undefined, next);
-  };
-
-  const savePlaylist = (draft: PlaylistDraft) => {
-    if (draft.id) {
-      changePlaylist(draft.id, (p) => ({ ...p, name: draft.name, trackIds: draft.trackIds }));
-    } else {
-      const id = createMusicId();
-      changePlaylists((l) => [...l, { id, name: draft.name, trackIds: draft.trackIds }]);
-      setSelectedList(id);
-    }
-    setPlaylistDraft(null);
-  };
-
-  const movePlaylist = (id: string, dir: -1 | 1) =>
-    changePlaylists((l) => swap(l, l.findIndex((p) => p.id === id), dir));
-
   /* ---------- Gemeinsame Wiedergabe ---------- */
-  const latest = useRef({ attrs: node.attrs as any, tracks, playlists, updateAttributes, now });
-  latest.current = { attrs: node.attrs as any, tracks, playlists, updateAttributes, now };
+  const shared = attrs.mode === "shared";
+  const sharedState = node.attrs as unknown as MusicSharedState;
+  const latest = useRef({ attrs: node.attrs as any, tracks, updateAttributes, now });
+  latest.current = { attrs: node.attrs as any, tracks, updateAttributes, now };
 
   const expectedNow = useCallback(() => {
     const l = latest.current;
-    const running = musicListTracks(l.attrs.sharedPlaylistId, l.playlists, l.tracks);
-    return sharedExpected(l.attrs, running, l.attrs.repeat || "off", l.attrs.autoNext !== false, l.now());
+    return sharedExpected(l.attrs, l.tracks, l.attrs.repeat || "off", l.attrs.autoNext !== false, l.now());
   }, []);
 
-  /** `index` zählt in der Liste `listId` (Vorgabe: die laufende). */
-  const writeShared = useCallback((index: number, pos: number, playing: boolean, listId?: string) => {
+  const writeShared = useCallback((index: number, pos: number, playing: boolean) => {
     const l = latest.current;
-    const id = listId ?? l.attrs.sharedPlaylistId ?? "";
-    const tr = musicListTracks(id, l.playlists, l.tracks)[index];
+    const tr = l.tracks[index];
     if (!tr) return;
     l.updateAttributes({
-      sharedPlaylistId: id,
       sharedTrackId: tr.trackId,
       sharedStatus: playing ? "playing" : "paused",
       sharedPos: Math.max(0, pos),
@@ -333,12 +253,7 @@ export default function MusicPlayerBlock(props: MusicBlockProps) {
   // Klicks (Block und Mini-Player) schreiben den gemeinsamen Stand.
   const controller = useCallback(
     (a: MusicAction) => {
-      const l = latest.current;
-      if (a.type === "playList") {
-        writeShared(0, 0, true, a.id);
-        return;
-      }
-      const n = musicListTracks(l.attrs.sharedPlaylistId, l.playlists, l.tracks).length;
+      const n = latest.current.tracks.length;
       if (!n) return;
       const cur = expectedNow();
       const idx = cur?.index ?? 0;
@@ -392,21 +307,19 @@ export default function MusicPlayerBlock(props: MusicBlockProps) {
     sharedState.sharedStatus,
     sharedState.sharedAt,
     sharedState.sharedPos,
-    sharedListId,
     tracks,
-    playlists,
   ]);
 
   /** Gemeinsam: mithören bzw. (mit Schreibrecht) für alle starten. */
   const joinShared = (index?: number) => {
     const exp = expectedNow();
     if (canEdit && (index !== undefined || !exp)) {
-      writeShared(index ?? 0, 0, true, viewId);
-      musicEngine.playSource(source(viewId), index ?? 0);
+      writeShared(index ?? 0, 0, true);
+      musicEngine.playSource(source(), index ?? 0);
       return;
     }
     if (!exp) return;
-    musicEngine.playSource(source(sharedListId), exp.index);
+    musicEngine.playSource(source(), exp.index);
   };
 
   const playAt = (index: number) => {
@@ -414,22 +327,15 @@ export default function MusicPlayerBlock(props: MusicBlockProps) {
       joinShared(canEdit ? index : undefined);
       return;
     }
-    if (isCurrent && state.current?.trackId === list[index]?.trackId) {
+    if (isCurrent && state.current?.trackId === tracks[index]?.trackId) {
       musicEngine.toggle();
       return;
     }
-    if (isCurrent && viewId === playingList) {
-      musicEngine.updateSource(source(viewId));
+    if (isCurrent) {
+      musicEngine.updateSource(source());
       musicEngine.playIndex(index);
-    } else if (shared) {
-      if (canEdit) writeShared(index, 0, true, viewId);
     } else {
-      const running = isCurrent ? state.source : null;
-      musicEngine.playSource(
-        // Zufall/Wiederholen beim Wechsel der Playlist so lassen, wie die Person es eingestellt hat
-        { ...source(viewId), ...(running ? { shuffle: running.shuffle, repeat: running.repeat } : {}) },
-        index,
-      );
+      musicEngine.playSource(source(), index);
     }
   };
 
@@ -442,9 +348,9 @@ export default function MusicPlayerBlock(props: MusicBlockProps) {
       musicEngine.toggle();
       return;
     }
-    if (!list.length) return;
-    const start = attrs.shuffle ? Math.floor(Math.random() * list.length) : 0;
-    musicEngine.playSource(source(viewId), start);
+    if (!tracks.length) return;
+    const start = attrs.shuffle ? Math.floor(Math.random() * tracks.length) : 0;
+    musicEngine.playSource(source(), start);
   };
 
   const fileTrack = (res: MusicUploadResult, meta: MusicFileMeta): MusicTrack => ({
@@ -462,7 +368,6 @@ export default function MusicPlayerBlock(props: MusicBlockProps) {
 
   const addSaved = async (items: MusicLibraryItem[]) => {
     if (!library) return;
-    const target = viewId;
     setShowAll(true);
     for (const item of items) {
       const pid = createMusicId();
@@ -472,7 +377,7 @@ export default function MusicPlayerBlock(props: MusicBlockProps) {
         const track = fileTrack(res, titleOnly(res.fileName));
         const url = await resolveUrl(track);
         const meta = url ? await readMusicUrlMeta(url, res.fileName) : null;
-        appendTracks([meta ? { ...track, ...meta } : track], target);
+        mutate((l) => [...l, meta ? { ...track, ...meta } : track]);
       } catch (e: any) {
         onError?.(e?.message ? `${item.fileName}: ${e.message}` : t("{{name}} could not be added.", { name: item.fileName }));
       } finally {
@@ -488,7 +393,6 @@ export default function MusicPlayerBlock(props: MusicBlockProps) {
       onError?.(t("Only audio files can be added to the music player."));
       return;
     }
-    const target = viewId;
     setShowAll(true); // neue Titel stehen am Ende
     for (const file of files) {
       const pid = `${Date.now()}-${Math.random()}`;
@@ -500,7 +404,7 @@ export default function MusicPlayerBlock(props: MusicBlockProps) {
           { ...res, fileName: res.fileName || file.name, mime: res.mime || file.type, size: res.size || file.size },
           meta,
         );
-        appendTracks([track], target);
+        mutate((l) => [...l, track]);
       } catch (e: any) {
         onError?.(e?.message ? `${file.name}: ${e.message}` : t("{{name}} could not be uploaded.", { name: file.name }));
       } finally {
@@ -556,17 +460,20 @@ export default function MusicPlayerBlock(props: MusicBlockProps) {
     }
   };
 
-  /** Verschiebt den Titel in der angezeigten Liste (Playlist oder alle Titel). */
-  const move = (trackId: string, dir: -1 | 1) => {
-    if (view) changePlaylist(view.id, (p) => ({ ...p, trackIds: swap(p.trackIds, p.trackIds.indexOf(trackId), dir) }));
-    else mutate((l) => swap(l, l.findIndex((x) => x.trackId === trackId), dir));
-  };
+  const move = (index: number, dir: -1 | 1) =>
+    mutate((l) => {
+      const j = index + dir;
+      if (j < 0 || j >= l.length) return l;
+      const next = [...l];
+      [next[index], next[j]] = [next[j], next[index]];
+      return next;
+    });
 
-  const remove = (trackId: string) => mutate((l) => l.filter((x) => x.trackId !== trackId));
+  const remove = (index: number) => mutate((l) => l.filter((_, i) => i !== index));
 
-  const total = musicTotalSec(list);
-  const fileCount = list.filter((x) => x.kind === "file").length;
-  const streamCount = list.length - fileCount;
+  const total = musicTotalSec(tracks);
+  const fileCount = tracks.filter((x) => x.kind === "file").length;
+  const streamCount = tracks.length - fileCount;
   const current = isCurrent ? state.current : null;
   const editable = canEdit && !!upload;
 
@@ -767,14 +674,27 @@ export default function MusicPlayerBlock(props: MusicBlockProps) {
               </>
             )}
           </div>
+          {onAddToPlaylist && (
+            <Tooltip label={t("Add all to a playlist…")} withArrow>
+              <ActionIcon
+                size={36}
+                radius="xl"
+                variant="light"
+                onClick={() => onAddToPlaylist(tracks)}
+                aria-label={t("Add all to a playlist…")}
+                data-music-interactive
+              >
+                <IconPlaylistAdd size={18} />
+              </ActionIcon>
+            </Tooltip>
+          )}
           {callMusic && (
             <Tooltip label={t("Play for everyone in the voice chat")} withArrow>
               <ActionIcon
                 size={36}
                 radius="xl"
                 variant="light"
-                onClick={() => callMusic(list)}
-                disabled={!list.length}
+                onClick={() => callMusic(tracks)}
                 aria-label={t("Play for everyone in the voice chat")}
                 data-music-interactive
               >
@@ -793,9 +713,7 @@ export default function MusicPlayerBlock(props: MusicBlockProps) {
               radius="xl"
               onClick={startAll}
               data-music-interactive
-              disabled={
-                shared && sharedState.sharedStatus !== "stopped" ? false : !list.length || (shared && !canEdit)
-              }
+              disabled={shared && !canEdit && sharedState.sharedStatus === "stopped"}
             >
               {!shared
                 ? t("Play")
@@ -807,49 +725,6 @@ export default function MusicPlayerBlock(props: MusicBlockProps) {
             </Button>
           )}
         </div>
-      )}
-
-      {tracks.length > 0 && (playlists.length > 0 || canEdit) && (
-        <PlaylistChips
-          playlists={playlists}
-          tracks={tracks}
-          selected={viewId}
-          playing={isCurrent ? playingList : null}
-          onSelect={(id) => {
-            setSelectedList(id);
-            setShowAll(false);
-          }}
-          onCreate={
-            canEdit && playlists.length < MUSIC_MAX_PLAYLISTS
-              ? () => setPlaylistDraft({ id: null, name: "", trackIds: [] })
-              : undefined
-          }
-        />
-      )}
-      {tracks.length > 0 && (view || (isCurrent && viewId !== playingList)) && (
-        <PlaylistHeader
-          playlist={view}
-          tracks={list}
-          onPlay={
-            isCurrent && viewId !== playingList && list.length > 0 && (!shared || canEdit)
-              ? () => musicEngine.playList(viewId)
-              : undefined
-          }
-          edit={
-            canEdit && view
-              ? {
-                  first: playlists[0]?.id === view.id,
-                  last: playlists[playlists.length - 1]?.id === view.id,
-                  onEdit: () => setPlaylistDraft({ ...view }),
-                  onMove: (dir) => movePlaylist(view.id, dir),
-                  onDelete: () => {
-                    changePlaylists((l) => l.filter((p) => p.id !== view.id));
-                    setSelectedList("");
-                  },
-                }
-              : undefined
-          }
-        />
       )}
 
       {tracks.length === 0 && pending.length === 0 ? (
@@ -879,26 +754,7 @@ export default function MusicPlayerBlock(props: MusicBlockProps) {
         </div>
       ) : (
         <div>
-          {view && list.length === 0 && pending.length === 0 && (
-            <div className={classes.empty}>
-              <Text size="sm" c="dimmed">
-                {t("This playlist is empty.")}
-              </Text>
-              {canEdit && (
-                <Button
-                  size="xs"
-                  variant="light"
-                  mt="sm"
-                  leftSection={<IconPlaylistAdd size={14} />}
-                  onClick={() => setPlaylistDraft({ ...view })}
-                  data-music-interactive
-                >
-                  {t("Choose tracks")}
-                </Button>
-              )}
-            </div>
-          )}
-          {(showAll ? list : list.slice(0, VISIBLE_TRACKS)).map((tr, i) => {
+          {(showAll ? tracks : tracks.slice(0, VISIBLE_TRACKS)).map((tr, i) => {
             const active = current?.trackId === tr.trackId;
             const dl = tr.kind === "file" && attrs.allowDownload !== false ? downloadUrl?.(tr) : null;
             return (
@@ -943,7 +799,7 @@ export default function MusicPlayerBlock(props: MusicBlockProps) {
                     {tr.durationSec ? formatMusicTime(tr.durationSec) : ""}
                   </Text>
                 )}
-                {(canEdit || dl) && (
+                {(canEdit || dl || onAddToPlaylist) && (
                   <div onClick={(e) => e.stopPropagation()}>
                     <Menu position="bottom-end" withinPortal shadow="md">
                       <Menu.Target>
@@ -952,6 +808,11 @@ export default function MusicPlayerBlock(props: MusicBlockProps) {
                         </ActionIcon>
                       </Menu.Target>
                       <Menu.Dropdown>
+                        {onAddToPlaylist && (
+                          <Menu.Item leftSection={<IconPlaylistAdd size={15} />} onClick={() => onAddToPlaylist([tr])}>
+                            {t("Add to playlist…")}
+                          </Menu.Item>
+                        )}
                         {dl && (
                           <Menu.Item component="a" href={dl} download={tr.fileName || true} leftSection={<IconDownload size={15} />}>
                             {t("Download")}
@@ -961,9 +822,6 @@ export default function MusicPlayerBlock(props: MusicBlockProps) {
                           <>
                             <Menu.Item leftSection={<IconPencil size={15} />} onClick={() => setEditTrack(tr)}>
                               {t("Edit")}
-                            </Menu.Item>
-                            <Menu.Item leftSection={<IconPlaylistAdd size={15} />} onClick={() => setPlaylistsFor(tr)}>
-                              {t("Add to playlist…")}
                             </Menu.Item>
                             {editable && tr.kind === "file" && (
                               <Menu.Item leftSection={<IconFileZip size={15} />} onClick={() => setCompress({ trackId: tr.trackId })}>
@@ -977,32 +835,20 @@ export default function MusicPlayerBlock(props: MusicBlockProps) {
                                 <Menu.Divider />
                               </>
                             )}
-                            <Menu.Item leftSection={<IconArrowUp size={15} />} disabled={i === 0} onClick={() => move(tr.trackId, -1)}>
+                            <Menu.Item leftSection={<IconArrowUp size={15} />} disabled={i === 0} onClick={() => move(i, -1)}>
                               {t("Move up")}
                             </Menu.Item>
                             <Menu.Item
                               leftSection={<IconArrowDown size={15} />}
-                              disabled={i === list.length - 1}
-                              onClick={() => move(tr.trackId, 1)}
+                              disabled={i === tracks.length - 1}
+                              onClick={() => move(i, 1)}
                             >
                               {t("Move down")}
                             </Menu.Item>
                             <Menu.Divider />
-                            {view ? (
-                              <Menu.Item
-                                color="red"
-                                leftSection={<IconPlaylistX size={15} />}
-                                onClick={() =>
-                                  changePlaylist(view.id, (p) => ({ ...p, trackIds: p.trackIds.filter((id) => id !== tr.trackId) }))
-                                }
-                              >
-                                {t("Remove from playlist")}
-                              </Menu.Item>
-                            ) : (
-                              <Menu.Item color="red" leftSection={<IconTrash size={15} />} onClick={() => remove(tr.trackId)}>
-                                {t("Remove from list")}
-                              </Menu.Item>
-                            )}
+                            <Menu.Item color="red" leftSection={<IconTrash size={15} />} onClick={() => remove(i)}>
+                              {t("Remove from list")}
+                            </Menu.Item>
                           </>
                         )}
                       </Menu.Dropdown>
@@ -1012,7 +858,7 @@ export default function MusicPlayerBlock(props: MusicBlockProps) {
               </div>
             );
           })}
-          {list.length > VISIBLE_TRACKS && (
+          {tracks.length > VISIBLE_TRACKS && (
             <Button
               fullWidth
               size="xs"
@@ -1021,7 +867,7 @@ export default function MusicPlayerBlock(props: MusicBlockProps) {
               onClick={() => setShowAll((v) => !v)}
               data-music-interactive
             >
-              {showAll ? t("Show less") : t("Show all {{count}} tracks", { count: list.length })}
+              {showAll ? t("Show less") : t("Show all {{count}} tracks", { count: tracks.length })}
             </Button>
           )}
           {pending.map((p) => (
@@ -1043,7 +889,7 @@ export default function MusicPlayerBlock(props: MusicBlockProps) {
       {canEdit && tracks.length > 0 && (
         <Group className={classes.footer} justify="space-between" data-music-interactive>
           <Text size="xs" c="dimmed">
-            {t("{{count}} entries", { count: list.length })}
+            {t("{{count}} entries", { count: tracks.length })}
             {total ? ` · ${formatMusicTime(total)}` : ""}
           </Text>
           <Group gap={4}>
@@ -1094,7 +940,7 @@ export default function MusicPlayerBlock(props: MusicBlockProps) {
       {upload && (
         <MusicCompressModal
           opened={!!compress}
-          tracks={list}
+          tracks={tracks}
           preselect={compress?.trackId ?? null}
           onClose={() => setCompress(null)}
           resolveUrl={resolveUrl}
@@ -1114,8 +960,8 @@ export default function MusicPlayerBlock(props: MusicBlockProps) {
         opened={streamOpen}
         onClose={() => setStreamOpen(false)}
         inspect={inspect}
-        onAdd={(added) => {
-          appendTracks(added, viewId);
+        onAdd={(list) => {
+          mutate((l) => [...l, ...list]);
           setShowAll(true);
           setStreamOpen(false);
         }}
@@ -1128,26 +974,6 @@ export default function MusicPlayerBlock(props: MusicBlockProps) {
           mutate((l) => l.map((x) => (x.trackId === tr.trackId ? tr : x)));
           setEditTrack(null);
         }}
-      />
-      <PlaylistModal draft={playlistDraft} tracks={tracks} onClose={() => setPlaylistDraft(null)} onSave={savePlaylist} />
-      <TrackPlaylistsModal
-        track={playlistsFor}
-        playlists={playlists}
-        onClose={() => setPlaylistsFor(null)}
-        onToggle={(id, trackId, on) =>
-          changePlaylist(id, (p) => ({
-            ...p,
-            trackIds: on ? [...p.trackIds.filter((x) => x !== trackId), trackId] : p.trackIds.filter((x) => x !== trackId),
-          }))
-        }
-        onCreate={
-          playlists.length < MUSIC_MAX_PLAYLISTS
-            ? (trackId) => {
-                setPlaylistsFor(null);
-                setPlaylistDraft({ id: null, name: "", trackIds: [trackId] });
-              }
-            : undefined
-        }
       />
       <MusicSettingsModal
         opened={settingsOpen}
