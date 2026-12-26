@@ -242,6 +242,8 @@ export interface TycoonRating {
 }
 /** Systeme, für die sich ein Programm zum Zeitpunkt t machen lässt */
 export const systemsFor = (cat: TycoonCat, t: number): number[] => TYCOON_SYSTEMS.flatMap((x, i) => (x.share[cat] && t >= x.from ? [i] : []));
+/** Was davon neben den gewählten Systemen noch geht. Server und Computer schließen sich aus. */
+export const moreSystems = (cat: TycoonCat, on: number[], t: number): number[] => systemsFor(cat, t).filter((i) => !on.includes(i) && !on.some((x) => TYCOON_SYSTEMS[x].not === i));
 /** Anteil der Kundschaft, den ein Programm auf seinen Systemen erreicht, 0–1 */
 export function reachOf(p: { cat: TycoonCat; on?: number[] }, t: number): number {
   if (!isSoftware(p.cat) || !p.on) return 1;

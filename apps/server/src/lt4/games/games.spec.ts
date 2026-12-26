@@ -34,7 +34,7 @@ import {
   solveWater, startDefenseWave, stepDefense, stepLand, stepPlanets, TOWERS, upgradeCost, WATER_COLORS, waterDone,
 } from '@docmost/editor-ext';
 import { clickerAway, clickerCost, clickerMax, clickerOffer, clickerPatents, clickerStep, ClickerStep, clickerTo, newClickerRun } from '@docmost/editor-ext';
-import { emptyDesign, partsAt, rateDesign, specOf, suggestPrice, TYCOON_CAT_IDS, TYCOON_CATS, TYCOON_COMPONENTS, TYCOON_LINES, tycoonParts, unitCost, usualLevel, usualTech } from '@docmost/editor-ext';
+import { emptyDesign, systemsFor, titlesOf, partsAt, rateDesign, specOf, suggestPrice, TYCOON_CAT_IDS, TYCOON_CATS, TYCOON_COMPONENTS, TYCOON_LINES, tycoonParts, unitCost, usualLevel, usualTech } from '@docmost/editor-ext';
 import {
   acrossRoad, applyOrder, bridgeCells, canBuild, cityWalkable, copyOutbreak, GROUND, lineCells, makeCity, newOutbreak, outbreakAlive, outbreakCount, outbreakMoney, OutbreakOrder, OutbreakSetup, runOutbreak, stepOutbreak,
 } from '@docmost/editor-ext';
@@ -1430,6 +1430,26 @@ describe('Hardware-Tycoon', () => {
     const before = s.firms[0].cash;
     go(0, { t: 'develop', design: program(s, 'game'), launch: 0 });
     expect(before - s.firms[0].cash).toBeGreaterThan(cheap * 1.3);
+  });
+
+  it('bietet Handy, Server und Smartwatch an, trennt aber Server und Computer', () => {
+    expect(systemsFor('game', 1993)).toEqual([0, 1, 2]);
+    expect(systemsFor('software', 1993)).toEqual([0, 2, 4]);
+    expect(systemsFor('software', 2015)).toEqual([0, 2, 3, 4, 5]);
+    const { s, go } = start(1, { period: 'late' });
+    const f = s.firms[0];
+    f.cash = 1e9;
+    expect(() => go(0, { t: 'develop', design: program(s, 'software', { on: [0, 4] }), launch: 0 })).toThrow('Server software does not run on computers');
+    go(0, { t: 'develop', design: program(s, 'software', { on: [4] }), launch: 0 });
+    finish(s, go);
+    const [p] = f.products;
+    expect(p.units).toBeGreaterThan(0);
+    expect(titlesOf(f, 'server')).toBe(1);
+    expect(titlesOf(f, 'desktop')).toBe(0);
+    expect(() => go(0, { t: 'port', id: p.id, to: 0 })).toThrow();
+    go(0, { t: 'port', id: p.id, to: 2 });
+    go(0, { t: 'ready' });
+    expect(p.on).toEqual([2, 4]);
   });
 
   it('portiert Programme auf weitere Systeme', () => {

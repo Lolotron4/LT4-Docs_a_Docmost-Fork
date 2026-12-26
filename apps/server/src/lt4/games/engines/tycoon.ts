@@ -6,7 +6,7 @@
 //   Koop    alle führen zusammen eine Firma
 // Zahlen und Formeln, die auch der Browser für die Vorschau braucht: lib/arcade/tycoon.
 import {
-  adCost, appeal, appealExtra, bestLevel, buildCost, canOpenSource, chipFor, colorCost, ecoRate, editionExtra, fansFor, focusMatch, hasColors, hasSpecial, followHype, isComponent, isPlatform, isSoftware, lastPromo, launchCost, marketSize, niceMoney, openSourceFans, placesOf, platformRate, popularity, portCost, reachOf, specialCost, systemsFor,
+  adCost, appeal, appealExtra, bestLevel, buildCost, canOpenSource, chipFor, colorCost, ecoRate, editionExtra, fansFor, focusMatch, hasColors, hasSpecial, followHype, isComponent, isPlatform, isSoftware, lastPromo, launchCost, marketSize, moreSystems, niceMoney, openSourceFans, placesOf, platformRate, popularity, portCost, reachOf, specialCost, systemsFor,
   rateDesign, researchOf, sellable, suggestPrice, teamOf, titlesOf,
   TYCOON_BUILDINGS, TYCOON_CAT_IDS, TYCOON_CATS, TYCOON_CLIENTS, TYCOON_COLORS, TYCOON_COMPONENTS, TYCOON_DEVICES, TYCOON_EVENTS, TYCOON_FIRM_NAMES, TYCOON_FOCUS_POINTS, TYCOON_GENRES, TYCOON_INTEREST, TYCOON_LINES,
   TYCOON_MAX_COLORS, TYCOON_MAX_PRODUCTS, TYCOON_PORT_TIME, TYCOON_PROMO_PAUSE, TYCOON_SPECIAL_PAUSE, TYCOON_SYSTEMS, TYCOON_RESEARCH, TYCOON_RIVALS, TYCOON_SEGMENTS, TYCOON_SOFTWARE, TycoonBuilding, TycoonCat, tycoonCat, TycoonDesign, emptyDesign, TycoonLine, TycoonOwn,
@@ -683,6 +683,7 @@ function checkDesign(s: TycoonState, f: TycoonFirm, raw: any): TycoonDesign {
     const can = systemsFor(cat, t);
     if (raw.on !== undefined && (!Array.isArray(raw.on) || !raw.on.length || raw.on.some((x: unknown) => !can.includes(x as number)))) fail();
     d.on = can.filter((x) => (raw.on ?? [0]).includes(x));
+    if (d.on.some((x) => d.on!.includes(TYCOON_SYSTEMS[x].not!))) fail('Server software does not run on computers');
   }
   if (isPlatform(cat)) d.platform = index(raw.platform ?? 1, 3) as TycoonDesign['platform'];
   if (raw.follow !== undefined) {
@@ -693,7 +694,7 @@ function checkDesign(s: TycoonState, f: TycoonFirm, raw: any): TycoonDesign {
     // Eine neue Fassung bleibt bei ihrer Richtung
     if (d.follow === 'version' && d.genre !== undefined) d.genre = prev!.genre ?? 0;
     // und läuft überall, wo die alte lief
-    if (d.follow === 'version' && d.on) d.on = prev!.on ?? systemsFor(cat, t);
+    if (d.follow === 'version' && d.on) d.on = prev!.on ?? [0, ...moreSystems(cat, [0], t)];
   }
   return d;
 }
@@ -753,7 +754,7 @@ function promote(s: TycoonState, f: TycoonFirm, p: TycoonProduct, n: number) {
 function port(s: TycoonState, f: TycoonFirm, id: unknown, to: unknown) {
   const t = tycoonTime(s.q);
   const p = [...f.products, ...(f.archive ?? [])].find((x) => x.id === id);
-  if (!p?.on || !systemsFor(p.cat, t).includes(to as number) || p.on.includes(to as number) || f.ports?.some((x) => x.id === id && x.to === to)) fail();
+  if (!p?.on || !moreSystems(p.cat, [...p.on, ...(f.ports ?? []).filter((x) => x.id === id).map((x) => x.to)], t).includes(to as number)) fail();
   if (busy(f, 'software') >= placesOf('software', f.studio)) fail('The studio is busy');
   pay(f, portCost(p!.cat, t));
   f.ports = [...(f.ports ?? []), { id: p!.id, to: to as number, left: TYCOON_PORT_TIME, total: TYCOON_PORT_TIME }];
@@ -878,7 +879,7 @@ export function manage(s: TycoonState, f: TycoonFirm, rng: Rng) {
   }
   // Was sich gut verkauft, bekommt eine Portierung
   const hit = f.products.filter((p) => p.on && p.units > 0 && s.q - p.since < 5).sort((a, b) => b.units * b.price - a.units * a.price)[0];
-  const to = hit && systemsFor(hit.cat, t).find((x) => !hit.on!.includes(x) && reachOf({ cat: hit.cat, on: [x] }, t) > 0.15);
+  const to = hit && moreSystems(hit.cat, hit.on!, t).find((x) => reachOf({ cat: hit.cat, on: [x] }, t) > 0.15);
   if (to !== undefined && portCost(hit.cat, t) < f.cash * 0.1) attempt(() => port(s, f, hit.id, to));
   const used = new Set<TycoonLine>([...f.products, ...f.dev].flatMap((p) => tycoonParts(p.cat).map((x) => x[0])));
   const lines = TYCOON_RESEARCH.filter((l) => used.has(l) && !f.jobs.some((j) => j.line === l))

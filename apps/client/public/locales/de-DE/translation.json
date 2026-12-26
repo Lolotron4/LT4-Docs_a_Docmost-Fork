@@ -9362,7 +9362,6 @@
   "Limited: attracts many buyers at first, the effect fades within a year. Collectors become fans.": "Limitiert: lockt anfangs viele an, nach einem Jahr ist die Wirkung vorbei. Wer sammelt, wird zum Fan.",
   "Computers": "Computer",
   "Consoles": "Konsolen",
-  "Mobile devices": "Mobilgeräte",
   "Web": "Web",
   "Port finished: {{name}} now also runs on {{system}}": "Portierung fertig: {{name}} läuft jetzt auch auf: {{system}}",
   "The last special edition is still on sale": "Die letzte Sonderedition ist noch im Handel",
@@ -9872,5 +9871,10 @@
   "Competitors build it into: {{list}}": "Die Konkurrenz baut es ein in: {{list}}",
   "{{firm}} builds your {{part}} into the {{name}}.": "{{firm}} baut {{part}} von dir in das Modell {{name}} ein.",
   "{{firm}} no longer buys your {{part}}.": "{{firm}} kauft {{part}} nicht mehr bei dir.",
-  "Most earned": "Meister Verdienst"
+  "Most earned": "Meister Verdienst",
+  "Mobile app (phone, tablet)": "Mobil-App (Handy, Tablet)",
+  "Servers": "Server",
+  "Smartwatches": "Smartwatches",
+  "Server software does not run on computers.": "Server-Software läuft nicht auf Computern.",
+  "Server software does not run on computers": "Server-Software läuft nicht auf Computern"
 }

@@ -197,8 +197,9 @@ gewinnt.
   Programmierung). Bis zu fünf eigene Programme machen deine Computer, Konsolen und Handys attraktiver.
 - **Fortsetzung und Nachfolger**: Spiele bekommen eine Fortsetzung, die vom Erfolg des letzten Teils lebt. Nachfolger gibt es
   für alles. Bei Software und Spielen baut der Nachfolger auf der alten Fassung auf (40 % billiger) und ersetzt sie.
-- **Portierungen**: Programme laufen auf Computern, Konsolen (nur Spiele), Mobilgeräten (ab 2000) oder im Web (nur Software, ab
-  1996). Beim Entwerfen wählst du mindestens eine Plattform, jede weitere macht die Entwicklung 25 % teurer. Unter
+- **Portierungen**: Spiele laufen auf Computern, Konsolen und als Mobil-App auf Handys und Tablets (ab 1993). Software läuft auf
+  Computern oder Servern (ab 1984), als Mobil-App, im Web (ab 1996) und auf Smartwatches (ab 2012). Server-Software läuft nicht
+  auf Computern und umgekehrt. Beim Entwerfen wählst du mindestens eine Plattform, jede weitere macht die Entwicklung 25 % teurer. Unter
   **Produkte > Portieren** kommt später eine dazu, das dauert zwei Quartale und belegt einen Platz für Programme. Eigene
   Geräte profitieren nur von Programmen, die auf ihnen laufen.
 - **Produkte filtern**: Unter **Produkte** lässt sich nach Gruppe (Geräte, Komponenten, Software & Spiele) und Art filtern

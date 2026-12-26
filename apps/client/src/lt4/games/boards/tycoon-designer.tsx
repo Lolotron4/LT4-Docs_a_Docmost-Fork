@@ -5,7 +5,7 @@ import { Alert, Badge, Button, Collapse, Group, NumberInput, Paper, Select, Segm
 import { IconBulb, IconDeviceFloppy, IconMinus, IconPlus, IconX } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import {
-  bestLevel, chipFor, emptyDesign, fitDesign, followHype, forecast, isComponent, isPlatform, isSoftware, launchCost, placesOf, rateDesign, reachOf, sellable, suggestPrice, systemsFor, teamOf, titlesOf, TYCOON_CATS, TYCOON_COLORS, TYCOON_COMPONENTS, TYCOON_DEVICES, TYCOON_FOCUS_POINTS,
+  bestLevel, chipFor, emptyDesign, fitDesign, followHype, forecast, isComponent, isPlatform, isSoftware, launchCost, placesOf, rateDesign, reachOf, sellable, suggestPrice, teamOf, titlesOf, TYCOON_CATS, TYCOON_COLORS, TYCOON_COMPONENTS, TYCOON_DEVICES, TYCOON_FOCUS_POINTS,
   TYCOON_GENRES, TYCOON_LINES, TYCOON_SEGMENTS, TYCOON_SOFTWARE, TYCOON_SYSTEMS, TycoonPlatform, wantsOf,
   TycoonCat, tycoonCat, TycoonDesign, TycoonLine, TycoonOwn, partCosts, tycoonParts, TYCOON_RIVALS, unitCost, withSuppliers, usualLevel, usualTech, focusMatch, specOf, TycoonChip,
 } from "@docmost/editor-ext";
@@ -198,19 +198,22 @@ export function Designer({ view, first, playing, busy, move, onSent }: {
         <div>
           <Text size="sm" fw={600} mb={4}>{t("Runs on")}</Text>
           <Group gap={6}>
-            {systemsFor(d.cat, now).map((i) => {
+            {TYCOON_SYSTEMS.map((x, i) => {
+              if (!x.share[d.cat]) return null;
               const on = d.on!.includes(i);
+              const soon = now < x.from;
               // Eine neue Fassung läuft überall, wo die alte lief
               const fixed = !!prev && d.follow === "version";
+              const pick = () => change({ on: on ? d.on!.filter((o) => o !== i) : [...d.on!.filter((o) => o !== x.not), i].sort((a, b) => a - b) });
               return (
-                <button key={i} type="button" className={classes.pick} style={{ minWidth: 96 }} data-on={on} aria-pressed={on} disabled={fixed || (on && d.on!.length === 1)} onClick={() => change({ on: on ? d.on!.filter((x) => x !== i) : [...d.on!, i].sort((a, b) => a - b) })}>
-                  <span>{TYCOON_SYSTEMS[i].icon} {t(TYCOON_SYSTEMS[i].name)}</span>
-                  <span style={{ fontSize: 11, fontWeight: 400 }}>{t("{{n}} % of customers", { n: Math.round(100 * reachOf({ cat: d.cat, on: [i] }, now)) })}</span>
+                <button key={i} type="button" className={classes.pick} style={{ minWidth: 96, opacity: soon ? 0.5 : undefined }} data-on={on} aria-pressed={on} disabled={soon || fixed || (on && d.on!.length === 1)} onClick={pick}>
+                  <span>{x.icon} {t(x.name)}</span>
+                  <span style={{ fontSize: 11, fontWeight: 400 }}>{soon ? t("from {{year}}", { year: x.from }) : t("{{n}} % of customers", { n: Math.round(100 * reachOf({ cat: d.cat, on: [i] }, now)) })}</span>
                 </button>
               );
             })}
           </Group>
-          <Text size="xs" c="dimmed" mt={4}>{t("Each additional platform makes development 25 % more expensive. You can also port the program later.")}</Text>
+          <Text size="xs" c="dimmed" mt={4}>{t("Each additional platform makes development 25 % more expensive. You can also port the program later.")}{d.cat === "software" && ` ${t("Server software does not run on computers.")}`}</Text>
         </div>
       )}
 

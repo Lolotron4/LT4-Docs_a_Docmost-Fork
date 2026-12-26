@@ -6,7 +6,7 @@ import { modals } from "@mantine/modals";
 import { IconPlayerTrackNext, IconPlayerPause, IconPlayerPlay, IconX } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import {
-  adCost, bestLevel, buildCost, canOpenSource, colorCost, emptyDesign, hasColors, hasSpecial, isPlatform, lastPromo, launchCost, openSourceFans, placesOf, popularity, portCost, reachOf, researchOf, sellable, specialCost, suggestPrice, systemsFor, teamOf, TYCOON_AHEAD, TYCOON_BUILDINGS, TYCOON_CAT_IDS, TYCOON_COLORS, TYCOON_COMPONENTS, TYCOON_DEVICES,
+  adCost, bestLevel, buildCost, canOpenSource, colorCost, emptyDesign, hasColors, hasSpecial, isPlatform, lastPromo, launchCost, openSourceFans, placesOf, popularity, portCost, reachOf, researchOf, sellable, specialCost, suggestPrice, moreSystems, teamOf, TYCOON_AHEAD, TYCOON_BUILDINGS, TYCOON_CAT_IDS, TYCOON_COLORS, TYCOON_COMPONENTS, TYCOON_DEVICES,
   TYCOON_LINES, TYCOON_MAX_COLORS, TYCOON_PORT_TIME, TYCOON_PROMO_PAUSE, TYCOON_RESEARCH, TYCOON_RIVALS, TYCOON_SOFTWARE, TYCOON_SPECIAL_PAUSE, TYCOON_SYSTEMS, TycoonBuilding, TycoonCat, TycoonChip, TycoonDesign,
   tycoonCat, tycoonPrice, TycoonProduct, unitCost, upkeep, usualDev, usualLevel, usualTech, tycoonParts, TycoonLine,
 } from "@docmost/editor-ext";
@@ -451,7 +451,7 @@ function PortMenu({ x, view, playing, move, size = "compact-sm" }: { x: TycoonPr
   const money = useMoney();
   const me = view.me;
   const now = view.q / 4;
-  const left = x.on ? systemsFor(x.cat, now).filter((i) => !x.on!.includes(i) && !me.ports?.some((p: { id: string; to: number }) => p.id === x.id && p.to === i)) : [];
+  const left = x.on ? moreSystems(x.cat, [...x.on, ...(me.ports ?? []).filter((p: { id: string }) => p.id === x.id).map((p: { to: number }) => p.to)], now) : [];
   if (!left.length) return null;
   const cost = portCost(x.cat, now);
   const full = me.dev.filter((d: { cat: TycoonCat }) => teamOf(d.cat) === "software").length + (me.ports?.length ?? 0) >= placesOf("software", me.studio);
