@@ -272,6 +272,11 @@
   border-radius: 999px;
 }
 
+/* Im Spielfenster liegt der Player schon über dem Rest der Seite */
+.miniInGame {
+  z-index: 5;
+}
+
 .miniCover {
   overflow: hidden;
   width: 40px;

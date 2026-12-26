@@ -288,6 +288,11 @@ Musik und der Lautsprecher die Soundeffekte für dieses Spiel ein und aus. Der K
 beides getrennt ein: für dieses Spiel, für alle Spiele und die Lautstärke. Das merkt sich der Browser auf diesem Gerät,
 die Mitspielenden hören davon nichts. Liegt der Tab im Hintergrund, macht die Musik Pause.
 
+Läuft der [Musik-Player](musik-player.md), bleibt die Spielmusik stumm, die Soundeffekte bleiben an. Der Mini-Player ist
+auch über dem Spiel zu sehen: Pause, Vor und Zurück gehen, ohne das Spiel zu verlassen. Neben einem breiten Spielfenster
+ist er ganz zu sehen, auf kleineren Bildschirmen zuerst eingeklappt. Der Pfeil klappt ihn auf und zu. Kurz nach dem
+Anhalten setzt die Spielmusik wieder ein, wenn sie eingeschaltet ist.
+
 ### Rückgängig
 
 Wer allein oder nur gegen Computer spielt, kann Züge zurücknehmen: mit **Rückgängig** im Spielfenster oder
@@ -352,7 +357,7 @@ verschwindet auch das Spiel. Gespeicherte Spielstände vom Hardware-Tycoon sind 
   `music-player.ts` spielt es mit Web Audio. Es gibt keine Tondateien. Ein neues Spiel braucht einen Eintrag in `GAME_MOOD`.
 - Soundeffekte: `game-sound.ts` erzeugt alle Klänge mit Web Audio (`SOUNDS`, `playSound`). `useStateSounds` leitet Klänge
   für jedes Spiel aus dem Spielstand ab, Spiele mit eigenen Klängen im Brett stehen dort in den Listen `OWN` und `ALONE`.
-  Die Knöpfe für Musik und Soundeffekte liegen in `audio-control.tsx`.
+  Die Knöpfe für Musik und Soundeffekte liegen in `audio-control.tsx`, der Mini-Player im Spielfenster in `game-music-player.tsx`.
 - Kraterschlacht: `craters.ts` berechnet die Flugbahn auf dem Server, der Browser zeigt sie nur.
 - Hardware-Klicker: Jeder Schritt trägt seine Uhrzeit, `clicker.ts` rechnet die Produktion dazwischen aus. Der Browser
   schickt Klicks und Käufe alle paar Sekunden gebündelt, der Server rechnet sie nach. Preise und Erträge: `CLICKER_DEVICES`,
