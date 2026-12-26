@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Badge, Button, Collapse, Group, Select, SimpleGrid, Stack, Text } from "@mantine/core";
 import { useTranslation } from "react-i18next";
-import { partsAt, teamOf, TYCOON_COMPONENTS, TYCOON_DEVICES, TYCOON_LINES, TYCOON_RIVALS, TYCOON_SOFTWARE, TycoonCat, tycoonPrice, usualTech } from "@docmost/editor-ext";
+import { partsAt, specOf, teamOf, TYCOON_COMPONENTS, TYCOON_DEVICES, TYCOON_LINES, TYCOON_RIVALS, TYCOON_SOFTWARE, TycoonCat, tycoonPrice, usualTech } from "@docmost/editor-ext";
 import { useCount, useMoney } from "../use-money";
 import { DevicePicture } from "./tycoon-art";
 import { CAT_NAMES, LINE_ICONS, LINE_NAMES } from "./tycoon-names";
@@ -39,6 +39,15 @@ export interface Offer {
   lead: number;
   colors?: string[];
   on?: number[];
+  /** Komponenten der Konkurrenz: genauer Technikstand */
+  tech?: number;
+  /** Teile von anderen Firmen */
+  uses?: { cat: TycoonCat; name: string; by: string; id?: string }[];
+}
+/** Leistung einer Komponente in Worten, wie bei den Standardteilen */
+export function useSpec() {
+  const { t } = useTranslation();
+  return (cat: TycoonCat, tech: number) => (teamOf(cat) === "component" ? t(specOf(cat, tech)) : "");
 }
 export const offersOf = (view: any): Offer[] => [
   ...view.firms.flatMap((f: any, i: number) => (f.bust ? [] : f.products.map((x: any, k: number) => ({ ...x, id: `f${i}-${k}-${x.name}`, firm: `f${i}`, by: f.name, own: i === view.mine })))),
@@ -108,6 +117,8 @@ function OfferCard({ x, view, mine }: { x: Offer; view: any; mine?: Offer }) {
   const count = useCount();
   const date = useDate();
   const leadText = useLead();
+  const spec = useSpec()(x.cat, x.lead + usualTech(x.cat, view.q / 4));
+  const makerOf = (key: string) => (key[0] === "f" ? view.firms[Number(key.slice(1))].name : TYCOON_RIVALS[Number(key.slice(1))].name);
   const [open, setOpen] = useState(false);
   const now = view.q / 4;
   const usual = Math.round((x.price / tycoonPrice(x.cat, now) - 1) * 100);
@@ -118,6 +129,7 @@ function OfferCard({ x, view, mine }: { x: Offer; view: any; mine?: Offer }) {
         <div style={{ flex: 1, minWidth: 0 }}>
           <Group justify="space-between" gap={6} wrap="nowrap"><Text size="sm" fw={600} truncate>{x.name}</Text><Text size="sm" fw={600} className={classes.num} style={{ whiteSpace: "nowrap" }}>{money(x.price)}</Text></Group>
           <Text size="xs" c="dimmed">{x.own ? t("Your company") : x.by} · {t(CAT_NAMES[x.cat])}</Text>
+          {spec && <Text size="xs">{spec}</Text>}
           <Text size="xs" c="dimmed">{t("since {{date}}", { date: date(x.since) })}</Text>
           <Colors x={x} />
         </div>
@@ -133,6 +145,7 @@ function OfferCard({ x, view, mine }: { x: Offer; view: any; mine?: Offer }) {
           {x.firm[0] === "r" && partsAt(x.cat, x.lead + usualTech(x.cat, now)).map(([l, level]) => (
             <Group key={l} justify="space-between" gap="xs" wrap="nowrap"><Text size="xs" c="dimmed">{LINE_ICONS[l]} {t(LINE_NAMES[l])}</Text><Text size="xs" ta="right">{t(TYCOON_LINES[l][level][1])}</Text></Group>
           ))}
+          {x.uses?.map((u) => <Text key={u.cat + u.name} size="xs" fw={u.by === `f${view.mine}` ? 600 : undefined}>🤝 {t("{{part}}: {{name}} by {{firm}}", { part: t(CAT_NAMES[u.cat]), name: u.name, firm: makerOf(u.by) })}</Text>)}
           {x.firm[0] === "r" && teamOf(x.cat) === "component" && <Text size="xs" mt={4}>🤝 {t("You can buy it for your own devices: choose it as a part when designing.")}</Text>}
           <Text size="xs" mt={4}>{Math.abs(usual) < 3 ? t("The price is about as usual.") : usual > 0 ? t("{{n}} % more expensive than usual.", { n: usual }) : t("{{n}} % cheaper than usual.", { n: -usual })}</Text>
           {mine && <Text size="xs">{t("Your {{name}}: {{price}}, {{lead}}, {{n}} sold", { name: mine.name, price: money(mine.price), lead: leadText(mine.lead), n: count(mine.units) })}</Text>}

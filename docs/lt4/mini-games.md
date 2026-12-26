@@ -184,6 +184,12 @@ gewinnt.
   Konkurrenz** zur Wahl. Das spart Forschung und Entwicklung. Zukäufe sind meist teurer als eigene Komponenten, und die
   Lieferfirma verdient an jedem verkauften Gerät mit. Der Vertrag läuft, solange ein Gerät das Teil braucht. Wird die
   Lieferfirma übernommen, gehören die Teile dir.
+- **An die Konkurrenz liefern**: Verkaufst du eine Komponente einzeln, können Gerätehersteller sie in neue Modelle einbauen.
+  Das tun sie, wenn sie besser ist als ihr eigenes Teil und nicht zu teuer, bekannte Firmen kommen leichter ins Geschäft. Du
+  bekommst 70 % deines Preises für jedes verkaufte Gerät, das Gerät der Konkurrenz wird dadurch aber auch besser. Der Vertrag
+  endet, wenn das Modell abgelöst wird, du die Komponente archivierst oder deutlich zu viel verlangst. Computerfirmen
+  kaufen auf dieselbe Weise auch voneinander. Welche Teile von wem stammen, steht unter **Markt > Im Handel > Details**.
+- **Leistung**: Bei jeder Komponente steht das Standardteil, mit dem sie mithält, zum Beispiel „32 Bit, 16 MHz“.
 - **Komponenten einzeln verkaufen** geht ab einem bestimmten Forschungsstand. Welcher das ist, steht beim Entwerfen und mit
   einem Schloss im Reiter **Forschung**. Fertige Komponenten lassen sich auch später unter **Produkte** in den Handel bringen.
 - **Software & Spiele** stehen unter **Design > Eigene Komponenten**. Du wählst die Art (zum Beispiel Büro, Rollenspiel oder
@@ -191,10 +197,13 @@ gewinnt.
   Programmierung). Bis zu fünf eigene Programme machen deine Computer, Konsolen und Handys attraktiver.
 - **Fortsetzung und Nachfolger**: Spiele bekommen eine Fortsetzung, die vom Erfolg des letzten Teils lebt. Nachfolger gibt es
   für alles. Bei Software und Spielen baut der Nachfolger auf der alten Fassung auf (40 % billiger) und ersetzt sie.
-- **Portierungen**: Programme laufen auf Computern, Konsolen (nur Spiele), Mobilgeräten (ab 2000) oder im Web (nur Software, ab
-  1996). Beim Entwerfen wählst du mindestens eine Plattform, jede weitere macht die Entwicklung 25 % teurer. Unter
+- **Portierungen**: Spiele laufen auf Computern, Konsolen und als Mobil-App auf Handys und Tablets (ab 1993). Software läuft auf
+  Computern oder Servern (ab 1984), als Mobil-App, im Web (ab 1996) und auf Smartwatches (ab 2012). Server-Software läuft nicht
+  auf Computern und umgekehrt. Beim Entwerfen wählst du mindestens eine Plattform, jede weitere macht die Entwicklung 25 % teurer. Unter
   **Produkte > Portieren** kommt später eine dazu, das dauert zwei Quartale und belegt einen Platz für Programme. Eigene
   Geräte profitieren nur von Programmen, die auf ihnen laufen.
+- **Produkte filtern**: Unter **Produkte** lässt sich nach Gruppe (Geräte, Komponenten, Software & Spiele) und Art filtern
+  und nach Alter, Umsatz oder Verdienst sortieren. Der Filter gilt auch für Entwicklung, Archiv und Regal.
 - **Farben und Editionen**: 22 Farben und eine frei wählbare. Unter **Produkte > Editionen** bekommen Geräte, Gehäuse,
   Displays, Grafikkarten und Peripherie bis zu sechs weitere Farben, jede lockt dauerhaft etwas Kundschaft an. Sondereditionen
   gibt es auch von Software und Spielen. Sie wirken ein Jahr lang stark und bringen Fans, danach ist die nächste möglich.

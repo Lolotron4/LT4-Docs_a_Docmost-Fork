@@ -34,7 +34,7 @@ import {
   solveWater, startDefenseWave, stepDefense, stepLand, stepPlanets, TOWERS, upgradeCost, WATER_COLORS, waterDone,
 } from '@docmost/editor-ext';
 import { clickerAway, clickerCost, clickerMax, clickerOffer, clickerPatents, clickerStep, ClickerStep, clickerTo, newClickerRun } from '@docmost/editor-ext';
-import { emptyDesign, partsAt, rateDesign, TYCOON_CAT_IDS, TYCOON_CATS, TYCOON_COMPONENTS, TYCOON_LINES, tycoonParts, unitCost, usualLevel, usualTech } from '@docmost/editor-ext';
+import { emptyDesign, systemsFor, titlesOf, partsAt, rateDesign, specOf, suggestPrice, TYCOON_CAT_IDS, TYCOON_CATS, TYCOON_COMPONENTS, TYCOON_LINES, tycoonParts, unitCost, usualLevel, usualTech } from '@docmost/editor-ext';
 import {
   acrossRoad, applyOrder, bridgeCells, canBuild, cityWalkable, copyOutbreak, GROUND, lineCells, makeCity, newOutbreak, outbreakAlive, outbreakCount, outbreakMoney, OutbreakOrder, OutbreakSetup, runOutbreak, stepOutbreak,
 } from '@docmost/editor-ext';
@@ -1432,6 +1432,26 @@ describe('Hardware-Tycoon', () => {
     expect(before - s.firms[0].cash).toBeGreaterThan(cheap * 1.3);
   });
 
+  it('bietet Handy, Server und Smartwatch an, trennt aber Server und Computer', () => {
+    expect(systemsFor('game', 1993)).toEqual([0, 1, 2]);
+    expect(systemsFor('software', 1993)).toEqual([0, 2, 4]);
+    expect(systemsFor('software', 2015)).toEqual([0, 2, 3, 4, 5]);
+    const { s, go } = start(1, { period: 'late' });
+    const f = s.firms[0];
+    f.cash = 1e9;
+    expect(() => go(0, { t: 'develop', design: program(s, 'software', { on: [0, 4] }), launch: 0 })).toThrow('Server software does not run on computers');
+    go(0, { t: 'develop', design: program(s, 'software', { on: [4] }), launch: 0 });
+    finish(s, go);
+    const [p] = f.products;
+    expect(p.units).toBeGreaterThan(0);
+    expect(titlesOf(f, 'server')).toBe(1);
+    expect(titlesOf(f, 'desktop')).toBe(0);
+    expect(() => go(0, { t: 'port', id: p.id, to: 0 })).toThrow();
+    go(0, { t: 'port', id: p.id, to: 2 });
+    go(0, { t: 'ready' });
+    expect(p.on).toEqual([2, 4]);
+  });
+
   it('portiert Programme auf weitere Systeme', () => {
     const { s, go } = start(1, { period: 'middle' });
     const f = s.firms[0];
@@ -1441,7 +1461,11 @@ describe('Hardware-Tycoon', () => {
     finish(s, go);
     const [p] = f.products;
     expect(p.on).toEqual([0]);
-    const units = p.units;
+    // dieselbe Partie ohne Portierung zum Vergleich, damit neue Produkte der Konkurrenz nicht mitzählen
+    const other = start(1, { period: 'middle' });
+    other.s.firms[0].cash = 1e9;
+    other.go(0, { t: 'develop', design: program(other.s, 'game'), launch: 0 });
+    finish(other.s, other.go);
     // 1990 gibt es noch keine Mobilgeräte, Web ist nichts für Spiele
     for (const to of [0, 2, 3, undefined]) expect(() => go(0, { t: 'port', id: p.id, to })).toThrow();
     go(0, { t: 'port', id: p.id, to: 1 });
@@ -1449,8 +1473,9 @@ describe('Hardware-Tycoon', () => {
     // belegt den einzigen Platz für Programme
     expect(() => go(0, { t: 'develop', design: program(s, 'game'), launch: 0 })).toThrow('The studio is busy');
     go(0, { t: 'ready' });
+    other.go(0, { t: 'ready' });
     expect(p.on).toEqual([0, 1]);
-    expect(p.units).toBeGreaterThan(units * 1.3);
+    expect(p.units).toBeGreaterThan(other.s.firms[0].products[0].units * 1.3);
     go(0, { t: 'develop', design: program(s, 'game', { follow: 'version', prev: p.id }), launch: 0 });
     expect(f.dev[0].on).toEqual([0, 1]);
   });
@@ -1686,6 +1711,52 @@ describe('Hardware-Tycoon', () => {
     // Was der Browser dafür braucht, steht in der Sicht jeder Person
     const view = engineOf('tycoon').view(s, 0) as { rivals: { products: Record<string, unknown>[] }[] };
     expect(view.rivals.flatMap((r) => r.products)[0]).toEqual(expect.objectContaining({ name: expect.any(String), cat: expect.any(String), price: expect.any(Number), lead: expect.any(Number) }));
+  });
+
+  it('nennt zu Komponenten die Leistung eines vergleichbaren Standardteils', () => {
+    expect(specOf('cpu', 1987.5)).toBe('32 bit, 16 MHz');
+    expect(specOf('cpu', 1970)).toBe('8 bit, 1 MHz');
+    expect(specOf('cpu', 2012.4, 'soc')).toBe('Mobile chip, 4 cores');
+    for (const cat of TYCOON_COMPONENTS) expect(specOf(cat, 2030)).toEqual(expect.any(String));
+  });
+
+  it('verkauft bessere Komponenten an die Konkurrenz, solange der Preis stimmt', () => {
+    const { s, go } = start(1, { step: 1 });
+    const f = s.firms[0];
+    f.cash = 1e9;
+    // Eine Komponente weit vor ihrer Zeit überzeugt früher oder später jemanden
+    f.products.push({ ...part(s, 'ram'), id: 'x', tech: 1981, defect: 0.01, launch: 0, since: s.q, sold: 0, earned: 0, units: 0, price: 1 });
+    f.products[0].price = suggestPrice(f.products[0], s.q / 4, f);
+    const deals = () => s.rivals.flatMap((r: any) => r.products.filter((p: any) => p.uses?.some((u: any) => u.by === 'f0')));
+    for (let i = 0; i < 16 && !deals().length; i++) go(0, { t: 'ready' });
+    const [device] = deals();
+    expect(device).toBeDefined();
+    if (!f.products[0].supplied) go(0, { t: 'ready' });
+    expect(f.products[0].supplied).toBeGreaterThan(0);
+    expect(f.report.units).toBeGreaterThan(f.products[0].units);
+    const view = engineOf('tycoon').view(s, 0) as any;
+    expect(view.rivals.flatMap((r: any) => r.products).some((p: any) => p.uses?.some((u: any) => u.id === 'x'))).toBe(true);
+    // Zu teuer: Der Vertrag endet und das Gerät verliert den Vorsprung wieder
+    f.products[0].price = 1e6;
+    const before = deals().map((p: any) => [p, p.tech, p.uses.find((u: any) => u.by === 'f0').gain]);
+    go(0, { t: 'ready' });
+    expect(deals()).toEqual([]);
+    for (const [p, tech, gain] of before) if (s.rivals.some((r: any) => r.products.includes(p))) expect(p.tech).toBeCloseTo(tech - gain);
+  });
+
+  it('lässt Computerfirmen auch voneinander kaufen', () => {
+    const { s, go } = start(1, { step: 1 });
+    s.firms[0].cash = 1e12;
+    let seen = 0;
+    for (let i = 0; i < 40; i++) {
+      go(0, { t: 'ready' });
+      for (const r of s.rivals) for (const p of r.products) for (const u of p.uses ?? []) {
+        seen++;
+        expect(u.by).not.toBe(`r${r.i}`);
+        expect(u.gain).toBeGreaterThan(0);
+      }
+    }
+    expect(seen).toBeGreaterThan(0);
   });
 
   it('kauft Komponenten bei der Konkurrenz, die daran mitverdient', () => {

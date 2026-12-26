@@ -5,9 +5,9 @@ import { Alert, Badge, Button, Collapse, Group, NumberInput, Paper, Select, Segm
 import { IconBulb, IconDeviceFloppy, IconMinus, IconPlus, IconX } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import {
-  bestLevel, chipFor, emptyDesign, fitDesign, followHype, forecast, isComponent, isPlatform, isSoftware, launchCost, placesOf, rateDesign, reachOf, sellable, suggestPrice, systemsFor, teamOf, titlesOf, TYCOON_CATS, TYCOON_COLORS, TYCOON_COMPONENTS, TYCOON_DEVICES, TYCOON_FOCUS_POINTS,
+  bestLevel, chipFor, emptyDesign, fitDesign, followHype, forecast, isComponent, isPlatform, isSoftware, launchCost, placesOf, rateDesign, reachOf, sellable, suggestPrice, teamOf, titlesOf, TYCOON_CATS, TYCOON_COLORS, TYCOON_COMPONENTS, TYCOON_DEVICES, TYCOON_FOCUS_POINTS,
   TYCOON_GENRES, TYCOON_LINES, TYCOON_SEGMENTS, TYCOON_SOFTWARE, TYCOON_SYSTEMS, TycoonPlatform, wantsOf,
-  TycoonCat, tycoonCat, TycoonDesign, TycoonLine, TycoonOwn, partCosts, tycoonParts, TYCOON_RIVALS, unitCost, withSuppliers, usualLevel, usualTech, focusMatch,
+  TycoonCat, tycoonCat, TycoonDesign, TycoonLine, TycoonOwn, partCosts, tycoonParts, TYCOON_RIVALS, unitCost, withSuppliers, usualLevel, usualTech, focusMatch, specOf, TycoonChip,
 } from "@docmost/editor-ext";
 import { DeleteSave, useGameSaves, useSaveConcept } from "../tycoon-saves";
 import { useCount, useMoney } from "../use-money";
@@ -198,19 +198,22 @@ export function Designer({ view, first, playing, busy, move, onSent }: {
         <div>
           <Text size="sm" fw={600} mb={4}>{t("Runs on")}</Text>
           <Group gap={6}>
-            {systemsFor(d.cat, now).map((i) => {
+            {TYCOON_SYSTEMS.map((x, i) => {
+              if (!x.share[d.cat]) return null;
               const on = d.on!.includes(i);
+              const soon = now < x.from;
               // Eine neue Fassung läuft überall, wo die alte lief
               const fixed = !!prev && d.follow === "version";
+              const pick = () => change({ on: on ? d.on!.filter((o) => o !== i) : [...d.on!.filter((o) => o !== x.not), i].sort((a, b) => a - b) });
               return (
-                <button key={i} type="button" className={classes.pick} style={{ minWidth: 96 }} data-on={on} aria-pressed={on} disabled={fixed || (on && d.on!.length === 1)} onClick={() => change({ on: on ? d.on!.filter((x) => x !== i) : [...d.on!, i].sort((a, b) => a - b) })}>
-                  <span>{TYCOON_SYSTEMS[i].icon} {t(TYCOON_SYSTEMS[i].name)}</span>
-                  <span style={{ fontSize: 11, fontWeight: 400 }}>{t("{{n}} % of customers", { n: Math.round(100 * reachOf({ cat: d.cat, on: [i] }, now)) })}</span>
+                <button key={i} type="button" className={classes.pick} style={{ minWidth: 96, opacity: soon ? 0.5 : undefined }} data-on={on} aria-pressed={on} disabled={soon || fixed || (on && d.on!.length === 1)} onClick={pick}>
+                  <span>{x.icon} {t(x.name)}</span>
+                  <span style={{ fontSize: 11, fontWeight: 400 }}>{soon ? t("from {{year}}", { year: x.from }) : t("{{n}} % of customers", { n: Math.round(100 * reachOf({ cat: d.cat, on: [i] }, now)) })}</span>
                 </button>
               );
             })}
           </Group>
-          <Text size="xs" c="dimmed" mt={4}>{t("Each additional platform makes development 25 % more expensive. You can also port the program later.")}</Text>
+          <Text size="xs" c="dimmed" mt={4}>{t("Each additional platform makes development 25 % more expensive. You can also port the program later.")}{d.cat === "software" && ` ${t("Server software does not run on computers.")}`}</Text>
         </div>
       )}
 
@@ -358,19 +361,22 @@ function PartSelect({ d, line, weight, me, now, onChange, onOwn }: {
   const chips = me.chips.filter((c) => c.cat === kind).sort((a, b) => b.tech - a.tech);
   const cost = (p: number | string) => partCosts({ ...d, parts: { ...d.parts, [line]: p } }, now, me).find(([l]) => l === line)![1];
   const option = (p: number | string, label: string) => ({ value: String(p), label: `${label} · ${money(cost(p))}` });
+  const spec = (c: TycoonChip) => t(specOf(c.cat, c.tech, line));
   const lead = (tech: number) => leadText(tech - usualTech(kind!, now));
   const data = [
-    { group: t("Own components"), items: chips.filter((c) => c.from === undefined).map((c) => option(c.id, `⭐ ${c.name} (${lead(c.tech)})`)) },
-    { group: t("From competitors"), items: chips.filter((c) => c.from !== undefined).map((c) => option(c.id, `🤝 ${c.name} (${lead(c.tech)})`)) },
+    { group: t("Own components"), items: chips.filter((c) => c.from === undefined).map((c) => option(c.id, `⭐ ${c.name}: ${spec(c)}, ${lead(c.tech)}`)) },
+    { group: t("From competitors"), items: chips.filter((c) => c.from !== undefined).map((c) => option(c.id, `🤝 ${c.name}: ${spec(c)}, ${lead(c.tech)}`)) },
     { group: t("Standard parts"), items: levels.map((i) => option(i, `${t(TYCOON_LINES[line][i][1])}${i > usual ? ` – ${t("ahead of its time")}` : i < usual - 1 ? ` – ${t("outdated")}` : ""}`)) },
   ].filter((g) => g.items.length);
-  const supplier = chips.find((c) => c.id === value)?.from;
+  const chosen = chips.find((c) => c.id === value);
+  const supplier = chosen?.from;
   return (
     <div>
       <Select
         label={`${LINE_ICONS[line]} ${t(LINE_NAMES[line])}`} description={t(isSoftware(cat) ? "{{n}} % of the program" : isComponent(cat) ? "{{n}} % of the component" : "{{n}} % of the device", { n: Math.round(weight * 100) })} allowDeselect={false} comboboxProps={{ zIndex: 500 }} maxDropdownHeight={300}
         data={data.length > 1 ? data : data[0].items} value={String(value)} onChange={(v) => v !== null && onChange(/^\d+$/.test(v) ? Number(v) : v)}
       />
+      {chosen && <Text size="xs" mt={2}>{t("Performance: {{spec}}, {{lead}}", { spec: spec(chosen), lead: lead(chosen.tech) })}</Text>}
       {supplier !== undefined && <Text size="xs" c="orange" mt={2}>{t("{{name}} earns {{money}} on every unit you sell.", { name: TYCOON_RIVALS[supplier].name, money: money(cost(value)) })}</Text>}
       {kind && <Button size="compact-xs" variant="subtle" mt={2} onClick={() => onOwn(kind)}>{t("Design your own: {{name}}", { name: t(CAT_NAMES[kind]) })}</Button>}
     </div>

@@ -9362,7 +9362,6 @@
   "Limited: attracts many buyers at first, the effect fades within a year. Collectors become fans.": "Limitiert: lockt anfangs viele an, nach einem Jahr ist die Wirkung vorbei. Wer sammelt, wird zum Fan.",
   "Computers": "Computer",
   "Consoles": "Konsolen",
-  "Mobile devices": "Mobilgeräte",
   "Web": "Web",
   "Port finished: {{name}} now also runs on {{system}}": "Portierung fertig: {{name}} läuft jetzt auch auf: {{system}}",
   "The last special edition is still on sale": "Die letzte Sonderedition ist noch im Handel",
@@ -9866,5 +9865,16 @@
   "Mouse wheel or two fingers zoom the map, dragging moves it": "Mausrad oder zwei Finger zoomen die Karte, Ziehen verschiebt sie",
   "Factory generation {{n}}": "Fabrik Generation {{n}}",
   "You can continue the saved factory in any chat: + > Play a game. It stands still until then and stays even if the chat is deleted. While you play, it is also saved automatically every 10 minutes.": "Die gespeicherte Fabrik kannst du in jedem Chat fortsetzen: + > Spiel spielen. Bis dahin steht sie still, und sie bleibt auch erhalten, wenn der Chat gelöscht wird. Beim Spielen wird zusätzlich alle 10 Minuten automatisch gespeichert.",
-  "Everyone who played and is in this chat gets their factory back. The others' factories stand still.": "Wer mitgespielt hat und in diesem Chat ist, bekommt die eigene Fabrik zurück. Die Fabriken der anderen stehen still."
+  "Everyone who played and is in this chat gets their factory back. The others' factories stand still.": "Wer mitgespielt hat und in diesem Chat ist, bekommt die eigene Fabrik zurück. Die Fabriken der anderen stehen still.",
+  "Performance: {{spec}}, {{lead}}": "Leistung: {{spec}}, {{lead}}",
+  "{{part}}: {{name}} by {{firm}}": "{{part}}: {{name}} von {{firm}}",
+  "Competitors build it into: {{list}}": "Die Konkurrenz baut es ein in: {{list}}",
+  "{{firm}} builds your {{part}} into the {{name}}.": "{{firm}} baut {{part}} von dir in das Modell {{name}} ein.",
+  "{{firm}} no longer buys your {{part}}.": "{{firm}} kauft {{part}} nicht mehr bei dir.",
+  "Most earned": "Meister Verdienst",
+  "Mobile app (phone, tablet)": "Mobil-App (Handy, Tablet)",
+  "Servers": "Server",
+  "Smartwatches": "Smartwatches",
+  "Server software does not run on computers.": "Server-Software läuft nicht auf Computern.",
+  "Server software does not run on computers": "Server-Software läuft nicht auf Computern"
 }

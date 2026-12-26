@@ -210,7 +210,7 @@ export const TYCOON_CATS = {
     component: true, making: 0.12,
     from: 1977, parts: { code: 0.75, os: 0.25 }, wants: [2, 2, 3, 3], dev: 26_000, time: 3, eco: 0,
     price: [[1977, 60], [1985, 250], [1995, 180], [2005, 120], [2015, 80], [2028, 100]],
-    size: [[1977, 3], [1983, 300], [1990, 6000], [1995, 21000], [2000, 48000], [2010, 95000], [2020, 135000], [2028, 150000]],
+    size: [[1977, 3], [1983, 300], [1990, 7600], [1995, 29000], [2000, 63000], [2010, 116000], [2020, 166000], [2028, 187000]],
   },
   game: {
     component: true, making: 0.12,
@@ -248,12 +248,17 @@ export interface TycoonSystem {
   from: number;
   cats: TycoonCat[];
   share: Partial<Record<TycoonCat, Curve>>;
+  /** Nummer des Systems, mit dem es sich nicht verträgt */
+  not?: number;
 }
 export const TYCOON_SYSTEMS: TycoonSystem[] = [
-  { name: "Computers", icon: "🖥️", from: 1975, cats: ["desktop", "laptop", "os", "server"], share: { game: [[1975, 1]], software: [[1975, 1]] } },
+  { name: "Computers", icon: "🖥️", from: 1975, cats: ["desktop", "laptop", "os"], share: { game: [[1975, 1]], software: [[1975, 1]] }, not: 4 },
   { name: "Consoles", icon: "🎮", from: 1977, cats: ["console"], share: { game: [[1977, 0.8], [1985, 1.2], [1995, 1.3], [2028, 1.1]] } },
-  { name: "Mobile devices", icon: "📱", from: 2000, cats: ["phone", "tablet", "watch"], share: { game: [[2000, 0.05], [2007, 0.2], [2012, 1], [2028, 1.6]], software: [[2000, 0.05], [2007, 0.2], [2012, 0.8], [2028, 1.1]] } },
+  { name: "Mobile app (phone, tablet)", icon: "📱", from: 1993, cats: ["phone", "tablet"], share: { game: [[1993, 0.03], [2000, 0.06], [2007, 0.2], [2012, 1], [2028, 1.6]], software: [[1993, 0.03], [2000, 0.06], [2007, 0.2], [2012, 0.8], [2028, 1.1]] } },
   { name: "Web", icon: "🌐", from: 1996, cats: ["server"], share: { software: [[1996, 0.1], [2005, 0.5], [2015, 0.9], [2028, 1.1]] } },
+  // Programme für Server sind etwas Eigenes und laufen nicht auf Computern
+  { name: "Servers", icon: "🗄️", from: 1984, cats: ["server"], share: { software: [[1984, 0.15], [1995, 0.4], [2010, 0.5], [2028, 0.6]] }, not: 0 },
+  { name: "Smartwatches", icon: "⌚", from: 2012, cats: ["watch"], share: { software: [[2012, 0.02], [2016, 0.08], [2028, 0.18]] } },
 ];
 /** Worauf Programme laufen. Anteil der Lizenzgebühren je Gerät im Umlauf und Quartal, wo eco null ist */
 export const TYCOON_PLATFORMS: Partial<Record<TycoonCat, number>> = { desktop: 0.004, laptop: 0.004, server: 0.004, os: 0.02, console: 0, phone: 0, tablet: 0, watch: 0 };
