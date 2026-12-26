@@ -3,6 +3,7 @@ import { BadRequestException, Body, Controller, HttpCode, HttpStatus, Post, UseG
 import { IsIn, IsInt, IsObject, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { AuthUser } from '../../common/decorators/auth-user.decorator';
+import { ExamChatGuard } from '../exam/exam-chat.guard';
 import { User } from '@docmost/db/types/entity.types';
 import { GamesService, TURN_MINUTES } from './games.service';
 
@@ -46,7 +47,7 @@ class SeatDto extends GameIdDto {
   seat: number;
 }
 
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, ExamChatGuard)
 @Controller('lt4-games')
 export class GamesController {
   constructor(private readonly games: GamesService) {}

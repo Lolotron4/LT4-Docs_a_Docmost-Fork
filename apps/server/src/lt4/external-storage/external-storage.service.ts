@@ -24,11 +24,13 @@ import {
 } from './providers';
 import { OAuthType, buildAuthorizeUrl, exchangeCode } from './providers/oauth';
 import { mountRoot, resolveMountDir } from './providers/local';
+import { fetchHostKey } from './providers/sftp';
 import { ExternalStorageRouter, TargetRow } from './external-storage.router';
 import { BackupService } from '../backup/backup.service';
 import { FILE_KINDS, FileKind, cleanFolderPath, readFolderRules, readSettings } from './storage-settings';
 import {
   BulkMoveDto,
+  HostKeyDto,
   ListFilesDto,
   MoveFilesDto,
   SaveTargetDto,
@@ -44,11 +46,14 @@ const SECRET_FIELDS: (keyof TargetConfig)[] = [
   'clientSecret',
   'refreshToken',
 ];
+/** Wie `ssh-keygen -l` den Schlüssel eines Servers anzeigt. */
+const HOST_KEY_RE = /^SHA256:[A-Za-z0-9+/]{43}$/;
 const PUBLIC_FIELDS: (keyof TargetConfig)[] = [
   'url',
   'username',
   'host',
   'port',
+  'hostKey',
   'endpoint',
   'region',
   'bucket',
@@ -93,6 +98,8 @@ export interface OAuthState {
   targetId: string;
   workspaceId: string;
   expires: number;
+  /** Darf die Person auch Sicherungen verwalten? */
+  mayBackup: boolean;
 }
 
 const KIND_SQL: Record<FileKind, string> = {
@@ -119,6 +126,20 @@ export class ExternalStorageService {
 
   private assertAllowed(user: User) {
     if (!hasPermission(user, 'storage')) throw new ForbiddenException();
+  }
+
+  private async isBackupTarget(targetId: string) {
+    return (await this.backups.getSettings()).externalTargetId === targetId;
+  }
+
+  /**
+   * Auf dem Ziel für Sicherungen landen Kopien aller Daten. Wer es ändert,
+   * bestimmt, wohin sie gehen, und braucht darum auch das Recht "backups".
+   */
+  private async assertMayChange(user: User, targetId: string) {
+    if (!hasPermission(user, 'backups') && (await this.isBackupTarget(targetId))) {
+      throw new ForbiddenException('Backup permission required');
+    }
   }
 
   redirectUri() {
@@ -202,6 +223,8 @@ export class ExternalStorageService {
       .where('id', '=', workspace.id)
       .executeTakeFirst();
 
+    const backups = await this.backups.getSettings();
+
     // Bereiche für den Bereichsfilter der Dateiliste
     const spaces = await this.db
       .selectFrom('spaces')
@@ -217,8 +240,9 @@ export class ExternalStorageService {
       settings: {
         ...readSettings((ws?.settings as any)?.lt4Storage),
         // Sicherungen gelten für die ganze Installation (Einstellungen der Sicherungen)
-        backupTargetId: (await this.backups.getSettings()).externalTargetId ?? null,
+        backupTargetId: backups.externalTargetId ?? null,
       },
+      backupsEncrypted: !!backups.passwordEnc,
       usage: {
         pages: { internalFiles: u.pages.internal[0], internalBytes: u.pages.internal[1], externalFiles: u.pages.external[0], externalBytes: u.pages.external[1] },
         chat: { internalFiles: u.chat.internal[0], internalBytes: u.chat.internal[1], externalFiles: u.chat.external[0], externalBytes: u.chat.external[1] },
@@ -241,7 +265,7 @@ export class ExternalStorageService {
       if (typeof v === 'string' && v.trim() !== '') (cfg as any)[k] = v.trim();
     };
     for (const f of PUBLIC_FIELDS)
-      if (f !== 'port' && f !== 'forcePathStyle' && f !== 'accountName' && f !== 'folders') str(f);
+      if (f !== 'port' && f !== 'hostKey' && f !== 'forcePathStyle' && f !== 'accountName' && f !== 'folders') str(f);
     if (input.folders !== undefined) {
       try {
         cfg.folders = readFolderRules(input.folders);
@@ -258,6 +282,14 @@ export class ExternalStorageService {
       const port = Number(input.port);
       if (!Number.isInteger(port) || port < 1 || port > 65535) throw new BadRequestException('Invalid port');
       cfg.port = port;
+    }
+    if (type === 'sftp') {
+      if (typeof input.hostKey === 'string' && input.hostKey !== '') {
+        if (!HOST_KEY_RE.test(input.hostKey)) throw new BadRequestException('Invalid server key');
+        cfg.hostKey = input.hostKey;
+      } else if (existing.host === cfg.host && (existing.port || 22) === (cfg.port || 22)) {
+        cfg.hostKey = existing.hostKey;
+      }
     }
     if (typeof input.forcePathStyle === 'boolean') cfg.forcePathStyle = input.forcePathStyle;
     // Geheimnisse: leer = altes behalten
@@ -335,6 +367,7 @@ export class ExternalStorageService {
     this.assertAllowed(user);
     if (!dto.targetId) throw new BadRequestException('targetId missing');
     const row = await this.findTarget(workspace.id, dto.targetId);
+    await this.assertMayChange(user, row.id);
     const type = row.type as StorageType;
     const old = this.router.decryptConfig(row);
     const cfg = this.buildConfig(type, dto, old);
@@ -371,6 +404,7 @@ export class ExternalStorageService {
   async remove(user: User, workspace: Workspace, targetId: string) {
     this.assertAllowed(user);
     const row = await this.findTarget(workspace.id, targetId);
+    await this.assertMayChange(user, row.id);
     const used = await this.db
       .selectFrom('lt4ExternalFiles')
       .select((eb) => eb.fn.countAll<string>().as('n'))
@@ -401,7 +435,9 @@ export class ExternalStorageService {
     const cfg = this.router.decryptConfig(row);
     const started = Date.now();
     try {
-      const provider = createProvider(row.type as StorageType, cfg);
+      const provider = createProvider(row.type as StorageType, cfg, undefined, (hostKey) =>
+        void this.router.pinHostKey(row, cfg, hostKey),
+      );
       try {
         await provider.test();
       } finally {
@@ -416,18 +452,33 @@ export class ExternalStorageService {
     return { ok: true, ms: Date.now() - started };
   }
 
+  async hostKey(user: User, dto: HostKeyDto) {
+    this.assertAllowed(user);
+    try {
+      return { hostKey: await fetchHostKey(dto.host.trim(), dto.port) };
+    } catch (err: any) {
+      throw new BadRequestException(err?.message ?? 'Server not reachable');
+    }
+  }
+
   // ---------------------------------------------------------------- OAuth
 
   async oauthStart(user: User, workspace: Workspace, targetId: string) {
     this.assertAllowed(user);
     const row = await this.findTarget(workspace.id, targetId);
     if (!OAUTH_TYPES.includes(row.type as StorageType)) throw new BadRequestException('No OAuth for this type');
+    await this.assertMayChange(user, row.id);
     const cfg = this.router.decryptConfig(row);
     if (!cfg.clientId) throw new BadRequestException('App key missing');
     const now = Date.now();
     for (const [k, v] of this.oauthStates) if (v.expires < now) this.oauthStates.delete(k);
     const state = randomBytes(24).toString('base64url');
-    this.oauthStates.set(state, { targetId: row.id, workspaceId: workspace.id, expires: now + 15 * 60 * 1000 });
+    this.oauthStates.set(state, {
+      targetId: row.id,
+      workspaceId: workspace.id,
+      expires: now + 15 * 60 * 1000,
+      mayBackup: hasPermission(user, 'backups'),
+    });
     return { url: buildAuthorizeUrl(row.type as OAuthType, cfg.clientId, this.redirectUri(), state) };
   }
 
@@ -443,6 +494,7 @@ export class ExternalStorageService {
     }
     try {
       const row = await this.findTarget(st.workspaceId, st.targetId);
+      if (!st.mayBackup && (await this.isBackupTarget(row.id))) throw new Error('Backup permission required');
       const cfg = this.router.decryptConfig(row);
       const tokens = await exchangeCode(row.type as OAuthType, cfg, query.code, this.redirectUri());
       if (!tokens.refresh_token) throw new Error('Kein Refresh-Token erhalten (Offline-Zugriff erlauben)');
@@ -482,6 +534,10 @@ export class ExternalStorageService {
 
   async updateSettings(user: User, workspace: Workspace, dto: UpdateStorageSettingsDto) {
     this.assertAllowed(user);
+    // Kopien von Sicherungen enthalten alle Daten: nur wer Sicherungen verwalten darf
+    if (dto.backupTargetId !== undefined && !hasPermission(user, 'backups')) {
+      throw new ForbiddenException('Backup permission required');
+    }
     const current = await this.router.getSettings(workspace.id);
     const next = readSettings({ ...current, ...dto });
     for (const id of [next.autoTargetId, next.chatTargetId, dto.backupTargetId]) {
@@ -489,8 +545,6 @@ export class ExternalStorageService {
     }
     await this.saveSettings(workspace.id, next);
     if (dto.backupTargetId !== undefined) {
-      // Kopien von Sicherungen enthalten alle Daten: nur wer Sicherungen verwalten darf
-      if (!hasPermission(user, 'backups')) throw new ForbiddenException('Backup permission required');
       await this.backups.saveSettings({ externalTargetId: dto.backupTargetId ?? null });
     }
     return {

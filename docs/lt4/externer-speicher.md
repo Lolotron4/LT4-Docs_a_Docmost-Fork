@@ -104,6 +104,17 @@ Dateien bleiben, wo sie sind, und werden weiter gefunden. Den Hauptordner kann
 man nur ändern, solange das Ziel keine Dateien enthält (vorher zurückholen).
 Pfade mit `..` werden abgelehnt. Google Drive legt echte Ordner an.
 
+## Server-Schlüssel bei SFTP
+
+LT4-Docs merkt sich den Schlüssel eines SFTP-Servers und meldet sich nur an, wenn der Server denselben wieder zeigt.
+Beim Einrichten erscheint der Fingerabdruck (`SHA256:…`). Er lässt sich mit dem vergleichen, den der Anbieter angibt.
+Ziele aus älteren Versionen merken sich den Schlüssel bei der nächsten Verbindung.
+
+Hat sich der Schlüssel geändert, z. B. nach einer Neuinstallation des Servers, ist das Ziel nicht erreichbar.
+Dann beim Ziel **Bearbeiten → Server-Schlüssel erneut prüfen** wählen und den neuen Schlüssel bestätigen.
+
+Bei WebDAV und S3 weist LT4-Docs auf Adressen mit `http://` hin, weil dort nichts verschlüsselt ist.
+
 ## Regeln
 
 - **Neue Dateien in Seiten verschieben nach:** Neue Uploads landen zuerst auf
@@ -118,7 +129,10 @@ Pfade mit `..` werden abgelehnt. Google Drive legt echte Ordner an.
   geplant) wird nach dem Erstellen zusätzlich in den Sicherungsordner des Ziels
   kopiert. In Einstellungen > Sicherungen zeigt ein Abzeichen die Kopie (oder
   „Kopie fehlgeschlagen“). Löschen einer Sicherung löscht auch die Kopie.
-  Ändern darf das nur, wer das Rollenrecht „Sicherungen“ hat. Zurückspielen
+  Ändern darf das nur, wer das Rollenrecht „Sicherungen“ hat. Das gilt auch für
+  das Ziel selbst: bearbeiten, neu verbinden oder löschen. Mit einem
+  [Sicherungspasswort](sicherungen.md#sicherungspasswort) sind die Kopien
+  verschlüsselt. Zurückspielen
   geht weiterhin von der Sicherung auf dem Server (oder per Hochladen).
 
 ## Dateien verschieben

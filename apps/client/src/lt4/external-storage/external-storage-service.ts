@@ -81,6 +81,8 @@ export interface StorageOverview {
   targets: StorageTarget[];
   spaces?: { id: string; name: string }[];
   settings: StorageSettings;
+  /** Haben neue Sicherungen ein Sicherungspasswort? */
+  backupsEncrypted: boolean;
   usage: { pages: AreaUsage; chat: AreaUsage };
   types: StorageType[];
   redirectUri: string;
@@ -125,6 +127,9 @@ export const storageApi = {
   remove: (targetId: string) => post("/lt4-storage/targets/delete", { targetId }),
   test: (targetId: string) =>
     post<{ ok: boolean; error?: string; ms: number }>("/lt4-storage/targets/test", { targetId }),
+  /** Fingerabdruck eines SFTP-Servers (ohne Anmeldung) */
+  hostKey: (host: string, port?: number) =>
+    post<{ hostKey: string }>("/lt4-storage/targets/host-key", { host, port }),
   oauthStart: (targetId: string) =>
     post<{ url: string }>("/lt4-storage/targets/oauth-start", { targetId }),
   updateSettings: (body: Partial<StorageSettings>) =>

@@ -13,6 +13,8 @@ export interface IExamSettings {
   durationMin: number;
   lockScope: ExamLockScope;
   includeWriters: boolean;
+  /** Chat, Anrufe und Spiele während der Prüfung sperren */
+  lockChat: boolean;
   instructions: string;
 }
 
@@ -84,6 +86,7 @@ export interface IMyActiveExams {
     title: string | null;
     spaceSlug: string;
     lockScope: ExamLockScope;
+    lockChat: boolean;
     endsAt: string | null;
   }[];
   serverNow: string;

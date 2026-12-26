@@ -249,8 +249,8 @@ class CallEngine {
     return res as T;
   }
 
-  /** Laufende Voice-Chats laden (Seite neu geladen, Verbindung war weg). */
-  private async refresh() {
+  /** Laufende Voice-Chats laden (Seite neu geladen, Verbindung war weg, Prüfung vorbei). */
+  async refresh() {
     try {
       const { data } = await api.post<{ items: ICall[]; ring: IRing | null; rooms: CallState["rooms"] }>(
         "/lt4-friends/call/active",

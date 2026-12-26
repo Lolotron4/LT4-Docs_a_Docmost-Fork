@@ -9,6 +9,7 @@ Der Prüfungsmodus schaltet eine Seite für eine feste Zeit frei – zum Beispie
 3. Einstellen:
    - **Zeitlimit** in Minuten.
    - **Andere Seiten sperren**: alle anderen Seiten (empfohlen), nur Seiten im selben Bereich oder gar nicht.
+   - **Chat, Anrufe und Spiele sperren** (Standard an, auch bei Prüfungen aus älteren Versionen).
    - **Hinweise für Lernende** (erscheinen vor dem Start und oben in der Prüfung).
    - **Gilt auch für Personen mit Schreibrecht** – wie bei den Lernpfaden: sonst gilt jede Person, die die Seite bearbeiten darf, als Lehrkraft.
 4. **Speichern und jetzt starten** – oder nur speichern und später über die Leiste **Jetzt starten** bzw. **Start planen** (Datum und Uhrzeit).
@@ -23,6 +24,7 @@ Ab dem Erstellen ist die Seite für Lernende gesperrt: sie sehen eine Warteseite
 - Oben stehen Restzeit (die letzten 5 Minuten rot) und **Abgeben**.
 - Lösungen sind **nicht** in der Seite enthalten: Der Server schickt eine bereinigte Fassung ohne richtige Antworten, ohne Musterlösung und ohne „Prüfen“/„Lösung zeigen“. Live-Editor, Verlauf, Export, Kopieren, Kommentare und Suche liefern den echten Inhalt nicht aus.
 - Andere Seiten sind (je nach Einstellung) gesperrt, auch über Links, die Suche und den Export.
+- Chat, Voice-Chat (samt Räumen und Bildschirm teilen) und Mini-Games sind gesperrt, bis man abgibt oder die Zeit um ist. Ein laufender Anruf endet beim Start der Prüfung nach wenigen Sekunden. Nachrichten von anderen gehen nicht verloren, sie erscheinen nach der Prüfung. Wer schon ein Spiel begonnen hat, kann währenddessen nicht ziehen; die Bedenkzeit läuft weiter.
 - Antworten werden wie gewohnt laufend gespeichert.
 
 **Lehrkraft**
@@ -70,6 +72,7 @@ Alle Mitglieder des Bereichs, die die Seite sehen dürfen und keine Lehrkraft si
 - Tabellen `lt4_exams` (eine Prüfung pro Seite, Einstellungen in `settings`, Zeiten `starts_at`/`ends_at`/`ended_at`/`released_at`) und `lt4_exam_attempts` (Beginn, Abgabe, Art der Abgabe, Zusatzzeit pro Person), Migration `20261208T081500-lt4-exams`.
 - Server `apps/server/src/lt4/exam`: Regeln `exam-rules.ts`, bereinigter Inhalt `exam-sanitize.ts`, Tests `exam.spec.ts`. Sperrprüfung `exam-gate.ts`, eingebunden in `PageAccessService` (Ansehen, Bearbeiten), `/pages/info` (bereinigter Inhalt), Collaboration-Anmeldung, Suche, Export sowie die Speicher-Schnittstellen von Lückentext/Auswahlfragen/Zuordnen/Rechenaufgaben/Funktionen (`/api/cloze/*`) und Freitext.
 - Automatische Abgabe: Prüfung alle 15 Sekunden im Server.
+- Chat-Sperre: `exam-chat.guard.ts` vor den Schnittstellen von Freunden und Spielen; was erlaubt bleibt, ist mit `@AllowedInExam()` markiert.
 - API: `POST /api/exams/{page-state,my-active,config,save,start,unschedule,extend,end,release,reset,delete,submit,overview,person}`.
 - Oberfläche `apps/client/src/lt4/exam`. Die Client-App ist nicht betroffen.
 

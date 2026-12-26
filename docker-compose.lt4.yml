@@ -36,6 +36,8 @@
 #                  rclone-Mount für Proton Drive, NFS, USB-Platte). Im Container /mnt/external.
 #                  Standard: DATA_DIR/extern (Anleitung: docs/lt4/externer-speicher.md)
 #   LT4_BACKUP_UPLOAD_LIMIT  Höchstgröße beim Hochladen einer Sicherung (Standard 20gb).
+#   LT4_BACKUP_SKIP_CHECK  true spielt auch fremde Sicherungen vollständig ein (Standard: false).
+#                  Nur kurz für Sicherungen setzen, denen du voll vertraust.
 #                  Sicherungen liegen in DATA_DIR/docmost/lt4-backups (Anleitung: docs/lt4/sicherungen.md)
 #   LT4_MINECRAFT_ALLOW_PRIVATE  true = Minecraft-Status-Block darf auch Server im eigenen
 #                  Netz abfragen (192.168.x.x, 10.x, Docker-Namen …). Standard false (docs/lt4/minecraft-status.md)
@@ -107,6 +109,7 @@ services:
       INTEGRATION_GITLAB_CLIENT_SECRET: ${INTEGRATION_GITLAB_CLIENT_SECRET:-}
       INTEGRATION_GITLAB_URL: ${INTEGRATION_GITLAB_URL:-}
       LT4_BACKUP_UPLOAD_LIMIT: ${LT4_BACKUP_UPLOAD_LIMIT:-20gb}
+      LT4_BACKUP_SKIP_CHECK: ${LT4_BACKUP_SKIP_CHECK:-false}
       # true = nicht bei GitHub nach neuen LT4-Docs-Versionen fragen
       DISABLE_VERSION_CHECK: ${DISABLE_VERSION_CHECK:-false}
       DISABLE_LINK_PREVIEWS: ${DISABLE_LINK_PREVIEWS:-false}

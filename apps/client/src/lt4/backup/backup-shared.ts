@@ -28,8 +28,12 @@ export const STEP_LABEL: Record<string, string> = {
   check: "Checking backup…",
   "safety-backup": "Saving current state first…",
   extract: "Unpacking backup…",
+  schema: "Preparing database…",
   external: "Copying to external storage…",
 };
+
+/** Endungen für die Dateiauswahl */
+export const BACKUP_ACCEPT = ".tar.gz,.tgz,.gz,.lt4backup,application/gzip";
 
 export function formatSize(n: number | null | undefined) {
   if (n == null) return "–";
