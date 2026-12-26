@@ -14,10 +14,12 @@ import {
   createMusicId,
   musicPlayerToPlainText,
   normalizeMusicCover,
+  normalizeMusicPlaylists,
   normalizeMusicTrack,
   pruneMusicCovers,
   type MusicCover,
   type MusicPlayerSettings,
+  type MusicPlaylist,
   type MusicRepeat,
   type MusicTrack,
   MUSIC_MAX_TRACKS,
@@ -214,6 +216,16 @@ export const MusicPlayer = Node.create<MusicPlayerOptions, MusicPlayerStorage>({
         parseHTML: (el: HTMLElement) => (el.getAttribute('data-mode') === 'shared' ? 'shared' : 'personal'),
         renderHTML: (attrs: Record<string, any>) => ({ 'data-mode': attrs.mode === 'shared' ? 'shared' : 'personal' }),
       },
+      // Benannte Auswahlen der Titel (nur Verweise über trackId)
+      playlists: {
+        default: [],
+        parseHTML: (el: HTMLElement) => normalizeMusicPlaylists(el.getAttribute('data-playlists')),
+        renderHTML: (attrs: Record<string, any>) => {
+          const playlists = normalizeMusicPlaylists(attrs.playlists);
+          return playlists.length ? { 'data-playlists': JSON.stringify(playlists) } : {};
+        },
+      },
+      sharedPlaylistId: str('data-shared-playlist', 'sharedPlaylistId'),
       sharedTrackId: str('data-shared-track', 'sharedTrackId'),
       sharedStatus: {
         default: 'stopped',
@@ -247,7 +259,7 @@ export const MusicPlayer = Node.create<MusicPlayerOptions, MusicPlayerStorage>({
   },
 
   renderText({ node }) {
-    return musicPlayerToPlainText(node.attrs.title, getMusicTracks(node));
+    return musicPlayerToPlainText(node.attrs.title, getMusicTracks(node), getMusicPlaylists(node));
   },
 
   addNodeView() {
@@ -318,13 +330,25 @@ export function getMusicCovers(node: { forEach?: any } | null | undefined): Musi
   return out;
 }
 
+/** Playlisten eines Musik-Player-Knotens. */
+export function getMusicPlaylists(node: { attrs?: any } | null | undefined): MusicPlaylist[] {
+  return normalizeMusicPlaylists(node?.attrs?.playlists);
+}
+
 /**
  * Ersetzt Titel und Albumbilder eines Musik-Players an Position `pos` (eine
  * Transaktion, geht über die gemeinsame Bearbeitung an alle). Funktioniert
  * auch im Lesemodus für Schreibberechtigte. Ohne `covers` bleiben die
- * vorhandenen Bilder; Bilder entfernter Titel fallen weg.
+ * vorhandenen Bilder; Bilder entfernter Titel fallen weg. Mit `playlists`
+ * ändern sich die Playlisten im selben Schritt (ein Rückgängig für beides).
  */
-export function setMusicTracks(editor: Editor, pos: number, tracks: MusicTrack[], covers?: MusicCover[]): boolean {
+export function setMusicTracks(
+  editor: Editor,
+  pos: number,
+  tracks: MusicTrack[],
+  covers?: MusicCover[],
+  playlists?: MusicPlaylist[],
+): boolean {
   const { state, view } = editor;
   const node = state.doc.nodeAt(pos);
   if (!node || node.type.name !== 'musicPlayer') return false;
@@ -336,6 +360,7 @@ export function setMusicTracks(editor: Editor, pos: number, tracks: MusicTrack[]
     ...pruneMusicCovers(covers ?? getMusicCovers(node), kept).map((c) => musicCover.create(normalizeMusicCover(c))),
   ];
   const tr = state.tr.replaceWith(pos + 1, pos + node.nodeSize - 1, Fragment.from(children));
+  if (playlists) tr.setNodeMarkup(pos, undefined, { ...node.attrs, playlists: normalizeMusicPlaylists(playlists) });
   view.dispatch(tr);
   return true;
 }

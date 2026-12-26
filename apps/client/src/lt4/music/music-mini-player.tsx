@@ -17,6 +17,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { formatMusicTime } from "@docmost/editor-ext";
 import { musicCoverUrl, musicEngine, useMusicState } from "./music-engine";
+import { PlaylistChips } from "./music-playlists";
 import { CoverArt, PlayButton, SeekBar, TransportButtons, VolumeControl } from "./music-controls";
 import classes from "./music.module.css";
 
@@ -37,8 +38,11 @@ export default function MusicMiniPlayer({ onOpenSource }: Props) {
   if (state.visibleSources.includes(src.id)) return null;
 
   const isStream = cur.kind === "stream";
+  const playlists = src.playlists ?? [];
+  const playlist = playlists.find((p) => p.id === src.listId);
+  const hasQueue = src.tracks.length > 1 || playlists.length > 0;
   const title = isStream && state.streamTitle ? state.streamTitle : cur.name || cur.fileName || t("Track");
-  const sub = isStream ? cur.name || t("Web stream") : cur.artist || src.title;
+  const sub = isStream ? cur.name || t("Web stream") : cur.artist || playlist?.name || src.title;
   const icon = isStream ? <IconRadio size={20} /> : <IconMusic size={20} />;
 
   if (state.collapsed) {
@@ -80,7 +84,7 @@ export default function MusicMiniPlayer({ onOpenSource }: Props) {
           </Text>
         </div>
         <Group gap={0} wrap="nowrap">
-          {src.tracks.length > 1 && (
+          {hasQueue && (
             <Tooltip label={t("Playlist")} withArrow>
               <ActionIcon size={26} variant={queueOpen ? "light" : "subtle"} color={queueOpen ? undefined : "gray"} onClick={() => setQueueOpen((v) => !v)} aria-label={t("Playlist")}>
                 <IconList size={15} />
@@ -109,8 +113,19 @@ export default function MusicMiniPlayer({ onOpenSource }: Props) {
         <TransportButtons state={state} />
         <VolumeControl state={state} />
       </Group>
-      {queueOpen && src.tracks.length > 1 && (
+      {queueOpen && hasQueue && (
         <div className={classes.queue}>
+          {playlists.length > 0 && (
+            <PlaylistChips
+              playlists={playlists}
+              tracks={src.allTracks ?? src.tracks}
+              selected={playlist?.id ?? ""}
+              playing={playlist?.id ?? ""}
+              onSelect={(id) => musicEngine.playList(id)}
+              disabled={state.locked}
+              hideEmpty
+            />
+          )}
           {src.tracks.map((tr, i) => {
             const active = tr.trackId === cur.trackId;
             return (

@@ -398,7 +398,7 @@ export function MusicSettingsModal({ opened, settings, onClose, onSave }: Settin
                 autoNext,
                 allowDownload,
                 mode,
-                ...(mode !== settings.mode ? { sharedStatus: "stopped", sharedTrackId: "", sharedPos: 0, sharedAt: 0 } : {}),
+                ...(mode !== settings.mode ? { sharedStatus: "stopped", sharedPlaylistId: "", sharedTrackId: "", sharedPos: 0, sharedAt: 0 } : {}),
               } as any)
             }>{t("Save")}</Button>
         </Group>

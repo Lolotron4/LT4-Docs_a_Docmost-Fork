@@ -32,6 +32,17 @@ export interface MusicCover {
   attachmentId: string | null;
 }
 
+/**
+ * Playlist innerhalb eines Musik-Players: eine benannte Auswahl der Titel in
+ * eigener Reihenfolge. Sie verweist nur auf die Titel, die Dateien liegen also
+ * weiter genau einmal im Block.
+ */
+export interface MusicPlaylist {
+  id: string;
+  name: string;
+  trackIds: string[];
+}
+
 export interface MusicPlayerSettings {
   playerId: string | null;
   title: string;
@@ -43,6 +54,8 @@ export interface MusicPlayerSettings {
 }
 
 export const MUSIC_MAX_TRACKS = 500;
+export const MUSIC_MAX_PLAYLISTS = 50;
+export const MUSIC_PLAYLIST_NAME_MAX = 100;
 export const MUSIC_AUDIO_EXTENSIONS = [
   'mp3', 'm4a', 'aac', 'ogg', 'oga', 'opus', 'wav', 'flac', 'webm', 'weba', 'mp4', 'm4b', 'aiff', 'aif',
 ];
@@ -262,8 +275,55 @@ export function pruneMusicCovers(covers: MusicCover[], tracks: Pick<MusicTrack, 
   return covers.filter((c) => c.src && (!c.trackId || tracks.some((t) => t.trackId === c.trackId)));
 }
 
+/** Playlisten aus beliebigen Daten (Knoten-Attribut, HTML, Import). */
+export function normalizeMusicPlaylists(raw: unknown): MusicPlaylist[] {
+  let list = raw;
+  if (typeof list === 'string') {
+    try {
+      list = JSON.parse(list);
+    } catch {
+      return [];
+    }
+  }
+  if (!Array.isArray(list)) return [];
+  const seen = new Set<string>();
+  const out: MusicPlaylist[] = [];
+  for (const p of list) {
+    if (!p || typeof p !== 'object') continue;
+    const id = String(p.id || createMusicId());
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const ids: unknown[] = Array.isArray(p.trackIds) ? p.trackIds : [];
+    out.push({
+      id,
+      name: String(p.name || '').trim().slice(0, MUSIC_PLAYLIST_NAME_MAX) || 'Playlist',
+      trackIds: [...new Set(ids.filter((x): x is string => typeof x === 'string' && !!x))].slice(0, MUSIC_MAX_TRACKS),
+    });
+    if (out.length >= MUSIC_MAX_PLAYLISTS) break;
+  }
+  return out;
+}
+
+/** Titel einer Playlist in ihrer Reihenfolge; gelöschte Titel fehlen einfach. */
+export function musicPlaylistTracks(playlist: Pick<MusicPlaylist, 'trackIds'>, tracks: MusicTrack[]): MusicTrack[] {
+  const byId = new Map(tracks.map((t) => [t.trackId, t]));
+  return playlist.trackIds.flatMap((id) => byId.get(id) ?? []);
+}
+
+/** Titel der gewählten Liste. Leere oder unbekannte `listId` = alle Titel. */
+export function musicListTracks(listId: string | null | undefined, playlists: MusicPlaylist[], tracks: MusicTrack[]): MusicTrack[] {
+  const playlist = listId ? playlists.find((p) => p.id === listId) : undefined;
+  return playlist ? musicPlaylistTracks(playlist, tracks) : tracks;
+}
+
+/** Verweise auf Titel entfernen, die es im Block nicht mehr gibt. */
+export function pruneMusicPlaylists(playlists: MusicPlaylist[], tracks: Pick<MusicTrack, 'trackId'>[]): MusicPlaylist[] {
+  const known = new Set(tracks.map((t) => t.trackId));
+  return playlists.map((p) => ({ ...p, trackIds: p.trackIds.filter((id) => known.has(id)) }));
+}
+
 /** Text für Suche, Export und Druck. */
-export function musicPlayerToPlainText(title: string, tracks: MusicTrack[]): string {
+export function musicPlayerToPlainText(title: string, tracks: MusicTrack[], playlists: MusicPlaylist[] = []): string {
   const head = `♫ ${title || 'Musik'}`;
   if (!tracks.length) return head;
   return [
@@ -273,6 +333,7 @@ export function musicPlayerToPlainText(title: string, tracks: MusicTrack[]): str
       const tag = t.kind === 'stream' ? ` [Stream: ${t.src}]` : '';
       return `${i + 1}. ${musicTrackLabel(t)}${dur}${tag}`;
     }),
+    ...(playlists.length ? [`Playlisten: ${playlists.map((p) => p.name).join(', ')}`] : []),
   ].join('\n');
 }
 
@@ -289,6 +350,8 @@ export type MusicSharedStatus = 'stopped' | 'playing' | 'paused';
  */
 export interface MusicSharedState {
   sharedTrackId: string;
+  /** Playlist, die gemeinsam läuft (leer = alle Titel) */
+  sharedPlaylistId?: string;
   sharedStatus: MusicSharedStatus;
   sharedAt: number;
   sharedPos: number;
