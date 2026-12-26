@@ -118,7 +118,7 @@ function Setup({ game, conversationId, onBack, onDone }: { game: GameInfo; conve
           min={0} max={max - 1} clampBehavior="strict" allowDecimal={false} value={bots} onChange={(v) => setBots(Number(v) || 0)}
         />
       )}
-      {max > 1 && (
+      {max > 1 && game.id !== "clicker" && (
         <Select
           label={t("Thinking time per move")} description={t("After that, others may let the computer play for an absent person.")}
           allowDeselect={false} comboboxProps={{ zIndex: 500 }} value={turnMinutes} onChange={(v) => v && setTurnMinutes(v)}
