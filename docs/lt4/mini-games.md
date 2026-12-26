@@ -202,6 +202,16 @@ gewinnt.
   auf Computern und umgekehrt. Beim Entwerfen wählst du mindestens eine Plattform, jede weitere macht die Entwicklung 25 % teurer. Unter
   **Produkte > Portieren** kommt später eine dazu, das dauert zwei Quartale und belegt einen Platz für Programme. Eigene
   Geräte profitieren nur von Programmen, die auf ihnen laufen.
+- **Prozessorfamilien für Betriebssysteme**: 8-Bit-Chips (bis 1995), ix86 (ab 1978), M68 (1979 bis 2005), ARN (ab 1985), PowerRISC
+  (1991 bis 2020) und RISC-5 (ab 2014). Beim Entwerfen wählst du eine oder mehrere, jede weitere kostet 25 % mehr. Weitere
+  kommen später über **Portieren** dazu, auch bei Systemen, die nur in eigenen Geräten stecken. Handys, Tablets und
+  Smartwatches brauchen ARN oder RISC-5. Betriebssysteme aus älteren Spielständen laufen überall.
+- **Updates, Patches und DLCs**: Unter **Produkte > Updates & Patches**, bei Spielen **Updates & DLCs** (bei Betriebssystemen auch im Regal der eigenen Komponenten).
+  Ein **Patch** (ein Quartal) behebt gut die Hälfte der Mängel. Ein **Update** (zwei Quartale) macht den Technikstand bis zu
+  1,5 Jahre neuer, höchstens so weit wie die eigene Forschung, und jedes weitere bringt etwas weniger. Geräte mit dem eigenen
+  Betriebssystem bekommen beides automatisch. Spiele können bis zu vier **Erweiterungen (DLCs)** bekommen. Sie verkaufen sich an
+  alle, die das Spiel schon haben, und beleben auch das Spiel selbst. Kostenlose DLCs bringen Fans. Alles belegt so lange
+  einen Platz im Studio.
 - **Produkte filtern**: Unter **Produkte** lässt sich nach Gruppe (Geräte, Komponenten, Software & Spiele) und Art filtern
   und nach Alter, Umsatz oder Verdienst sortieren. Der Filter gilt auch für Entwicklung, Archiv und Regal.
 - **Farben und Editionen**: 22 Farben und eine frei wählbare. Unter **Produkte > Editionen** bekommen Geräte, Gehäuse,

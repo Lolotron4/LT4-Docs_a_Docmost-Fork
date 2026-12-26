@@ -23,7 +23,7 @@ export interface TycoonDesign {
   genre?: number;
   /** Geräte und Betriebssysteme: Wer Programme dafür anbieten darf. Fehlt es (ältere Spielstände), gelten Lizenzen */
   platform?: TycoonPlatform;
-  /** Programme: Nummern aus TYCOON_SYSTEMS, für die es sie gibt. Fehlt es (ältere Spielstände), laufen sie überall */
+  /** Programme und Betriebssysteme: Nummern aus TYCOON_SYSTEMS, für die es sie gibt. Fehlt es (ältere Spielstände), laufen sie überall */
   on?: number[];
   /** Fortsetzung (neuer Teil) oder neue Fassung, prev = Kennung des Vorgängers */
   follow?: "sequel" | "version";
@@ -62,8 +62,21 @@ export interface TycoonProduct extends TycoonDesign {
   hype?: number;
   /** Geräte im Umlauf, nur bei Plattformen */
   live?: number;
+  /** Programme und Betriebssysteme: Zahl der Updates und der Patches seit dem letzten Update */
+  ver?: [number, number];
+  /** Spiele: Erweiterungen */
+  dlcs?: TycoonDlc[];
   /** im Archiv: war schon im Handel */
   out?: boolean;
+}
+/** Erweiterung für ein Spiel; Preis 0 = geschenkt */
+export interface TycoonDlc {
+  name: string;
+  price: number;
+  /** Quartal der Veröffentlichung */
+  q: number;
+  sold: number;
+  earned: number;
 }
 /** Komponente, die in Geräte passt */
 export interface TycoonChip {
@@ -73,6 +86,9 @@ export interface TycoonChip {
   /** fehlt bei gekauften und in älteren Spielständen: Mängel wie bei einem Standardteil */
   defect?: number;
   name?: string;
+  ver?: [number, number];
+  /** Betriebssysteme: Prozessorfamilien; fehlt = alle */
+  on?: number[];
   /** Zukauf: Nummer der Lieferfirma in TYCOON_RIVALS */
   from?: number;
   /** Zukauf: Preis im Vergleich zum Standardteil auf demselben Stand */
@@ -168,6 +184,28 @@ export function withSuppliers<T extends TycoonOwn>(own: T, rivals: Parameters<ty
 export type TycoonTeam = "device" | "component" | "software";
 export const teamOf = (cat: TycoonCat): TycoonTeam => (isSoftware(cat) ? "software" : isComponent(cat) ? "component" : "device");
 export const placesOf = (team: TycoonTeam, studio: number) => studio + (team === "component" ? 1 : 0);
+/** Laufende Portierung. Ohne Art (ältere Spielstände) ist es ein Programm */
+export interface TycoonPort {
+  id: string;
+  cat?: TycoonCat;
+  to: number;
+  left: number;
+  total: number;
+}
+/** Laufende Arbeit an etwas Fertigem */
+export interface TycoonWork {
+  id: string;
+  cat: TycoonCat;
+  kind: "patch" | "update" | "dlc";
+  left: number;
+  total: number;
+  /** Erweiterung */
+  name?: string;
+  price?: number;
+}
+/** Belegte Plätze: Entwicklungen, Portierungen, Updates und Erweiterungen */
+export const busyPlaces = (f: { dev: { cat: TycoonCat }[]; ports?: TycoonPort[]; works?: TycoonWork[] }, team: TycoonTeam) =>
+  [...f.dev.map((d) => d.cat), ...(f.ports ?? []).map((p) => p.cat ?? "software"), ...(f.works ?? []).map((w) => w.cat)].filter((c) => teamOf(c) === team).length;
 export const TYCOON_AHEAD = 4;
 /** Forschung an der Stufe: Kosten und Dauer, null = zu weit in der Zukunft */
 export function researchOf(line: TycoonLine, level: number, t: number, lab: number): { cost: number; time: number } | null {
@@ -225,7 +263,7 @@ export function supplyScore(chip: { cat: TycoonCat; tech: number; price: number;
 const partYear = (line: TycoonLine, p: TycoonPart | undefined, own: TycoonOwn, t: number): number =>
   (typeof p === "string" ? own.chips.find((c) => c.id === p)?.tech : p === undefined ? undefined : TYCOON_LINES[line][p][0]) ?? TYCOON_LINES[line][usualLevel(line, t)][0];
 /** Mängel eigener Komponenten übertragen sich auf das Gerät: 1 = wie ein Standardteil */
-const partFaults = (d: TycoonDesign, own: TycoonOwn) =>
+export const partFaults = (d: Pick<TycoonDesign, "cat" | "parts">, own: TycoonOwn) =>
   tycoonParts(d.cat).reduce((a, [l, w]) => {
     const p = d.parts[l];
     const defect = typeof p === "string" ? own.chips.find((c) => c.id === p)?.defect : undefined;
@@ -241,12 +279,19 @@ export interface TycoonRating {
   time: number;
 }
 /** Systeme, für die sich ein Programm zum Zeitpunkt t machen lässt */
-export const systemsFor = (cat: TycoonCat, t: number): number[] => TYCOON_SYSTEMS.flatMap((x, i) => (x.share[cat] && t >= x.from ? [i] : []));
+export const systemsFor = (cat: TycoonCat, t: number): number[] => TYCOON_SYSTEMS.flatMap((x, i) => (x.share[cat] && t >= x.from && t < (x.to ?? Infinity) ? [i] : []));
+/** Programme laufen auf Gerätearten, Betriebssysteme auf Prozessorfamilien */
+export const hasSystems = (cat: TycoonCat) => isSoftware(cat) || cat === "os";
+/** Womit ein Entwurf anfängt: Programme auf Computern, Betriebssysteme auf der verbreitetsten Prozessorfamilie */
+export const firstSystem = (cat: TycoonCat, t: number): number =>
+  isSoftware(cat) ? 0 : systemsFor(cat, t).sort((a, b) => curveAt(TYCOON_SYSTEMS[b].share[cat]!, t) - curveAt(TYCOON_SYSTEMS[a].share[cat]!, t))[0];
+/** Passt die Komponente in diese Geräteart? Nur Betriebssysteme hängen vom Prozessor ab. */
+export const fitsInto = (chip: { on?: number[] }, cat: TycoonCat) => !chip.on || chip.on.some((i) => TYCOON_SYSTEMS[i].cats.includes(cat));
 /** Was davon neben den gewählten Systemen noch geht. Server und Computer schließen sich aus. */
 export const moreSystems = (cat: TycoonCat, on: number[], t: number): number[] => systemsFor(cat, t).filter((i) => !on.includes(i) && !on.some((x) => TYCOON_SYSTEMS[x].not === i));
 /** Anteil der Kundschaft, den ein Programm auf seinen Systemen erreicht, 0–1 */
 export function reachOf(p: { cat: TycoonCat; on?: number[] }, t: number): number {
-  if (!isSoftware(p.cat) || !p.on) return 1;
+  if (!hasSystems(p.cat) || !p.on) return 1;
   const weight = (i: number) => curveAt(TYCOON_SYSTEMS[i].share[p.cat]!, t);
   const all = systemsFor(p.cat, t);
   return all.reduce((a, i) => a + (p.on!.includes(i) ? weight(i) : 0), 0) / all.reduce((a, i) => a + weight(i), 0);
@@ -256,6 +301,27 @@ export const TYCOON_PORT_TIME = 2;
 export const portCost = (cat: TycoonCat, t: number) => niceMoney(0.35 * usualDev(cat, t));
 /** Gleich mitentwickelt ist jedes weitere System billiger als später portiert */
 const systemCost = (d: TycoonDesign) => (reuses(d) ? 1 : 1 + 0.25 * Math.max(0, (d.on?.length ?? 1) - 1));
+
+/** Quartale und Anteil an den üblichen Entwicklungskosten */
+export const TYCOON_WORK = { patch: { time: 1, cost: 0.06 }, update: { time: 2, cost: 0.25 }, dlc: { time: 2, cost: 0.3 } } as const;
+export const workCost = (kind: TycoonWork["kind"], cat: TycoonCat, t: number) => niceMoney(TYCOON_WORK[kind].cost * usualDev(cat, t));
+export const versionOf = ([updates, patches]: [number, number] = [0, 0]) => `1.${updates}${patches ? `.${patches}` : ""}`;
+/** Ein Patch behebt gut die Hälfte der Mängel, ganz fehlerfrei wird nichts */
+export const patchedDefect = (defect: number) => Math.max(0.004, 0.45 * defect);
+export const canPatch = (defect: number) => defect > 0.012;
+/** So viele Jahre holt ein Update auf. Es reicht nie über die eigene Forschung hinaus und bringt jedes Mal etwas weniger; irgendwann braucht es eine neue Fassung. */
+export function updateGain(d: TycoonDesign & { tech: number; ver?: [number, number] }, t: number, tech: Partial<Record<TycoonLine, number>>, own: TycoonOwn): number {
+  const newest = rateDesign(fitDesign(d, t, tech, own, true), t, own).tech;
+  const gain = Math.min(newest - d.tech, 1.5 * Math.pow(0.8, d.ver?.[0] ?? 0));
+  return gain < 0.2 ? 0 : Math.round(gain * 100) / 100;
+}
+export const TYCOON_MAX_DLCS = 4;
+export const dlcPrice = (t: number) => niceMoney(0.35 * tycoonPrice("game", t));
+/** Wie viele aus der Spielerschaft die n-te Erweiterung insgesamt haben wollen, 0–1 */
+export const dlcShare = (tech: number, price: number, n: number, t: number) =>
+  Math.min(0.6, 0.3 * Math.pow(0.85, n) * Math.exp(0.12 * Math.max(-6, Math.min(3, tech - usualTech("game", t))) + 1 - price / dlcPrice(t)));
+/** Eine neue Erweiterung macht auch das Spiel wieder interessant */
+export const dlcExtra = (p: { dlcs?: TycoonDlc[] }, q: number) => 0.15 * Math.max(0, ...(p.dlcs ?? []).map((d) => 1 - (q - d.q) / 4));
 
 /** Farben gibt es für alles, was man sieht; Sondereditionen auch von Programmen */
 export const hasColors = (cat: TycoonCat) => !isComponent(cat) || ["case", "periphery", "gpu", "display"].includes(cat);
@@ -413,15 +479,18 @@ export function fitDesign(d: TycoonDesign, t: number, tech: Partial<Record<Tycoo
     const p = d.parts[l];
     const kind = chipFor(l, d.cat);
     // Eine eigene Komponente ist billiger, darum geht sie bei gleichem Stand vor
-    const mine = newest ? own.chips.filter((c) => c.from === undefined && c.cat === kind && c.tech >= TYCOON_LINES[l][best][0] - 0.5).sort((a, b) => b.tech - a.tech)[0] : undefined;
+    const mine = newest ? own.chips.filter((c) => c.from === undefined && c.cat === kind && fitsInto(c, d.cat) && c.tech >= TYCOON_LINES[l][best][0] - 0.5).sort((a, b) => b.tech - a.tech)[0] : undefined;
     if (mine) parts[l] = mine.id;
-    else if (!newest && typeof p === "string" && own.chips.some((c) => c.id === p && c.cat === kind)) parts[l] = p;
+    else if (!newest && typeof p === "string" && own.chips.some((c) => c.id === p && c.cat === kind && fitsInto(c, d.cat))) parts[l] = p;
     else parts[l] = newest || typeof p !== "number" ? best : Math.min(best, p);
   }
-  return { ...d, parts };
+  if (!hasSystems(d.cat)) return { ...d, parts };
+  // Ein Konzept oder Vorgänger kann aus einer anderen Zeit stammen
+  const on = systemsFor(d.cat, t).filter((i) => d.on?.includes(i));
+  return { ...d, parts, on: on.length ? on : [firstSystem(d.cat, t)] };
 }
 export const emptyDesign = (cat: TycoonCat, t: number, tech: Partial<Record<TycoonLine, number>>, own: TycoonOwn): TycoonDesign => {
-  const d = fitDesign({ name: "", cat, color: "#adb5bd", parts: {}, focus: [...wantsOf({ cat })], clock: 3, price: 0, ...(isSoftware(cat) ? { genre: 0, on: [0] } : {}), ...(isPlatform(cat) ? { platform: 1 as const } : {}) }, t, tech, own, true);
+  const d = fitDesign({ name: "", cat, color: "#adb5bd", parts: {}, focus: [...wantsOf({ cat })], clock: 3, price: 0, ...(isSoftware(cat) ? { genre: 0 } : {}), ...(isPlatform(cat) ? { platform: 1 as const } : {}) }, t, tech, own, true);
   return { ...d, price: suggestPrice(d, t, own) };
 };
 /** Preis mit üblichem Gewinn. Programme kosten fast nur in der Entwicklung, darum ist er dort höher. */

@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import { partsAt, specOf, teamOf, TYCOON_COMPONENTS, TYCOON_DEVICES, TYCOON_LINES, TYCOON_RIVALS, TYCOON_SOFTWARE, TycoonCat, tycoonPrice, usualTech } from "@docmost/editor-ext";
 import { useCount, useMoney } from "../use-money";
 import { DevicePicture } from "./tycoon-art";
-import { CAT_NAMES, LINE_ICONS, LINE_NAMES } from "./tycoon-names";
+import { CAT_NAMES, LINE_ICONS, lineName } from "./tycoon-names";
 import classes from "./tycoon.module.css";
 
 const PAGE = 12;
@@ -143,7 +143,7 @@ function OfferCard({ x, view, mine }: { x: Offer; view: any; mine?: Offer }) {
         <Stack gap={2} mt={6}>
           {/* Entwürfe anderer Personen bleiben geheim */}
           {x.firm[0] === "r" && partsAt(x.cat, x.lead + usualTech(x.cat, now)).map(([l, level]) => (
-            <Group key={l} justify="space-between" gap="xs" wrap="nowrap"><Text size="xs" c="dimmed">{LINE_ICONS[l]} {t(LINE_NAMES[l])}</Text><Text size="xs" ta="right">{t(TYCOON_LINES[l][level][1])}</Text></Group>
+            <Group key={l} justify="space-between" gap="xs" wrap="nowrap"><Text size="xs" c="dimmed">{LINE_ICONS[l]} {t(lineName(l, x.cat))}</Text><Text size="xs" ta="right">{t(TYCOON_LINES[l][level][1])}</Text></Group>
           ))}
           {x.uses?.map((u) => <Text key={u.cat + u.name} size="xs" fw={u.by === `f${view.mine}` ? 600 : undefined}>🤝 {t("{{part}}: {{name}} by {{firm}}", { part: t(CAT_NAMES[u.cat]), name: u.name, firm: makerOf(u.by) })}</Text>)}
           {x.firm[0] === "r" && teamOf(x.cat) === "component" && <Text size="xs" mt={4}>🤝 {t("You can buy it for your own devices: choose it as a part when designing.")}</Text>}
