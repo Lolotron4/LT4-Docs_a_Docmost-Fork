@@ -2,17 +2,18 @@
 // "Hardware-Tycoon": Entwurf eines Geräts mit Vorschau, dazu gespeicherte Konzepte.
 import { useRef, useState } from "react";
 import { Alert, Badge, Button, Collapse, Group, NumberInput, Paper, Select, SegmentedControl, SimpleGrid, Slider, Stack, Switch, Text, TextInput, Tooltip } from "@mantine/core";
-import { IconBulb, IconDeviceFloppy, IconMinus, IconPlus } from "@tabler/icons-react";
+import { IconBulb, IconDeviceFloppy, IconMinus, IconPlus, IconX } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import {
-  bestLevel, chipFor, componentPlaces, emptyDesign, fitDesign, forecast, isComponent, launchCost, rateDesign, sellable, suggestPrice, TYCOON_CATS, TYCOON_COLORS, TYCOON_COMPONENTS, TYCOON_DEVICES, TYCOON_FOCUS_POINTS, TYCOON_LINES, TYCOON_SEGMENTS,
+  bestLevel, chipFor, emptyDesign, fitDesign, followHype, forecast, isComponent, isPlatform, isSoftware, launchCost, placesOf, rateDesign, reachOf, sellable, suggestPrice, systemsFor, teamOf, titlesOf, TYCOON_CATS, TYCOON_COLORS, TYCOON_COMPONENTS, TYCOON_DEVICES, TYCOON_FOCUS_POINTS,
+  TYCOON_GENRES, TYCOON_LINES, TYCOON_SEGMENTS, TYCOON_SOFTWARE, TYCOON_SYSTEMS, TycoonPlatform, wantsOf,
   TycoonCat, tycoonCat, TycoonDesign, TycoonLine, TycoonOwn, partCosts, tycoonParts, TYCOON_RIVALS, unitCost, withSuppliers, usualLevel, usualTech, focusMatch,
 } from "@docmost/editor-ext";
 import { DeleteSave, useGameSaves, useSaveConcept } from "../tycoon-saves";
 import { useCount, useMoney } from "../use-money";
 import { DevicePicture } from "./tycoon-art";
 import { RivalOffers, useLead } from "./tycoon-catalog";
-import { CAT_NAMES, CLOCK_NAMES, FOCUS_HELP, FOCUS_NAMES, LAUNCH_NAMES, LINE_ICONS, LINE_NAMES, SEGMENT_NAMES, TUNING_LEVELS, TUNING_NAMES } from "./tycoon-names";
+import { CAT_NAMES, CLOCK_NAMES, FOCUS_HELP, FOCUS_NAMES, LAUNCH_NAMES, LINE_ICONS, LINE_NAMES, PLATFORM_HELP, PLATFORM_NAMES, SEGMENT_NAMES, SOFT_FOCUS_HELP, SOFT_FOCUS_NAMES, TUNING_LEVELS, TUNING_NAMES } from "./tycoon-names";
 import classes from "./tycoon.module.css";
 
 export const CAT_SINCE = (cat: TycoonCat) => TYCOON_CATS[cat].from;
@@ -68,24 +69,31 @@ export function Designer({ view, first, playing, busy, move, onSent }: {
   const load = (x: TycoonDesign) => {
     setOwnPrice(false);
     if (isComponent(x.cat) !== chip) other.current = d;
-    setD(withPrice({ ...emptyDesign(x.cat, now, me.tech, me), ...fitDesign(x, now, me.tech, me, false) }));
+    // Ein Konzept beginnt neu, auch wenn es einmal ein Nachfolger war
+    setD(withPrice({ ...emptyDesign(x.cat, now, me.tech, me), ...fitDesign(x, now, me.tech, me, false), follow: undefined, prev: undefined }));
     setListed(false);
   };
 
   const r = rateDesign(d, now, me);
   const cost = unitCost(d, now, me);
   const sums = view.market[d.cat]?.sums ?? [];
-  const f = forecast(d, r, launch, now, me, sums);
+  const prev = d.follow && [...me.products, ...(me.archive ?? []), ...(me.open ?? [])].find((x: { id: string }) => x.id === d.prev);
+  const f = forecast(d, r, launch, now, me, sums, prev ? followHype(d.follow!, prev, view.q + r.time) : 0);
   const lead = r.tech - usualTech(d.cat, now);
   const left = TYCOON_FOCUS_POINTS - d.focus.reduce((a, b) => a + b, 0);
+  // chip: alles außer Geräten; part: Komponente zum Einbauen; soft: Software und Spiele
   const chip = isComponent(d.cat);
-  const locked = chip ? saleHint(d.cat, now, me.tech) : null;
-  const sell = !chip || (wantSale && !locked);
+  const team = teamOf(d.cat);
+  const part = team === "component";
+  const soft = team === "software";
+  const locked = saleHint(d.cat, now, me.tech);
+  const sell = wantSale && !locked;
   const price = r.dev + (sell ? launchCost(launch, r.dev) : 0);
   const slow = tycoonParts(d.cat).filter(([l]) => r.years[l]! < r.tech - 3.5).map(([l]) => t(LINE_NAMES[l]));
-  const full = me.dev.filter((x: { cat: TycoonCat }) => isComponent(x.cat) === chip).length >= (chip ? componentPlaces(me.studio) : me.studio);
+  const full = me.dev.filter((x: { cat: TycoonCat }) => teamOf(x.cat) === team).length >= placesOf(team, me.studio);
+  const softFrom = Math.min(...TYCOON_SOFTWARE.map(CAT_SINCE));
   const send = () => {
-    move({ t: "develop", design: { ...d, name: d.name.trim() }, launch: sell ? launch : 0, ...(chip ? { sell } : {}) });
+    move({ t: "develop", design: { ...d, name: d.name.trim(), ...(prev ? {} : { follow: undefined, prev: undefined }) }, launch: sell ? launch : 0, sell });
     onSent();
   };
   const top = Math.max(...f.segments, 1);
@@ -96,7 +104,8 @@ export function Designer({ view, first, playing, busy, move, onSent }: {
         fullWidth value={chip ? "part" : "device"} onChange={(v) => setCat(v === (chip ? "part" : "device") ? d.cat : (other.current?.cat ?? (v === "part" ? "cpu" : "desktop")))}
         data={[{ value: "device", label: t("Devices") }, { value: "part", label: t("Own components") }]}
       />
-      {chip && <Text size="sm" c="dimmed">{t("Your own components are cheaper than standard parts and can be newer. Choose them as parts in your devices, and sell them separately once your research is far enough.")}</Text>}
+      {soft && <Text size="sm" c="dimmed">{t("Software and games are sold on their own. The more of them you offer, the more attractive your own computers, consoles and phones become.")}</Text>}
+      {part && <Text size="sm" c="dimmed">{t("Your own components are cheaper than standard parts and can be newer. Choose them as parts in your devices, and sell them separately once your research is far enough.")}</Text>}
       <SimpleGrid cols={chip ? { base: 3, sm: 5 } : { base: 3, sm: 4, md: 7 }} spacing={6}>
         {(chip ? TYCOON_COMPONENTS : TYCOON_DEVICES).map((c) => {
           const later = !chip && CAT_SINCE(c) > now;
@@ -108,14 +117,46 @@ export function Designer({ view, first, playing, busy, move, onSent }: {
             </button>
           );
         })}
+        {chip && (
+          <button type="button" className={classes.pick} data-on={soft} aria-pressed={soft} disabled={softFrom > now} style={softFrom > now ? { opacity: 0.45 } : undefined} onClick={() => !soft && setCat("game")}>
+            <DevicePicture cat={d.cat === "software" ? "software" : "game"} year={now} color={soft ? d.color : "#adb5bd"} size={52} />
+            {t("Software and games")}
+            {softFrom > now && <span style={{ fontSize: 11 }}>{t("from {{year}}", { year: Math.ceil(softFrom) })}</span>}
+          </button>
+        )}
       </SimpleGrid>
+      {soft && (
+        <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xs">
+          <SegmentedControl
+            value={d.cat} onChange={(v) => setCat(v as TycoonCat)}
+            data={[...TYCOON_SOFTWARE].reverse().map((c) => ({ value: c, label: `${t(CAT_NAMES[c])}${CAT_SINCE(c) > now ? ` (${t("from {{year}}", { year: Math.ceil(CAT_SINCE(c)) })})` : ""}`, disabled: CAT_SINCE(c) > now }))}
+          />
+          <Select
+            aria-label={t("Kind")} allowDeselect={false} comboboxProps={{ zIndex: 500 }} disabled={!!prev && d.follow === "version"} value={String(d.genre ?? 0)}
+            data={TYCOON_GENRES[d.cat]!.map((g, i) => ({ value: String(i), label: `${g.icon} ${t(g.name)}` }))}
+            onChange={(v) => v !== null && change({ genre: Number(v), focus: [...TYCOON_GENRES[d.cat]![Number(v)].wants] })}
+          />
+        </SimpleGrid>
+      )}
+      {prev && (
+        <Alert p="xs" color="grape" icon={d.follow === "sequel" ? "🎬" : "⏭️"}>
+          <Group justify="space-between" wrap="nowrap" gap="xs" align="flex-start">
+            <Text size="sm">
+              <b>{d.follow === "sequel" ? t("Sequel to {{name}}", { name: prev.name }) : t("Successor to {{name}}", { name: prev.name })}.</b>{" "}
+              {d.follow === "sequel" ? t("The better the last part sold, the more people wait for this one. Less than a year apart they get tired of it.")
+                : soft ? t("It builds on the old version, so development is cheaper and faster. When it is finished, it replaces the old version.") : t("Buyers of the old model look forward to it.")}
+            </Text>
+            <Button size="compact-xs" variant="subtle" color="grape" style={{ flexShrink: 0 }} leftSection={<IconX size={12} />} onClick={() => change({ follow: undefined, prev: undefined })}>{t("Start fresh")}</Button>
+          </Group>
+        </Alert>
+      )}
 
       <Group justify="space-between">
         <Button size="xs" variant="subtle" leftSection={<IconBulb size={16} />} onClick={() => setListed((x) => !x)} aria-expanded={listed}>{t("My concepts ({{n}})", { n: concepts.length })}</Button>
         <Button
           size="xs" variant="subtle" leftSection={<IconDeviceFloppy size={16} />} disabled={!d.name.trim()} loading={saveConcept.isPending}
           // Eigene Chips gibt es nur in diesem Spiel, anderswo tritt der beste Zukauf an ihre Stelle
-          onClick={() => saveConcept.mutate({ game: "tycoon", name: d.name.trim(), data: { ...d, name: d.name.trim(), parts: Object.fromEntries(Object.entries(d.parts).map(([l, p]) => [l, typeof p === "string" ? 99 : p])) } })}
+          onClick={() => saveConcept.mutate({ game: "tycoon", name: d.name.trim(), data: { ...d, follow: undefined, prev: undefined, name: d.name.trim(), parts: Object.fromEntries(Object.entries(d.parts).map(([l, p]) => [l, typeof p === "string" ? 99 : p])) } })}
         >
           {t("Save as concept")}
         </Button>
@@ -126,7 +167,7 @@ export function Designer({ view, first, playing, busy, move, onSent }: {
           <SimpleGrid cols={{ base: 1, sm: 2 }} spacing={6}>
             {concepts.map((c) => {
               const x = c.data as TycoonDesign;
-              const later = !TYCOON_CATS[x.cat] || (!isComponent(x.cat) && CAT_SINCE(x.cat) > now);
+              const later = !TYCOON_CATS[x.cat] || (teamOf(x.cat) !== "component" && CAT_SINCE(x.cat) > now);
               return (
                 <Group key={c.id} className={classes.card} wrap="nowrap" gap="xs" p={6}>
                   <DevicePicture cat={x.cat} year={now} color={x.color} size={44} />
@@ -148,10 +189,30 @@ export function Designer({ view, first, playing, busy, move, onSent }: {
         <Stack gap="xs" style={{ flex: 1, minWidth: 0 }}>
           <TextInput label={t("Product name")} maxLength={28} value={d.name} onChange={(e) => { const name = e.currentTarget.value; setD((x) => ({ ...x, name })); }} />
           <Group gap={8} role="group" aria-label={t("Color")}>
-            {TYCOON_COLORS.map((c) => <button key={c} type="button" className={classes.swatch} style={{ background: c }} aria-pressed={d.color === c} aria-label={c} onClick={() => setD((x) => ({ ...x, color: c }))} />)}
+            <Swatches value={d.color} onChange={(color) => setD((x) => ({ ...x, color }))} />
           </Group>
         </Stack>
       </Group>
+
+      {soft && d.on && (
+        <div>
+          <Text size="sm" fw={600} mb={4}>{t("Runs on")}</Text>
+          <Group gap={6}>
+            {systemsFor(d.cat, now).map((i) => {
+              const on = d.on!.includes(i);
+              // Eine neue Fassung läuft überall, wo die alte lief
+              const fixed = !!prev && d.follow === "version";
+              return (
+                <button key={i} type="button" className={classes.pick} style={{ minWidth: 96 }} data-on={on} aria-pressed={on} disabled={fixed || (on && d.on!.length === 1)} onClick={() => change({ on: on ? d.on!.filter((x) => x !== i) : [...d.on!, i].sort((a, b) => a - b) })}>
+                  <span>{TYCOON_SYSTEMS[i].icon} {t(TYCOON_SYSTEMS[i].name)}</span>
+                  <span style={{ fontSize: 11, fontWeight: 400 }}>{t("{{n}} % of customers", { n: Math.round(100 * reachOf({ cat: d.cat, on: [i] }, now)) })}</span>
+                </button>
+              );
+            })}
+          </Group>
+          <Text size="xs" c="dimmed" mt={4}>{t("Each additional platform makes development 25 % more expensive. You can also port the program later.")}</Text>
+        </div>
+      )}
 
       <RivalOffers key={d.cat} view={view} cat={d.cat} />
 
@@ -172,14 +233,14 @@ export function Designer({ view, first, playing, busy, move, onSent }: {
       <div>
         <Group justify="space-between"><Text size="sm" fw={600}>{t("Development focus")}</Text><Text size="sm" c={left ? "orange" : "dimmed"}>{t("{{n}} of {{m}} points left", { n: left, m: TYCOON_FOCUS_POINTS })}</Text></Group>
         <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md" verticalSpacing={4} mt={4}>
-          {FOCUS_NAMES.map((name, i) => {
+          {(soft ? SOFT_FOCUS_NAMES : FOCUS_NAMES).map((name, i) => {
             const set = (n: number) => change({ focus: d.focus.map((x, k) => (k === i ? n : x)) });
             return (
               <Group key={name} justify="space-between" wrap="nowrap">
-                <Tooltip label={t(FOCUS_HELP[i])} withArrow multiline maw={240} zIndex={450}>
+                <Tooltip label={t((soft ? SOFT_FOCUS_HELP : FOCUS_HELP)[i])} withArrow multiline maw={240} zIndex={450}>
                   <div>
                     <Text size="sm">{t(name)}</Text>
-                    <Text size="xs" c="dimmed">{t("Customers want: {{stars}}", { stars: "★".repeat(tycoonCat(d.cat).wants[i]) || "–" })}</Text>
+                    <Text size="xs" c="dimmed">{t("Customers want: {{stars}}", { stars: "★".repeat(wantsOf(d)[i]) || "–" })}</Text>
                   </div>
                 </Tooltip>
                 <Group gap={6} wrap="nowrap">
@@ -193,32 +254,37 @@ export function Designer({ view, first, playing, busy, move, onSent }: {
         </SimpleGrid>
       </div>
 
-      {chip && (
-        <Switch
-          checked={sell} disabled={!!locked} onChange={(e) => setWantSale(e.currentTarget.checked)} label={t("Also sell it separately")}
-          description={locked ?? (sell ? t("It goes on sale as soon as it is finished.") : t("Only for your own devices. You can put it on sale later."))}
-        />
+      {isPlatform(d.cat) && (
+        <div>
+          <Text size="sm" fw={600} mb={4}>{t("Software and games from other companies")}</Text>
+          <SegmentedControl fullWidth value={String(d.platform ?? 1)} onChange={(v) => change({ platform: Number(v) as TycoonPlatform })} data={PLATFORM_NAMES.map((n, i) => ({ value: String(i), label: t(n) }))} />
+          <Text size="xs" c="dimmed" mt={4}>{t(PLATFORM_HELP[d.platform ?? 1])}{d.platform === 0 ? ` ${t("You have {{n}} right now.", { n: titlesOf(me, d.cat) })}` : ""}</Text>
+        </div>
       )}
+      <Switch
+        checked={sell} disabled={!!locked} onChange={(e) => setWantSale(e.currentTarget.checked)} label={part ? t("Also sell it separately") : t("Put it on sale right away")}
+        description={locked ?? (sell ? t("It goes on sale as soon as it is finished.") : part ? t("Only for your own devices. You can put it on sale later.") : t("It waits in the archive until you bring it to the market, for example for the Christmas season."))}
+      />
       <Paper withBorder p="sm" radius="md">
         <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="lg">
           <Stack gap={4}>
             <Row label={t("Technology")}><Badge variant="light" color={lead > 0.5 ? "teal" : lead < -2 ? "red" : "gray"} tt="none">{leadText(lead)}</Badge></Row>
-            <Row label={chip ? t("Faulty units") : t("Faulty devices")}>{count(Math.round(r.defect * 1000) / 10)} %</Row>
+            <Row label={soft ? t("Returns because of bugs") : chip ? t("Faulty units") : t("Faulty devices")}>{count(Math.round(r.defect * 1000) / 10)} %</Row>
             <Row label={t("Development time")}>{r.time === 1 ? t("1 quarter") : t("{{n}} quarters", { n: r.time })}</Row>
             <Row label={t("Production cost per unit")}>{money(cost)}</Row>
-            {sell && <NumberInput
+            {(sell || !part) && <NumberInput
               label={t("Selling price")} min={1} max={1_000_000} allowDecimal={false} hideControls suffix=" €" thousandSeparator=" " value={d.price}
               description={ownPrice ? undefined : t("Suggestion, follows your design")}
               onChange={(v) => { setOwnPrice(true); setD((x) => ({ ...x, price: Number(v) || 0 })); }}
             />}
-            {sell && ownPrice && <Button size="compact-xs" variant="subtle" onClick={() => { setOwnPrice(false); setD(withPrice(d)); }}>{t("Use suggested price")}</Button>}
+            {(sell || !part) && ownPrice && <Button size="compact-xs" variant="subtle" onClick={() => { setOwnPrice(false); setD(withPrice(d)); }}>{t("Use suggested price")}</Button>}
           </Stack>
-          {!sell ? <InDevices d={d} view={view} /> : <Stack gap={6}>
+          {!sell && part ? <InDevices d={d} view={view} /> : <Stack gap={6}>
             <Text size="sm" fw={600}>{t("Expected buyers in the first quarter")}</Text>
             {TYCOON_SEGMENTS.map((s, i) => (
               <div key={s.id}>
                 <Group justify="space-between" gap={4}>
-                  <Text size="xs">{t(SEGMENT_NAMES[s.id])} <Text span size="xs" c="dimmed">({t("focus fits {{n}} %", { n: Math.round(focusMatch(d.cat, d.focus, i) * 100) })})</Text></Text>
+                  <Text size="xs">{t(SEGMENT_NAMES[s.id])} <Text span size="xs" c="dimmed">({t("focus fits {{n}} %", { n: Math.round(focusMatch(d, i) * 100) })})</Text></Text>
                   <Text size="xs" className={classes.num}>{count(Math.round(f.segments[i]))}</Text>
                 </Group>
                 <div className={classes.meter} data-mine="true"><div style={{ width: `${(100 * f.segments[i]) / top}%` }} /></div>
@@ -229,7 +295,7 @@ export function Designer({ view, first, playing, busy, move, onSent }: {
           </Stack>}
         </SimpleGrid>
       </Paper>
-      {slow.length > 0 && <Alert color="orange" p="xs">{t("Outdated parts slow the whole device down: {{parts}}", { parts: slow.join(", ") })}</Alert>}
+      {slow.length > 0 && <Alert color="orange" p="xs">{soft ? t("Outdated technology slows the whole program down: {{parts}}", { parts: slow.join(", ") }) : t("Outdated parts slow the whole device down: {{parts}}", { parts: slow.join(", ") })}</Alert>}
 
       {sell && <SegmentedControl fullWidth value={String(launch)} onChange={(v) => setLaunch(Number(v))} data={LAUNCH_NAMES.map((n, i) => ({ value: String(i), label: `${t(n)}${i ? ` (${money(launchCost(i, r.dev))})` : ""}` }))} />}
       <Group justify="flex-end" gap="sm">
@@ -239,6 +305,20 @@ export function Designer({ view, first, playing, busy, move, onSent }: {
         <Button disabled={!playing || full || price > me.cash || !d.name.trim() || left !== 0 || d.price < 1} loading={busy} onClick={send}>{t("Develop for {{money}}", { money: money(price) })}</Button>
       </Group>
     </Stack>
+  );
+}
+
+/** Fertige Farben, dazu eine frei gewählte */
+export function Swatches({ value, onChange, without = [] }: { value: string; onChange: (color: string) => void; without?: string[] }) {
+  const { t } = useTranslation();
+  const own = !TYCOON_COLORS.includes(value);
+  return (
+    <>
+      {TYCOON_COLORS.filter((c) => !without.includes(c)).map((c) => <button key={c} type="button" className={classes.swatch} style={{ background: c }} aria-pressed={value === c} aria-label={c} onClick={() => onChange(c)} />)}
+      <Tooltip label={t("Choose any color")} withArrow zIndex={450}>
+        <input type="color" className={classes.swatch} data-own={own} aria-label={t("Choose any color")} value={value} onChange={(e) => onChange(e.currentTarget.value)} />
+      </Tooltip>
+    </>
   );
 }
 
@@ -288,7 +368,7 @@ function PartSelect({ d, line, weight, me, now, onChange, onOwn }: {
   return (
     <div>
       <Select
-        label={`${LINE_ICONS[line]} ${t(LINE_NAMES[line])}`} description={t(isComponent(cat) ? "{{n}} % of the component" : "{{n}} % of the device", { n: Math.round(weight * 100) })} allowDeselect={false} comboboxProps={{ zIndex: 500 }} maxDropdownHeight={300}
+        label={`${LINE_ICONS[line]} ${t(LINE_NAMES[line])}`} description={t(isSoftware(cat) ? "{{n}} % of the program" : isComponent(cat) ? "{{n}} % of the component" : "{{n}} % of the device", { n: Math.round(weight * 100) })} allowDeselect={false} comboboxProps={{ zIndex: 500 }} maxDropdownHeight={300}
         data={data.length > 1 ? data : data[0].items} value={String(value)} onChange={(v) => v !== null && onChange(/^\d+$/.test(v) ? Number(v) : v)}
       />
       {supplier !== undefined && <Text size="xs" c="orange" mt={2}>{t("{{name}} earns {{money}} on every unit you sell.", { name: TYCOON_RIVALS[supplier].name, money: money(cost(value)) })}</Text>}

@@ -28,4 +28,11 @@
 .meter[data-mine="true"] > div { background: var(--mantine-primary-color-filled); }
 .swatch { width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--mantine-color-body); box-shadow: 0 0 0 1px var(--mantine-color-default-border); cursor: pointer; padding: 0; }
 .swatch[aria-pressed="true"] { box-shadow: 0 0 0 2.5px var(--mantine-primary-color-filled); }
+input.swatch { appearance: none; overflow: hidden; background: conic-gradient(#ff6b6b, #ffd43b, #69db7c, #4dabf7, #da77f2, #ff6b6b); }
+input.swatch::-webkit-color-swatch-wrapper { padding: 0; }
+input.swatch::-webkit-color-swatch { border: 0; opacity: 0; }
+input.swatch::-moz-color-swatch { border: 0; opacity: 0; }
+input.swatch[data-own="true"] { box-shadow: 0 0 0 2.5px var(--mantine-primary-color-filled); }
+input.swatch[data-own="true"]::-webkit-color-swatch { opacity: 1; }
+input.swatch[data-own="true"]::-moz-color-swatch { opacity: 1; }
 .num { font-variant-numeric: tabular-nums; }

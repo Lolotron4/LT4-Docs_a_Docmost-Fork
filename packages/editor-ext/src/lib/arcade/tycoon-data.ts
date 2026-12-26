@@ -78,6 +78,14 @@ export const TYCOON_LINES = {
     [1975, "Toggle switches"], [1977, "Simple keyboard"], [1980, "Keyboard and joystick"], [1984, "Keyboard and ball mouse"], [1988, "Keyboard with 102 keys"], [1992, "Mouse and speakers"], [1996, "Scroll wheel, USB"],
     [2000, "Optical mouse"], [2004, "Wireless set"], [2009, "Mechanical keys, laser mouse"], [2014, "RGB lighting"], [2018, "Fast radio for gamers"], [2022, "Magnetic switches"], [2026, "Tactile feedback"],
   ],
+  engine: [
+    [1975, "Text and dots"], [1978, "Sprites"], [1982, "Scrolling levels"], [1986, "Parallax and sound chips"], [1990, "Digitized sound"], [1993, "Textured 3D rooms"], [1996, "3D acceleration"],
+    [1999, "Skeletal animation"], [2003, "Physics and shaders"], [2007, "Detailed HD worlds"], [2011, "Open worlds"], [2015, "Scanned real objects"], [2019, "Ray-traced light"], [2023, "AI characters"], [2027, "Generated worlds"],
+  ],
+  code: [
+    [1975, "Machine code"], [1977, "Assembler"], [1980, "BASIC and Pascal"], [1983, "C"], [1987, "Graphical interfaces"], [1991, "Object-oriented"], [1995, "Visual editors"], [1998, "Web applications"],
+    [2002, "Managed runtimes"], [2006, "Agile teams"], [2010, "App frameworks"], [2014, "Cloud services"], [2018, "Machine learning"], [2022, "AI helps coding"], [2026, "AI agents write code"],
+  ],
 } satisfies Record<string, [number, string][]>;
 export type TycoonLine = keyof typeof TYCOON_LINES;
 /** Diese Reihen kauft man zu, der Rest wird erforscht */
@@ -197,11 +205,58 @@ export const TYCOON_CATS = {
     price: [[1979, 60], [1990, 50], [2000, 30], [2010, 35], [2028, 60]],
     size: [[1979, 10], [1985, 500], [1995, 9000], [2000, 25000], [2010, 45000], [2028, 60000]],
   },
+  // Software: passt in kein Gerät, macht aber eigene Plattformen attraktiver
+  software: {
+    component: true, making: 0.12,
+    from: 1977, parts: { code: 0.75, os: 0.25 }, wants: [2, 2, 3, 3], dev: 26_000, time: 3, eco: 0,
+    price: [[1977, 60], [1985, 250], [1995, 180], [2005, 120], [2015, 80], [2028, 100]],
+    size: [[1977, 3], [1983, 300], [1990, 6000], [1995, 21000], [2000, 48000], [2010, 95000], [2020, 135000], [2028, 150000]],
+  },
+  game: {
+    component: true, making: 0.12,
+    from: 1976, parts: { engine: 0.7, code: 0.3 }, wants: [2, 3, 1, 4], dev: 30_000, time: 3, eco: 0,
+    price: [[1976, 30], [1985, 35], [1995, 45], [2010, 45], [2020, 55], [2028, 65]],
+    size: [[1976, 5], [1980, 560], [1983, 2100], [1985, 1000], [1990, 10000], [1995, 31000], [2000, 70000], [2010, 185000], [2020, 320000], [2028, 370000]],
+  },
 } satisfies Record<string, TycoonCategory>;
 export type TycoonCat = keyof typeof TYCOON_CATS;
 export const TYCOON_CAT_IDS = Object.keys(TYCOON_CATS) as TycoonCat[];
 export const TYCOON_COMPONENTS: TycoonCat[] = ["cpu", "gpu", "ram", "storage", "display", "case", "os", "psu", "periphery"];
-export const TYCOON_DEVICES = TYCOON_CAT_IDS.filter((c) => !TYCOON_COMPONENTS.includes(c));
+export const TYCOON_SOFTWARE: TycoonCat[] = ["software", "game"];
+export const TYCOON_DEVICES = TYCOON_CAT_IDS.filter((c) => !TYCOON_COMPONENTS.includes(c) && !TYCOON_SOFTWARE.includes(c));
+
+/** Richtungen für Software und Spiele: worauf die Kundschaft achtet (Summe 10), Reihenfolge wie TYCOON_FOCUS */
+export interface TycoonGenre {
+  name: string;
+  icon: string;
+  wants: [number, number, number, number];
+}
+export const TYCOON_GENRES: Partial<Record<TycoonCat, TycoonGenre[]>> = {
+  software: [
+    { name: "Office", icon: "📝", wants: [1, 2, 4, 3] }, { name: "Graphics and video", icon: "🖌️", wants: [4, 3, 1, 2] }, { name: "Music", icon: "🎹", wants: [3, 2, 2, 3] },
+    { name: "Security and tools", icon: "🛡️", wants: [3, 0, 6, 1] }, { name: "Learning", icon: "🎓", wants: [0, 3, 2, 5] },
+  ],
+  game: [
+    { name: "Action game", icon: "💥", wants: [4, 3, 1, 2] }, { name: "Adventure", icon: "🗺️", wants: [1, 3, 1, 5] }, { name: "Role-playing", icon: "🐉", wants: [1, 2, 2, 5] }, { name: "Strategy", icon: "♟️", wants: [2, 1, 3, 4] },
+    { name: "Racing and sports", icon: "🏁", wants: [5, 3, 1, 1] }, { name: "Puzzle", icon: "🧩", wants: [0, 3, 3, 4] }, { name: "Simulation", icon: "🏗️", wants: [3, 1, 3, 3] },
+  ],
+};
+/** Wofür Programme gemacht sind, Reihenfolge = Nummer im Spielstand. share = Gewicht je Zeit, cats = Geräte dafür */
+export interface TycoonSystem {
+  name: string;
+  icon: string;
+  from: number;
+  cats: TycoonCat[];
+  share: Partial<Record<TycoonCat, Curve>>;
+}
+export const TYCOON_SYSTEMS: TycoonSystem[] = [
+  { name: "Computers", icon: "🖥️", from: 1975, cats: ["desktop", "laptop", "os", "server"], share: { game: [[1975, 1]], software: [[1975, 1]] } },
+  { name: "Consoles", icon: "🎮", from: 1977, cats: ["console"], share: { game: [[1977, 0.8], [1985, 1.2], [1995, 1.3], [2028, 1.1]] } },
+  { name: "Mobile devices", icon: "📱", from: 2000, cats: ["phone", "tablet", "watch"], share: { game: [[2000, 0.05], [2007, 0.2], [2012, 1], [2028, 1.6]], software: [[2000, 0.05], [2007, 0.2], [2012, 0.8], [2028, 1.1]] } },
+  { name: "Web", icon: "🌐", from: 1996, cats: ["server"], share: { software: [[1996, 0.1], [2005, 0.5], [2015, 0.9], [2028, 1.1]] } },
+];
+/** Worauf Programme laufen. Anteil der Lizenzgebühren je Gerät im Umlauf und Quartal, wo eco null ist */
+export const TYCOON_PLATFORMS: Partial<Record<TycoonCat, number>> = { desktop: 0.004, laptop: 0.004, server: 0.004, os: 0.02, console: 0, phone: 0, tablet: 0, watch: 0 };
 /** Welche eigene Komponente an die Stelle einer Technik-Reihe tritt */
 export const TYCOON_FITS: Partial<Record<TycoonLine, TycoonCat>> = {
   cpu: "cpu", soc: "cpu", gpu: "gpu", ram: "ram", storage: "storage", flash: "storage", monitor: "display", screen: "display", case: "case", os: "os", psu: "psu", battery: "psu", periphery: "periphery",
@@ -254,7 +309,7 @@ export const TYCOON_RIVALS: TycoonRivalInfo[] = [
   { name: "MAD Micro", color: "#2b8a3e", from: 1979, to: 2099, cats: ["cpu", "gpu"], skill: 0.1, brand: 42, price: 0.85, series: "MAD" },
   { name: "Sinklar", color: "#495057", from: 1980, to: 1989, cats: ["desktop"], skill: -0.8, brand: 34, price: 0.4, series: "SX" },
   { name: "Hewlard-Packett", color: "#1098ad", from: 1980, to: 2099, cats: ["desktop", "server", "laptop"], skill: 0, brand: 48, price: 1, series: "Pavilo" },
-  { name: "Nintaro", color: "#e03131", from: 1983, to: 2099, cats: ["console"], skill: -0.8, brand: 66, price: 0.8, series: "Nintaro" },
+  { name: "Nintaro", color: "#e03131", from: 1983, to: 2099, cats: ["console", "game"], since: { game: 1984 }, skill: -0.8, brand: 66, price: 0.8, series: "Nintaro" },
   { name: "Kompaqt", color: "#d9480f", from: 1983, to: 2002, cats: ["desktop", "laptop", "server"], skill: 0.1, brand: 42, price: 1, series: "Kompaqt" },
   { name: "Zegga", color: "#1864ab", from: 1985, to: 2001, cats: ["console"], skill: 0.3, brand: 48, price: 0.95, series: "Mega" },
   { name: "Dellaro", color: "#1971c2", from: 1986, to: 2099, cats: ["desktop", "laptop", "server"], skill: 0, brand: 46, price: 0.9, series: "Dimenso" },
@@ -267,7 +322,7 @@ export const TYCOON_RIVALS: TycoonRivalInfo[] = [
   { name: "Dreidefux", color: "#ae3ec9", from: 1996, to: 2001, cats: ["gpu"], skill: 0.5, brand: 46, price: 1.2, series: "Fux" },
   { name: "Samsong", color: "#364fc7", from: 1997, to: 2099, cats: ["phone", "tablet", "laptop", "watch"], skill: 0.4, brand: 55, price: 1.05, series: "Galaxo" },
   { name: "Brombeer", color: "#5f3dc4", from: 1999, to: 2015, cats: ["phone"], skill: 0.1, brand: 48, price: 1.2, series: "Brombeer" },
-  { name: "Macrosoft", color: "#0ca678", from: 1980, to: 2099, cats: ["os", "console", "tablet"], since: { console: 2001, tablet: 2012 }, skill: 0.4, brand: 56, price: 1, series: "Box" },
+  { name: "Macrosoft", color: "#0ca678", from: 1980, to: 2099, cats: ["os", "console", "tablet", "software"], since: { console: 2001, tablet: 2012, software: 1989 }, skill: 0.4, brand: 56, price: 1, series: "Box" },
   { name: "Lenuvo", color: "#e03131", from: 2004, to: 2099, cats: ["laptop", "desktop", "server"], skill: 0, brand: 44, price: 0.85, series: "Denkblock" },
   { name: "Azuz", color: "#15aabf", from: 2001, to: 2099, cats: ["laptop", "gpu"], skill: 0.2, brand: 42, price: 0.95, series: "Zeno" },
   { name: "Gugello", color: "#fab005", from: 2008, to: 2099, cats: ["phone", "tablet", "watch"], skill: 0.3, brand: 54, price: 1, series: "Pixello" },
@@ -286,11 +341,22 @@ export const TYCOON_RIVALS: TycoonRivalInfo[] = [
   { name: "Korsar", color: "#fab005", from: 1996, to: 2099, cats: ["ram", "psu", "case", "periphery"], since: { psu: 2006, case: 2009, periphery: 2011 }, skill: 0.4, brand: 46, price: 1.3, series: "Korsar" },
   { name: "Cherrio", color: "#e03131", from: 1979, to: 2099, cats: ["periphery"], skill: 0, brand: 40, price: 1.1, series: "G" },
   { name: "Logitex", color: "#22b8cf", from: 1983, to: 2099, cats: ["periphery"], skill: 0.3, brand: 50, price: 1.2, series: "LX" },
+  { name: "Aktivizion", color: "#495057", from: 1979, to: 2099, cats: ["game"], skill: 0.2, brand: 46, price: 1.05, series: "Pitfell" },
+  { name: "Orakel", color: "#e03131", from: 1980, to: 2099, cats: ["software"], skill: 0.2, brand: 44, price: 1.5, series: "Delfi" },
+  { name: "Elektra Arts", color: "#1864ab", from: 1983, to: 2099, cats: ["game"], skill: 0.3, brand: 52, price: 1.15, series: "Fiffa" },
+  { name: "Lotis", color: "#f59f00", from: 1983, to: 2001, cats: ["software"], skill: 0.1, brand: 48, price: 1.1, series: "1-2-4" },
+  { name: "Adobo", color: "#c92a2a", from: 1986, to: 2099, cats: ["software"], skill: 0.4, brand: 52, price: 1.4, series: "Fotoshob" },
+  { name: "Squarix", color: "#5f3dc4", from: 1987, to: 2099, cats: ["game"], skill: 0.2, brand: 46, price: 1.1, series: "Finale" },
+  { name: "Ubisanft", color: "#1c7ed6", from: 1989, to: 2099, cats: ["game"], skill: 0, brand: 44, price: 0.95, series: "Assassino" },
+  { name: "Korell", color: "#2b8a3e", from: 1989, to: 2012, cats: ["software"], skill: -0.2, brand: 38, price: 0.8, series: "Zeichner" },
+  { name: "Blizzart", color: "#15aabf", from: 1994, to: 2099, cats: ["game"], skill: 0.3, brand: 54, price: 1.1, series: "Kriegskunst" },
+  { name: "Ventilo", color: "#e8590c", from: 1998, to: 2099, cats: ["game"], skill: 0.5, brand: 52, price: 0.8, series: "Halbwert" },
 ];
 
 /** Namen für eigene Firmen, wenn niemand einen eintippt */
 export const TYCOON_FIRM_NAMES = ["Garagen-Byte", "Silikata", "Nordlicht Computer", "Bitwerk", "Lötstelle & Co.", "Pixelschmiede", "Volta Systems", "Kupferkern"];
-export const TYCOON_COLORS = ["#e8590c", "#1971c2", "#2f9e44", "#9c36b5", "#e03131", "#0c8599", "#f08c00", "#343a40", "#e64980", "#adb5bd"];
+export const TYCOON_COLORS = ["#e8590c", "#1971c2", "#2f9e44", "#9c36b5", "#e03131", "#0c8599", "#f08c00", "#343a40", "#e64980", "#adb5bd",
+  "#f1f3f5", "#ffd43b", "#94d82d", "#38d9a9", "#74c0fc", "#364fc7", "#b197fc", "#ffa8a8", "#862e2e", "#7f5539", "#d4af37", "#c0c7ce"];
 
 /** Zeitgeschehen: von Quartal bis Quartal (Jahr + 0, 0.25, 0.5, 0.75), wirkt auf Nachfrage oder Kosten */
 export interface TycoonEvent {

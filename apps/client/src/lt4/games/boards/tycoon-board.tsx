@@ -1,22 +1,23 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 // Brett für "Hardware-Tycoon": Kopfzeile mit Datum und Geld, Firmengelände, dann Reiter.
 import { useEffect, useRef, useState } from "react";
-import { ActionIcon, Anchor, Badge, Button, Group, NumberInput, Paper, Progress, SegmentedControl, SimpleGrid, Stack, Table, Tabs, Text, TextInput, Tooltip } from "@mantine/core";
+import { ActionIcon, Anchor, Badge, Button, Collapse, Group, Menu, NumberInput, Paper, Progress, SegmentedControl, Select, SimpleGrid, Stack, Table, Tabs, Text, TextInput, Tooltip } from "@mantine/core";
 import { modals } from "@mantine/modals";
 import { IconPlayerTrackNext, IconPlayerPause, IconPlayerPlay, IconX } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import {
-  adCost, bestLevel, buildCost, componentPlaces, isComponent, researchOf, sellable, suggestPrice, TYCOON_AHEAD, TYCOON_BUILDINGS, TYCOON_CAT_IDS, TYCOON_COLORS, TYCOON_COMPONENTS, TYCOON_DEVICES, TYCOON_LINES, TYCOON_RESEARCH, TYCOON_RIVALS, TycoonBuilding, TycoonCat, TycoonChip, TycoonDesign,
-  tycoonCat, tycoonPrice, TycoonProduct, unitCost, upkeep, usualLevel, usualTech, tycoonParts, TycoonLine,
+  adCost, bestLevel, buildCost, canOpenSource, colorCost, emptyDesign, hasColors, hasSpecial, isPlatform, lastPromo, launchCost, openSourceFans, placesOf, popularity, portCost, reachOf, researchOf, sellable, specialCost, suggestPrice, systemsFor, teamOf, TYCOON_AHEAD, TYCOON_BUILDINGS, TYCOON_CAT_IDS, TYCOON_COLORS, TYCOON_COMPONENTS, TYCOON_DEVICES,
+  TYCOON_LINES, TYCOON_MAX_COLORS, TYCOON_PORT_TIME, TYCOON_PROMO_PAUSE, TYCOON_RESEARCH, TYCOON_RIVALS, TYCOON_SOFTWARE, TYCOON_SPECIAL_PAUSE, TYCOON_SYSTEMS, TycoonBuilding, TycoonCat, TycoonChip, TycoonDesign,
+  tycoonCat, tycoonPrice, TycoonProduct, unitCost, upkeep, usualDev, usualLevel, usualTech, tycoonParts, TycoonLine,
 } from "@docmost/editor-ext";
 import { BoardProps } from "../board-types";
 import { useSoundOn } from "../game-sound";
 import { SaveButton } from "../tycoon-saves";
 import { useCount, useMoney } from "../use-money";
 import { Campus, DevicePicture, Series, ValueChart } from "./tycoon-art";
-import { Catalog, useDate, useLead } from "./tycoon-catalog";
-import { CAT_SINCE, Designer, Row, useSaleHint } from "./tycoon-designer";
-import { ADS_NAMES, BUILDING_INFO, CAT_NAMES, LINE_ICONS, LINE_NAMES } from "./tycoon-names";
+import { Catalog, Colors, useDate, useLead } from "./tycoon-catalog";
+import { CAT_SINCE, Designer, Row, Swatches, useSaleHint } from "./tycoon-designer";
+import { ADS_NAMES, BUILDING_INFO, CAT_NAMES, LAUNCH_NAMES, LINE_ICONS, LINE_NAMES, PLATFORM_HELP, PLATFORM_NAMES } from "./tycoon-names";
 import classes from "./tycoon.module.css";
 
 const AUTO_MS = 1300;
@@ -27,13 +28,14 @@ function useNews() {
   const { t } = useTranslation();
   const money = useMoney();
   return (n: { k: string; v?: Record<string, string | number> }) =>
-    t(n.k, { ...n.v, ...(n.v?.money !== undefined ? { money: money(Number(n.v.money)) } : {}), ...(n.v?.tech ? { tech: t(String(n.v.tech)) } : {}), ...(n.v?.client ? { client: t(String(n.v.client)) } : {}) });
+    t(n.k, { ...n.v, ...(n.v?.money !== undefined ? { money: money(Number(n.v.money)) } : {}), ...(n.v?.tech ? { tech: t(String(n.v.tech)) } : {}), ...(n.v?.system ? { system: t(String(n.v.system)) } : {}), ...(n.v?.client ? { client: t(String(n.v.client)) } : {}) });
 }
 
 export function TycoonBoard(p: BoardProps) {
   const { view, game, seat, myTurn, busy, move, nameOf } = p;
   const { t } = useTranslation();
   const money = useMoney();
+  const count = useCount();
   const date = useDate();
   const [tab, setTab] = useState<string | null>("home");
   const [draft, setDraft] = useState<{ n: number; design: TycoonDesign | null }>({ n: 0, design: null });
@@ -76,6 +78,7 @@ export function TycoonBoard(p: BoardProps) {
         {me && <Fact label={t("Money")} value={money(me.cash)} bad={me.cash < 0} />}
         {me && <Fact label={t("Company value")} value={money(me.value)} />}
         {me && <Fact label={t("Reputation")} value={`${Math.round(me.brand)} / 100`} />}
+        {me && <Fact label={t("Fans")} value={count(me.fans)} />}
         {me && <Fact label={t("Place")} value={`${view.ranking.findIndex((x: { key: string }) => x.key === `f${view.mine}`) + 1} / ${view.ranking.length}`} />}
         <Group gap={6} ml="auto">
           {seat !== null && !over && !game.seats[seat].left && <SaveButton id={game.id} game="tycoon" suggestion={`${me?.name ?? ""} ${Math.floor(view.q / 4)}`.trim()} />}
@@ -136,7 +139,7 @@ function Founding({ view, busy, move, myTurn }: BoardProps) {
       </Text>
       <TextInput label={t("Company name")} maxLength={24} value={name} onChange={(e) => setName(e.currentTarget.value)} data-autofocus />
       <Group gap={8} role="group" aria-label={t("Company color")}>
-        {TYCOON_COLORS.slice(0, 9).map((c) => <button key={c} type="button" className={classes.swatch} style={{ background: c }} aria-pressed={color === c} aria-label={c} onClick={() => setColor(c)} />)}
+        {TYCOON_COLORS.filter((c) => !["#adb5bd", "#f1f3f5"].includes(c)).map((c) => <button key={c} type="button" className={classes.swatch} style={{ background: c }} aria-pressed={color === c} aria-label={c} onClick={() => setColor(c)} />)}
       </Group>
       <Button disabled={!name.trim() || !myTurn} loading={busy} onClick={() => move({ t: "name", name: name.trim(), color })}>{t("Found the company")}</Button>
     </Stack>
@@ -167,7 +170,7 @@ function Home({ view, playing, busy, move, onDesign }: P & { onDesign: () => voi
             {r ? (
               <div className={classes.card}>
                 <Row label={t("Sales ({{n}} units)", { n: count(r.units) })}>{money(r.revenue)}</Row>
-                {r.eco > 0 && <Row label={t("Games and apps")}>{money(r.eco)}</Row>}
+                {r.eco > 0 && <Row label={t("Licenses, games and apps")}>{money(r.eco)}</Row>}
                 <Row label={t("Production")}>{money(-r.making)}</Row>
                 <Row label={t("Buildings, wages, distribution")}>{money(-r.running)}</Row>
                 {r.ads > 0 && <Row label={t("Advertising")}>{money(-r.ads)}</Row>}
@@ -212,11 +215,18 @@ function Home({ view, playing, busy, move, onDesign }: P & { onDesign: () => voi
   );
 }
 
+/** Laufende Portierungen samt Namen des Programms */
+const portsOf = (me: any): { key: string; id: string; to: number; left: number; total: number; name: string; x: TycoonProduct }[] =>
+  (me.ports ?? []).flatMap((p: { id: string; to: number; left: number; total: number }) => {
+    const x = [...me.products, ...(me.archive ?? [])].find((y: { id: string }) => y.id === p.id);
+    return x ? [{ ...p, key: `${p.id}-${p.to}`, name: x.name, x }] : [];
+  });
 function Projects({ view }: { view: any }) {
   const { t } = useTranslation();
   const me = view.me;
   const items = [
     ...me.dev.map((d: any) => ({ key: d.id, icon: "✏️", name: d.name, ...d })),
+    ...portsOf(me).map((x) => ({ ...x, icon: "🔁", name: `${x.name} → ${t(TYCOON_SYSTEMS[x.to].name)}` })),
     ...me.jobs.map((j: any) => ({ key: j.line, icon: "🔬", name: t(TYCOON_LINES[j.line as TycoonLine][j.level][1]), left: j.left, total: j.total })),
   ];
   if (!items.length) return null;
@@ -265,14 +275,15 @@ function Products({ view, playing, busy, move, onDesign, onSucceed }: P & { onDe
   const leadText = useLead();
   const me = view.me;
   const now = view.q / 4;
-  const parts = me.dev.filter((d: { cat: TycoonCat }) => isComponent(d.cat)).length;
+  const busyIn = (team: "device" | "component" | "software") => me.dev.filter((d: { cat: TycoonCat }) => teamOf(d.cat) === team).length + (team === "software" ? (me.ports?.length ?? 0) : 0);
+  const [editing, setEditing] = useState<string | null>(null);
   const stopDev = (d: { id: string; name: string }) =>
     modals.openConfirmModal({ title: t("Stop developing {{name}}?", { name: d.name }), children: <Text size="sm">{t("The money already spent is lost.")}</Text>, labels: { confirm: t("Stop development"), cancel: t("Cancel") }, confirmProps: { color: "red" }, zIndex: 450, onConfirm: () => move({ t: "stop", id: d.id }) });
   const endProduct = (d: { id: string; name: string }) =>
-    modals.openConfirmModal({ title: t("Take {{name}} off the market?", { name: d.name }), labels: { confirm: t("Discontinue"), cancel: t("Cancel") }, confirmProps: { color: "red" }, zIndex: 450, onConfirm: () => move({ t: "end", id: d.id }) });
+    modals.openConfirmModal({ title: t("Archive {{name}}?", { name: d.name }), children: <Text size="sm">{t("It is no longer sold. You can bring it back later.")}</Text>, labels: { confirm: t("Archive"), cancel: t("Cancel") }, zIndex: 450, onConfirm: () => move({ t: "end", id: d.id }) });
   return (
     <Stack gap="sm">
-      <Group justify="space-between"><Text size="sm" c="dimmed">{t("In development: {{a}} of {{b}} devices, {{c}} of {{d}} components", { a: me.dev.length - parts, b: me.studio, c: parts, d: componentPlaces(me.studio) })}</Text><Button size="xs" onClick={onDesign}>{t("Design a device")}</Button></Group>
+      <Group justify="space-between"><Text size="sm" c="dimmed">{t("In development: {{a}} of {{b}} devices, {{c}} of {{d}} components, {{e}} of {{f}} programs", { a: busyIn("device"), b: placesOf("device", me.studio), c: busyIn("component"), d: placesOf("component", me.studio), e: busyIn("software"), f: placesOf("software", me.studio) })}</Text><Button size="xs" onClick={onDesign}>{t("Design a device")}</Button></Group>
       {me.dev.map((d: any) => (
         <Group key={d.id} className={classes.card} wrap="nowrap">
           <DevicePicture cat={d.cat} year={now} color={d.color} size={60} />
@@ -284,6 +295,20 @@ function Products({ view, playing, busy, move, onDesign, onSucceed }: P & { onDe
           <ActionIcon variant="subtle" color="red" disabled={!playing} aria-label={t("Stop developing {{name}}?", { name: d.name })} onClick={() => stopDev(d)}><IconX size={16} /></ActionIcon>
         </Group>
       ))}
+      {portsOf(me).map((p) => (
+        <Group key={p.key} className={classes.card} wrap="nowrap">
+          <DevicePicture cat={p.x.cat} year={now} color={p.x.color} size={60} />
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <Text size="sm" fw={600} truncate>{p.name}</Text>
+            <Text size="xs" c="dimmed">🔁 {t("Port to: {{name}}", { name: t(TYCOON_SYSTEMS[p.to].name) })} · {t("{{n}} quarters left", { n: p.left })}</Text>
+            <Progress size="sm" mt={4} value={(100 * (p.total - p.left)) / p.total} aria-label={p.name} />
+          </div>
+          <ActionIcon
+            variant="subtle" color="red" disabled={!playing} aria-label={t("Stop the port of {{name}}?", { name: p.name })}
+            onClick={() => modals.openConfirmModal({ title: t("Stop the port of {{name}}?", { name: p.name }), children: <Text size="sm">{t("The money already spent is lost.")}</Text>, labels: { confirm: t("Stop development"), cancel: t("Cancel") }, confirmProps: { color: "red" }, zIndex: 450, onConfirm: () => move({ t: "stop", id: p.id, to: p.to }) })}
+          ><IconX size={16} /></ActionIcon>
+        </Group>
+      ))}
       {[...me.products].reverse().map((x: TycoonProduct) => {
         const cost = unitCost(x, now, me);
         return (
@@ -293,6 +318,8 @@ function Products({ view, playing, busy, move, onDesign, onSucceed }: P & { onDe
               <div style={{ flex: 1, minWidth: 0 }}>
                 <Text size="sm" fw={600} truncate>{x.name}</Text>
                 <Text size="xs" c="dimmed">{t(CAT_NAMES[x.cat])} · {t("since {{date}}", { date: date(x.since) })} · {leadText(x.tech - usualTech(x.cat, now))}</Text>
+                <Colors x={x} />
+                <RunsOn x={x} now={now} />
                 <SimpleGrid cols={{ base: 2, sm: 4 }} spacing="xs" mt={4}>
                   <Small label={t("Last quarter")} value={t("{{n}} units", { n: count(x.units) })} />
                   <Small label={t("Total")} value={t("{{n}} units", { n: count(x.sold) })} />
@@ -303,15 +330,248 @@ function Products({ view, playing, busy, move, onDesign, onSucceed }: P & { onDe
             </Group>
             <Group gap="xs" mt="xs" justify="flex-end">
               <PriceField key={x.price} value={x.price} hint={suggestPrice(x, now, me)} low={cost} disabled={!playing} busy={busy} onSave={(price) => move({ t: "price", id: x.id, price })} />
-              <Button size="xs" variant="light" onClick={() => onSucceed({ ...x, name: nextName(x.name) })}>{t("Develop successor")}</Button>
-              <Button size="xs" variant="subtle" color="red" disabled={!playing} onClick={() => endProduct(x)}>{t("Discontinue")}</Button>
+              <Follow x={x} onSucceed={onSucceed} />
             </Group>
+            <Group gap={4} mt={4} justify="flex-end">
+              <EditionButton x={x} open={editing === x.id} onToggle={() => setEditing(editing === x.id ? null : x.id)} />
+              <PortMenu x={x} view={view} playing={playing} move={move} />
+              <Promote x={x} view={view} playing={playing} busy={busy} move={move} />
+              <PlatformMenu x={x} playing={playing} move={move} />
+              <OpenSource x={x} view={view} playing={playing} move={move} />
+              <Button size="compact-sm" variant="subtle" disabled={!playing} onClick={() => endProduct(x)}>📥 {t("Archive")}</Button>
+            </Group>
+            <Collapse expanded={editing === x.id}>{editing === x.id && <Editions x={x} view={view} playing={playing} busy={busy} move={move} />}</Collapse>
           </div>
         );
       })}
       {!me.products.length && !me.dev.length && <Text size="sm" c="dimmed">{t("You have nothing to sell yet. Design your first device!")}</Text>}
+      {me.archive?.length > 0 && <Archive view={view} playing={playing} busy={busy} move={move} onSucceed={onSucceed} />}
+      {me.open?.length > 0 && <OpenList view={view} onSucceed={onSucceed} />}
       {me.chips.some((c: TycoonChip) => c.from !== undefined) && <Bought view={view} />}
       {me.chips.some((c: TycoonChip) => c.from === undefined) && <Shelf view={view} playing={playing} busy={busy} move={move} onSucceed={onSucceed} />}
+    </Stack>
+  );
+}
+type Act = Pick<P, "view" | "playing" | "busy" | "move">;
+type Succeed = { onSucceed: (d: TycoonDesign) => void };
+/** Nachfolger, bei Spielen auch eine Fortsetzung mit neuer Geschichte */
+function Follow({ x, onSucceed, size = "xs" }: { x: TycoonDesign & { id: string }; size?: string } & Succeed) {
+  const { t } = useTranslation();
+  const go = (follow: TycoonDesign["follow"], name: string) => onSucceed({ ...x, name, follow, prev: x.id });
+  const game = x.cat === "game";
+  return (
+    <>
+      {game && <Button size={size} variant="light" onClick={() => go("sequel", nextName(x.name))}>{t("Develop sequel")}</Button>}
+      <Button size={size} variant={game ? "subtle" : "light"} onClick={() => go("version", game ? `${x.name} Plus`.slice(0, 28) : nextName(x.name))}>{game ? t("New edition") : t("Develop successor")}</Button>
+    </>
+  );
+}
+/** Werbekampagne für ein Produkt, das schon im Handel ist */
+function Promote({ x, view, playing, busy, move }: { x: TycoonProduct } & Act) {
+  const { t } = useTranslation();
+  const money = useMoney();
+  const date = useDate();
+  const last = lastPromo(x);
+  const next = last === null ? 0 : last + TYCOON_PROMO_PAUSE;
+  if (next > view.q) return <Text size="xs" c="dimmed" mr="auto">📣 {t("Campaign is running, the next one is possible in {{date}}", { date: date(next) })}</Text>;
+  return (
+    <Menu zIndex={500} withinPortal>
+      <Menu.Target><Button size="compact-sm" variant="subtle" disabled={!playing} loading={busy}>📣 {t("Advertise")}</Button></Menu.Target>
+      <Menu.Dropdown>
+        {[1, 2].map((n) => {
+          const cost = launchCost(n, usualDev(x.cat, view.q / 4));
+          return <Menu.Item key={n} disabled={cost > view.me.cash} onClick={() => move({ t: "promo", id: x.id, n })}>{n === 1 ? t("Campaign") : t("Big campaign")} ({money(cost)})</Menu.Item>;
+        })}
+      </Menu.Dropdown>
+    </Menu>
+  );
+}
+function RunsOn({ x, now }: { x: TycoonProduct; now: number }) {
+  const { t } = useTranslation();
+  if (!x.on) return null;
+  return <Text size="xs" c="dimmed">{t("Runs on: {{list}}", { list: x.on.map((i) => `${TYCOON_SYSTEMS[i].icon} ${t(TYCOON_SYSTEMS[i].name)}`).join(", ") })} ({t("{{n}} % of customers", { n: Math.round(100 * reachOf(x, now)) })})</Text>;
+}
+/** Fertiges Programm auf ein weiteres System bringen */
+function PortMenu({ x, view, playing, move, size = "compact-sm" }: { x: TycoonProduct; size?: string } & Pick<Act, "view" | "playing" | "move">) {
+  const { t } = useTranslation();
+  const money = useMoney();
+  const me = view.me;
+  const now = view.q / 4;
+  const left = x.on ? systemsFor(x.cat, now).filter((i) => !x.on!.includes(i) && !me.ports?.some((p: { id: string; to: number }) => p.id === x.id && p.to === i)) : [];
+  if (!left.length) return null;
+  const cost = portCost(x.cat, now);
+  const full = me.dev.filter((d: { cat: TycoonCat }) => teamOf(d.cat) === "software").length + (me.ports?.length ?? 0) >= placesOf("software", me.studio);
+  return (
+    <Menu zIndex={500} withinPortal>
+      <Menu.Target><Button size={size} variant="subtle" disabled={!playing}>🔁 {t("Port the program")}</Button></Menu.Target>
+      <Menu.Dropdown>
+        <Menu.Label>{full ? t("The studio is busy. Wait for a project to finish or enlarge the studio.") : t("{{money}}, {{n}} quarters", { money: money(cost), n: TYCOON_PORT_TIME })}</Menu.Label>
+        {left.map((i) => (
+          <Menu.Item key={i} disabled={full || cost > me.cash} onClick={() => move({ t: "port", id: x.id, to: i })}>
+            {TYCOON_SYSTEMS[i].icon} {t(TYCOON_SYSTEMS[i].name)} (+{t("{{n}} % of customers", { n: Math.round(100 * reachOf({ cat: x.cat, on: [i] }, now)) })})
+          </Menu.Item>
+        ))}
+      </Menu.Dropdown>
+    </Menu>
+  );
+}
+function EditionButton({ x, open, onToggle }: { x: TycoonProduct; open: boolean; onToggle: () => void }) {
+  const { t } = useTranslation();
+  return hasSpecial(x.cat) ? <Button size="compact-sm" variant={open ? "light" : "subtle"} aria-expanded={open} onClick={onToggle}>🎨 {t("Editions")}</Button> : null;
+}
+/** Weitere Farben und Sondereditionen */
+function Editions({ x, view, playing, busy, move }: { x: TycoonProduct } & Act) {
+  const { t } = useTranslation();
+  const money = useMoney();
+  const date = useDate();
+  const now = view.q / 4;
+  const year = x.since / 4;
+  const taken = [x.color, ...(x.colors ?? [])];
+  const [color, setColor] = useState(() => TYCOON_COLORS.find((c) => !taken.includes(c)) ?? "#123456");
+  const [gold, setGold] = useState("#d4af37");
+  const [name, setName] = useState(() => t("{{name}} Gold", { name: x.name }).slice(0, 28));
+  const costs = { color: colorCost(x.cat, now), special: specialCost(x.cat, now) };
+  const next = x.special ? x.special.q + TYCOON_SPECIAL_PAUSE : 0;
+  const running = next > view.q;
+  return (
+    <SimpleGrid cols={{ base: 1, sm: hasColors(x.cat) ? 2 : 1 }} spacing="md" mt="xs" pt="xs" style={{ borderTop: "1px solid var(--mantine-color-default-border)" }}>
+      {hasColors(x.cat) && (
+        <Stack gap={6}>
+          <Text size="sm" fw={600}>{t("Colors ({{n}} of {{m}})", { n: taken.length, m: TYCOON_MAX_COLORS + 1 })}</Text>
+          <Group gap={4}>{taken.map((c) => <DevicePicture key={c} cat={x.cat} year={year} color={c} size={48} />)}</Group>
+          {taken.length <= TYCOON_MAX_COLORS && (
+            <>
+              <Group gap={6} role="group" aria-label={t("New color")}><Swatches value={color} onChange={setColor} without={taken} /></Group>
+              <Group gap="xs" wrap="nowrap">
+                <DevicePicture cat={x.cat} year={year} color={color} size={64} />
+                <Button size="xs" disabled={!playing || costs.color > view.me.cash || taken.includes(color)} loading={busy} onClick={() => { move({ t: "edition", id: x.id, color }); setColor(TYCOON_COLORS.find((c) => !taken.includes(c) && c !== color) ?? "#123456"); }}>{t("Add color for {{money}}", { money: money(costs.color) })}</Button>
+              </Group>
+            </>
+          )}
+          <Text size="xs" c="dimmed">{t("Every additional color attracts a few more buyers for good.")}</Text>
+        </Stack>
+      )}
+      <Stack gap={6}>
+        <Text size="sm" fw={600}>{t("Special edition")}</Text>
+        {running ? (
+          <Group gap="xs" wrap="nowrap"><DevicePicture cat={x.cat} year={year} color={x.special!.color} size={64} /><Text size="sm">{t("{{name}} is on sale. The next one is possible in {{date}}.", { name: x.special!.name, date: date(next) })}</Text></Group>
+        ) : (
+          <>
+            <TextInput size="xs" label={t("Name")} maxLength={28} value={name} onChange={(e) => setName(e.currentTarget.value)} />
+            <Group gap={6} role="group" aria-label={t("Color")}><Swatches value={gold} onChange={setGold} /></Group>
+            <Group gap="xs" wrap="nowrap">
+              <DevicePicture cat={x.cat} year={year} color={gold} size={64} />
+              <Button size="xs" disabled={!playing || !name.trim() || costs.special > view.me.cash} loading={busy} onClick={() => move({ t: "edition", id: x.id, special: true, name: name.trim(), color: gold })}>{t("Bring out for {{money}}", { money: money(costs.special) })}</Button>
+            </Group>
+          </>
+        )}
+        <Text size="xs" c="dimmed">{t("Limited: attracts many buyers at first, the effect fades within a year. Collectors become fans.")}</Text>
+      </Stack>
+    </SimpleGrid>
+  );
+}
+/** Wer Software für dieses Gerät anbieten darf. Einmal offen, bleibt es dabei. */
+function PlatformMenu({ x, playing, move }: { x: TycoonProduct } & Pick<P, "playing" | "move">) {
+  const { t } = useTranslation();
+  if (!isPlatform(x.cat)) return null;
+  const now = x.platform ?? 1;
+  if (now === 2) return <Tooltip label={t("An open platform stays open. Only a successor can be closed again.")} withArrow multiline maw={260} zIndex={450}><Badge variant="light" color="teal" tt="none" tabIndex={0}>🔓 {t("Open platform")}</Badge></Tooltip>;
+  const choose = (n: number) =>
+    n < 2 ? move({ t: "platform", id: x.id, n })
+      : modals.openConfirmModal({ title: t("Open {{name}} for everyone?", { name: x.name }), children: <Text size="sm">{t(PLATFORM_HELP[2])}</Text>, labels: { confirm: t("Open the platform"), cancel: t("Cancel") }, zIndex: 450, onConfirm: () => move({ t: "platform", id: x.id, n }) });
+  return (
+    <Menu zIndex={500} withinPortal width={300}>
+      <Menu.Target><Button size="compact-sm" variant="subtle" disabled={!playing}>{now ? "🔑" : "🔒"} {t("Platform: {{name}}", { name: t(PLATFORM_NAMES[now]) })}</Button></Menu.Target>
+      <Menu.Dropdown>
+        {PLATFORM_NAMES.map((n, i) => <Menu.Item key={n} disabled={i === now} onClick={() => choose(i)}><Text size="sm" fw={600}>{t(n)}</Text><Text size="xs" c="dimmed">{t(PLATFORM_HELP[i])}</Text></Menu.Item>)}
+      </Menu.Dropdown>
+    </Menu>
+  );
+}
+function OpenSource({ x, view, playing, move, size = "compact-sm" }: { x: TycoonProduct; size?: string } & Pick<Act, "view" | "playing" | "move">) {
+  const { t } = useTranslation();
+  const count = useCount();
+  if (!canOpenSource(x.cat)) return null;
+  const ask = () =>
+    modals.openConfirmModal({
+      title: t("Make {{name}} open source?", { name: x.name }),
+      children: <Text size="sm">{t("Everyone gets it for free, including the source code. It no longer brings in any money, but you gain about {{n}} fans. This cannot be undone.", { n: count(openSourceFans(view.me, x, view.q)) })}</Text>,
+      labels: { confirm: t("Make it open source"), cancel: t("Cancel") }, zIndex: 450, onConfirm: () => move({ t: "source", id: x.id }),
+    });
+  return <Button size={size} variant="subtle" disabled={!playing} onClick={ask}>🎁 {t("Open source")}</Button>;
+}
+
+/** Fertige Produkte, die gerade nicht im Handel sind */
+function Archive({ view, playing, busy, move, onSucceed }: Act & Succeed) {
+  const { t } = useTranslation();
+  return (
+    <Stack gap="xs">
+      <Text size="sm" fw={600}>📥 {t("Archived products")}</Text>
+      <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xs" style={{ alignItems: "start" }}>
+        {[...view.me.archive].reverse().map((x: TycoonProduct) => <Archived key={x.id} x={x} view={view} playing={playing} busy={busy} move={move} onSucceed={onSucceed} />)}
+      </SimpleGrid>
+    </Stack>
+  );
+}
+function Archived({ x, view, playing, busy, move, onSucceed }: { x: TycoonProduct } & Act & Succeed) {
+  const { t } = useTranslation();
+  const money = useMoney();
+  const count = useCount();
+  const leadText = useLead();
+  const me = view.me;
+  const now = view.q / 4;
+  const [open, setOpen] = useState(false);
+  const [price, setPrice] = useState(() => Math.min(x.price, suggestPrice(x, now, me)));
+  const [launch, setLaunch] = useState(0);
+  const cost = launchCost(launch, usualDev(x.cat, now));
+  return (
+    <Stack className={classes.card} gap={6}>
+      <Group wrap="nowrap" align="flex-start" gap="xs">
+        <DevicePicture cat={x.cat} year={x.since / 4} color={x.color} size={52} />
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <Text size="sm" fw={600} truncate>{x.name}</Text>
+          <Text size="xs" c="dimmed">{t(CAT_NAMES[x.cat])} · {leadText(x.tech - usualTech(x.cat, now))}</Text>
+          <Text size="xs" c="dimmed">{x.out ? t("{{n}} sold, {{money}} earned", { n: count(x.sold), money: money(x.earned) }) : t("Finished, not on sale yet")}</Text>
+        </div>
+      </Group>
+      <Group gap={6} justify="flex-end">
+        <PortMenu x={x} view={view} playing={playing} move={move} size="compact-xs" />
+        <OpenSource x={x} view={view} playing={playing} move={move} size="compact-xs" />
+        <Follow x={x} onSucceed={onSucceed} size="compact-xs" />
+        <Button size="compact-xs" variant={x.out ? "default" : "filled"} disabled={!playing} aria-expanded={open} onClick={() => setOpen(!open)}>{x.out ? t("Sell again") : t("Bring to market")}</Button>
+      </Group>
+      <Collapse expanded={open}>
+        <Group gap="xs" align="flex-end" wrap="wrap">
+          <NumberInput size="xs" style={{ flex: "1 1 90px" }} label={t("Selling price")} hideControls min={1} max={1_000_000} allowDecimal={false} suffix=" €" thousandSeparator=" " value={price} onChange={(v) => setPrice(Number(v) || 0)} />
+          <Select
+            size="xs" style={{ flex: "2 1 160px" }} label={t("Advertising")} allowDeselect={false} comboboxProps={{ zIndex: 500 }} value={String(launch)} onChange={(v) => v !== null && setLaunch(Number(v))}
+            data={LAUNCH_NAMES.map((n, i) => ({ value: String(i), label: `${t(n)}${i ? ` (${money(launchCost(i, usualDev(x.cat, now)))})` : ""}` }))}
+          />
+          <Button size="xs" disabled={!playing || price < 1 || cost > me.cash} loading={busy} onClick={() => move({ t: "market", id: x.id, price, launch })}>{t("Start selling")}</Button>
+        </Group>
+      </Collapse>
+    </Stack>
+  );
+}
+/** Verschenkte Programme, sie bringen weiter Fans */
+function OpenList({ view, onSucceed }: { view: any } & Succeed) {
+  const { t } = useTranslation();
+  const date = useDate();
+  return (
+    <Stack gap="xs">
+      <Text size="sm" fw={600}>🎁 {t("Open source")}</Text>
+      <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xs">
+        {[...view.me.open].reverse().map((x: { id: string; cat: TycoonCat; name: string; genre?: number; since: number; q: number }) => (
+          <Group key={x.id} className={classes.card} gap="xs" justify="flex-end">
+            <DevicePicture cat={x.cat} year={x.since / 4} color={view.me.color} size={44} />
+            <div style={{ flex: 1, minWidth: 110 }}>
+              <Text size="sm" fw={600} truncate>{x.name}</Text>
+              <Text size="xs" c="dimmed">{t(CAT_NAMES[x.cat])} · {t("free since {{date}}", { date: date(x.q) })}</Text>
+            </div>
+            <Follow x={{ ...emptyDesign(x.cat, view.q / 4, view.me.tech, view.me), ...x }} onSucceed={onSucceed} size="compact-xs" />
+          </Group>
+        ))}
+      </SimpleGrid>
     </Stack>
   );
 }
@@ -359,6 +619,7 @@ function Shelf({ view, playing, busy, move, onSucceed }: Pick<P, "view" | "playi
           const design: TycoonDesign | null = c.design ? { ...c.design, cat, name: c.name, price: 0 } : null;
           const used = usedBy(c.id);
           const selling = me.products.some((p: TycoonProduct) => p.id === c.id);
+          const stored = [...(me.archive ?? []), ...(me.open ?? [])].some((p: { id: string }) => p.id === c.id);
           const hint = saleHint(cat, now, me.tech);
           const price = design ? suggestPrice(design, now, me) : 0;
           return (
@@ -373,8 +634,8 @@ function Shelf({ view, playing, busy, move, onSucceed }: Pick<P, "view" | "playi
               </Group>
               <Group gap={6} justify="flex-end">
                 {selling ? <Badge size="sm" variant="light" color="teal" tt="none" mr="auto">{t("On sale separately")}</Badge> : hint && <Text size="xs" c="dimmed" style={{ flex: "1 1 100%" }}>{hint}</Text>}
-                {design && <Button size="compact-xs" variant="light" onClick={() => onSucceed({ ...design, name: nextName(c.name) })}>{t("Develop successor")}</Button>}
-                {design && !selling && sellable(cat, now, me.tech) && <Button size="compact-xs" disabled={!playing} loading={busy} onClick={() => move({ t: "market", id: c.id, price })}>{t("Sell separately for {{money}}", { money: money(price) })}</Button>}
+                {design && <Button size="compact-xs" variant="light" onClick={() => onSucceed({ ...design, name: nextName(c.name), ...(selling || stored ? { follow: "version", prev: c.id } : {}) })}>{t("Develop successor")}</Button>}
+                {design && !selling && !stored && sellable(cat, now, me.tech) && <Button size="compact-xs" disabled={!playing} loading={busy} onClick={() => move({ t: "market", id: c.id, price })}>{t("Sell separately for {{money}}", { money: money(price) })}</Button>}
               </Group>
             </Stack>
           );
@@ -408,12 +669,15 @@ function Research({ view, playing, busy, move }: P) {
   const money = useMoney();
   const me = view.me;
   const now = view.q / 4;
-  const usedIn = (l: TycoonLine) => TYCOON_CAT_IDS.filter((c) => (isComponent(c) || CAT_SINCE(c) <= now + 2) && tycoonParts(c).some((x) => x[0] === l)).map((c) => t(CAT_NAMES[c]));
+  // Nur was sich jetzt erforschen lässt: Die nächste Stufe ist zeitlich nah genug, und es gibt etwas, das sie bald braucht
+  const usedIn = (l: TycoonLine) => TYCOON_CAT_IDS.filter((c) => (teamOf(c) === "component" || CAT_SINCE(c) <= now + TYCOON_AHEAD) && tycoonParts(c).some((x) => x[0] === l)).map((c) => t(CAT_NAMES[c]));
+  const lines = TYCOON_RESEARCH.filter((l) => me.jobs.some((j: { line: string }) => j.line === l) || (usedIn(l).length > 0 && researchOf(l, bestLevel(l, now, me.tech) + 1, now, me.lab)));
+  const hidden = TYCOON_RESEARCH.filter((l) => !lines.includes(l) && TYCOON_LINES[l][bestLevel(l, now, me.tech) + 1]).length;
   return (
     <Stack gap="xs">
       <Text size="sm" c="dimmed">{t("{{n}} of {{m}} research places in use. Without your own research you get a technology three years later as a standard part.", { n: me.jobs.length, m: me.lab })}</Text>
       <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xs">
-        {TYCOON_RESEARCH.map((l) => {
+        {lines.map((l) => {
           const have = bestLevel(l, now, me.tech);
           const next = TYCOON_LINES[l][have + 1];
           const job = me.jobs.find((j: { line: string }) => j.line === l);
@@ -427,7 +691,7 @@ function Research({ view, playing, busy, move }: P) {
                 <Text size="sm" fw={600}>{LINE_ICONS[l]} {t(LINE_NAMES[l])}</Text>
                 <Badge size="sm" variant="light" tt="none" color={gap > 0 ? "red" : gap < 0 ? "teal" : "gray"} style={{ flexShrink: 0 }}>{gap > 0 ? t("behind") : gap < 0 ? t("ahead") : t("up to date")}</Badge>
               </Group>
-              <Text size="xs" c="dimmed" lineClamp={1} title={used.join(", ")}>{used.length ? t("For: {{list}}", { list: used.join(", ") }) : t("Not needed yet")}</Text>
+              <Text size="xs" c="dimmed" lineClamp={1} title={used.join(", ")}>{t("For: {{list}}", { list: used.join(", ") })}</Text>
               <Text size="sm" mt={4}>{t("Now: {{tech}}", { tech: t(TYCOON_LINES[l][have][1]) })}</Text>
               {opens.map((c) => <Text key={c} size="xs">🔓 {t("Separate sale from {{tech}}: {{name}}", { tech: t(TYCOON_LINES[l][tycoonCat(c).sell!.level][1]), name: t(CAT_NAMES[c]) })}</Text>)}
               {job ? (
@@ -436,19 +700,20 @@ function Research({ view, playing, busy, move }: P) {
                   <Progress size="sm" mt={6} value={(100 * (job.total - job.left)) / job.total} aria-label={t(TYCOON_LINES[l][job.level][1])} />
                   <Text size="xs" c="dimmed" mt={2}>{t("{{n}} quarters left", { n: job.left })}</Text>
                 </>
-              ) : next ? (
+              ) : r && (
                 <Group justify="space-between" mt={2} gap="xs" wrap="nowrap" align="flex-end">
                   <div style={{ minWidth: 0 }}>
                     <Text size="sm">{t("Next: {{tech}}", { tech: t(next[1]) })}</Text>
-                    <Text size="xs" c="dimmed">{r ? t("usual from {{year}}, {{n}} quarters", { year: Math.ceil(next[0]), n: r.time }) : t("possible from {{year}}", { year: next[0] - TYCOON_AHEAD })}</Text>
+                    <Text size="xs" c="dimmed">{t("usual from {{year}}, {{n}} quarters", { year: Math.ceil(next[0]), n: r.time })}</Text>
                   </div>
-                  {r && <Button size="xs" style={{ flexShrink: 0 }} disabled={!playing || me.jobs.length >= me.lab || r.cost > me.cash} loading={busy} onClick={() => move({ t: "research", line: l })}>{money(r.cost)}</Button>}
+                  <Button size="xs" style={{ flexShrink: 0 }} disabled={!playing || me.jobs.length >= me.lab || r.cost > me.cash} loading={busy} onClick={() => move({ t: "research", line: l })}>{money(r.cost)}</Button>
                 </Group>
-              ) : <Text size="sm" c="dimmed">{t("Everything researched")}</Text>}
+              )}
             </div>
           );
         })}
       </SimpleGrid>
+      {hidden > 0 && <Text size="xs" c="dimmed">{t("Fields whose next technology is still more than {{n}} years away: {{m}}. They appear here in time.", { n: TYCOON_AHEAD, m: hidden })}</Text>}
     </Stack>
   );
 }
@@ -488,6 +753,7 @@ function Company({ view, playing, busy, move }: P) {
           );
         })}
       </SimpleGrid>
+      <Fans view={view} />
       <div>
         <Text size="sm" fw={600}>📣 {t("Ongoing advertising")}</Text>
         <Text size="xs" c="dimmed" mb={6}>{t("Attracts buyers and raises your reputation. Costs per quarter, part of it depends on your sales.")}</Text>
@@ -507,6 +773,28 @@ function Company({ view, playing, busy, move }: P) {
         </Group>
       </div>
     </Stack>
+  );
+}
+
+/** Beliebtheit: wie viele Menschen der Firma treu sind und woher sie kommen */
+function Fans({ view }: { view: any }) {
+  const { t } = useTranslation();
+  const count = useCount();
+  const me = view.me;
+  const popular = Math.round(popularity(me, view.q / 4) * 100);
+  const mine = me.products.filter((x: TycoonProduct) => isPlatform(x.cat));
+  const others = [...view.firms.filter((f: any, i: number) => i !== view.mine && !f.bust), ...view.rivals];
+  const place = others.filter((x: { fans: number }) => x.fans > me.fans).length + 1;
+  return (
+    <div className={classes.card}>
+      <Group justify="space-between"><Text size="sm" fw={600}>❤️ {t("Fans")}</Text><Text size="sm" fw={700} className={classes.num}>{count(me.fans)}</Text></Group>
+      <div className={classes.meter} data-mine="true" style={{ margin: "6px 0" }} role="img" aria-label={t("Popularity: {{n}} %", { n: popular })}><div style={{ width: `${popular}%` }} /></div>
+      <Row label={t("Popularity")}>{popular} %</Row>
+      <Row label={t("Place by fans")}>{place} / {others.length + 1}</Row>
+      <Row label={t("Open platforms on sale")}>{mine.filter((x: TycoonProduct) => x.platform === 2).length} / {mine.length}</Row>
+      <Row label={t("Programs given away")}>{me.open?.length ?? 0}</Row>
+      <Text size="xs" c="dimmed" mt={4}>{t("Fans buy your new products sooner. You win them with a good reputation, customer service, open platforms and open source programs. Recalls and faulty devices drive them away.")}</Text>
+    </div>
   );
 }
 
@@ -534,9 +822,9 @@ function Markets({ view, playing, busy, move }: P) {
       {part === "products" && <Catalog view={view} firm={firm} onFirm={setFirm} />}
       {part === "shares" && (
         <>
-          {[TYCOON_DEVICES, TYCOON_COMPONENTS].map((group, i) => (
+          {[TYCOON_DEVICES, TYCOON_COMPONENTS, TYCOON_SOFTWARE].filter((group) => group.some((c) => cats.includes(c))).map((group, i) => (
             <div key={i}>
-              <Text size="xs" c="dimmed" mb={4}>{i ? t("Single components") : t("Devices")}</Text>
+              <Text size="xs" c="dimmed" mb={4}>{t(["Devices", "Single components", "Software and games"][i])}</Text>
               <Group gap={6}>
                 {group.filter((c) => cats.includes(c)).map((c) => <button key={c} type="button" className={classes.pick} data-on={cat === c} aria-pressed={cat === c} onClick={() => setCat(c)}><DevicePicture cat={c} year={now} color="#adb5bd" size={44} />{t(CAT_NAMES[c])}</button>)}
               </Group>
@@ -557,7 +845,7 @@ function Markets({ view, playing, busy, move }: P) {
             </Stack>
             <Stack gap={4}>
               <Text size="sm" fw={600}>{t("Last quarter")}</Text>
-              <Row label={t("Devices sold")}>{count(m.units)}</Row>
+              <Row label={t("Units sold")}>{count(m.units)}</Row>
               <Row label={t("Sales")}>{money(m.revenue)}</Row>
               <Row label={t("Usual price")}>{money(tycoonPrice(cat, now))}</Row>
               <Text size="xs" c="dimmed">{t("Only the larger manufacturers. Many buyers choose small companies or wait.")}</Text>
@@ -568,7 +856,7 @@ function Markets({ view, playing, busy, move }: P) {
       {part === "firms" && (
         <Table.ScrollContainer minWidth={480}>
           <Table fz="xs" verticalSpacing={4}>
-            <Table.Thead><Table.Tr><Table.Th>#</Table.Th><Table.Th>{t("Company")}</Table.Th><Table.Th ta="right">{t("Company value")}</Table.Th><Table.Th ta="right">{t("Sales per year")}</Table.Th><Table.Th ta="right">{t("Reputation")}</Table.Th><Table.Th /></Table.Tr></Table.Thead>
+            <Table.Thead><Table.Tr><Table.Th>#</Table.Th><Table.Th>{t("Company")}</Table.Th><Table.Th ta="right">{t("Company value")}</Table.Th><Table.Th ta="right">{t("Sales per year")}</Table.Th><Table.Th ta="right">{t("Reputation")}</Table.Th><Table.Th ta="right">{t("Fans")}</Table.Th><Table.Th /></Table.Tr></Table.Thead>
             <Table.Tbody>
               {view.ranking.map(({ key, value }: { key: string; value: number }, i: number) => {
                 const f = firmInfo(view, key);
@@ -581,7 +869,7 @@ function Markets({ view, playing, busy, move }: P) {
                       <Anchor component="button" type="button" ta="left" fz="xs" fw="inherit" title={t("Show the products of {{name}}", { name: f.name })} onClick={() => { setFirm(key); setPart("products"); }}>{f.name}</Anchor>
                       {f.bust ? ` (${t("bankrupt")})` : ""}
                     </Table.Td>
-                    <Table.Td ta="right">{money(value)}</Table.Td><Table.Td ta="right">{money(r.revenue)}</Table.Td><Table.Td ta="right">{r.brand}</Table.Td>
+                    <Table.Td ta="right">{money(value)}</Table.Td><Table.Td ta="right">{money(r.revenue)}</Table.Td><Table.Td ta="right">{r.brand}</Table.Td><Table.Td ta="right">{count(r.fans)}</Table.Td>
                     <Table.Td ta="right">{key[0] === "r" && view.me && <Button size="compact-xs" variant="subtle" disabled={!playing || r.cost > view.me.cash} loading={busy} onClick={() => buy(r)}>{t("Take over for {{money}}", { money: money(r.cost) })}</Button>}</Table.Td>
                   </Table.Tr>
                 );
