@@ -175,8 +175,16 @@ gewinnt.
   Akku und Peripherie. Unter **Design > Eigene Komponenten** entwirfst du sie, danach stehen sie beim passenden Bauteil
   deiner Geräte zur Auswahl. Sie kosten in der Herstellung 40 % weniger als ein Standardteil auf demselben Stand, ihre
   Mängel übertragen sich aber auf das Gerät. Komponenten haben eigene Entwicklungsplätze.
+- **Komponenten zukaufen**: Was die Konkurrenz an Komponenten verkauft, steht beim Entwerfen als Bauteil unter **Von der
+  Konkurrenz** zur Wahl. Das spart Forschung und Entwicklung. Zukäufe sind meist teurer als eigene Komponenten, und die
+  Lieferfirma verdient an jedem verkauften Gerät mit. Der Vertrag läuft, solange ein Gerät das Teil braucht. Wird die
+  Lieferfirma übernommen, gehören die Teile dir.
 - **Komponenten einzeln verkaufen** geht ab einem bestimmten Forschungsstand. Welcher das ist, steht beim Entwerfen und mit
   einem Schloss im Reiter **Forschung**. Fertige Komponenten lassen sich auch später unter **Produkte** in den Handel bringen.
+- **Markt**: **Im Handel** zeigt alle Geräte und Komponenten der Konkurrenz mit Preis, Verkäufen und Technikstand, nach Art
+  und Hersteller gefiltert. **Details** listet die Bauteile auf und vergleicht mit deinem eigenen Gerät. Bei gespielten Firmen
+  bleiben die Bauteile geheim. Dazu gibt es Marktanteile und eine Liste aller Firmen. Beim Entwerfen stehen die
+  Konkurrenzprodukte derselben Art gleich dabei.
 - **Forschung** bringt neue Technik früher als der Konkurrenz. Ohne Forschung kommt sie drei Jahre später als Standardteil.
 - **Firma**: Labor, Studio, Fabrik und Kundendienst ausbauen, Dauerwerbung schalten, Kredite aufnehmen. Große Firmen können
   kleinere übernehmen. Dazu kommen Aufträge, Rückrufe und Ereignisse aus der Computergeschichte.
