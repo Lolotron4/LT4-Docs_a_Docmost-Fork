@@ -7,7 +7,7 @@
         <a href="docs/lt4"><strong>Anleitungen</strong></a> |
         <a href="https://github.com/Lolotron4/Docmost-LT4-Fork/releases/tag/client-latest"><strong>Client-App herunterladen</strong></a>
     </p>
-    <p><b>LT4-Docs v1.40.0</b> · basiert auf Docmost v0.98.0 · Client-App v0.26.0</p>
+    <p><b>LT4-Docs v1.40.1</b> · basiert auf Docmost v0.98.0 · Client-App v0.26.0</p>
 </div>
 <br />
 
@@ -22,6 +22,10 @@ Dazu kommen eigene Funktionen, vor allem für den Einsatz in der Schule (Übunge
 für private Notizen und für kleine Teams wie ein Minecraft-Serverteam.
 
 Die Versionsnummer von LT4-Docs steht in den Einstellungen unter der Docmost-Version.
+
+## Neu in v1.40.1
+
+- **Musik-Bereich mit Playlisten und Alben**: neuer Punkt „Musik“ auf der Startseite. Playlisten gehören jeder Person selbst, Alben können alle abspielen. Titel hochladen, aus gespeicherter Musik oder als Web-Stream hinzufügen, oder direkt aus einem Musik-Player auf einer Seite übernehmen. Die Musik läuft im Mini-Player weiter. Neue Rollenrechte „Alben anlegen“ und „Alben verwalten“ ([Anleitung](docs/lt4/musik.md))
 
 ## Neu in v1.40.0
 

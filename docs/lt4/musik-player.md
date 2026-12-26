@@ -56,6 +56,11 @@ Zufall und Wiederholen kann jede Person beim Hören für sich umschalten; die Ei
 
 Tasten am Gerät (Medientasten, Sperrbildschirm am Handy) steuern den Player über die Media-Session des Browsers.
 
+## Playlisten und Alben
+
+Ab v1.40.1: **⋮ am Titel → Zu Playlist hinzufügen…** legt einen Titel in eine eigene Playlist, der Knopf neben
+**Wiedergeben** alle auf einmal. Das geht auch mit reinem Leserecht. Mehr dazu unter [musik.md](musik.md).
+
 ## Albumbild
 
 Ab v1.39.1. Wer die Seite bearbeiten darf, klickt auf das Bild links im Player:
