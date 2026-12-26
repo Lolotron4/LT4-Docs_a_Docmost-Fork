@@ -196,6 +196,29 @@ export class ChatService implements OnModuleInit, OnModuleDestroy {
       `.execute(this.db);
       messages = Number(res.numAffectedRows ?? 0);
 
+      // Spielrunden ohne Chat: die Frist zählt ab dem letzten Zug, die Spiele gehen mit
+      const rounds = await sql<{ id: string }>`
+        DELETE FROM lt4_chat_conversations c
+        USING workspaces w
+        WHERE c.workspace_id = w.id
+          ${wsFilter}
+          AND c.kind = 'game'
+          AND c.created_at < now() - make_interval(days => ${days('retentionDays')})
+          AND NOT EXISTS (
+            SELECT 1 FROM lt4_chat_games g
+            WHERE g.conversation_id = c.id
+              AND g.turn_at >= now() - make_interval(days => ${days('retentionDays')})
+          )
+        RETURNING c.id
+      `.execute(this.db);
+      if (rounds.rows.length) {
+        await this.db
+          .deleteFrom('notifications')
+          .where('type', 'in', ['lt4.game_turn', 'lt4.game_invite'])
+          .where(sql<string>`data->>'conversationId'`, 'in', rounds.rows.map((r) => r.id))
+          .execute();
+      }
+
       let allQuery = this.db.selectFrom('workspaces').select(['id', 'settings']);
       if (workspaceId) allQuery = allQuery.where('id', '=', workspaceId);
       for (const ws of await allQuery.execute()) {
@@ -245,9 +268,10 @@ export class ChatService implements OnModuleInit, OnModuleDestroy {
 
   /**
    * Prüft, ob die Person die Unterhaltung nutzen darf. Einzelchats nur,
-   * solange man befreundet ist.
+   * solange man befreundet ist. Spielrunden ohne Chat (kind 'game') sind nur für
+   * die Mini-Games da: kein Chat, keine Dateien, keine Anrufe.
    */
-  async access(user: User, conversationId: string) {
+  async access(user: User, conversationId: string, allowRound = false) {
     this.friends.assertCanUse(user);
     const row = await this.db
       .selectFrom('lt4ChatConversations as c')
@@ -257,7 +281,8 @@ export class ChatService implements OnModuleInit, OnModuleDestroy {
       .where('c.workspaceId', '=', user.workspaceId)
       .where('mem.userId', '=', user.id)
       .executeTakeFirst();
-    if (!row) throw new NotFoundException('Chat not found');
+    if (!row || (row.kind === 'game' && !allowRound)) throw new NotFoundException('Chat not found');
+    if (row.kind === 'game') return row;
     if (row.kind === 'direct') {
       const other = (row.pairKey ?? '').split(':').find((id) => id !== user.id);
       if (!other || !(await this.friends.contactable(user, [other], 'reply')).has(other)) {

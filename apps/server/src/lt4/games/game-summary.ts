@@ -50,7 +50,14 @@ export interface GameSummary {
   turnMinutes: number;
   result: GameResult | null;
   createdBy: string | null;
+  /** aus dem Freunde-Menü gestartet, ohne Chat */
+  round: boolean;
+  /** nur ohne Chat: Eingeladene, die (noch) keinen Platz haben */
+  invited: { userId: string; name: string | null }[];
 }
+
+/** Spiele im Chat hängen an ihrer Nachricht, Spielrunden aus dem Freunde-Menü haben keine. */
+export const isRound = (g: Pick<GameRow, 'messageId'>) => g.messageId === null;
 
 export async function summarize(db: KyselyDB, rows: GameRow[]): Promise<GameSummary[]> {
   const ids = [...new Set(rows.flatMap((r) => r.seats.map((s) => s.u)).filter(Boolean))] as string[];
@@ -58,6 +65,16 @@ export async function summarize(db: KyselyDB, rows: GameRow[]): Promise<GameSumm
     ? await db.selectFrom('users').select(['id', 'name', 'avatarUrl']).where('id', 'in', ids).execute()
     : [];
   const byId = new Map(users.map((u) => [u.id, u]));
+  const rounds = [...new Set(rows.filter(isRound).map((r) => r.conversationId))];
+  const members = rounds.length
+    ? await db
+        .selectFrom('lt4ChatMembers as m')
+        .innerJoin('users as u', 'u.id', 'm.userId')
+        .select(['m.conversationId', 'm.userId', 'u.name'])
+        .where('m.conversationId', 'in', rounds)
+        .orderBy('u.name')
+        .execute()
+    : [];
   return rows.map((r) => {
     const e = engineOf(r.game);
     return {
@@ -71,6 +88,10 @@ export async function summarize(db: KyselyDB, rows: GameRow[]): Promise<GameSumm
       })),
       active: r.status === 'running' ? e.active(r.state) : [],
       seq: r.seq, turnAt: new Date(r.turnAt).toISOString(), turnMinutes: r.turnMinutes, result: r.result, createdBy: r.createdBy,
+      round: isRound(r),
+      invited: members
+        .filter((m) => m.conversationId === r.conversationId && !r.seats.some((s) => s.u === m.userId))
+        .map(({ userId, name }) => ({ userId, name })),
     };
   });
 }
@@ -93,4 +114,20 @@ export async function gamesOf(db: KyselyDB, userId: string, workspaceId: string)
     .orderBy('turnAt', 'desc')
     .limit(50)
     .execute()) as unknown as GameRow[];
+}
+
+/** Offene Einladungen aus dem Freunde-Menü: Runden, in denen die Person Mitglied ist, aber noch keinen Platz hat. */
+export async function gameInvitesOf(db: KyselyDB, userId: string, workspaceId: string, disabledGames: string[]): Promise<GameRow[]> {
+  const rows = (await db
+    .selectFrom('lt4ChatGames as g')
+    .innerJoin('lt4ChatMembers as m', 'm.conversationId', 'g.conversationId')
+    .selectAll('g')
+    .where('g.workspaceId', '=', workspaceId)
+    .where('g.status', '=', 'open')
+    .where('g.messageId', 'is', null)
+    .where('m.userId', '=', userId)
+    .orderBy('g.createdAt', 'desc')
+    .limit(50)
+    .execute()) as unknown as GameRow[];
+  return rows.filter((g) => !disabledGames.includes(g.game) && !g.seats.some((s) => s.u === userId) && g.seats.length < engineOf(g.game).max);
 }

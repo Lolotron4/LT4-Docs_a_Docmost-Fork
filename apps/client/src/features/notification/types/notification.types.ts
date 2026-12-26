@@ -25,6 +25,7 @@ export type NotificationType =
   | "lt4.chat_message"
   | "lt4.call"
   | "lt4.game_turn"
+  | "lt4.game_invite"
   | "lt4.friend_request"
   | "lt4.friend_accepted"
   | "siem_destination.failing"

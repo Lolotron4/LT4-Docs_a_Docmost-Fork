@@ -1,17 +1,27 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 import { BadRequestException, Body, Controller, HttpCode, HttpStatus, Post, UseGuards } from '@nestjs/common';
-import { IsIn, IsInt, IsObject, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsIn, IsInt, IsObject, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { AuthUser } from '../../common/decorators/auth-user.decorator';
 import { ExamChatGuard } from '../exam/exam-chat.guard';
 import { User } from '@docmost/db/types/entity.types';
-import { GamesService, TURN_MINUTES } from './games.service';
+import { GamesService, MAX_INVITES, TURN_MINUTES } from './games.service';
 import { GameSavesService } from './game-saves.service';
 
-class CreateGameDto {
+/** Entweder in einem Chat oder ohne Chat mit eingeladenen Personen (leer = allein) */
+class TargetDto {
+  @IsOptional()
   @IsUUID()
-  conversationId: string;
+  conversationId?: string;
 
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAX_INVITES)
+  @IsUUID('all', { each: true })
+  invite?: string[];
+}
+
+class CreateGameDto extends TargetDto {
   @IsString()
   @MaxLength(30)
   game: string;
@@ -54,9 +64,9 @@ class SaveGameDto extends GameIdDto {
   name: string;
 }
 
-class LoadGameDto extends GameIdDto {
+class LoadGameDto extends TargetDto {
   @IsUUID()
-  conversationId: string;
+  id: string;
 }
 
 class SaveListDto {
@@ -104,6 +114,12 @@ export class GamesController {
   @Post('join')
   join(@Body() dto: GameIdDto, @AuthUser() user: User) {
     return this.games.join(user, dto.id);
+  }
+
+  @HttpCode(HttpStatus.OK)
+  @Post('decline')
+  decline(@Body() dto: GameIdDto, @AuthUser() user: User) {
+    return this.games.decline(user, dto.id);
   }
 
   @HttpCode(HttpStatus.OK)
@@ -161,7 +177,7 @@ export class GamesController {
   @HttpCode(HttpStatus.OK)
   @Post('saves/load')
   loadSave(@Body() dto: LoadGameDto, @AuthUser() user: User) {
-    return this.games.loadSave(user, dto.id, dto.conversationId);
+    return this.games.loadSave(user, dto.id, dto);
   }
 
   @HttpCode(HttpStatus.OK)

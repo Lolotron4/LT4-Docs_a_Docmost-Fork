@@ -86,6 +86,10 @@ export default function GameWindow({ id, onOpen, onClose }: { id: string; onOpen
   const chat = useFriendsOverview(status === "finished" || status === "cancelled").data?.chat;
   const music = useHasMusic();
   const label = useGameLabel()(query.data?.game.game ?? "");
+  const me = useAtomValue(userAtom);
+  // Allein ohne Chat gespielt: Fürs nächste Spiel lassen sich wieder Freunde auswählen
+  const last = query.data?.game;
+  const alone = !!last?.round && !last.invited.length && last.seats.every((s) => !s.userId || s.userId === me?.id);
   // Nur "fade": eine Verschiebung (transform) würde den Mini-Player an das Fenster statt an den Bildschirm heften
   return (
     <Modal.Root transitionProps={{ transition: "fade" }} opened onClose={onClose} size={1120} yOffset="2dvh" fullScreen={small} zIndex={350} closeOnClickOutside={false} closeOnEscape={!menu && !picking}>
@@ -100,7 +104,7 @@ export default function GameWindow({ id, onOpen, onClose }: { id: string; onOpen
         </Modal.Header>
         <Modal.Body className={music ? classes.withPlayer : undefined}>
           {query.data ? (
-            <Content key={id} state={query.data} fetchedAt={query.dataUpdatedAt} onOpen={onOpen} onPick={chat?.gamesEnabled ? () => setPicking(true) : undefined} />
+            <Content key={id} state={query.data} fetchedAt={query.dataUpdatedAt} onOpen={onOpen} onClose={onClose} onPick={chat?.gamesEnabled ? () => setPicking(true) : undefined} />
           ) : (
             <Center mih={200}>{query.isError ? <Text c="red">{t(errorText(query.error))}</Text> : <Loader />}</Center>
           )}
@@ -109,7 +113,7 @@ export default function GameWindow({ id, onOpen, onClose }: { id: string; onOpen
       </Modal.Content>
       {query.data && (
         <GamePicker
-          opened={picking} onClose={() => setPicking(false)} conversationId={query.data.game.conversationId}
+          opened={picking} onClose={() => setPicking(false)} conversationId={alone ? undefined : query.data.game.conversationId} round={query.data.game.round}
           disabledGames={chat?.disabledGames ?? []} onCreated={() => {}}
         />
       )}
@@ -117,7 +121,7 @@ export default function GameWindow({ id, onOpen, onClose }: { id: string; onOpen
   );
 }
 
-function Content({ state, fetchedAt, onOpen, onPick }: { state: IGameState; fetchedAt: number; onOpen: (id: string) => void; onPick?: () => void }) {
+function Content({ state, fetchedAt, onOpen, onClose, onPick }: { state: IGameState; fetchedAt: number; onOpen: (id: string) => void; onClose: () => void; onPick?: () => void }) {
   const { t, i18n } = useTranslation();
   const { game, seat, view } = state;
   useStateSounds(state);
@@ -164,7 +168,7 @@ function Content({ state, fetchedAt, onOpen, onPick }: { state: IGameState; fetc
         <Stack gap="sm">
           <Status state={state} myTurn={myTurn} nameOf={nameOf} onOpen={onOpen} onPick={onPick} />
           {game.status === "open" || !view ? (
-            <Lobby game={game} seat={seat} meId={me?.id} />
+            <Lobby game={game} seat={seat} meId={me?.id} onClose={onClose} />
           ) : Board ? (
             <Board
               view={view} game={game} seat={seat} myTurn={myTurn} busy={move.isPending} nameOf={nameOf} clockOffset={clockOffset}
@@ -260,7 +264,7 @@ function Status({ state, myTurn, nameOf, onOpen, onPick }: {
   );
 }
 
-function Lobby({ game, seat, meId }: { game: IGame; seat: number | null; meId?: string }) {
+function Lobby({ game, seat, meId, onClose }: { game: IGame; seat: number | null; meId?: string; onClose: () => void }) {
   const { t } = useTranslation();
   const action = useGameAction(game.id);
   const mine = game.createdBy === meId;
@@ -270,13 +274,21 @@ function Lobby({ game, seat, meId }: { game: IGame; seat: number | null; meId?: 
     <Paper withBorder p="xl" radius="md">
       <Stack align="center" gap="md">
         <Text fw={600}>{t("{{n}} of max. {{max}} players", { n: game.seats.length, max: game.max })}</Text>
+        {game.invited.length > 0 && (
+          <Text size="sm" ta="center">{t("Invited: {{names}}", { names: game.invited.map((p) => p.name ?? t("Former member")).join(", ") })}</Text>
+        )}
         <Text size="sm" c="dimmed" ta="center">
-          {missing > 0
+          {game.round && missing > 0
+            ? game.invited.length ? t("Waiting for others to join.") : t("Nobody is invited anymore. Withdraw the invitation and start a new game.")
+            : missing > 0
             ? t("The invitation is in the chat. Waiting for others to join.")
             : mine ? t("You can start now or wait for more people.") : t("Waiting for the start.")}
         </Text>
         <Group>
           {seat === null && game.seats.length < game.max && <Button loading={action.isPending} onClick={() => action.mutate({ action: "join" })}>{t("Join game")}</Button>}
+          {seat === null && game.round && (
+            <Button variant="default" loading={action.isPending} onClick={() => action.mutate({ action: "decline" }, { onSuccess: onClose })}>{t("Decline")}</Button>
+          )}
           {mine && <Button disabled={missing > 0} loading={action.isPending} onClick={() => action.mutate({ action: "start" })}>{t("Start game")}</Button>}
           {seat !== null && (
             <Button variant="default" loading={action.isPending} onClick={() => action.mutate({ action: "leave" })}>{mine ? t("Withdraw invitation") : t("Leave")}</Button>

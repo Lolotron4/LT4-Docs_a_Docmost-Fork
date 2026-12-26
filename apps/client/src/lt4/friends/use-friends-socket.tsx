@@ -27,7 +27,7 @@ import {
 } from "./friends-service";
 import { previewText } from "./friends-panel";
 import { gameInfo } from "../games/catalog";
-import { GAME_KEY, IGame, IGameState, MY_GAMES_KEY, openGameAtom } from "../games/games-service";
+import { GAME_KEY, IGame, IGameState, inviteToast, MY_GAMES_KEY, openGameAtom } from "../games/games-service";
 import { activeChatAtom, friendsDrawerAtom } from "./friends-atoms";
 
 type FriendsEvent =
@@ -63,6 +63,8 @@ export function useFriendsSocket(enabled: boolean) {
   state.current = { drawerOpen, activeChat, openGame };
   /** Spiel -> war ich zuletzt am Zug? */
   const turns = useRef(new Map<string, boolean>());
+  /** Einladungen ohne Chat, die schon gemeldet wurden */
+  const invites = useRef(new Set<string>());
   const setOpen = useSetAtom(friendsDrawerAtom);
 
   useEffect(() => {
@@ -131,12 +133,35 @@ export function useFriendsSocket(enabled: boolean) {
       if (cached && cached.game.seq < game.seq) queryClient.invalidateQueries({ queryKey: [GAME_KEY, game.id] });
       queryClient.invalidateQueries({ queryKey: [MY_GAMES_KEY] });
 
+      if (game.round) {
+        // Ohne Chat gibt es keine Nachricht: Einladung selbst melden, einmal pro Spiel (Folgenummer 1 = gerade angelegt)
+        queryClient.invalidateQueries({ queryKey: [FRIENDS_SUMMARY_KEY] });
+        const toast = inviteToast(game.id);
+        if (game.seq === 1 && game.createdBy !== me.id && !invites.current.has(game.id)) {
+          invites.current.add(game.id);
+          const info = gameInfo(game.game);
+          notifications.show({
+            id: toast,
+            title: `${info?.icon ?? "🎮"} ${t(info?.name ?? "Game")}`,
+            message: t("{{name}} invites you to a game", { name: game.seats.find((s) => s.userId === game.createdBy)?.name ?? "?" }),
+            autoClose: 12_000,
+            style: { cursor: "pointer" },
+            onClick: () => {
+              setOpenGame(game.id);
+              notifications.hide(toast);
+            },
+          });
+        } else if (game.status !== "open" || game.seats.some((s) => s.userId === me.id)) notifications.hide(toast);
+      }
+
       const myTurn = game.active.some((i) => game.seats[i].userId === me.id && !game.seats[i].left);
       // Unbekannter Stand (z. B. nach dem Neuladen): nur bei Spielen mit einzelnen Zügen melden
       const before = turns.current.get(game.id) ?? game.active.length !== 1;
       turns.current.set(game.id, myTurn);
       const toast = `lt4-game-${game.id}`;
       if (!myTurn) return void notifications.hide(toast);
+      // Gerade selbst gestartet oder allein: Das Fenster geht ohnehin auf
+      if (game.seats.length === 1 || (game.seq === 1 && game.createdBy === me.id)) return;
       if (before || (state.current.openGame === game.id && document.visibilityState === "visible")) return;
       const info = gameInfo(game.game);
       notifications.show({

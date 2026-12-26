@@ -207,7 +207,7 @@ function FriendsList({
         <SearchResults query={debounced} onOpenChat={onOpenChat} />
       )}
 
-      {overview.chat.gamesEnabled && <MyGames />}
+      {overview.chat.gamesEnabled && <MyGames disabledGames={overview.chat.disabledGames} />}
 
       {overview.incoming.length > 0 && (
         <Section title={t("Friend requests")} count={overview.incoming.length}>

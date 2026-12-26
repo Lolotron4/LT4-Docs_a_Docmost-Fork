@@ -110,7 +110,8 @@ Links neben dem Textfeld:
 
 ### Mini-Games
 
-Über **+ > Spiel spielen** lassen sich 21 Spiele im Chat starten, siehe [Mini-Games im Chat](mini-games.md).
+Über **+ > Spiel spielen** lassen sich 54 Spiele im Chat starten. Ohne Chat geht es im Freunde-Menü bei **Meine Spiele** über
+**Spiel spielen**: allein, gegen den Computer oder mit ausgewählten Freunden. Siehe [Mini-Games](mini-games.md).
 
 ### Links
 

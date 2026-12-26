@@ -1,6 +1,6 @@
-# Mini-Games im Chat (LT4 v1.40.1)
+# Mini-Games (LT4 v1.40.1)
 
-54 Spiele direkt im Chat, mit Freunden, in Gruppen, allein oder gegen den Computer. Alles läuft auf dem
+54 Spiele direkt im Freunde-Menü oder im Chat, mit Freunden, in Gruppen, allein oder gegen den Computer. Alles läuft auf dem
 eigenen Server, es werden keine fremden Dienste aufgerufen.
 
 ## Spiele
@@ -145,7 +145,7 @@ und nicht ab der Einladung. Wer länger nicht spielt, als Nachrichten aufbewahrt
 Mehr als 16 Klicks pro Sekunde zählen nicht.
 
 **Speichern** merkt den Stand unter einem Namen, bis zu 20 pro Person. Fortsetzen lässt er sich in jedem Chat über **+ > Spiel
-spielen > Hardware-Klicker**, auch wenn der alte Chat gelöscht ist. Zwischen Speichern und Fortsetzen steht die Fabrik still,
+spielen > Hardware-Klicker** oder im Freunde-Menü, auch wenn der alte Chat gelöscht ist. Zwischen Speichern und Fortsetzen steht die Fabrik still,
 auch eine Spielzeit läuft nicht weiter. Beim Spielen speichert der Server zusätzlich alle 10 Minuten automatisch, die Stände
 der letzten fünf Spiele bleiben.
 
@@ -230,7 +230,7 @@ gewinnt.
 
 **Spielstände**: **Speichern** legt den Stand unter einem Namen ab, bis zu 20 pro Person. Zusätzlich wird einmal pro
 Spieljahr automatisch gespeichert, die neuesten fünf bleiben. Weiter geht es über **+ > Spiel spielen > Hardware-Tycoon**
-in jedem Chat. Wer damals dabei war und in diesem Chat ist, bekommt den alten Platz zurück, für alle anderen übernimmt der
+in jedem Chat oder über **Spiel spielen** im Freunde-Menü. Wer damals dabei war und in diesem Chat oder eingeladen ist, bekommt den alten Platz zurück, für alle anderen übernimmt der
 Computer. Gespeicherte Stände bleiben auch dann erhalten, wenn der Chat gelöscht wird.
 
 **Konzepte**: Mit **Als Konzept speichern** merkt sich die App einen Entwurf, bis zu 100 pro Person. Unter **Meine
@@ -300,6 +300,18 @@ Mit der **Leertaste** pausieren, 1×, 2× oder 4× stellt das Tempo ein. Bauen g
 
 ## Spielen
 
+### Ohne Chat, direkt im Freunde-Menü (ab v1.40.1)
+
+1. Im Freunde-Menü bei **Meine Spiele** auf **Spiel spielen** klicken, ein Spiel aussuchen und einstellen.
+2. **Jetzt allein spielen** bzw. **Jetzt gegen den Computer** startet sofort, auch ganz ohne Freunde.
+3. Oder unter **Freunde einladen** auswählen, wer mitspielen soll, und auf **Einladen** klicken.
+
+Eingeladene bekommen eine kurze Meldung, einen Eintrag in der Glocke (auf Wunsch als Push) und die Einladung im
+Freunde-Menü mit **Beitreten** und **Ablehnen**. Das Spiel beginnt, sobald alle Eingeladenen dabei sind. Wer eingeladen hat, kann
+auch früher starten, wenn genug Personen da sind. Im Chat erscheint davon nichts, und nur die Eingeladenen können zuschauen.
+
+### Im Chat
+
 1. Im Chat auf **+** und dann **Spiel spielen** klicken, ein Spiel aussuchen und einstellen.
 2. **In den Chat einladen** schickt eine Karte in den Chat. Andere klicken dort auf **Mitspielen**.
    Im Einzelchat geht es los, sobald beide dabei sind. In Gruppen startet, wer eingeladen hat, oder
@@ -354,7 +366,7 @@ Geheimschrift. Kistenschieber, Wasser sortieren und Solitär haben eigene Knöpf
 ### Nach dem Spiel
 
 **Noch einmal spielen** startet dasselbe Spiel mit denselben Einstellungen neu. **Was anderes spielen?** öffnet daneben
-die Spielauswahl für denselben Chat, ohne dass du das Fenster schließen musst.
+die Spielauswahl für denselben Chat oder dieselben Leute, ohne dass du das Fenster schließen musst.
 
 ### Abwesende Mitspielende
 
@@ -370,13 +382,16 @@ wieder selbst spielen.
 - **Abgeschaltete Spiele**: einzelne Spiele sperren, zum Beispiel Poker an einer Schule.
 
 Spiele hängen an ihrer Chatnachricht: Wird sie gelöscht oder läuft die Speicherdauer des Chats ab,
-verschwindet auch das Spiel. Gespeicherte Spielstände vom Hardware-Tycoon sind davon nicht betroffen. Pro Chat sind höchstens 20 offene Spiele möglich.
+verschwindet auch das Spiel. Ohne Chat gestartete Spiele verschwinden, wenn so lange niemand mehr gezogen hat, wie Nachrichten
+aufbewahrt werden. Gespeicherte Spielstände vom Hardware-Tycoon sind davon nicht betroffen. Pro Chat sind höchstens 20 offene Spiele möglich, ohne Chat 20 pro Person.
 
 ## Technik
 
 - Server: `apps/server/src/lt4/games`. Jedes Spiel ist eine reine Regel-Datei in `engines/`
   (Aufbau, Zug prüfen, Sicht pro Person, Ergebnis, Computer-Zug), eingetragen in `registry.ts`.
   Der Server prüft jeden Zug und schickt jeder Person nur ihre eigene Sicht.
+- Ohne Chat gehört das Spiel zu einer Unterhaltung der Art `game` (`lt4_chat_conversations`): nur Mitglieder, keine
+  Nachrichten, `message_id` ist leer. `ChatService.access` lässt nur die Mini-Games hinein, Chat, Dateien und Anrufe nicht.
 - Tabelle `lt4_chat_games` (Migration `20261222T090000-lt4-chat-games`), Spielstand als JSON.
 - Oberfläche: `apps/client/src/lt4/games`, ein Brett pro Spiel in `boards/`, Namen und Einstellungen in
   `catalog.ts`, Regeltexte in `rules.ts`. Das Spielfenster lädt erst beim Öffnen nach.
