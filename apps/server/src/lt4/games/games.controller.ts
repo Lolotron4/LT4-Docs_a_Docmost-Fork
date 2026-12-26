@@ -29,11 +29,30 @@ class CreateGameDto {
   @IsOptional()
   @IsIn(TURN_MINUTES)
   turnMinutes?: number;
+
+  /** Design der eigenen Figuren */
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  look?: string;
+
+  /** Design der Computer-Figuren */
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  botLook?: string;
 }
 
 class GameIdDto {
   @IsUUID()
   id: string;
+}
+
+class JoinDto extends GameIdDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  look?: string;
 }
 
 class MoveDto extends GameIdDto {
@@ -46,6 +65,12 @@ class SeatDto extends GameIdDto {
   @Min(0)
   @Max(7)
   seat: number;
+}
+
+class LookDto extends SeatDto {
+  @IsString()
+  @MaxLength(20)
+  look: string;
 }
 
 class SaveGameDto extends GameIdDto {
@@ -102,8 +127,8 @@ export class GamesController {
 
   @HttpCode(HttpStatus.OK)
   @Post('join')
-  join(@Body() dto: GameIdDto, @AuthUser() user: User) {
-    return this.games.join(user, dto.id);
+  join(@Body() dto: JoinDto, @AuthUser() user: User) {
+    return this.games.join(user, dto.id, dto.look);
   }
 
   @HttpCode(HttpStatus.OK)
@@ -122,6 +147,12 @@ export class GamesController {
   @Post('replace')
   replace(@Body() dto: SeatDto, @AuthUser() user: User) {
     return this.games.replace(user, dto.id, dto.seat);
+  }
+
+  @HttpCode(HttpStatus.OK)
+  @Post('look')
+  look(@Body() dto: LookDto, @AuthUser() user: User) {
+    return this.games.setLook(user, dto.id, dto.seat, dto.look);
   }
 
   @HttpCode(HttpStatus.OK)

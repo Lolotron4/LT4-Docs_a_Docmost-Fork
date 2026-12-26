@@ -9876,5 +9876,18 @@
   "Servers": "Server",
   "Smartwatches": "Smartwatches",
   "Server software does not run on computers.": "Server-Software läuft nicht auf Computern.",
-  "Server software does not run on computers": "Server-Software läuft nicht auf Computern"
+  "Server software does not run on computers": "Server-Software läuft nicht auf Computern",
+  "Your chess pieces": "Deine Figuren",
+  "Choose your chess pieces": "Such dir deine Figuren aus",
+  "Change pieces": "Figuren ändern",
+  "Pieces of the computer": "Figuren des Computers",
+  "The other side chooses its own pieces.": "Die andere Seite sucht sich ihre Figuren selbst aus.",
+  "Classic figures": "Klassisch",
+  "Turned wood": "Holz",
+  "Minimal figures": "Minimal",
+  "Crystal": "Kristall",
+  "Pixel art": "Pixel",
+  "Computer hardware": "Hardware",
+  "Animal kingdom": "Tiere",
+  "Letter tokens": "Buchstaben"
 }

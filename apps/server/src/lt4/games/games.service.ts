@@ -40,6 +40,8 @@ const rng: Rng = { int: (n) => randomInt(n) };
 const json = (v: unknown) => sql`${JSON.stringify(v)}::text::jsonb` as any;
 const auto = (s: Seat) => !!(s.bot || s.left || s.away);
 const human = (s: Seat) => !s.bot && !s.left;
+/** Design für einen Platz; Unbekanntes und Spiele ohne Designs ergeben den Standard. */
+const lookOf = (e: GameEngine, look?: string): Pick<Seat, 'look'> => (look && e.looks?.includes(look) ? { look } : {});
 /** Spiele, in denen jede Person für sich spielt (Solitär, Sudoku): aufgeben beendet nur das eigene. */
 const solo = (e: GameEngine) => e.min === 1 && !e.bots && !e.leave;
 
@@ -259,13 +261,16 @@ export class GamesService implements OnModuleInit, OnModuleDestroy {
 
   // --------------------------------------------------------------- Aktionen
 
-  async create(user: User, input: { conversationId: string; game: string; options?: unknown; bots?: number; turnMinutes?: number }) {
+  async create(user: User, input: { conversationId: string; game: string; options?: unknown; bots?: number; turnMinutes?: number; look?: string; botLook?: string }) {
     const e = await this.assertCanCreate(user, input.conversationId, input.game);
     const options = cleanOptions(e, input.options);
     // Fragen aus Seiten jetzt laden, mit den Rechten der einladenden Person. Bis zum Start liegen sie im Spielstand.
     const extra = e.id === 'quizduel' && options.topic === 'pages' ? await this.quizPages.questions(user, String(options.pages)) : null;
     const bots = e.bots ? Math.min(Math.max(0, input.bots ?? 0), e.max - 1) : 0;
-    const seats: Seat[] = [{ u: user.id }, ...Array.from({ length: bots }, () => ({ u: null, bot: true }))];
+    const seats: Seat[] = [
+      { u: user.id, ...lookOf(e, input.look) },
+      ...Array.from({ length: bots }, () => ({ u: null, bot: true, ...lookOf(e, input.botLook) })),
+    ];
     const row = { id: await this.insert(user, input.conversationId, e, options, seats, input.turnMinutes, extra) };
     // Voll besetzt (nur mit Computern): gleich starten
     const g = await this.change(row.id, (x, eng) => {
@@ -346,7 +351,7 @@ export class GamesService implements OnModuleInit, OnModuleDestroy {
     g.status = 'running';
   }
 
-  async join(user: User, id: string) {
+  async join(user: User, id: string, look?: string) {
     const row = await this.load(user, id);
     await this.assertEnabled(user, row.game);
     const direct = (await this.chat.access(user, row.conversationId)).kind === 'direct';
@@ -354,7 +359,7 @@ export class GamesService implements OnModuleInit, OnModuleDestroy {
       if (g.status !== 'open') throw new GameError('The game has already started');
       if (g.seats.some((s) => s.u === user.id)) return false;
       if (g.seats.length >= e.max) throw new GameError('The game is full');
-      g.seats.push({ u: user.id });
+      g.seats.push({ u: user.id, ...lookOf(e, look) });
       // Voll, oder im Einzelchat sind beide da: los geht's
       if (g.seats.length === e.max || (direct && g.seats.length >= e.min)) this.begin(g, e);
     });
@@ -423,6 +428,30 @@ export class GamesService implements OnModuleInit, OnModuleDestroy {
       if (solo(e)) e.move(g.state, seat, e.auto(g.state, seat, rng), rng, Date.now());
       else s.away = true;
     });
+    return { ok: true };
+  }
+
+  /**
+   * Design der eigenen Figuren oder der Figuren des Computers ändern. Das ist kein Zug: Bedenkzeit, Rückgängig
+   * und die Timer laufen unverändert weiter.
+   */
+  async setLook(user: User, id: string, seat: number, look: string) {
+    const row = await this.load(user, id);
+    this.chat.rateCheck(user.id);
+    if (!engineOf(row.game).looks?.includes(look)) throw new BadRequestException('This is not possible right now');
+    const next = await this.db.transaction().execute(async (trx) => {
+      const g = (await trx.selectFrom('lt4ChatGames').selectAll().where('id', '=', id).forUpdate().executeTakeFirst()) as unknown as GameRow;
+      const s = g?.seats[seat];
+      const mine = s?.u === user.id && !s.left;
+      const computer = !!s?.bot && g.seats.some((x) => x.u === user.id && human(x));
+      if (!['open', 'running'].includes(g?.status) || (!mine && !computer)) throw new BadRequestException('This is not possible right now');
+      if (s.look === look) return null;
+      s.look = look;
+      g.seq++;
+      await trx.updateTable('lt4ChatGames').set({ seats: json(g.seats), seq: g.seq }).where('id', '=', id).execute();
+      return g;
+    });
+    if (next) await this.emit(next);
     return { ok: true };
   }
 
