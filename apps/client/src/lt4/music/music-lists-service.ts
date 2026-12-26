@@ -45,6 +45,8 @@ export interface IMusicListInfo extends IMusicList {
 /** Titel zum Hinzufügen: aus einer Liste, von einer Seite oder ein Web-Stream. */
 export interface MusicTrackInput {
   trackId?: string;
+  /** Musik eines Mini-Games */
+  game?: string;
   attachmentId?: string;
   url?: string;
   name?: string;
@@ -53,6 +55,43 @@ export interface MusicTrackInput {
 }
 
 const KEY = "lt4-music-lists";
+
+/* ---------- Mitgeliefertes Album: Musik der Mini-Games ---------- */
+
+export const GAME_ALBUM_ID = "mini-games";
+/** So stehen die Stücke auch in Playlisten (src), siehe music-lists.rules.ts */
+const GAME_SRC = "lt4-game:";
+// Spieleliste und Klangerzeugung erst laden, wenn der Musik-Bereich sie braucht
+const loadGameAlbum = () => import("../games/game-album");
+
+async function gameAlbum(): Promise<IMusicListInfo> {
+  const tracks = (await loadGameAlbum()).gameTunes().map(({ game, name, durationSec }) => ({
+    id: game,
+    kind: "file" as const,
+    src: GAME_SRC + game,
+    attachmentId: null,
+    fileName: "",
+    name,
+    artist: "",
+    durationSec,
+  }));
+  return {
+    id: GAME_ALBUM_ID,
+    type: "album",
+    title: i18n.t("Mini-game music"),
+    artist: "LT4-Docs",
+    cover: "/icons/lt4-game-music.svg",
+    ownerName: null,
+    trackCount: tracks.length,
+    durationSec: tracks.reduce((sum, t) => sum + t.durationSec, 0),
+    canEdit: false,
+    tracks,
+  };
+}
+
+/** Titel einer Liste, um ihn in eine andere zu legen */
+export const listTrackInput = (listId: string, t: IMusicListTrack): MusicTrackInput =>
+  listId === GAME_ALBUM_ID ? { game: t.id, name: t.name, durationSec: t.durationSec } : { trackId: t.id, name: t.name };
 
 export const showMusicError = (err: unknown) => {
   const status = (err as any)?.response?.status;
@@ -67,17 +106,40 @@ export const showMusicError = (err: unknown) => {
 
 export function useMusicLists() {
   return useQuery({
-    queryKey: [KEY, "overview"],
-    queryFn: () => post<{ playlists: IMusicList[]; albums: IMusicList[]; canCreateAlbums: boolean }>("/music/lists"),
+    queryKey: [KEY, "overview", i18n.language],
+    queryFn: async () => {
+      const [lists, games] = await Promise.all([
+        post<{ playlists: IMusicList[]; albums: IMusicList[]; saved: string[]; canCreateAlbums: boolean }>("/music/lists"),
+        gameAlbum(),
+      ]);
+      return { ...lists, albums: [games as IMusicList, ...lists.albums] };
+    },
   });
 }
 
 export function useMusicList(id: string) {
   return useQuery({
-    queryKey: [KEY, "info", id],
-    queryFn: () => post<IMusicListInfo>("/music/lists/info", { id }),
+    queryKey: [KEY, "info", id, i18n.language],
+    queryFn: () => (id === GAME_ALBUM_ID ? gameAlbum() : post<IMusicListInfo>("/music/lists/info", { id })),
     retry: false,
   });
+}
+
+/** Album für sich merken; die Anzeige ändert sich sofort. */
+export function useSaveAlbum() {
+  const qc = useQueryClient();
+  const { data } = useMusicLists();
+  const save = useMusicListAction((v: { id: string; saved: boolean }) => post("/music/lists/save", v));
+  return {
+    isSaved: (id: string) => !!data?.saved.includes(id),
+    toggle: (id: string) => {
+      const saved = !data?.saved.includes(id);
+      qc.setQueriesData<typeof data>({ queryKey: [KEY, "overview"] }, (d) =>
+        d && { ...d, saved: saved ? [id, ...d.saved] : d.saved.filter((x) => x !== id) },
+      );
+      save.mutate({ id, saved });
+    },
+  };
 }
 
 /** Führt eine Änderung aus, zeigt Fehler an und lädt die Listen neu. */
@@ -139,7 +201,10 @@ export function pageTrackInputs(tracks: MusicTrack[]): MusicTrackInput[] {
 export const musicListHref = (id: string) => `/music?list=${id}`;
 export const musicListSourceId = (id: string) => `list:${id}`;
 
-const resolveUrl = async (t: MusicTrack) => (t.kind === "stream" ? t.src : t.src ? getFileUrl(t.src) : null);
+const resolveUrl = async (t: MusicTrack) => {
+  if (t.src.startsWith(GAME_SRC)) return (await loadGameAlbum()).gameTuneUrl(t.src.slice(GAME_SRC.length));
+  return t.kind === "stream" ? t.src : t.src ? getFileUrl(t.src) : null;
+};
 
 function toSource(list: IMusicListInfo, shuffle: boolean) {
   return {

@@ -3,7 +3,8 @@
 // Musik-Bereich: Playlisten gehören einer Person und sind nur für sie sichtbar,
 // Alben kann jede angemeldete Person des Arbeitsbereichs öffnen.
 //
-// Titel sind hier hochgeladene Dateien, Anhänge einer Seite oder Web-Streams.
+// Titel sind hier hochgeladene Dateien, Anhänge einer Seite, Web-Streams oder die
+// Musik der Mini-Games (die berechnet der Browser, siehe gameSrc).
 // - Anhänge gibt es nur in Playlisten. Sie werden über /api/files geladen, dort
 //   gelten weiter die Seitenrechte (auch wenn sie sich später ändern).
 // - In ein Album kommt ein Anhang als Kopie, sonst könnten ihn nicht alle hören.
@@ -29,7 +30,7 @@ import { sanitizeFileName } from '../../common/helpers';
 import { streamMultipartFile } from '../../common/helpers/multipart.utils';
 import { FileManagerService } from '../file-manager/file-manager.service';
 import { cleanStreamUrl } from '../friends/call-music';
-import { canCreateAlbums, canEditList, canReadList, cleanDuration, cleanText, ListRow } from './music-lists.rules';
+import { canCreateAlbums, canEditList, canReadList, cleanDuration, cleanText, GAME_ALBUM_ID, GAME_SRC, gameSrc, ListRow, savedAlbums } from './music-lists.rules';
 
 export type MusicListType = 'playlist' | 'album';
 
@@ -67,6 +68,8 @@ export const COVER_MIME: Record<string, string> = {
 export interface TrackInput {
   /** Titel aus einer Liste, die man öffnen darf */
   trackId?: string;
+  /** Kennung eines Mini-Games, dessen Musik gemeint ist */
+  game?: string;
   attachmentId?: string;
   url?: string;
   name?: string;
@@ -126,8 +129,35 @@ export class MusicListsService {
     return {
       playlists: items.filter((l) => l.type === 'playlist'),
       albums: items.filter((l) => l.type === 'album'),
+      saved: savedAlbums(user),
       canCreateAlbums: canCreateAlbums(user),
     };
+  }
+
+  /** Album für sich merken oder nicht mehr merken. */
+  async saveAlbum(user: User, workspace: Workspace, id: string, saved: boolean) {
+    const exists = async () =>
+      id === GAME_ALBUM_ID ||
+      !!(await this.db
+        .selectFrom('lt4MusicLists')
+        .select('id')
+        .where(sql<string>`id::text`, '=', id)
+        .where('workspaceId', '=', workspace.id)
+        .where('type', '=', 'album')
+        .executeTakeFirst());
+    if (saved && !(await exists())) throw new NotFoundException('List not found');
+    // Gelöschte Alben fallen dabei gleich mit heraus
+    await sql`
+      UPDATE users SET settings = COALESCE(settings, '{}'::jsonb) || jsonb_build_object('savedAlbums',
+        ${JSON.stringify(saved ? [id] : [])}::text::jsonb || (
+          SELECT COALESCE(jsonb_agg(s.id ORDER BY s.n), '[]'::jsonb)
+          FROM jsonb_array_elements_text(COALESCE(settings->'savedAlbums', '[]'::jsonb)) WITH ORDINALITY AS s(id, n)
+          WHERE s.id <> ${id} AND (s.id = ${GAME_ALBUM_ID} OR EXISTS (
+            SELECT 1 FROM lt4_music_lists l WHERE l.id::text = s.id AND l.type = 'album'
+          ))
+        ))
+      WHERE id = ${user.id}
+    `.execute(this.db);
   }
 
   async info(user: User, workspace: Workspace, id: string) {
@@ -165,7 +195,7 @@ export class MusicListsService {
       }),
       tracks: tracks.map((t) => ({
         id: t.id,
-        kind: t.streamUrl ? ('stream' as const) : ('file' as const),
+        kind: t.streamUrl && !t.streamUrl.startsWith(GAME_SRC) ? ('stream' as const) : ('file' as const),
         src:
           t.streamUrl ??
           (t.fileId ? `/api/music/files/${t.fileId}` : `/api/files/${t.attachmentId}/${t.attachmentName}`),
@@ -395,7 +425,7 @@ export class MusicListsService {
     const wanted = items.flatMap((i) => {
       const base = { name: cleanText(i.name, 300), artist: cleanText(i.artist, 300), durationSec: cleanDuration(i.durationSec) };
       if (i.trackId) return known.get(i.trackId) ?? [];
-      return { ...base, fileId: null, attachmentId: i.attachmentId ?? null, streamUrl: cleanStreamUrl(i.url) };
+      return { ...base, fileId: null, attachmentId: i.attachmentId ?? null, streamUrl: gameSrc(i.game) ?? cleanStreamUrl(i.url) };
     });
     const visible = new Map(
       (await this.files.loadVisible(user, workspace.id, wanted.flatMap((w) => w.attachmentId ?? []))).map((f) => [f.id, f]),
@@ -405,7 +435,7 @@ export class MusicListsService {
     for (const w of wanted) {
       const base = { name: w.name, artist: w.artist, durationSec: w.durationSec };
       if (w.fileId) out.push({ ...base, fileId: w.fileId });
-      else if (w.streamUrl) out.push({ ...base, name: w.name || new URL(w.streamUrl).hostname, streamUrl: w.streamUrl });
+      else if (w.streamUrl) out.push({ ...base, name: w.name || (new URL(w.streamUrl).hostname || w.streamUrl), streamUrl: w.streamUrl });
       else {
         const f = w.attachmentId ? visible.get(w.attachmentId) : undefined;
         if (!f || f.kind !== 'audio' || f.status === 'trash') continue;

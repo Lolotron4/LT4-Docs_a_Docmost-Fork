@@ -20,6 +20,7 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
+  IsBoolean,
   IsIn,
   IsNumber,
   IsOptional,
@@ -44,6 +45,15 @@ import { MAX_COVER_BYTES, MAX_LIST_TRACKS, MusicListsService, MusicListType } fr
 class IdDto {
   @IsUUID()
   id: string;
+}
+
+class SaveAlbumDto {
+  @IsString()
+  @MaxLength(36)
+  id: string;
+
+  @IsBoolean()
+  saved: boolean;
 }
 
 class CreateListDto {
@@ -76,6 +86,11 @@ class TrackDto {
   @IsOptional()
   @IsUUID()
   trackId?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(30)
+  game?: string;
 
   @IsOptional()
   @IsUUID()
@@ -147,6 +162,12 @@ export class MusicListsController {
   @Post('lists/info')
   info(@Body() dto: IdDto, @AuthUser() user: User, @AuthWorkspace() workspace: Workspace) {
     return this.lists.info(user, workspace, dto.id);
+  }
+
+  @HttpCode(HttpStatus.OK)
+  @Post('lists/save')
+  save(@Body() dto: SaveAlbumDto, @AuthUser() user: User, @AuthWorkspace() workspace: Workspace) {
+    return this.lists.saveAlbum(user, workspace, dto.id, dto.saved);
   }
 
   @HttpCode(HttpStatus.OK)

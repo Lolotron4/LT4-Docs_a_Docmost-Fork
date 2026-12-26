@@ -1,5 +1,5 @@
 // LT4-Fork: Tests für Playlisten und Alben (Rechte und Eingaben).
-import { canEditList, canReadList, cleanDuration, cleanText } from './music-lists.rules';
+import { canEditList, canReadList, cleanDuration, cleanText, gameSrc } from './music-lists.rules';
 import { Lt4Permission, setWorkspaceRoles } from '../roles/role-store';
 
 const WS = 'ws-music';
@@ -33,6 +33,11 @@ describe('Musik: Playlisten und Alben', () => {
   it('gehört ein Album niemandem mehr, bleibt es lesbar', () => {
     expect(canReadList(person('b'), { type: 'album', userId: null })).toBe(true);
     expect(canReadList(person('b'), { type: 'playlist', userId: null })).toBe(false);
+  });
+
+  it('nimmt für Spielmusik nur Kennungen an', () => {
+    expect(gameSrc('2048')).toBe('lt4-game:2048');
+    for (const x of [undefined, '', 'a/b', 'http://x', 'A']) expect(gameSrc(x)).toBeNull();
   });
 
   it('räumt Eingaben auf', () => {

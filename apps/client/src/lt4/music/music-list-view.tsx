@@ -9,6 +9,8 @@ import {
   IconArrowLeft,
   IconArrowsShuffle,
   IconArrowUp,
+  IconBookmark,
+  IconBookmarkFilled,
   IconDisc,
   IconDotsVertical,
   IconFolder,
@@ -39,6 +41,7 @@ import { AddToListModal, MusicListFormModal } from "./music-list-modals";
 import {
   addMusicTracks,
   addSavedMusic,
+  listTrackInput,
   musicListSourceId,
   playMusicList,
   showMusicError,
@@ -47,8 +50,8 @@ import {
   uploadMusicTrack,
   useMusicList,
   useMusicListAction,
+  useSaveAlbum,
   type IMusicListTrack,
-  type MusicListType,
   type MusicTrackInput,
 } from "./music-lists-service";
 import classes from "./music-page.module.css";
@@ -62,12 +65,19 @@ const library: MusicLibrary<void> = {
   add: async () => undefined,
 };
 
-type Props = { id: string; onBack: (type: MusicListType) => void };
+type BackTab = "playlists" | "saved" | "albums";
+type Props = {
+  id: string;
+  /** Reiter, aus dem geöffnet wurde; sonst der passende zur Liste */
+  backTo?: BackTab;
+  onBack: (tab: BackTab) => void;
+};
 
-export default function MusicListView({ id, onBack }: Props) {
+export default function MusicListView({ id, backTo, onBack }: Props) {
   const { t } = useTranslation();
   const { data: list, isPending, isError } = useMusicList(id);
   const state = useMusicState();
+  const saving = useSaveAlbum();
   const fileRef = useRef<HTMLInputElement | null>(null);
   const coverRef = useRef<HTMLInputElement | null>(null);
   const [uploading, setUploading] = useState<string | null>(null);
@@ -123,7 +133,7 @@ export default function MusicListView({ id, onBack }: Props) {
         <Text size="sm" c="dimmed">
           {t("This playlist or album does not exist (any more).")}
         </Text>
-        <Button variant="default" leftSection={<IconArrowLeft size={16} />} onClick={() => onBack("playlist")}>
+        <Button variant="default" leftSection={<IconArrowLeft size={16} />} onClick={() => onBack("playlists")}>
           {t("Music")}
         </Button>
       </Stack>
@@ -131,6 +141,7 @@ export default function MusicListView({ id, onBack }: Props) {
   }
 
   const album = list.type === "album";
+  const back = backTo ?? (album ? "albums" : "playlists");
   const isCurrent = state.source?.id === musicListSourceId(id);
   const playing = isCurrent && state.playing;
 
@@ -174,7 +185,7 @@ export default function MusicListView({ id, onBack }: Props) {
         remove.mutate(undefined, {
           onSuccess: () => {
             if (musicEngine.isSource(musicListSourceId(id))) musicEngine.stop();
-            onBack(list.type);
+            onBack(back);
           },
         }),
     });
@@ -210,8 +221,8 @@ export default function MusicListView({ id, onBack }: Props) {
       }}
     >
       <DocumentTitle title={list.title} />
-      <Button size="compact-sm" variant="subtle" color="gray" leftSection={<IconArrowLeft size={15} />} mb="sm" onClick={() => onBack(list.type)}>
-        {album ? t("Albums") : t("My playlists")}
+      <Button size="compact-sm" variant="subtle" color="gray" leftSection={<IconArrowLeft size={15} />} mb="sm" onClick={() => onBack(back)}>
+        {back === "saved" ? t("Saved albums") : album ? t("Albums") : t("My playlists")}
       </Button>
       <div className={classes.head}>
         <span className={classes.headCover}>
@@ -252,6 +263,17 @@ export default function MusicListView({ id, onBack }: Props) {
             >
               {t("Shuffle")}
             </Button>
+            {album && (
+              <Button
+                radius="xl"
+                variant={saving.isSaved(id) ? "light" : "default"}
+                leftSection={saving.isSaved(id) ? <IconBookmarkFilled size={16} /> : <IconBookmark size={16} />}
+                aria-pressed={saving.isSaved(id)}
+                onClick={() => saving.toggle(id)}
+              >
+                {saving.isSaved(id) ? t("Saved") : t("Save")}
+              </Button>
+            )}
             {list.canEdit && (
               <Menu position="bottom-start" shadow="md">
                 <Menu.Target>
@@ -273,7 +295,7 @@ export default function MusicListView({ id, onBack }: Props) {
                   {list.tracks.length > 0 && (
                     <Menu.Item
                       leftSection={<IconPlaylistAdd size={15} />}
-                      onClick={() => setAdding(list.tracks.map((x) => ({ trackId: x.id, name: x.name })))}
+                      onClick={() => setAdding(list.tracks.map((x) => listTrackInput(id, x)))}
                     >
                       {t("Add all to a playlist…")}
                     </Menu.Item>
@@ -357,7 +379,7 @@ export default function MusicListView({ id, onBack }: Props) {
                     </ActionIcon>
                   </Menu.Target>
                   <Menu.Dropdown>
-                    <Menu.Item leftSection={<IconPlaylistAdd size={15} />} onClick={() => setAdding([{ trackId: tr.id, name: tr.name }])}>
+                    <Menu.Item leftSection={<IconPlaylistAdd size={15} />} onClick={() => setAdding([listTrackInput(id, tr)])}>
                       {t("Add to playlist…")}
                     </Menu.Item>
                     {list.canEdit && (
