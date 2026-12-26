@@ -223,7 +223,7 @@ und Texte sind eigene.
   Waffenstillstand an, gewinnen beide.
 - **Einstellungen**: Kalter Krieg oder Roter Alarm, 6, 10 oder 16 Runden, welche Seite du spielst, Ausgang eines Atomkriegs,
   Stärke des Computers.
-- Die Karte lässt sich auf Kontinente vergrößern, Regionen findet man auch über die Suche. Verbündete erkennt man zusätzlich
+- Die Karte zoomt mit dem Mausrad oder zwei Fingern und lässt sich ziehen, die Knöpfe darüber springen zu den Kontinenten, Regionen findet man auch über die Suche. Verbündete erkennt man zusätzlich
   zur Farbe an der Form: Quadrat (USA), Raute (UdSSR), Kreis (offen).
 
 ### Sperrstunde

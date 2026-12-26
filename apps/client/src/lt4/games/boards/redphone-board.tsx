@@ -10,6 +10,7 @@ import {
   phoneTension, phoneWarChance, phoneWarRisk, PhoneWorld,
 } from "@docmost/editor-ext";
 import { BoardProps } from "../board-types";
+import { MapBox, useMapZoom } from "../use-map-zoom";
 import { playSound, SoundName } from "../game-sound";
 import { PHONE_SHAPES, PHONE_SPOTS } from "./redphone-map";
 import { PHONE_NAMES, PHONE_NEWS } from "./redphone-texts";
@@ -69,9 +70,10 @@ const INFO: Record<PhoneOrderKind, { icon: string; name: string; about: string }
   spy: { icon: "🔎", name: "Intelligence", about: "Enemy coups fail more often. Next round you see two enemy orders before you plan" },
   phone: { icon: "☎️", name: "Red telephone", about: "Lowers the tension, much more if both call" },
 };
-const VIEWS: Record<string, [number, number, number, number]> = {
+const VIEWS: Record<string, MapBox> = {
   world: [0, 0, 1000, 484], america: [40, 130, 640, 354], europe: [430, 100, 170, 126], orient: [540, 170, 150, 110], africa: [420, 200, 280, 206], asia: [630, 160, 340, 270],
 };
+const WAR_VIEW: MapBox = [90, 60, 790, 250];
 const REGION_OF = PHONE_REGIONS.map((r) => r.id);
 const STANCE: Record<PhoneStance, { icon: string; name: string }> = { yield: { icon: "🕊️", name: "Back down" }, firm: { icon: "🛡️", name: "Stand firm" }, push: { icon: "🔥", name: "Escalate" } };
 
@@ -94,17 +96,16 @@ function Mark({ x, y, r, c, v }: { x: number; y: number; r: number; c: number; v
   );
 }
 
-function WorldMap({ view, zoom, picked, onPick, plan, flashes }: {
-  view: View; zoom: string; picked: number | null; onPick: (i: number) => void; plan: PhoneOrder[]; flashes: { r: number; a: number | null; key: string }[];
+function WorldMap({ view, map, picked, onPick, plan, flashes }: {
+  view: View; map: ReturnType<typeof useMapZoom>; picked: number | null; onPick: (i: number) => void; plan: PhoneOrder[]; flashes: { r: number; a: number | null; key: string }[];
 }) {
   const { t } = useTranslation();
   const { name } = useNames();
-  const box = VIEWS[zoom];
-  const unit = box[2] / 1000;
+  const unit = map.box[2] / 1000;
   const order = REGION_OF.map((_, i) => i).filter((i) => i !== picked);
   if (picked !== null) order.push(picked);
   return (
-    <svg className={classes.map} viewBox={box.join(" ")} aria-label={t("World map")}>
+    <svg className={classes.map} {...map.svg} data-map aria-label={t("World map")}>
       <g transform="scale(0.1)" strokeWidth={6 * unit ** 0.8}>
         <path d={PHONE_SHAPES.x} fill="#12241d" className={classes.shape} strokeOpacity={0.2} />
         <path d={PHONE_SHAPES.usa} fill="#1f66c4" className={classes.shape} />
@@ -119,8 +120,9 @@ function WorldMap({ view, zoom, picked, onPick, plan, flashes }: {
       {order.map((i) => {
         const [x, y] = PHONE_SPOTS[REGION_OF[i]];
         const reg = PHONE_REGIONS[i];
-        // In der Weltansicht liegen die europäischen Länder dicht beieinander
-        const r = zoom === "world" ? (reg.area === "europe" ? 5 : 9) : 17 * unit;
+        // Ohne Zoom liegen die europäischen Länder dicht beieinander
+        const r = Math.min(reg.area === "europe" ? 5 : 9, 17 * unit);
+        const named = unit < (reg.area === "europe" ? 0.3 : 0.65);
         const mine = plan.filter((o) => o.r === i);
         const bases = [0, 1].filter((a) => view.b[i][a]);
         return (
@@ -143,7 +145,7 @@ function WorldMap({ view, zoom, picked, onPick, plan, flashes }: {
               </g>
             ))}
             {mine.map((o, k) => <text key={o.t} x={x + (k - (mine.length - 1) / 2) * r * 1.9} y={y - r * 2.1} fontSize={r * 1.7}>{INFO[o.t].icon}</text>)}
-            {zoom !== "world" && <text className={classes.name} x={x} y={y + r * 1.9} fontSize={12 * unit} strokeWidth={3.5 * unit}>{name(reg.id).replace(/(, | und | and ).*/, " +")}</text>}
+            {named && <text className={classes.name} x={x} y={y + r * 1.9} fontSize={12 * unit} strokeWidth={3.5 * unit}>{name(reg.id).replace(/(, | und | and ).*/, " +")}</text>}
           </g>
         );
       })}
@@ -421,6 +423,7 @@ function WarRoom({ view, busy, move, waitFor, myTurn }: { view: View; busy: bool
   const { t } = useTranslation();
   const { name } = useNames();
   const war = view.war!;
+  const map = useMapZoom(WAR_VIEW, 6);
   const zero = () => Array<number>(12).fill(0);
   const [hit, setHit] = useState(zero);
   const [def, setDef] = useState(zero);
@@ -488,7 +491,7 @@ function WarRoom({ view, busy, move, waitFor, myTurn }: { view: View; busy: bool
   );
   return (
     <>
-      <svg className={classes.map} viewBox="90 60 790 250" aria-label={t("World map")}>
+      <svg className={classes.map} {...map.svg} data-map aria-label={t("World map")}>
         <g transform="scale(0.1)" strokeWidth={6}>
           {Object.entries(PHONE_SHAPES).map(([id, d]) => <path key={id} d={d} className={classes.shape} fill={id === "usa" ? "#173f70" : id === "sov" ? "#6b2327" : "#0e2019"} strokeOpacity={id === "usa" || id === "sov" ? 0.8 : 0.2} />)}
         </g>
@@ -537,7 +540,9 @@ export function RedPhoneBoard({ view, busy, move, myTurn, nameOf }: BoardProps) 
   const { t } = useTranslation();
   const { name, news } = useNames();
   const [picked, setPicked] = useState<number | null>(null);
-  const [zoom, setZoom] = useState("world");
+  const map = useMapZoom(VIEWS.world);
+  // Von Hand verschoben: kein Knopf ist markiert
+  const zoom = Object.keys(VIEWS).find((k) => VIEWS[k] === map.box) ?? "";
   const [draft, setDraft] = useState<{ round: number; orders: PhoneOrder[] }>({ round: s.round, orders: [] });
   const replay = useReplay(s);
   const top = useRef<HTMLDivElement>(null);
@@ -596,7 +601,7 @@ export function RedPhoneBoard({ view, busy, move, myTurn, nameOf }: BoardProps) 
       )}
       <Group gap={6} justify="space-between">
         <SegmentedControl
-          size="xs" value={zoom} onChange={(v) => setZoom(String(v))} aria-label={t("Map section")} style={{ flexWrap: "wrap" }}
+          size="xs" value={zoom} onChange={(v) => map.setBox(VIEWS[String(v)])} aria-label={t("Map section")} style={{ flexWrap: "wrap" }}
           data={[{ value: "world", label: t("World") }, ...["america", "europe", "orient", "africa", "asia"].map((v) => ({ value: v, label: name(v) }))]}
         />
         <Select
@@ -605,9 +610,9 @@ export function RedPhoneBoard({ view, busy, move, myTurn, nameOf }: BoardProps) 
           value={picked === null ? null : String(picked)} onChange={(v) => setPicked(v === null ? null : Number(v))}
         />
       </Group>
-      <WorldMap view={s} zoom={zoom} picked={picked} onPick={pick} plan={s.plan ?? orders} flashes={replay.flash} />
+      <WorldMap view={s} map={map} picked={picked} onPick={pick} plan={s.plan ?? orders} flashes={replay.flash} />
       <span className={classes.small}>
-        □ {t("Ally of the {{side}}", { side: t(SIDES[0]) })} · ◇ {t("Ally of the {{side}}", { side: t(SIDES[1]) })} · ○ {t("open")} · ▲ {t("Bases")} · {t("Number: prestige per round")} · {t("Yellow ring: hot spot, counts three times this round")}
+        □ {t("Ally of the {{side}}", { side: t(SIDES[0]) })} · ◇ {t("Ally of the {{side}}", { side: t(SIDES[1]) })} · ○ {t("open")} · ▲ {t("Bases")} · {t("Number: prestige per round")} · {t("Mouse wheel or two fingers zoom the map, dragging moves it")} · {t("Yellow ring: hot spot, counts three times this round")}
       </span>
       {planning ? (
         <Planner view={s} busy={busy} move={move} picked={picked} draft={orders} setDraft={(o) => setDraft({ round: s.round, orders: o })} />

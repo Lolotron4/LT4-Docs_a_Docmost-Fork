@@ -9685,5 +9685,6 @@
   "{{n}} % saved": "{{n}} % gerettet",
   "{{n}} of {{m}} people have survived ({{p}} %).": "{{n}} von {{m}} Menschen haben überlebt ({{p}} %).",
   "{{n}} people have been flown out.": "{{n}} Menschen sind ausgeflogen.",
-  "Stay indoors": "Ausgangssperre"
+  "Stay indoors": "Ausgangssperre",
+  "Mouse wheel or two fingers zoom the map, dragging moves it": "Mausrad oder zwei Finger zoomen die Karte, Ziehen verschiebt sie"
 }
