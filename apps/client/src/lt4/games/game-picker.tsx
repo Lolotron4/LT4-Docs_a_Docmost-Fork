@@ -9,6 +9,7 @@ import { useTranslation } from "react-i18next";
 import { PageLinkPicker } from "../friends/page-link-picker";
 import { GameInfo, GAMES, OptionDef } from "./catalog";
 import { openGameAtom, startGame, useCreateGame } from "./games-service";
+import { SavedGames } from "./tycoon-saves";
 import classes from "./games.module.css";
 
 export function GamePicker({ opened, onClose, conversationId, disabledGames, onCreated }: {
@@ -90,6 +91,7 @@ function Setup({ game, conversationId, onBack, onDone }: { game: GameInfo; conve
   return (
     <Stack gap="sm">
       <Text size="sm" c="dimmed">{t(game.about)}</Text>
+      {game.saves && <SavedGames game={game.id} conversationId={conversationId} onLoaded={(id) => { open(id); onDone(); }} />}
       {(game.options ?? []).filter((o) => !o.when || o.when(options)).map((o) =>
         o.pages ? (
           <PageOption key={o.key} option={o} value={String(options[o.key])} onChange={(v) => setOptions((x) => ({ ...x, [o.key]: v }))} />

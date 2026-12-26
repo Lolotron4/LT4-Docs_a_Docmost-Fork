@@ -5,6 +5,7 @@ import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { AuthUser } from '../../common/decorators/auth-user.decorator';
 import { User } from '@docmost/db/types/entity.types';
 import { GamesService, TURN_MINUTES } from './games.service';
+import { GameSavesService } from './game-saves.service';
 
 class CreateGameDto {
   @IsUUID()
@@ -46,10 +47,39 @@ class SeatDto extends GameIdDto {
   seat: number;
 }
 
+class SaveGameDto extends GameIdDto {
+  @IsString()
+  @MaxLength(60)
+  name: string;
+}
+
+class LoadGameDto extends GameIdDto {
+  @IsUUID()
+  conversationId: string;
+}
+
+class SaveListDto {
+  @IsString()
+  @MaxLength(30)
+  game: string;
+}
+
+class ConceptDto extends SaveListDto {
+  @IsString()
+  @MaxLength(60)
+  name: string;
+
+  @IsObject()
+  data: Record<string, unknown>;
+}
+
 @UseGuards(JwtAuthGuard)
 @Controller('lt4-games')
 export class GamesController {
-  constructor(private readonly games: GamesService) {}
+  constructor(
+    private readonly games: GamesService,
+    private readonly saves: GameSavesService,
+  ) {}
 
   @HttpCode(HttpStatus.OK)
   @Post('create')
@@ -111,5 +141,37 @@ export class GamesController {
     // Züge sind klein; nur beim Flipper kommen die Tastendrücke einer ganzen Kugel auf einmal
     if (JSON.stringify(dto.move).length > 20_000) throw new BadRequestException('This move is not allowed');
     return this.games.move(user, dto.id, dto.move);
+  }
+
+  // Persönliche Spielstände und Konzepte
+
+  @HttpCode(HttpStatus.OK)
+  @Post('saves/list')
+  listSaves(@Body() dto: SaveListDto, @AuthUser() user: User) {
+    return this.saves.list(user, dto.game);
+  }
+
+  @HttpCode(HttpStatus.OK)
+  @Post('saves/save')
+  save(@Body() dto: SaveGameDto, @AuthUser() user: User) {
+    return this.games.save(user, dto.id, dto.name);
+  }
+
+  @HttpCode(HttpStatus.OK)
+  @Post('saves/load')
+  loadSave(@Body() dto: LoadGameDto, @AuthUser() user: User) {
+    return this.games.loadSave(user, dto.id, dto.conversationId);
+  }
+
+  @HttpCode(HttpStatus.OK)
+  @Post('saves/concept')
+  saveConcept(@Body() dto: ConceptDto, @AuthUser() user: User) {
+    return this.saves.saveConcept(user, dto.game, dto.name, dto.data);
+  }
+
+  @HttpCode(HttpStatus.OK)
+  @Post('saves/delete')
+  deleteSave(@Body() dto: GameIdDto, @AuthUser() user: User) {
+    return this.saves.remove(user, dto.id);
   }
 }

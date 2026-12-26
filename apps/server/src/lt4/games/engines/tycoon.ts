@@ -1,0 +1,738 @@
+// LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
+// "Hardware-Tycoon": eine Hardware-Firma von 1975 bis 2028. Alle planen gleichzeitig (forschen, entwickeln, Preise
+// setzen, bauen). Haben alle „Weiter“ gedrückt, rechnet der Server ein oder mehrere Quartale ab.
+//   Solo    eine Firma gegen erfundene Konkurrenz
+//   Versus  jede Person führt eine eigene Firma
+//   Koop    alle führen zusammen eine Firma
+// Zahlen und Formeln, die auch der Browser für die Vorschau braucht: lib/arcade/tycoon.
+import {
+  adCost, appeal, appealExtra, bestLevel, buildCost, chipFor, focusMatch, launchCost, marketSize, niceMoney, rateDesign, researchOf, suggestPrice,
+  TYCOON_BUILDINGS, TYCOON_CAT_IDS, TYCOON_CATS, TYCOON_CLIENTS, TYCOON_COLORS, TYCOON_EVENTS, TYCOON_FIRM_NAMES, TYCOON_FOCUS_POINTS, TYCOON_INTEREST, TYCOON_LINES,
+  TYCOON_MAX_PRODUCTS, TYCOON_RESEARCH, TYCOON_RIVALS, TYCOON_SEGMENTS, TycoonBuilding, TycoonCat, tycoonCat, TycoonDesign, emptyDesign, TycoonLine, TycoonOwn,
+  tycoonParts, tycoonOthers, tycoonPrice, TycoonProduct, tycoonScale, tycoonTime, unitCost, upkeep, usualLevel, usualTech,
+} from '@docmost/editor-ext';
+import { fail, GameEngine, index, log, LogEntry, pick, range, Rng, shuffle } from '../types';
+
+export interface TycoonDev extends TycoonDesign {
+  id: string;
+  launch: number;
+  left: number;
+  total: number;
+}
+interface Offer {
+  id: number;
+  cat: TycoonCat;
+  client: string;
+  units: number;
+  price: number;
+  /** verlangter Technikstand (Jahr) */
+  tech: number;
+  until: number;
+}
+/** Meldung aus der letzten Abrechnung */
+interface Note {
+  k: string;
+  v?: Record<string, string | number>;
+  /** gut, schlecht, neutral */
+  m: 1 | 0 | -1;
+}
+export interface TycoonFirm {
+  name: string;
+  color: string;
+  named: boolean;
+  /** führt der Computer (aufgegeben) */
+  auto: boolean;
+  bust: boolean;
+  cash: number;
+  debt: number;
+  brand: number;
+  ads: number;
+  lab: number;
+  studio: number;
+  factory: number;
+  service: number;
+  tech: Partial<Record<TycoonLine, number>>;
+  jobs: { line: TycoonLine; level: number; left: number; total: number }[];
+  dev: TycoonDev[];
+  products: TycoonProduct[];
+  chips: { id: string; cat: TycoonCat; tech: number; name: string }[];
+  exp: Partial<Record<TycoonCat, number>>;
+  /** Geräte im Umlauf, für Einnahmen aus Spielen und Apps */
+  base: Partial<Record<TycoonCat, number>>;
+  offers: Offer[];
+  /** Quartale in Folge ohne Geld */
+  broke: number;
+  awards: number;
+  /** Abrechnung der letzten Runde */
+  report: { revenue: number; units: number; making: number; eco: number; orders: number; running: number; ads: number; interest: number; profit: number } | null;
+  profits: number[];
+  revenues: number[];
+  notes: Note[];
+  /** ein Eintrag pro Jahr: Firmenwert, Umsatz, Gewinn */
+  years: [number, number, number][];
+  value: number;
+}
+interface RivalProduct {
+  name: string;
+  cat: TycoonCat;
+  tech: number;
+  price: number;
+  since: number;
+  units: number;
+}
+interface Rival {
+  /** Nummer in TYCOON_RIVALS */
+  i: number;
+  brand: number;
+  products: RivalProduct[];
+  models: number;
+  cash: number;
+  revenues: number[];
+  value: number;
+  years: number[];
+}
+interface Market {
+  units: number;
+  revenue: number;
+  sums: number[];
+  /** Anteile am Umsatz: Firma f0… oder Konkurrenz r0… */
+  shares: [string, number][];
+}
+export interface TycoonState {
+  coop: boolean;
+  level: string;
+  max: number;
+  start: number;
+  end: number;
+  /** laufendes Quartal: Jahr × 4 + 0…3 */
+  q: number;
+  step: number;
+  next: number;
+  /** Firma je Platz */
+  firmOf: number[];
+  ready: boolean[];
+  gone: boolean[];
+  firms: TycoonFirm[];
+  rivals: Rival[];
+  /** übernommene oder geschlossene Konkurrenz */
+  closed: number[];
+  market: Partial<Record<TycoonCat, Market>>;
+  news: { q: number; k: string; v?: Record<string, string | number> }[];
+  over: boolean;
+  log: LogEntry[];
+}
+
+const PERIODS: Record<string, [number, number]> = { full: [1975, 2028], early: [1975, 2000], middle: [1990, 2010], late: [2005, 2028] };
+const RIVALS: Record<string, number> = { normal: 9, few: 5, many: 14, none: 0 };
+const LEVELS: Record<string, { cash: number; skill: number; brand: number; extra: number }> = {
+  medium: { cash: 1, skill: 0.4, brand: 4, extra: 0.3 }, easy: { cash: 1.8, skill: -0.6, brand: -10, extra: 0 }, hard: { cash: 0.7, skill: 1, brand: 12, extra: 0.6 },
+};
+const between = (n: number, a: number, b: number) => Math.max(a, Math.min(b, n));
+const chance = (rng: Rng, p: number) => rng.int(10_000) < p * 10_000;
+const spread = (rng: Rng, a: number, b: number) => a + ((b - a) * rng.int(1001)) / 1000;
+const sum = (a: number[]) => a.reduce((x, y) => x + y, 0);
+export const ownOf = (f: TycoonFirm): TycoonOwn => ({ brand: f.brand, factory: f.factory, studio: f.studio, service: f.service, ads: f.ads, exp: f.exp, chips: f.chips });
+const creditOf = (f: TycoonFirm, t: number) => niceMoney(Math.max(60_000 * tycoonScale(t), 0.35 * Math.max(0, f.value)));
+const buildings = (f: TycoonFirm, t: number) => (['lab', 'studio', 'factory', 'service'] as const).reduce((a, b) => a + upkeep(b, f[b], t), 0);
+const fixed = (f: TycoonFirm, t: number) => Math.round(2500 * tycoonScale(t) + buildings(f, t));
+function valueOf(f: TycoonFirm, t: number) {
+  const plant = (['lab', 'studio', 'factory', 'service'] as const).reduce((a, b) => a + range(f[b]).reduce((x, l) => x + buildCost(b, l, t), 0), 0);
+  return Math.round(f.cash - f.debt + 0.3 * plant + 6 * Math.max(0, sum(f.profits)) + f.brand * 1200 * tycoonScale(t));
+}
+const text = (x: unknown, max: number) => (typeof x === 'string' ? x.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, '').trim().slice(0, max) : '');
+const KINDS: Record<TycoonCat, string> = {
+  desktop: 'computers',
+  cpu: 'processors',
+  console: 'game consoles',
+  laptop: 'laptops',
+  server: 'servers',
+  gpu: 'graphics cards',
+  phone: 'cell phones',
+  tablet: 'tablets',
+  watch: 'smartwatches',
+};
+const news = (s: TycoonState, k: string, v?: Record<string, string | number>) => {
+  s.news.push({ q: s.q, k, ...(v ? { v } : {}) });
+  if (s.news.length > 60) s.news.splice(0, s.news.length - 60);
+};
+
+function newFirm(name: string, color: string, t: number, cash: number): TycoonFirm {
+  const tech: TycoonFirm['tech'] = {};
+  for (const l of TYCOON_RESEARCH) tech[l] = usualLevel(l, t);
+  const f: TycoonFirm = {
+    name, color, named: false, auto: false, bust: false, cash, debt: 0, brand: 8, ads: 0, lab: 1, studio: 1, factory: 0, service: 0, tech, jobs: [], dev: [], products: [], chips: [],
+    exp: {}, base: {}, offers: [], broke: 0, awards: 0, report: null, profits: [], revenues: [], notes: [], years: [], value: 0,
+  };
+  f.value = valueOf(f, t);
+  return f;
+}
+
+// --------------------------------------------------------------- Konkurrenz
+
+/** Werbung und Erfahrung der Konkurrenz wachsen mit den Jahren */
+const rivalExtra = (s: TycoonState, t: number) => LEVELS[s.level].extra + 0.5 * between((t - 1975) / 20, 0, 1);
+const rivalAt = (r: Rival, t: number, cat: TycoonCat) => t >= tycoonCat(cat).from + (TYCOON_RIVALS[r.i].cats[0] === cat ? 0 : 1);
+function rivalProduct(s: TycoonState, r: Rival, cat: TycoonCat, rng: Rng) {
+  const info = TYCOON_RIVALS[r.i];
+  const t = tycoonTime(s.q);
+  r.models++;
+  r.products = r.products.filter((p) => p.cat !== cat);
+  r.products.push({
+    name: `${info.series} ${r.models * 100}`, cat, tech: usualTech(cat, t) + info.skill + LEVELS[s.level].skill + spread(rng, -0.5, 0.9), since: s.q, units: 0,
+    price: niceMoney(tycoonPrice(cat, t) * info.price * spread(rng, 0.9, 1.1)),
+  });
+}
+/** Firmen kommen und gehen mit der Zeit; höchstens s.max gleichzeitig, die bekanntesten zuerst */
+function rivalsOf(s: TycoonState, rng: Rng, first = false) {
+  const t = tycoonTime(s.q);
+  for (const r of [...s.rivals]) {
+    if (t <= TYCOON_RIVALS[r.i].to) continue;
+    s.rivals = s.rivals.filter((x) => x !== r);
+    s.closed.push(r.i);
+    news(s, '{{name}} gives up the hardware business.', { name: TYCOON_RIVALS[r.i].name });
+  }
+  const free = range(TYCOON_RIVALS.length).filter((i) => {
+    const x = TYCOON_RIVALS[i];
+    return t >= x.from && t <= x.to && !s.closed.includes(i) && !s.rivals.some((r) => r.i === i);
+  });
+  // Neue Gerätearten zuerst, damit kein Markt ohne Konkurrenz bleibt
+  const need = (i: number) => TYCOON_RIVALS[i].cats.filter((c) => t >= tycoonCat(c).from && !s.rivals.some((r) => TYCOON_RIVALS[r.i].cats.includes(c))).length * 100 + TYCOON_RIVALS[i].brand;
+  while (s.rivals.length < s.max && free.length) {
+    free.sort((a, b) => need(b) - need(a) || a - b);
+    const i = free.shift()!;
+    const info = TYCOON_RIVALS[i];
+    const old = first && t - info.from > 1;
+    const r: Rival = { i, brand: between(info.brand + LEVELS[s.level].brand - (old ? 0 : 15), 5, 90), products: [], models: 0, cash: 0, revenues: [], value: 0, years: [] };
+    s.rivals.push(r);
+    for (const c of info.cats) if (rivalAt(r, t, c)) rivalProduct(s, r, c, rng);
+    if (!first) news(s, 'New competitor: {{name}} enters the market.', { name: info.name });
+  }
+}
+
+// ---------------------------------------------------------------- Quartal
+
+const note = (f: TycoonFirm, m: Note['m'], k: string, v?: Note['v']) => {
+  if (f.notes.length < 30) f.notes.push(v ? { k, v, m } : { k, m });
+};
+function work(s: TycoonState, f: TycoonFirm) {
+  for (const j of f.jobs) if (--j.left <= 0) {
+    f.tech[j.line] = Math.max(f.tech[j.line] ?? 0, j.level);
+    note(f, 1, 'Research finished: {{tech}}', { tech: TYCOON_LINES[j.line][j.level][1] });
+  }
+  f.jobs = f.jobs.filter((j) => j.left > 0);
+  for (const d of f.dev) {
+    if (--d.left > 0) continue;
+    // Bewertet wird, was am Ende herauskommt: Wer lange braucht, bringt ältere Technik
+    const { left: _l, total: _t, ...design } = d;
+    const r = rateDesign(design, tycoonTime(s.q), ownOf(f));
+    f.products.push({ ...design, tech: r.tech, defect: r.defect, since: s.q, sold: 0, earned: 0, units: 0 });
+    f.exp[d.cat] = Math.min(6, (f.exp[d.cat] ?? 0) + 1);
+    if (d.cat === 'cpu' || d.cat === 'gpu') {
+      f.chips.push({ id: d.id, cat: d.cat, tech: r.tech, name: d.name });
+      const used = new Set([...f.products, ...f.dev].flatMap((p) => Object.values(p.parts)));
+      while (f.chips.length > 12) f.chips.splice(Math.max(0, f.chips.findIndex((c) => !used.has(c.id))), 1);
+    }
+    note(f, 1, '{{name}} is on the market', { name: d.name });
+    news(s, '{{firm}} presents: {{name}}', { firm: f.name, name: d.name });
+  }
+  f.dev = f.dev.filter((d) => d.left > 0);
+}
+
+function quarter(s: TycoonState, rng: Rng) {
+  const t = tycoonTime(s.q);
+  const alive = s.firms.filter((f) => !f.bust);
+  for (const e of TYCOON_EVENTS) if (Math.round(e.at * 4) === s.q) news(s, e.text);
+  for (const c of TYCOON_CAT_IDS) if (TYCOON_CATS[c].from * 4 === s.q && s.q > s.start) news(s, `New kind of device: ${KINDS[c]}`);
+  for (const f of alive) {
+    if (f.auto) manage(s, f, rng);
+    work(s, f);
+  }
+  rivalsOf(s, rng);
+  for (const r of s.rivals) {
+    const info = TYCOON_RIVALS[r.i];
+    for (const c of info.cats) {
+      if (!rivalAt(r, t, c)) continue;
+      const p = r.products.find((x) => x.cat === c);
+      if (!p || (s.q - p.since >= 4 && chance(rng, (s.q - p.since - 2) / 9))) rivalProduct(s, r, c, rng);
+      else if ((s.q - p.since) % 4 === 3) p.price = niceMoney(p.price * 0.93);
+    }
+    r.brand = between(r.brand + spread(rng, -0.8, 0.8) + (info.brand + LEVELS[s.level].brand - r.brand) * 0.05, 5, 90);
+  }
+
+  const income = new Map<string, number>();
+  const earn = (key: string, n: number) => income.set(key, (income.get(key) ?? 0) + n);
+  // Wer einen Markt beherrscht, bekommt Gegenwind: Die Konkurrenz wirbt und verbessert ihre Geräte
+  const fight = Object.fromEntries(TYCOON_CAT_IDS.map((c) => [c, sum((s.market[c]?.shares ?? []).filter(([k]) => k[0] === 'f').map((x) => x[1]))]));
+  const acc = s.firms.map(() => ({ revenue: 0, units: 0, making: 0, eco: 0, orders: 0, faults: 0 }));
+  s.market = {};
+  for (const cat of TYCOON_CAT_IDS) {
+    const size = marketSize(cat, t);
+    if (!size) continue;
+    type Item = { key: string; f: number; p: { units: number }; price: number; at: (seg: number) => number };
+    const items: Item[] = [
+      ...s.firms.flatMap((f, i) => (f.bust ? [] : f.products.filter((p) => p.cat === cat).map((p): Item => {
+        const extra = appealExtra(ownOf(f), p, s.q - p.since);
+        return { key: `f${i}`, f: i, p, price: p.price, at: (g) => appeal({ cat, tech: p.tech, price: p.price, brand: f.brand, match: focusMatch(cat, p.focus, g), extra }, g, t) };
+      }))),
+      ...s.rivals.flatMap((r) => r.products.filter((p) => p.cat === cat).map((p): Item => (
+        { key: `r${r.i}`, f: -1, p, price: p.price, at: (g) => appeal({ cat, tech: p.tech, price: p.price, brand: r.brand, match: 0.8, extra: rivalExtra(s, t) + fight[cat] }, g, t) }
+      ))),
+    ];
+    for (const x of items) x.p.units = 0;
+    const m: Market = { units: 0, revenue: 0, sums: [], shares: [] };
+    TYCOON_SEGMENTS.forEach((seg, g) => {
+      // Viele ähnliche Geräte einer Firma nehmen sich gegenseitig die Kundschaft weg
+      const pull = new Map<string, number>();
+      const force = items.map((x) => Math.pow(x.at(g), 3));
+      items.forEach((x, i) => pull.set(x.key, (pull.get(x.key) ?? 0) + force[i]));
+      const firm = new Map([...pull].map(([k, v]) => [k, Math.cbrt(v)]));
+      const total = sum([...firm.values()]);
+      m.sums.push(Math.round(total * 1000) / 1000);
+      items.forEach((x, i) => {
+        if (!force[i]) return;
+        const units = (size * seg.part * firm.get(x.key)! * (force[i] / pull.get(x.key)!)) / (tycoonOthers(t) + total);
+        x.p.units += units;
+      });
+    });
+    const by = new Map<string, number>();
+    for (const x of items) {
+      x.p.units = Math.round(x.p.units);
+      const money = x.p.units * x.price;
+      m.units += x.p.units;
+      m.revenue += money;
+      by.set(x.key, (by.get(x.key) ?? 0) + money);
+      earn(x.key, money);
+      if (x.f < 0) continue;
+      const f = s.firms[x.f];
+      const p = x.p as TycoonProduct;
+      const a = acc[x.f];
+      const making = Math.round(p.units * unitCost(p, t, ownOf(f)) * (1 + 1.5 * p.defect));
+      a.revenue += money;
+      a.units += p.units;
+      a.making += making;
+      a.faults += p.units * p.defect;
+      p.sold += p.units;
+      p.earned += money - making;
+      f.base[cat] = Math.round((f.base[cat] ?? 0) + p.units);
+      if (p.units && p.defect > 0.045 && chance(rng, 0.05)) {
+        const cost = niceMoney(0.25 * making);
+        a.making += cost;
+        f.brand = Math.max(0, f.brand - 4);
+        note(f, -1, 'Recall: {{name}} has too many faults. Repairs cost {{money}}.', { name: p.name, money: cost });
+      }
+    }
+    m.shares = [...by].map(([k, v]): [string, number] => [k, m.revenue ? Math.round((v / m.revenue) * 1000) / 1000 : 0]).filter((x) => x[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 12);
+    s.market[cat] = m;
+  }
+
+  const industry = Math.max(1, sum([...income.values()]));
+  s.firms.forEach((f, i) => {
+    if (f.bust) return;
+    const a = acc[i];
+    for (const cat of Object.keys(f.base) as TycoonCat[]) {
+      f.base[cat] = Math.round(f.base[cat]! * 0.92);
+      const soft = Math.max(0, ...f.products.filter((p) => p.cat === cat).map((p) => p.focus[3]));
+      a.eco += Math.round(f.base[cat]! * tycoonCat(cat).eco * tycoonPrice(cat, t) * (0.4 + 0.12 * soft));
+    }
+    const ads = adCost(f.ads, t, a.revenue);
+    // Vertrieb und Verwaltung wachsen mit dem Umsatz
+    const run = fixed(f, t) + Math.round(a.revenue * 0.14);
+    const interest = Math.round(f.debt * TYCOON_INTEREST);
+    const profit = a.revenue + a.eco - a.making - run - ads - interest;
+    f.cash += profit;
+    const old = f.report;
+    f.report = {
+      revenue: (old?.revenue ?? 0) + a.revenue, units: (old?.units ?? 0) + a.units, making: (old?.making ?? 0) + a.making, eco: (old?.eco ?? 0) + a.eco, orders: old?.orders ?? 0,
+      running: (old?.running ?? 0) + run, ads: (old?.ads ?? 0) + ads, interest: (old?.interest ?? 0) + interest, profit: (old?.profit ?? 0) + profit,
+    };
+    f.profits = [...f.profits, profit].slice(-4);
+    f.revenues = [...f.revenues, a.revenue + a.eco].slice(-4);
+    // Bekanntheit folgt langsam dem Umsatz, der Qualität und der Werbung
+    const reach = 88 * Math.pow(Math.min(1, a.revenue / industry), 0.35);
+    const lead = f.products.length ? sum(f.products.map((p) => p.units * between(p.tech - usualTech(p.cat, t), -6, 3))) / Math.max(1, a.units) : 0;
+    const goal = between(reach + 3 * lead - 250 * Math.max(0, a.faults / Math.max(1, a.units) - 0.02) + 5 * f.ads + 2 * f.service + 1.5 * f.awards, 2, 97);
+    f.brand = Math.round((f.brand + (goal - f.brand) * (goal > f.brand ? 0.07 : 0.045)) * 100) / 100;
+    if (f.cash < 0) {
+      const more = Math.min(-f.cash, creditOf(f, t) - f.debt);
+      if (more > 0) {
+        f.cash += more;
+        f.debt += more;
+        note(f, -1, 'The money ran out. The bank lends {{money}}.', { money: Math.round(more) });
+      }
+    }
+    f.broke = f.cash < 0 ? f.broke + 1 : 0;
+    f.value = valueOf(f, t);
+    if (f.broke >= 3) {
+      Object.assign(f, { bust: true, dev: [], jobs: [], offers: [], value: Math.min(0, f.value) });
+      s.firmOf.forEach((x, seat) => x === i && log(s, seat, 'is bankrupt'));
+      news(s, '{{name}} is bankrupt.', { name: f.name });
+      return;
+    }
+    if (f.broke) note(f, -1, 'You are out of money and credit. After three such quarters the company is bankrupt.');
+    offers(s, f, rng);
+  });
+  for (const r of s.rivals) {
+    const got = income.get(`r${r.i}`) ?? 0;
+    r.revenues = [...r.revenues, got].slice(-4);
+    r.cash += Math.round(got * 0.07);
+    r.value = Math.round(r.cash + sum(r.revenues) * 0.9 + r.brand * 1200 * tycoonScale(t));
+  }
+  if (s.q % 4 === 3) endOfYear(s);
+}
+
+function offers(s: TycoonState, f: TycoonFirm, rng: Rng) {
+  f.offers = f.offers.filter((o) => o.until > s.q);
+  if (f.offers.length > 1 || !chance(rng, 0.22)) return;
+  const t = tycoonTime(s.q);
+  const cats = [...new Set([...f.products, ...f.dev].map((p) => p.cat))].filter((c) => s.market[c]);
+  if (!cats.length) return;
+  const cat = pick(cats, rng);
+  const units = niceMoney(marketSize(cat, t) * spread(rng, 0.004, 0.02) + 10);
+  f.offers.push({
+    id: s.next++, cat, client: pick(TYCOON_CLIENTS, rng), units, price: niceMoney(tycoonPrice(cat, t) * spread(rng, 0.85, 1.25)),
+    tech: Math.round((usualTech(cat, t) + spread(rng, -2.5, 0.8)) * 10) / 10, until: s.q + 5,
+  });
+  note(f, 0, 'New order inquiry: {{client}}', { client: f.offers[f.offers.length - 1].client });
+}
+
+function endOfYear(s: TycoonState) {
+  const year = Math.floor(s.q / 4);
+  const t = tycoonTime(s.q);
+  // Auszeichnung für die beste Technik, die sich auch verkauft
+  const best = [
+    ...s.firms.flatMap((f) => (f.bust ? [] : f.products.map((p) => ({ f, name: p.name, by: f.name, fresh: s.q - p.since < 6 && p.units > 0, n: p.tech - usualTech(p.cat, t) + 2 * focusMatch(p.cat, p.focus, 1) })))),
+    ...s.rivals.flatMap((r) => r.products.map((p) => ({ f: null, name: p.name, by: TYCOON_RIVALS[r.i].name, fresh: s.q - p.since < 6 && p.units > 0, n: p.tech - usualTech(p.cat, t) + 1.6 }))),
+  ].filter((x) => x.fresh).sort((a, b) => b.n - a.n)[0];
+  if (best) {
+    news(s, 'Hardware of the year {{year}}: {{name}} by {{firm}}', { year, name: best.name, firm: best.by });
+    if (best.f) {
+      best.f.awards++;
+      best.f.brand = Math.min(97, best.f.brand + 5);
+      note(best.f, 1, 'Award: {{name}} is hardware of the year!', { name: best.name });
+    }
+  }
+  for (const f of s.firms) f.years.push([Math.round(f.value), Math.round(sum(f.revenues)), Math.round(sum(f.profits))]);
+  for (const r of s.rivals) r.years = [...r.years, r.value].slice(-60);
+}
+
+function advance(s: TycoonState, rng: Rng) {
+  for (const f of s.firms) {
+    f.notes = [];
+    f.report = null;
+  }
+  for (let i = 0; i < s.step && !s.over; i++) {
+    quarter(s, rng);
+    s.q++;
+    if (s.q >= s.end || s.firms.every((f) => f.bust)) s.over = true;
+  }
+  s.ready = s.gone.map((g, seat) => g || s.firms[s.firmOf[seat]].bust);
+  // Sind nur noch Computer übrig, ist die Partie zu Ende
+  if (s.ready.every(Boolean)) s.over = true;
+}
+
+// ---------------------------------------------------------------- Aktionen
+
+function pay(f: TycoonFirm, n: number) {
+  if (n > f.cash) fail('Not enough money');
+  f.cash -= n;
+}
+function research(s: TycoonState, f: TycoonFirm, line: TycoonLine) {
+  const t = tycoonTime(s.q);
+  if (!TYCOON_RESEARCH.includes(line) || f.jobs.some((j) => j.line === line)) fail();
+  if (f.jobs.length >= f.lab) fail('All labs are busy');
+  const level = bestLevel(line, t, f.tech) + 1;
+  const r = researchOf(line, level, t, f.lab);
+  if (!r) fail('This technology is still too far away');
+  pay(f, r!.cost);
+  f.jobs.push({ line, level, left: r!.time, total: r!.time });
+}
+/** Prüft einen Entwurf vollständig, bevor er in den Spielstand kommt */
+function checkDesign(s: TycoonState, f: TycoonFirm, raw: any): TycoonDesign {
+  const t = tycoonTime(s.q);
+  const cat = raw?.cat as TycoonCat;
+  if (!TYCOON_CAT_IDS.includes(cat) || t < tycoonCat(cat).from) fail();
+  const name = text(raw.name, 28);
+  if (!name) fail('Please enter a name');
+  if (!/^#[0-9a-f]{6}$/i.test(raw.color)) fail();
+  const focus = Array.isArray(raw.focus) ? (raw.focus as unknown[]).map((x) => index(x, TYCOON_FOCUS_POINTS + 1)) : [];
+  if (focus.length !== 4 || sum(focus) !== TYCOON_FOCUS_POINTS) fail('Distribute all 10 development points');
+  const parts: TycoonDesign['parts'] = {};
+  for (const [l] of tycoonParts(cat)) {
+    const p = raw.parts?.[l];
+    if (typeof p === 'string') {
+      if (!f.chips.some((c) => c.id === p && c.cat === chipFor(l))) fail();
+      parts[l] = p;
+    } else parts[l] = index(p, bestLevel(l, t, f.tech) + 1);
+  }
+  return { name, cat, color: raw.color.toLowerCase(), parts, focus, clock: 1 + index(Number(raw.clock) - 1, 5), price: price(raw.price) };
+}
+function price(x: unknown): number {
+  if (typeof x !== 'number' || !Number.isFinite(x) || x < 1 || x > 1_000_000) fail('Please enter a price');
+  return Math.round(x as number);
+}
+function develop(s: TycoonState, f: TycoonFirm, d: TycoonDesign, launch: number) {
+  if (f.dev.length >= f.studio) fail('The studio is busy');
+  if (f.products.length + f.dev.length >= TYCOON_MAX_PRODUCTS) fail('Too many products. Discontinue an old one first.');
+  const r = rateDesign(d, tycoonTime(s.q), ownOf(f));
+  pay(f, r.dev + launchCost(launch, r.dev));
+  f.dev.push({ ...d, id: `p${s.next++}`, launch, left: r.time, total: r.time });
+}
+function build(s: TycoonState, f: TycoonFirm, b: TycoonBuilding, up: boolean) {
+  const { min, max } = TYCOON_BUILDINGS[b];
+  if (up) {
+    if (f[b] >= max) fail();
+    pay(f, buildCost(b, f[b], tycoonTime(s.q)));
+    f[b]++;
+  } else {
+    if (f[b] <= min) fail();
+    f[b]--;
+    f.cash += niceMoney(buildCost(b, f[b], tycoonTime(s.q)) * 0.3);
+  }
+}
+export const takeoverPrice = (r: { value: number }) => niceMoney(Math.max(1000, r.value) * 1.6);
+
+/** Führung durch den Computer, für Abwesende und zum Testen: solide, nicht genial */
+export function manage(s: TycoonState, f: TycoonFirm, rng: Rng) {
+  const t = tycoonTime(s.q);
+  const attempt = (fn: () => void) => {
+    const saved = f.cash;
+    try {
+      fn();
+      return true;
+    } catch {
+      f.cash = saved;
+      return false;
+    }
+  };
+  if (f.debt && f.cash > f.debt * 1.5) {
+    f.cash -= f.debt;
+    f.debt = 0;
+  }
+  // Veraltetes auslaufen lassen, Preise nachziehen
+  for (const p of [...f.products]) {
+    const cost = unitCost(p, t, ownOf(f));
+    const newer = f.products.some((x) => x.cat === p.cat && x.since > p.since);
+    if ((newer && s.q - p.since > 8) || (s.q - p.since > 3 && p.units < 5)) f.products = f.products.filter((x) => x !== p);
+    else if (s.q - p.since > 2) p.price = Math.round(Math.max(cost * 1.15, Math.min(p.price, suggestPrice(p, t, ownOf(f)) * Math.exp(0.08 * Math.min(0, p.tech - usualTech(p.cat, t))))));
+  }
+  const spare = f.cash - 3 * fixed(f, t);
+  // Erst neue Geräte, dann Forschung, dann ausbauen
+  const wish = TYCOON_CAT_IDS.filter((c) => t >= tycoonCat(c).from && !f.dev.some((d) => d.cat === c))
+    .map((c) => {
+      const last = Math.max(-1e9, ...f.products.filter((p) => p.cat === c).map((p) => p.since));
+      return { c, n: s.q - last < 6 ? 0 : marketSize(c, t) * tycoonPrice(c, t) * (last > 0 ? 1.6 : 1) * spread(rng, 0.6, 1.2) };
+    })
+    .filter((x) => x.n > 0)
+    .sort((a, b) => b.n - a.n)[0];
+  if (wish && f.dev.length < f.studio) {
+    const own = ownOf(f);
+    const d = emptyDesign(wish.c, t, f.tech, own);
+    const chips = f.chips.filter((c) => c.cat === 'cpu' && c.tech > usualTech('cpu', t) - 2);
+    if (chips.length && d.parts.cpu !== undefined) d.parts.cpu = chips[chips.length - 1].id;
+    d.price = suggestPrice(d, t, own);
+    d.color = pick(TYCOON_COLORS, rng);
+    d.name = `${f.name.split(' ')[0].slice(0, 14)} ${Math.floor(t)}-${s.next % 100}`;
+    const r = rateDesign(d, t, own);
+    if (r.dev < f.cash * 0.6) attempt(() => develop(s, f, d, r.dev * 1.4 < spare ? 1 : 0));
+  }
+  const used = new Set<TycoonLine>([...f.products, ...f.dev].flatMap((p) => tycoonParts(p.cat).map((x) => x[0])));
+  const lines = TYCOON_RESEARCH.filter((l) => used.has(l) && !f.jobs.some((j) => j.line === l))
+    .map((l) => ({ l, y: TYCOON_LINES[l][bestLevel(l, t, f.tech) + 1]?.[0] ?? 9999 }))
+    .filter((x) => x.y <= t + 1)
+    .sort((a, b) => a.y - b.y);
+  for (const { l } of lines) {
+    const r = researchOf(l, bestLevel(l, t, f.tech) + 1, t, f.lab);
+    if (r && f.jobs.length < f.lab && r.cost < f.cash * 0.3) attempt(() => research(s, f, l));
+  }
+  const b = (['studio', 'lab', 'factory', 'service'] as const).filter((x) => f[x] < TYCOON_BUILDINGS[x].max).sort((x, y) => buildCost(x, f[x], t) - buildCost(y, f[y], t))[0];
+  if (b && sum(f.profits) > 0 && buildCost(b, f[b], t) < f.cash * 0.25) attempt(() => build(s, f, b, true));
+  f.ads = sum(f.profits) > 20_000 * tycoonScale(t) ? 3 : sum(f.profits) > 0 ? 1 : 0;
+  for (const o of [...f.offers]) attempt(() => deliver(s, f, o.id));
+}
+function deliver(s: TycoonState, f: TycoonFirm, id: unknown) {
+  const o = f.offers.find((x) => x.id === id);
+  if (!o) fail();
+  const t = tycoonTime(s.q);
+  const p = f.products.filter((x) => x.cat === o!.cat && x.tech >= o!.tech).sort((a, b) => unitCost(a, t, ownOf(f)) - unitCost(b, t, ownOf(f)))[0];
+  if (!p) fail('You have no product that is good enough for this order');
+  const profit = Math.round(o!.units * (o!.price - unitCost(p, t, ownOf(f))));
+  if (f.cash + profit < 0) fail('Not enough money');
+  f.cash += profit;
+  p.sold += o!.units;
+  p.earned += profit;
+  f.brand = Math.min(97, f.brand + 1);
+  f.offers = f.offers.filter((x) => x !== o);
+}
+
+/** Rangliste aller Firmen nach Wert */
+function ranking(s: TycoonState): { key: string; value: number }[] {
+  return [...s.firms.map((f, i) => ({ key: `f${i}`, value: f.value })), ...s.rivals.map((r) => ({ key: `r${r.i}`, value: r.value }))].sort((a, b) => b.value - a.value);
+}
+
+export const tycoon: GameEngine<TycoonState> = {
+  id: 'tycoon',
+  min: 1,
+  max: 6,
+  bots: false,
+  saves: true,
+  options: {
+    mode: ['versus', 'coop'], period: Object.keys(PERIODS), step: [2, 1, 4], level: Object.keys(LEVELS), rivals: Object.keys(RIVALS),
+  },
+  setup(n, o, rng) {
+    const [from, to] = PERIODS[String(o.period)];
+    const coop = o.mode === 'coop' && n > 1;
+    const names = shuffle(TYCOON_FIRM_NAMES, rng);
+    const cash = niceMoney(110_000 * tycoonScale(from) * LEVELS[String(o.level)].cash);
+    const s: TycoonState = {
+      coop, level: String(o.level), max: RIVALS[String(o.rivals)], start: from * 4, end: (to + 1) * 4, q: from * 4, step: Number(o.step), next: 1,
+      firmOf: range(n).map((i) => (coop ? 0 : i)), ready: Array(n).fill(false), gone: Array(n).fill(false),
+      firms: range(coop ? 1 : n).map((i) => newFirm(names[i], TYCOON_COLORS[i], from, cash)), rivals: [], closed: [], market: {}, news: [], over: false, log: [],
+    };
+    // Wer später einsteigt, trifft nur auf Firmen, die es dann noch gibt
+    TYCOON_RIVALS.forEach((r, i) => r.to < from && s.closed.push(i));
+    rivalsOf(s, rng, true);
+    for (const cat of TYCOON_CAT_IDS) {
+      if (from < TYCOON_CATS[cat].from) continue;
+      const sums = TYCOON_SEGMENTS.map((_, g) => sum(s.rivals.flatMap((r) => r.products.filter((p) => p.cat === cat).map((p) => appeal({ ...p, brand: r.brand, match: 0.8, extra: rivalExtra(s, from) }, g, from)))));
+      s.market[cat] = { units: 0, revenue: 0, sums, shares: [] };
+    }
+    return s;
+  },
+  active: (s) => (s.over ? [] : range(s.ready.length).filter((i) => !s.ready[i])),
+  move(s, seat, m, rng) {
+    const f = s.firms[s.firmOf[seat]];
+    switch (m?.t) {
+      case 'ready':
+        // Abwesende vertritt der Computer; zusammen reicht es, wenn die anderen planen
+        if (m.help === true && !s.coop && !f.auto) manage(s, f, rng);
+        s.ready[seat] = true;
+        if (s.ready.every(Boolean)) advance(s, rng);
+        return;
+      case 'name': {
+        const name = text(m.name, 24);
+        if (!name || !/^#[0-9a-f]{6}$/i.test(m.color)) fail('Please enter a name');
+        if (!f.named) log(s, seat, 'founds the company {{firm}}', { firm: name });
+        Object.assign(f, { name, color: m.color.toLowerCase(), named: true });
+        return;
+      }
+      case 'research':
+        research(s, f, m.line);
+        if (s.coop) log(s, seat, 'starts research: {{tech}}', { tech: TYCOON_LINES[m.line as TycoonLine][f.jobs[f.jobs.length - 1].level][1] });
+        return;
+      case 'develop': {
+        const d = checkDesign(s, f, m.design);
+        develop(s, f, d, index(m.launch, 3));
+        if (s.coop) log(s, seat, 'develops {{name}}', { name: d.name });
+        return;
+      }
+      case 'stop': {
+        const d = f.dev.find((x) => x.id === m.id);
+        if (!d) fail();
+        f.dev = f.dev.filter((x) => x !== d);
+        return;
+      }
+      case 'price': {
+        const p = f.products.find((x) => x.id === m.id);
+        if (!p) fail();
+        p!.price = price(m.price);
+        return;
+      }
+      case 'end': {
+        const p = f.products.find((x) => x.id === m.id);
+        if (!p) fail();
+        f.products = f.products.filter((x) => x !== p);
+        return;
+      }
+      case 'build':
+        if (!Object.keys(TYCOON_BUILDINGS).includes(m.b)) fail();
+        build(s, f, m.b, m.up === true);
+        if (s.coop) log(s, seat, m.up === true ? 'enlarges a building' : 'makes a building smaller');
+        return;
+      case 'ads':
+        f.ads = index(m.n, 5);
+        return;
+      case 'loan': {
+        // positiv = leihen, negativ = zurückzahlen
+        if (!Number.isInteger(m.n) || !m.n) fail();
+        const n = m.n as number;
+        if (n > 0 && f.debt + n > creditOf(f, tycoonTime(s.q))) fail('The bank does not lend that much');
+        if (n < 0 && (-n > f.debt || -n > f.cash)) fail('Not enough money');
+        f.cash += n;
+        f.debt += n;
+        return;
+      }
+      case 'deliver':
+        return deliver(s, f, m.id);
+      case 'buy': {
+        const r = s.rivals.find((x) => x.i === m.i);
+        if (!r) fail();
+        pay(f, takeoverPrice(r!));
+        const info = TYCOON_RIVALS[r!.i];
+        s.rivals = s.rivals.filter((x) => x !== r);
+        s.closed.push(r!.i);
+        f.brand = Math.min(97, f.brand + r!.brand * 0.12);
+        // Das Wissen kommt mit: übliche Technik aller Bauteile dieser Firma
+        for (const c of info.cats) for (const [l] of tycoonParts(c)) if (TYCOON_RESEARCH.includes(l)) f.tech[l] = Math.max(f.tech[l] ?? 0, usualLevel(l, tycoonTime(s.q)));
+        for (const c of info.cats) f.exp[c] = Math.min(6, (f.exp[c] ?? 0) + 2);
+        news(s, '{{firm}} takes over {{name}}.', { firm: f.name, name: info.name });
+        log(s, seat, 'takes over {{name}}', { name: info.name });
+        return;
+      }
+      default:
+        fail();
+    }
+  },
+  leave(s, seat) {
+    if (s.over) return;
+    s.gone[seat] = true;
+    // Den Rest der Runde übernimmt der Computer, danach zählt der Platz als bereit
+    s.ready[seat] = false;
+    log(s, seat, 'gives up');
+    const f = s.firmOf[seat];
+    if (!s.firmOf.some((x, i) => x === f && !s.gone[i])) s.firms[f].auto = true;
+    if (s.gone.every(Boolean)) s.over = true;
+  },
+  /** Alle übrigen sind fertig, die fehlende Person hat aufgegeben: sofort abrechnen */
+  botDelay: () => 300,
+  view(s, seat) {
+    const mine = seat === null ? -1 : s.firmOf[seat];
+    const t = tycoonTime(s.q);
+    const me = s.firms[mine];
+    return {
+      coop: s.coop, q: s.q, start: s.start, end: s.end, step: s.step, ready: s.ready, firmOf: s.firmOf, over: s.over, market: s.market, news: s.news, log: s.log, mine,
+      me: me ? { ...me, credit: creditOf(me, t), fixed: fixed(me, t) } : null,
+      firms: s.firms.map((f, i) => ({
+        name: f.name, color: f.color, bust: f.bust, auto: f.auto, brand: Math.round(f.brand), value: f.value, revenue: sum(f.revenues), awards: f.awards, years: f.years.map((y) => y[0]),
+        // Geld, Forschung und Entwicklung anderer Firmen bleiben geheim
+        products: f.products.map((p) => ({ name: p.name, cat: p.cat, color: p.color, price: p.price, units: p.units, since: p.since, lead: Math.round((p.tech - usualTech(p.cat, t)) * 10) / 10 })),
+        ...(s.over || i === mine ? { cash: Math.round(f.cash) } : {}),
+      })),
+      rivals: s.rivals.map((r) => ({
+        i: r.i, brand: Math.round(r.brand), value: r.value, revenue: Math.round(sum(r.revenues)), years: r.years, cost: takeoverPrice(r),
+        products: r.products.map((p) => ({ name: p.name, cat: p.cat, price: p.price, units: p.units, since: p.since, lead: Math.round((p.tech - usualTech(p.cat, t)) * 10) / 10 })),
+      })),
+      ranking: ranking(s),
+    };
+  },
+  result(s) {
+    if (!s.over) return null;
+    const scores = s.firmOf.map((i) => s.firms[i].value);
+    const top = ranking(s)[0]?.key;
+    const alone = s.coop || s.firmOf.length === 1;
+    if (s.gone.every(Boolean)) return { winners: [], scores, reason: 'Game finished' };
+    if (s.firms.every((f) => f.bust)) return { winners: [], scores, reason: 'Bankrupt' };
+    // Allein oder zusammen gewinnt, wer am Ende die wertvollste Firma aller Zeiten hat
+    if (alone) return { winners: top === 'f0' ? range(s.firmOf.length) : [], scores, reason: top === 'f0' ? 'Most valuable hardware company of all' : 'A competitor is worth more' };
+    const left = range(scores.length).filter((i) => !s.gone[i] && !s.firms[i].bust);
+    const max = Math.max(...left.map((i) => scores[i]));
+    return { winners: left.filter((i) => scores[i] === max), scores, reason: 'Most valuable company wins' };
+  },
+  auto: () => ({ t: 'ready', help: true }),
+  checkpoint: (s) => Math.floor(s.q / 4),
+  info: (s) => ({ year: Math.floor(s.q / 4), quarter: (s.q % 4) + 1, coop: s.coop, firms: s.firms.map((f) => f.name), value: Math.max(...s.firms.map((f) => f.value)) }),
+  reseat(s, keep) {
+    s.gone = s.gone.map((g, i) => g || !keep[i]);
+    s.firms.forEach((f, i) => (f.auto = !s.firmOf.some((x, seat) => x === i && !s.gone[seat])));
+    s.ready = s.gone.map((g, i) => g || s.firms[s.firmOf[i]].bust);
+  },
+};
