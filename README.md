@@ -7,7 +7,7 @@
         <a href="docs/lt4"><strong>Anleitungen</strong></a> |
         <a href="https://github.com/Lolotron4/Docmost-LT4-Fork/releases/tag/client-latest"><strong>Client-App herunterladen</strong></a>
     </p>
-    <p><b>LT4-Docs v1.40.0</b> · basiert auf Docmost v0.98.0 · Client-App v0.26.0</p>
+    <p><b>LT4-Docs v1.40.1</b> · basiert auf Docmost v0.98.0 · Client-App v0.26.0</p>
 </div>
 <br />
 
@@ -22,6 +22,16 @@ Dazu kommen eigene Funktionen, vor allem für den Einsatz in der Schule (Übunge
 für private Notizen und für kleine Teams wie ein Minecraft-Serverteam.
 
 Die Versionsnummer von LT4-Docs steht in den Einstellungen unter der Docmost-Version.
+
+## Neu in v1.40.1
+
+- **Sicherungen mit Passwort verschlüsseln**: Unter Einstellungen > Sicherungen ein Passwort setzen, dann sind alle neuen Sicherungen verschlüsselt, auch geplante und Kopien auf externem Speicher. Sicherungen von anderen Servern werden beim Einspielen geprüft, übernommen werden nur ihre Daten ([Anleitung](docs/lt4/sicherungen.md#sicherungspasswort))
+- **Chat-Sperre in Prüfungen**: Chat, Anrufe und Mini-Games sind für Lernende gesperrt, solange sie eine Prüfung schreiben. Pro Prüfung abschaltbar, neue Nachrichten erscheinen danach ([Anleitung](docs/lt4/pruefungsmodus.md))
+- **Externer Speicher**: SFTP-Server werden an ihrem Schlüssel wiedererkannt, Hinweis bei Adressen ohne Verschlüsselung. Das Ziel für Sicherungen kann nur ändern, wer auch Sicherungen verwalten darf ([Anleitung](docs/lt4/externer-speicher.md#server-schlüssel-bei-sftp))
+- **Datei-Manager und Duplizieren** richten sich jetzt auch nach Prüfungen und Lernpfaden
+- **Musik-Bereich mit Playlisten und Alben**: neuer Punkt „Musik“ auf der Startseite. Playlisten gehören jeder Person selbst, Alben können alle abspielen. Titel hochladen, aus gespeicherter Musik oder als Web-Stream hinzufügen, oder direkt aus einem Musik-Player auf einer Seite übernehmen. Die Musik läuft im Mini-Player weiter. Neue Rollenrechte „Alben anlegen“ und „Alben verwalten“ ([Anleitung](docs/lt4/musik.md))
+- **Hardware-Klicker**: neues Mini-Game im Chat. Chips anklicken, Geräte kaufen, Strukturen verkleinern und mit jeder neuen Generation Patente sammeln, allein ohne Ende oder zu mehreren auf Zeit oder bis zu einem Ziel. Die Fabrik läuft weiter, wenn das Fenster zu ist ([Anleitung](docs/lt4/mini-games.md#hardware-klicker))
+- **Hardware-Tycoon**: neues Spiel im Freunde-Chat. Baue von 1975 bis 2028 deine eigene Hardware-Firma auf, vom Bausatz-Computer bis zur Smartwatch: Geräte entwerfen, forschen, Gebäude ausbauen, werben und Konkurrenz übernehmen. Solo, Versus (jede Person hat eine Firma) oder Koop (eine Firma für alle), gegen bis zu 9 erfundene Konkurrenzfirmen. Spielstände lassen sich speichern und in jedem Chat fortsetzen, Entwürfe als Konzept merken ([Anleitung](docs/lt4/mini-games.md#hardware-tycoon))
 
 ## Neu in v1.40.0
 

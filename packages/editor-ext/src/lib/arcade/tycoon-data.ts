@@ -1,0 +1,245 @@
+// LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
+// Zahlen für "Hardware-Tycoon": Technik mit Jahreszahlen, Gerätearten, Märkte, Konkurrenz, Zeitgeschehen.
+// Technik-Bezeichnungen und Nachrichten sind Übersetzungsschlüssel. Alle Firmen sind erfunden.
+
+/** Technik-Reihen. Stufe: [ab Jahr üblich, Bezeichnung] */
+export const TYCOON_LINES = {
+  // Zugekaufte Chips: ab dem Jahr für alle erhältlich, ohne Forschung
+  cpu: [
+    [1975, "8 bit, 1 MHz"], [1979, "8 bit, 4 MHz"], [1982, "16 bit, 8 MHz"], [1986, "32 bit, 16 MHz"], [1989, "32 bit, 33 MHz"], [1993, "32 bit, 66 MHz"],
+    [1997, "32 bit, 300 MHz"], [2000, "32 bit, 1 GHz"], [2004, "64 bit, 3 GHz"], [2006, "2 cores, 65 nm"], [2009, "4 cores, 45 nm"], [2013, "4 cores, 22 nm"],
+    [2017, "8 cores, 14 nm"], [2020, "12 cores, 7 nm"], [2023, "16 cores, 5 nm"], [2026, "24 cores, 3 nm"],
+  ],
+  gpu: [
+    [1975, "Text only"], [1978, "8 colors"], [1981, "16 colors, 160 × 200"], [1984, "16 colors, 640 × 350"], [1987, "256 colors"], [1991, "True color, 1 MB"],
+    [1996, "3D, 4 MB"], [1999, "3D, 32 MB"], [2002, "Shaders, 128 MB"], [2006, "Shaders, 512 MB"], [2009, "Tessellation, 1 GB"], [2013, "Tessellation, 3 GB"],
+    [2016, "4K, 8 GB"], [2018, "Ray tracing, 8 GB"], [2020, "Ray tracing, 12 GB"], [2022, "AI upscaling, 16 GB"], [2025, "AI frames, 24 GB"], [2027, "Path tracing, 32 GB"],
+  ],
+  soc: [
+    [1992, "Mobile chip, 16 MHz"], [1996, "Mobile chip, 40 MHz"], [2000, "Mobile chip, 200 MHz"], [2004, "Mobile chip, 400 MHz"], [2007, "Mobile chip, 600 MHz"],
+    [2010, "Mobile chip, 1 GHz"], [2012, "Mobile chip, 4 cores"], [2014, "Mobile chip, 64 bit"], [2017, "Mobile chip, 8 cores"], [2020, "Mobile chip, 5 nm"],
+    [2023, "Mobile chip, 3 nm"], [2026, "Mobile chip, 2 nm"],
+  ],
+  // Eigene Entwicklung
+  ram: [
+    [1975, "1 KB"], [1977, "4 KB"], [1980, "16 KB"], [1982, "64 KB"], [1985, "512 KB"], [1988, "1 MB"], [1991, "4 MB"], [1995, "16 MB"], [1998, "64 MB"],
+    [2001, "256 MB"], [2004, "1 GB"], [2007, "2 GB"], [2010, "4 GB"], [2014, "8 GB"], [2018, "16 GB"], [2022, "32 GB"], [2026, "64 GB"],
+  ],
+  storage: [
+    [1975, "Punched tape"], [1977, "Cassette"], [1979, "5.25-inch floppy"], [1984, "3.5-inch floppy"], [1987, "Hard disk, 20 MB"], [1991, "Hard disk, 100 MB"],
+    [1995, "Hard disk 1 GB, CD-ROM"], [1998, "Hard disk 8 GB, CD-RW"], [2001, "Hard disk 40 GB, DVD"], [2005, "Hard disk, 250 GB"], [2008, "Hard disk, 1 TB"],
+    [2011, "SSD, 128 GB"], [2015, "SSD, 512 GB"], [2019, "NVMe SSD, 1 TB"], [2023, "NVMe SSD, 2 TB"], [2027, "NVMe SSD, 8 TB"],
+  ],
+  flash: [
+    [1992, "Flash, 1 MB"], [1996, "Flash, 8 MB"], [2000, "Flash, 64 MB"], [2004, "Flash, 512 MB"], [2007, "Flash, 8 GB"], [2010, "Flash, 32 GB"], [2013, "Flash, 64 GB"],
+    [2016, "Flash, 128 GB"], [2019, "Flash, 256 GB"], [2022, "Flash, 512 GB"], [2026, "Flash, 1 TB"],
+  ],
+  screen: [
+    [1980, "Monochrome LCD"], [1988, "Backlit LCD"], [1992, "Color LCD"], [1996, "TFT, 640 × 480"], [2001, "TFT, 1024 × 768"], [2005, "Widescreen TFT"],
+    [2008, "Multi-touch"], [2011, "High pixel density"], [2014, "Full HD, laminated"], [2017, "OLED"], [2020, "OLED, 120 Hz"], [2023, "OLED, 1 to 120 Hz"], [2026, "Tandem OLED"],
+  ],
+  battery: [
+    [1980, "Nickel-cadmium"], [1990, "Nickel-metal hydride"], [1995, "Lithium-ion"], [2002, "Lithium polymer"], [2008, "Lithium polymer, slim"], [2013, "Fast charging"],
+    [2018, "Wireless charging"], [2023, "Silicon-carbon"], [2027, "Solid-state battery"],
+  ],
+  radio: [
+    [1980, "Serial port"], [1985, "Modem, 1200 bit/s"], [1991, "Modem, 14.4 kbit/s"], [1996, "Modem 56k, 2G"], [2000, "Wi-Fi 11 Mbit/s, GPRS"], [2004, "Wi-Fi 54 Mbit/s, 3G"],
+    [2009, "Wi-Fi 4, 3G+"], [2013, "Wi-Fi 5, 4G"], [2019, "Wi-Fi 6, 5G"], [2024, "Wi-Fi 7, 5G+"], [2028, "Wi-Fi 8, 6G test"],
+  ],
+  camera: [
+    [1992, "No camera"], [2001, "Camera, 0.3 MP"], [2004, "Camera, 1.3 MP"], [2007, "Camera, 3 MP"], [2010, "Camera, 8 MP"], [2013, "Camera, 13 MP"], [2016, "Dual camera"],
+    [2019, "Triple camera, 48 MP"], [2022, "Triple camera, 108 MP"], [2025, "AI camera, 200 MP"],
+  ],
+  os: [
+    [1975, "Switches and lamps"], [1977, "BASIC in ROM"], [1981, "Command line"], [1985, "Windows and mouse"], [1990, "Multitasking"], [1995, "Plug and play"],
+    [2001, "Internet built in"], [2007, "Touch gestures"], [2010, "App store"], [2014, "Cloud sync"], [2018, "Voice assistant"], [2023, "AI assistant"], [2027, "AI agents"],
+  ],
+  case: [
+    [1975, "Sheet metal"], [1978, "Plastic case"], [1984, "Compact case"], [1990, "Rounded case"], [1998, "Colorful plastic"], [2003, "Aluminum"], [2008, "Milled from one piece"],
+    [2013, "Glass and metal"], [2018, "Almost no frame"], [2023, "Titanium"], [2027, "Recycled titanium"],
+  ],
+  process: [
+    [1975, "10 µm"], [1978, "3 µm"], [1982, "1.5 µm"], [1987, "1 µm"], [1991, "800 nm"], [1995, "350 nm"], [1998, "250 nm"], [2000, "180 nm"], [2002, "130 nm"], [2004, "90 nm"],
+    [2006, "65 nm"], [2008, "45 nm"], [2010, "32 nm"], [2012, "22 nm"], [2015, "14 nm"], [2018, "7 nm"], [2020, "5 nm"], [2023, "3 nm"], [2026, "2 nm"],
+  ],
+  arch: [
+    [1975, "8-bit design"], [1979, "16-bit design"], [1985, "32-bit design"], [1989, "Pipeline and cache"], [1993, "Superscalar"], [1996, "Vector units"], [1999, "Out-of-order"],
+    [2003, "64-bit design"], [2006, "Two cores"], [2009, "Many cores"], [2012, "Power saving states"], [2017, "Chiplets"], [2021, "Hybrid cores"], [2024, "AI units"], [2027, "3D stacking"],
+  ],
+} satisfies Record<string, [number, string][]>;
+export type TycoonLine = keyof typeof TYCOON_LINES;
+/** Diese Reihen kauft man zu, der Rest wird erforscht */
+export const TYCOON_BOUGHT: TycoonLine[] = ["cpu", "gpu", "soc"];
+export const TYCOON_RESEARCH = (Object.keys(TYCOON_LINES) as TycoonLine[]).filter((l) => !TYCOON_BOUGHT.includes(l));
+
+export const TYCOON_FOCUS = ["power", "design", "quality", "software"] as const;
+export const TYCOON_FOCUS_POINTS = 10;
+export type Curve = [number, number][];
+export interface TycoonCategory {
+  from: number;
+  /** Bauteile und ihr Gewicht (Summe 1), für Technikstand und Kosten */
+  parts: Partial<Record<TycoonLine, number>>;
+  /** übliche Preise in Euro */
+  price: Curve;
+  /** verkaufte Geräte pro Quartal in Tausend, alle Firmen zusammen */
+  size: Curve;
+  /** worauf die Kundschaft achtet (Summe 10), Reihenfolge wie TYCOON_FOCUS */
+  wants: [number, number, number, number];
+  /** Entwicklungskosten (1975) und Dauer in Quartalen */
+  dev: number;
+  time: number;
+  /** Einnahmen je Gerät im Umlauf und Quartal (Spiele, Apps), als Anteil am üblichen Preis */
+  eco: number;
+}
+export const TYCOON_CATS = {
+  desktop: {
+    from: 1975, parts: { cpu: 0.28, gpu: 0.17, ram: 0.15, storage: 0.15, os: 0.13, case: 0.12 }, wants: [3, 2, 3, 2], dev: 16_000, time: 2, eco: 0,
+    price: [[1975, 900], [1980, 1200], [1990, 1500], [1995, 1500], [2000, 1100], [2005, 800], [2010, 650], [2020, 800], [2028, 950]],
+    size: [[1975, 3], [1977, 20], [1980, 150], [1983, 900], [1985, 1500], [1990, 5000], [1995, 14000], [2000, 28000], [2005, 38000], [2010, 38000], [2015, 28000], [2020, 22000], [2028, 20000]],
+  },
+  cpu: {
+    from: 1975, parts: { process: 0.5, arch: 0.5 }, wants: [6, 0, 3, 1], dev: 34_000, time: 4, eco: 0,
+    price: [[1975, 150], [1985, 120], [1995, 250], [2005, 200], [2015, 220], [2028, 300]],
+    size: [[1975, 8], [1980, 200], [1985, 1200], [1990, 5000], [1995, 14000], [2000, 30000], [2010, 60000], [2020, 55000], [2028, 65000]],
+  },
+  console: {
+    from: 1976, parts: { cpu: 0.2, gpu: 0.35, ram: 0.13, storage: 0.12, os: 0.1, case: 0.1 }, wants: [4, 1, 1, 4], dev: 26_000, time: 3, eco: 0.045,
+    price: [[1976, 170], [1990, 190], [2000, 300], [2010, 320], [2020, 480], [2028, 600]],
+    size: [[1976, 30], [1978, 250], [1982, 1500], [1983.5, 900], [1985, 300], [1988, 2500], [1995, 4500], [2000, 7000], [2008, 13000], [2015, 9000], [2020, 10000], [2028, 11000]],
+  },
+  laptop: {
+    from: 1982, parts: { cpu: 0.2, ram: 0.12, storage: 0.12, screen: 0.18, battery: 0.14, radio: 0.08, os: 0.08, case: 0.08 }, wants: [2, 3, 3, 2], dev: 24_000, time: 3, eco: 0,
+    price: [[1982, 2500], [1990, 3000], [1995, 2500], [2000, 1900], [2005, 1200], [2010, 750], [2020, 850], [2028, 1000]],
+    size: [[1982, 5], [1988, 250], [1995, 2500], [2000, 6500], [2005, 16000], [2010, 50000], [2020, 55000], [2028, 58000]],
+  },
+  server: {
+    from: 1984, parts: { cpu: 0.35, ram: 0.25, storage: 0.2, radio: 0.12, os: 0.08 }, wants: [3, 0, 6, 1], dev: 30_000, time: 3, eco: 0,
+    price: [[1984, 12000], [2000, 7000], [2010, 6000], [2020, 8000], [2024, 12000], [2028, 15000]],
+    size: [[1984, 5], [1990, 60], [1995, 350], [2000, 1000], [2010, 2200], [2020, 3200], [2024, 4500], [2028, 6500]],
+  },
+  gpu: {
+    from: 1987, parts: { process: 0.45, arch: 0.55 }, wants: [6, 0, 2, 2], dev: 30_000, time: 3, eco: 0,
+    price: [[1987, 200], [2000, 180], [2010, 200], [2020, 450], [2028, 700]],
+    size: [[1987, 500], [1995, 6000], [2000, 20000], [2010, 20000], [2020, 11000], [2028, 12000]],
+  },
+  phone: {
+    from: 1993, parts: { soc: 0.18, flash: 0.12, screen: 0.18, battery: 0.12, radio: 0.1, camera: 0.12, os: 0.11, case: 0.07 }, wants: [2, 4, 1, 3], dev: 26_000, time: 3, eco: 0.012,
+    price: [[1993, 600], [2000, 450], [2007, 350], [2015, 330], [2028, 480]],
+    size: [[1993, 50], [1996, 300], [2000, 1500], [2004, 6000], [2007, 30000], [2010, 75000], [2015, 330000], [2028, 310000]],
+  },
+  tablet: {
+    from: 2001, parts: { soc: 0.2, flash: 0.12, screen: 0.28, battery: 0.15, radio: 0.05, os: 0.13, case: 0.07 }, wants: [2, 4, 1, 3], dev: 22_000, time: 2, eco: 0.01,
+    price: [[2001, 1500], [2010, 500], [2020, 400], [2028, 480]],
+    size: [[2001, 20], [2009, 200], [2010.5, 5000], [2013, 55000], [2020, 40000], [2028, 38000]],
+  },
+  watch: {
+    from: 2012, parts: { soc: 0.15, flash: 0.05, screen: 0.22, battery: 0.25, radio: 0.08, os: 0.13, case: 0.12 }, wants: [1, 5, 2, 2], dev: 20_000, time: 2, eco: 0.008,
+    price: [[2012, 180], [2028, 300]],
+    size: [[2012, 300], [2015, 5000], [2020, 28000], [2028, 45000]],
+  },
+} satisfies Record<string, TycoonCategory>;
+export type TycoonCat = keyof typeof TYCOON_CATS;
+export const TYCOON_CAT_IDS = Object.keys(TYCOON_CATS) as TycoonCat[];
+
+/** Käufergruppen: Anteil am Markt, üblicher Preis, wie wichtig Technik, Preis und Marke sind */
+export const TYCOON_SEGMENTS = [
+  { id: "budget", part: 0.4, price: 0.55, tech: 0.22, cost: 3, brand: 0.9, wants: [-1, -1, 2, 0] },
+  { id: "main", part: 0.45, price: 1, tech: 0.35, cost: 2.5, brand: 1.4, wants: [0, 0, 0, 0] },
+  { id: "premium", part: 0.15, price: 1.9, tech: 0.5, cost: 1.9, brand: 2, wants: [1, 1, -1, -1] },
+] as const;
+
+/** Wie teuer Entwicklung, Forschung und Gebäude gegenüber 1975 sind */
+export const TYCOON_SCALE: Curve = [
+  [1975, 1], [1980, 9], [1985, 60], [1990, 220], [1995, 800], [2000, 2600], [2005, 5000], [2010, 10000], [2015, 20000], [2020, 30000], [2028, 45000],
+];
+
+export const TYCOON_BUILDINGS = {
+  lab: { min: 1, max: 6, cost: 40_000 },
+  studio: { min: 1, max: 6, cost: 45_000 },
+  factory: { min: 0, max: 6, cost: 80_000 },
+  service: { min: 0, max: 5, cost: 25_000 },
+} as const;
+export type TycoonBuilding = keyof typeof TYCOON_BUILDINGS;
+
+/** Erfundene Konkurrenz: angelehnt an bekannte Firmen, aber mit eigenen Namen. skill = Technik in Jahren vor dem Üblichen */
+export interface TycoonRivalInfo {
+  name: string;
+  color: string;
+  from: number;
+  to: number;
+  cats: TycoonCat[];
+  skill: number;
+  brand: number;
+  /** Preislage gegenüber dem üblichen Preis */
+  price: number;
+  /** Modellreihe für Produktnamen */
+  series: string;
+}
+export const TYCOON_RIVALS: TycoonRivalInfo[] = [
+  { name: "Büromaschinen BMI", color: "#1c5fb8", from: 1975, to: 2006, cats: ["desktop", "server", "laptop"], skill: 0.2, brand: 60, price: 1.5, series: "BMI" },
+  { name: "Intellix", color: "#0b7bc1", from: 1975, to: 2099, cats: ["cpu"], skill: 0.6, brand: 62, price: 1.25, series: "Ix" },
+  { name: "Atarix", color: "#c92a2a", from: 1976, to: 1997, cats: ["console", "desktop"], skill: 0, brand: 45, price: 0.9, series: "Atarix" },
+  { name: "Apfello", color: "#5c940d", from: 1977, to: 2099, cats: ["desktop", "laptop", "phone", "tablet", "watch"], skill: 0.5, brand: 58, price: 1.7, series: "Fello" },
+  { name: "Kommodero", color: "#7048e8", from: 1977, to: 1995, cats: ["desktop"], skill: 0, brand: 44, price: 0.6, series: "Kommo" },
+  { name: "Tendy Radio", color: "#a61e4d", from: 1977, to: 1993, cats: ["desktop"], skill: -0.6, brand: 32, price: 0.75, series: "TR" },
+  { name: "MAD Micro", color: "#2b8a3e", from: 1979, to: 2099, cats: ["cpu", "gpu"], skill: 0.1, brand: 42, price: 0.85, series: "MAD" },
+  { name: "Sinklar", color: "#495057", from: 1980, to: 1989, cats: ["desktop"], skill: -0.8, brand: 34, price: 0.4, series: "SX" },
+  { name: "Hewlard-Packett", color: "#1098ad", from: 1980, to: 2099, cats: ["desktop", "server", "laptop"], skill: 0, brand: 48, price: 1, series: "Pavilo" },
+  { name: "Nintaro", color: "#e03131", from: 1983, to: 2099, cats: ["console"], skill: -0.8, brand: 66, price: 0.8, series: "Nintaro" },
+  { name: "Kompaqt", color: "#d9480f", from: 1983, to: 2002, cats: ["desktop", "laptop", "server"], skill: 0.1, brand: 42, price: 1, series: "Kompaqt" },
+  { name: "Zegga", color: "#1864ab", from: 1985, to: 2001, cats: ["console"], skill: 0.3, brand: 48, price: 0.95, series: "Mega" },
+  { name: "Dellaro", color: "#1971c2", from: 1986, to: 2099, cats: ["desktop", "laptop", "server"], skill: 0, brand: 46, price: 0.9, series: "Dimenso" },
+  { name: "Toshibo", color: "#e8590c", from: 1986, to: 2018, cats: ["laptop"], skill: 0.2, brand: 44, price: 1.1, series: "Portego" },
+  { name: "ATX Grafik", color: "#c2255c", from: 1987, to: 2009, cats: ["gpu"], skill: 0.3, brand: 44, price: 1, series: "Radeo" },
+  { name: "Azer", color: "#74b816", from: 1990, to: 2099, cats: ["laptop", "desktop"], skill: -0.4, brand: 34, price: 0.65, series: "Aspiro" },
+  { name: "Nokiro", color: "#1c7ed6", from: 1993, to: 2013, cats: ["phone"], skill: 0.2, brand: 58, price: 0.8, series: "N" },
+  { name: "Zonny", color: "#343a40", from: 1994, to: 2099, cats: ["console", "laptop", "phone"], skill: 0.4, brand: 60, price: 1.15, series: "Playo" },
+  { name: "Envidio", color: "#66a80f", from: 1995, to: 2099, cats: ["gpu", "server"], skill: 0.7, brand: 56, price: 1.3, series: "Geo" },
+  { name: "Dreidefux", color: "#ae3ec9", from: 1996, to: 2001, cats: ["gpu"], skill: 0.5, brand: 46, price: 1.2, series: "Fux" },
+  { name: "Samsong", color: "#364fc7", from: 1997, to: 2099, cats: ["phone", "tablet", "laptop", "watch"], skill: 0.4, brand: 55, price: 1.05, series: "Galaxo" },
+  { name: "Brombeer", color: "#5f3dc4", from: 1999, to: 2015, cats: ["phone"], skill: 0.1, brand: 48, price: 1.2, series: "Brombeer" },
+  { name: "Macrosoft", color: "#0ca678", from: 2001, to: 2099, cats: ["console", "tablet"], skill: 0.4, brand: 56, price: 1, series: "Box" },
+  { name: "Lenuvo", color: "#e03131", from: 2004, to: 2099, cats: ["laptop", "desktop", "server"], skill: 0, brand: 44, price: 0.85, series: "Denkblock" },
+  { name: "Azuz", color: "#15aabf", from: 2001, to: 2099, cats: ["laptop", "gpu"], skill: 0.2, brand: 42, price: 0.95, series: "Zeno" },
+  { name: "Gugello", color: "#fab005", from: 2008, to: 2099, cats: ["phone", "tablet", "watch"], skill: 0.3, brand: 54, price: 1, series: "Pixello" },
+  { name: "Huaweo", color: "#f03e3e", from: 2010, to: 2099, cats: ["phone", "server", "watch"], skill: 0.3, brand: 42, price: 0.8, series: "Mato" },
+  { name: "Schaomi", color: "#fd7e14", from: 2012, to: 2099, cats: ["phone", "tablet", "watch"], skill: 0, brand: 38, price: 0.5, series: "Rotmi" },
+];
+
+/** Namen für eigene Firmen, wenn niemand einen eintippt */
+export const TYCOON_FIRM_NAMES = ["Garagen-Byte", "Silikata", "Nordlicht Computer", "Bitwerk", "Lötstelle & Co.", "Pixelschmiede", "Volta Systems", "Kupferkern"];
+export const TYCOON_COLORS = ["#e8590c", "#1971c2", "#2f9e44", "#9c36b5", "#e03131", "#0c8599", "#f08c00", "#343a40", "#e64980", "#adb5bd"];
+
+/** Zeitgeschehen: von Quartal bis Quartal (Jahr + 0, 0.25, 0.5, 0.75), wirkt auf Nachfrage oder Kosten */
+export interface TycoonEvent {
+  at: number;
+  until: number;
+  text: string;
+  demand?: number;
+  cost?: number;
+  cats?: TycoonCat[];
+}
+export const TYCOON_EVENTS: TycoonEvent[] = [
+  { at: 1977.25, until: 1978.5, text: "Computers move into living rooms: everyone wants a home computer.", demand: 1.25, cats: ["desktop"] },
+  { at: 1980.5, until: 1981.5, text: "Arcade halls are packed, consoles sell like never before.", demand: 1.2, cats: ["console"] },
+  { at: 1983.5, until: 1985.25, text: "Video game crash: too many bad games, shops send consoles back.", demand: 0.6, cats: ["console"] },
+  { at: 1985.75, until: 1986.75, text: "Memory chips are scarce, parts become more expensive.", cost: 1.12 },
+  { at: 1987.75, until: 1988.5, text: "Stock market crash: companies buy less.", demand: 0.88 },
+  { at: 1990.75, until: 1991.75, text: "Recession: customers hold on to their money.", demand: 0.9 },
+  { at: 1993.5, until: 1995, text: "The World Wide Web gets pictures. Suddenly everyone wants to go online.", demand: 1.12, cats: ["desktop", "laptop", "server"] },
+  { at: 1995.5, until: 1996.5, text: "A new graphical operating system: people queue for PCs at midnight.", demand: 1.2, cats: ["desktop", "laptop", "cpu"] },
+  { at: 1999, until: 2000, text: "Fear of the year 2000 bug: companies replace all their computers.", demand: 1.25, cats: ["desktop", "server", "laptop"] },
+  { at: 2000.5, until: 2002.25, text: "The dot-com bubble bursts: demand collapses.", demand: 0.82 },
+  { at: 2004, until: 2005, text: "LAN parties everywhere: gamers want fast graphics.", demand: 1.2, cats: ["gpu", "cpu"] },
+  { at: 2007.5, until: 2008.5, text: "Phones without keys change everything.", demand: 1.25, cats: ["phone"] },
+  { at: 2008.75, until: 2010, text: "Global financial crisis: customers save.", demand: 0.8 },
+  { at: 2011.75, until: 2012.5, text: "Floods stop hard disk factories, parts become more expensive.", cost: 1.1 },
+  { at: 2017.5, until: 2018.5, text: "Crypto miners buy up all graphics cards.", demand: 1.45, cats: ["gpu"] },
+  { at: 2020.25, until: 2021.5, text: "Pandemic: everyone works, learns and plays at home.", demand: 1.35, cats: ["laptop", "desktop", "tablet", "console"] },
+  { at: 2020.75, until: 2022.75, text: "Chip shortage: suppliers cannot keep up.", cost: 1.15 },
+  { at: 2022.75, until: 2023.75, text: "After the boom everyone has a computer: warehouses are full.", demand: 0.82, cats: ["laptop", "desktop", "tablet", "gpu"] },
+  { at: 2023.25, until: 2026, text: "AI boom: data centers buy everything that computes.", demand: 1.4, cats: ["server", "gpu"] },
+  { at: 2025.75, until: 2027.25, text: "Memory becomes scarce because of AI, parts become more expensive.", cost: 1.12 },
+];
+/** Wer Aufträge vergibt */
+export const TYCOON_CLIENTS = ["School authority", "University", "Bank", "Hospital", "Airport", "TV station", "Town hall", "Research institute", "Mail-order company", "Railway"];

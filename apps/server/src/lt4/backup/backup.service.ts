@@ -12,34 +12,58 @@
 //   manifest.json     Metadaten (Version, Zeitpunkt, Postgres-Version, ...)
 //   database.dump     pg_dump im Custom-Format
 //   storage/...       Inhalt des lokalen Speichers (ohne den Sicherungsordner)
+//
+// Mit Sicherungspasswort liegt dieselbe tar.gz verschlüsselt in einer Datei
+// .lt4backup (backup-crypto.ts). Eigene Sicherungen tragen in manifest.json eine
+// Unterschrift mit APP_SECRET. Aus allen anderen werden beim Wiederherstellen nur
+// Daten übernommen, keine Funktionen oder Befehle (backup-sql.ts).
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { InjectKysely } from 'nestjs-kysely';
 import { sql } from 'kysely';
 import { KyselyDB } from '@docmost/db/types/kysely.types';
-import { spawn } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
+import { ChildProcess, spawn } from 'node:child_process';
+import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as fsp from 'node:fs/promises';
 import * as path from 'node:path';
+import { Readable, Transform, Writable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import { EnvironmentService } from '../../integrations/environment/environment.service';
 import { LOCAL_STORAGE_PATH } from '../../common/helpers';
 import { ExternalStorageRouter } from '../external-storage/external-storage.router';
+import { decryptSecret, encryptSecret } from '../mfa/mfa.util';
+import {
+  PASSWORD_NEEDED,
+  WRONG_PASSWORD,
+  decryptFile,
+  encryptStream,
+  isEncrypted,
+  passwordFits,
+  readEncryptedManifest,
+} from './backup-crypto';
+import { knownMigrations, targetMigration, withFreshSchema } from './backup-schema';
+import { DataOnlyDump, trustedDump } from './backup-sql';
 
 export const BACKUP_FORMAT = 1;
 const BACKUP_DIR_NAME = 'lt4-backups';
 const SETTINGS_FILE = 'settings.json';
-const FILE_RE = /^lt4-backup-[0-9A-Za-z_-]+\.tar\.gz$/;
+const ID_RE = /^lt4-backup-[0-9A-Za-z_-]+$/;
+const PLAIN_EXT = '.tar.gz';
+const ENCRYPTED_EXT = '.lt4backup';
+const FILE_RE = /^(lt4-backup-[0-9A-Za-z_-]+)(\.tar\.gz|\.lt4backup)$/;
 const CHECK_INTERVAL_MS = 60 * 1000;
 
 export type BackupKind = 'manual' | 'scheduled' | 'pre-restore' | 'uploaded';
 
 export interface BackupInfo {
-  id: string; // = Dateiname ohne .tar.gz
+  id: string; // = Dateiname ohne Endung
   fileName: string;
   kind: BackupKind;
   createdAt: string;
   size: number;
   includesFiles: boolean;
+  /** Mit einem Sicherungspasswort verschlüsselt */
+  encrypted: boolean;
   createdBy: string | null;
   postgresVersion: string | null;
   docmostVersion: string | null;
@@ -65,7 +89,11 @@ export interface BackupSettings {
   lastError: string | null;
   /** LT4 externer Speicher: jede neue Sicherung zusätzlich auf dieses Ziel kopieren */
   externalTargetId: string | null;
+  /** Sicherungspasswort, verschlüsselt mit APP_SECRET. Geht nie an den Browser. */
+  passwordEnc: string | null;
 }
+
+export type PasswordState = 'none' | 'set' | 'unreadable';
 
 export interface BackupStatus {
   state: 'idle' | 'backup' | 'restore';
@@ -89,6 +117,7 @@ const DEFAULT_SETTINGS: BackupSettings = {
   lastScheduledAt: null,
   lastError: null,
   externalTargetId: null,
+  passwordEnc: null,
 };
 
 /** Startet ein Programm und sammelt stderr. Wirft bei Exit-Code != 0. */
@@ -117,6 +146,77 @@ function run(
       else reject(new Error(`${path.basename(cmd)} exit ${code}: ${err.trim().slice(-2000)}`));
     });
   });
+}
+
+/** Startet ein Programm, das seine Eingabe aus einem Datenstrom liest. */
+async function runWithInput(cmd: string, args: string[], input: Readable): Promise<void> {
+  const child = spawn(cmd, args, { stdio: ['pipe', 'ignore', 'pipe'] });
+  const done = exitOf(cmd, child);
+  try {
+    await pipeline(input, child.stdin);
+  } catch (err: any) {
+    child.kill();
+    // Bricht das Programm ab, steht der Grund in seiner eigenen Meldung
+    if (err?.code === 'EPIPE') await done;
+    else await done.catch(() => undefined);
+    throw err;
+  }
+  await done;
+}
+
+/** Startet ein Programm und schreibt seine Ausgabe durch `through` nach `target`. */
+async function runToStream(
+  cmd: string,
+  args: string[],
+  env: NodeJS.ProcessEnv,
+  through: Transform,
+  target: Writable,
+): Promise<void> {
+  const child = spawn(cmd, args, { env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
+  const done = exitOf(cmd, child);
+  try {
+    await pipeline(child.stdout, through, target);
+  } catch (err) {
+    child.kill();
+    await done.catch(() => undefined);
+    throw err;
+  }
+  await done;
+}
+
+function exitOf(cmd: string, child: ChildProcess): Promise<void> {
+  let err = '';
+  child.stderr!.on('data', (d) => (err = (err + d.toString()).slice(-20000)));
+  const done = new Promise<void>((resolve, reject) => {
+    child.on('error', (e) => reject(new Error(`${cmd}: ${e.message}`)));
+    child.on('close', (code) => {
+      if (code === 0) resolve();
+      else reject(new Error(`${path.basename(cmd)} exit ${code}: ${err.trim().slice(-2000)}`));
+    });
+  });
+  // Der Fehler wird später abgeholt; bis dahin nicht als unbehandelt melden
+  done.catch(() => undefined);
+  return done;
+}
+
+async function sha256File(file: string): Promise<string> {
+  const hash = createHash('sha256');
+  await pipeline(fs.createReadStream(file), hash);
+  return hash.digest('hex');
+}
+
+/** Löscht alles, was keine normale Datei und kein Ordner ist (z. B. Verknüpfungen). */
+export async function removeSpecialFiles(dir: string): Promise<number> {
+  let removed = 0;
+  for (const entry of await fsp.readdir(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) removed += await removeSpecialFiles(full);
+    else if (!entry.isFile()) {
+      await fsp.rm(full, { force: true });
+      removed++;
+    }
+  }
+  return removed;
 }
 
 /** Teile einer Datenbank-URL als libpq-Umgebungsvariablen (Passwort nicht in der Prozessliste). */
@@ -186,13 +286,18 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
 
   /** Pfad einer Sicherung; prüft den Namen, damit niemand aus dem Ordner ausbricht. */
   filePath(id: string): string {
-    const fileName = `${id}.tar.gz`;
-    if (!FILE_RE.test(fileName)) throw new Error('Invalid backup id');
-    return path.join(this.backupDir, fileName);
+    const encrypted = this.newFilePath(id, true);
+    return fs.existsSync(encrypted) ? encrypted : this.newFilePath(id, false);
+  }
+
+  newFilePath(id: string, encrypted: boolean): string {
+    if (!ID_RE.test(id)) throw new Error('Invalid backup id');
+    return path.join(this.backupDir, id + (encrypted ? ENCRYPTED_EXT : PLAIN_EXT));
   }
 
   private metaPath(id: string) {
-    return this.filePath(id).replace(/\.tar\.gz$/, '.json');
+    if (!ID_RE.test(id)) throw new Error('Invalid backup id');
+    return path.join(this.backupDir, `${id}.json`);
   }
 
   // ------------------------------------------------------------ Einstellungen
@@ -215,6 +320,52 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
     return next;
   }
 
+  // ------------------------------------------------------------ Passwort
+
+  /** Sicherungspasswort setzen (null = neue Sicherungen wieder unverschlüsselt). */
+  async setPassword(password: string | null) {
+    await this.saveSettings({
+      passwordEnc: password ? encryptSecret(password, this.env.getAppSecret()) : null,
+    });
+  }
+
+  passwordState(settings: BackupSettings): PasswordState {
+    if (!settings.passwordEnc) return 'none';
+    try {
+      decryptSecret(settings.passwordEnc, this.env.getAppSecret());
+      return 'set';
+    } catch {
+      return 'unreadable';
+    }
+  }
+
+  private async savedPassword(): Promise<string | null> {
+    const { passwordEnc } = await this.getSettings();
+    if (!passwordEnc) return null;
+    try {
+      return decryptSecret(passwordEnc, this.env.getAppSecret());
+    } catch {
+      // Lieber gar keine Sicherung als unbemerkt eine unverschlüsselte
+      throw new Error('The saved backup password can no longer be read (APP_SECRET was changed). Please set it again.');
+    }
+  }
+
+  /**
+   * Passwort, mit dem sich die Sicherung öffnen lässt: das eingegebene, sonst
+   * das gespeicherte. null bei unverschlüsselten Sicherungen.
+   */
+  async unlock(id: string, given?: string | null): Promise<string | null> {
+    const file = this.filePath(id);
+    if (!(await isEncrypted(file))) return null;
+    if (given) {
+      if (await passwordFits(file, given)) return given;
+      throw new Error(WRONG_PASSWORD);
+    }
+    const saved = await this.savedPassword().catch(() => null);
+    if (saved && (await passwordFits(file, saved))) return saved;
+    throw new Error(PASSWORD_NEEDED);
+  }
+
   getStatus(): BackupStatus {
     return { ...this.status };
   }
@@ -226,8 +377,9 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
     const names = await fsp.readdir(this.backupDir);
     const items: BackupInfo[] = [];
     for (const name of names) {
-      if (!FILE_RE.test(name)) continue;
-      const id = name.replace(/\.tar\.gz$/, '');
+      const match = FILE_RE.exec(name);
+      if (!match) continue;
+      const id = match[1];
       try {
         const stat = await fsp.stat(path.join(this.backupDir, name));
         let meta: Partial<BackupInfo> = {};
@@ -248,6 +400,7 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
           createdAt: meta.createdAt ?? stat.mtime.toISOString(),
           size: stat.size,
           includesFiles: meta.includesFiles ?? false,
+          encrypted: match[2] === ENCRYPTED_EXT,
           createdBy: meta.createdBy ?? null,
           postgresVersion: meta.postgresVersion ?? null,
           docmostVersion: meta.docmostVersion ?? null,
@@ -413,7 +566,8 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
     await this.ensureDir();
     const includeFiles = opts.includeFiles && this.filesSupported;
     const work = path.join(this.backupDir, `.work-${id}`);
-    const target = this.filePath(id);
+    const password = await this.savedPassword();
+    const target = this.newFilePath(id, !!password);
     const partial = target + '.partial';
     await fsp.mkdir(work, { recursive: true });
     try {
@@ -428,7 +582,7 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
         { env: pgEnv(this.env.getDatabaseURL()) },
       );
 
-      const manifest = {
+      const unsigned = {
         format: BACKUP_FORMAT,
         app: 'docmost-lt4',
         kind: opts.kind,
@@ -439,10 +593,14 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
         docmostVersion: this.docmostVersion(),
         lastMigration: await this.lastMigration(),
       };
+      const manifest = {
+        ...unsigned,
+        signature: this.signature(unsigned, await sha256File(path.join(work, 'database.dump'))),
+      };
       await fsp.writeFile(path.join(work, 'manifest.json'), JSON.stringify(manifest, null, 2));
 
       this.status.step = includeFiles ? 'files' : 'archive';
-      const args = ['-czf', partial, '-C', work, 'manifest.json', 'database.dump'];
+      const args = ['-czf', password ? '-' : partial, '-C', work, 'manifest.json', 'database.dump'];
       if (includeFiles) {
         await fsp.mkdir(this.storageRoot, { recursive: true });
         const rel = path.relative(this.storageRoot, this.backupDir);
@@ -456,7 +614,13 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
           '.',
         );
       }
-      await run('tar', args);
+      if (password) {
+        // Der Kopf ist ohne Passwort lesbar: keine Namen von Personen
+        const { createdBy: _name, signature: _signature, ...visible } = manifest;
+        await runToStream('tar', args, {}, await encryptStream(password, visible), fs.createWriteStream(partial));
+      } else {
+        await run('tar', args);
+      }
       await fsp.rename(partial, target);
 
       const stat = await fsp.stat(target);
@@ -467,6 +631,7 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
         createdAt: manifest.createdAt,
         size: stat.size,
         includesFiles: includeFiles,
+        encrypted: !!password,
         createdBy: opts.createdBy,
         postgresVersion: version.text,
         docmostVersion: manifest.docmostVersion,
@@ -501,10 +666,14 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
   async readManifest(file: string): Promise<any> {
     let manifest: any;
     try {
-      const out = await run('tar', ['-xzOf', file, '--occurrence=1', 'manifest.json'], {
-        stdout: 'pipe',
-      });
-      manifest = JSON.parse(out);
+      if (await isEncrypted(file)) {
+        manifest = await readEncryptedManifest(file);
+      } else {
+        const out = await run('tar', ['-xzOf', file, '--occurrence=1', 'manifest.json'], {
+          stdout: 'pipe',
+        });
+        manifest = JSON.parse(out);
+      }
     } catch {
       throw new Error('This file is not an LT4 backup');
     }
@@ -525,9 +694,7 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
   async assertRestorable(id: string): Promise<void> {
     const manifest = await this.readManifest(this.filePath(id));
     if (!manifest.lastMigration) return;
-    const files = await fsp.readdir(path.join(__dirname, '..', '..', 'database', 'migrations'));
-    const known = files.some((f) => f.replace(/\.(js|ts)$/, '') === manifest.lastMigration);
-    if (!known) {
+    if (!(await knownMigrations()).includes(manifest.lastMigration)) {
       throw new Error('This backup was made by a newer LT4 version. Please update first.');
     }
   }
@@ -554,6 +721,7 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
       createdAt: new Date().toISOString(),
       size: stat.size,
       includesFiles: !!manifest.includesFiles,
+      encrypted: await isEncrypted(file),
       createdBy: createdBy,
       postgresVersion: manifest.postgresVersion ?? null,
       docmostVersion: manifest.docmostVersion ?? null,
@@ -570,7 +738,7 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
 
   startRestore(
     id: string,
-    opts: { restoreFiles: boolean; createdBy: string | null },
+    opts: { restoreFiles: boolean; createdBy: string | null; password?: string | null },
     onSuccess?: () => Promise<void> | void,
   ) {
     const file = this.filePath(id);
@@ -592,7 +760,10 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
       });
   }
 
-  private async restore(id: string, opts: { restoreFiles: boolean; createdBy: string | null }) {
+  private async restore(
+    id: string,
+    opts: { restoreFiles: boolean; createdBy: string | null; password?: string | null },
+  ) {
     const file = this.filePath(id);
     const manifest = await this.readManifest(file);
 
@@ -609,12 +780,12 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
     const work = path.join(this.backupDir, `.restore-${randomBytes(4).toString('hex')}`);
     await fsp.mkdir(work, { recursive: true });
     try {
-      await run('tar', ['-xzf', file, '-C', work, '--no-same-owner']);
+      await this.extract(file, work, opts.password ?? null);
+      const removed = await removeSpecialFiles(work);
+      if (removed) this.logger.warn(`Ignored ${removed} links or special files in ${path.basename(file)}`);
 
-      // 3. Datenbank in EINER Transaktion ersetzen: Schema leeren und
-      //    das Skript von pg_restore einspielen. Schlägt etwas fehl, bleibt
-      //    die Datenbank unverändert.
-      this.status.step = 'database';
+      // 3. Datenbank in EINER Transaktion ersetzen: Schema leeren und das
+      //    Skript einspielen. Schlägt etwas fehl, bleibt die Datenbank unverändert.
       const version = await this.serverVersion();
       const bin = await this.pgBinDir(Math.floor(version.num / 10000));
       const sqlFile = path.join(work, 'restore.sql');
@@ -622,6 +793,7 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
         sqlFile,
         [
           "SET lock_timeout = '60s';",
+          'SET client_min_messages = warning;',
           'DROP SCHEMA IF EXISTS public CASCADE;',
           'CREATE SCHEMA public;',
           'GRANT ALL ON SCHEMA public TO CURRENT_USER;',
@@ -629,26 +801,15 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
           '',
         ].join('\n'),
       );
-      await new Promise<void>((resolve, reject) => {
-        const append = fs.createWriteStream(sqlFile, { flags: 'a' });
-        append.on('error', reject);
-        const child = spawn(
-          path.join(bin, 'pg_restore'),
-          ['--no-owner', '--no-privileges', '--file=-', path.join(work, 'database.dump')],
-          { stdio: ['ignore', 'pipe', 'pipe'] },
-        );
-        let err = '';
-        child.stderr.on('data', (d) => (err += d.toString()));
-        child.stdout.pipe(append);
-        child.on('error', reject);
-        child.on('close', (code) => {
-          append.end(() => {
-            if (code === 0) resolve();
-            else reject(new Error(`pg_restore exit ${code}: ${err.trim().slice(-2000)}`));
-          });
-        });
-      });
-      await this.stripPublicSchema(sqlFile);
+      const dump = path.join(work, 'database.dump');
+      if ((await this.isOwnBackup(work)) || process.env.LT4_BACKUP_SKIP_CHECK === 'true') {
+        this.status.step = 'database';
+        await this.dumpToSql(bin, dump, [], trustedDump(), sqlFile);
+      } else {
+        this.logger.log(`${path.basename(file)} is not signed by this server, only its data is used`);
+        await this.foreignToSql(bin, dump, work, sqlFile);
+        this.status.step = 'database';
+      }
       await run(
         path.join(bin, 'psql'),
         ['--no-psqlrc', '--quiet', '--set=ON_ERROR_STOP=1', '--single-transaction', '--file', sqlFile],
@@ -666,21 +827,82 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  /**
-   * pg_dump legt "CREATE SCHEMA public" nur an, wenn das Schema verändert
-   * wurde. Wir erstellen es selbst, darum fliegt die Zeile raus.
-   */
-  private async stripPublicSchema(sqlFile: string) {
-    const content = await fsp.readFile(sqlFile, 'utf8');
-    const lines = content.split('\n');
-    let changed = false;
-    for (let i = 5; i < lines.length; i++) {
-      if (/^CREATE SCHEMA public;\s*$/.test(lines[i])) {
-        lines[i] = '-- (LT4) ' + lines[i];
-        changed = true;
-      }
+  /** Entpackt eine Sicherung, verschlüsselte dabei ohne Zwischendatei. */
+  private async extract(file: string, work: string, password: string | null) {
+    const args = ['-C', work, '--no-same-owner', '--no-same-permissions'];
+    if (!(await isEncrypted(file))) {
+      await run('tar', ['-xzf', file, ...args]);
+      return;
     }
-    if (changed) await fsp.writeFile(sqlFile, lines.join('\n'));
+    if (!password) throw new Error(PASSWORD_NEEDED);
+    const source = await decryptFile(file, password);
+    await runWithInput('tar', ['-xzf', '-', ...args], source);
+  }
+
+  private signature(manifest: { createdAt?: unknown; lastMigration?: unknown }, dumpSha256: string): string {
+    const key = createHmac('sha256', this.env.getAppSecret()).update('lt4-backup-signature').digest();
+    return createHmac('sha256', key)
+      .update(JSON.stringify([BACKUP_FORMAT, manifest.createdAt ?? null, manifest.lastMigration ?? null, dumpSha256]))
+      .digest('hex');
+  }
+
+  /**
+   * Hat dieser Server (genauer: einer mit demselben APP_SECRET) die Datenbank in
+   * der Sicherung selbst erstellt und hat sie seitdem niemand verändert?
+   */
+  private async isOwnBackup(work: string): Promise<boolean> {
+    let manifest: any;
+    try {
+      manifest = JSON.parse(await fsp.readFile(path.join(work, 'manifest.json'), 'utf8'));
+    } catch {
+      return false;
+    }
+    if (typeof manifest?.signature !== 'string') return false;
+    const expected = Buffer.from(
+      this.signature(manifest, await sha256File(path.join(work, 'database.dump'))),
+    );
+    const given = Buffer.from(manifest.signature);
+    return given.length === expected.length && timingSafeEqual(given, expected);
+  }
+
+  /** Schreibt das SQL von pg_restore durch einen Filter ans Ende von `sqlFile`. */
+  private async dumpToSql(bin: string, dump: string, args: string[], filter: Transform, sqlFile: string) {
+    await runToStream(
+      path.join(bin, 'pg_restore'),
+      ['--no-owner', '--no-privileges', ...args, '--file=-', dump],
+      {},
+      filter,
+      fs.createWriteStream(sqlFile, { flags: 'a' }),
+    );
+  }
+
+  /**
+   * Fremde oder ältere Sicherung ohne Unterschrift: Aus ihr kommen nur die
+   * Daten. Tabellen, Funktionen und Trigger liefern die eigenen Migrationen.
+   * Eine präparierte Datei kann so keine Befehle in die Datenbank bringen.
+   */
+  private async foreignToSql(bin: string, dump: string, work: string, sqlFile: string) {
+    this.status.step = 'check';
+    const dataFile = path.join(work, 'data.sql');
+    const data = new DataOnlyDump();
+    await this.dumpToSql(bin, dump, ['--section=data'], data, dataFile);
+    const migration = targetMigration(await knownMigrations(), data.migrations);
+
+    this.status.step = 'schema';
+    await withFreshSchema(this.db, this.env.getDatabaseURL(), migration, async (database) => {
+      const schema = (section: string) =>
+        runToStream(
+          path.join(bin, 'pg_dump'),
+          ['--no-owner', '--no-privileges', `--section=${section}`],
+          { ...pgEnv(this.env.getDatabaseURL()), PGDATABASE: database },
+          trustedDump(),
+          fs.createWriteStream(sqlFile, { flags: 'a' }),
+        );
+      await schema('pre-data');
+      await pipeline(fs.createReadStream(dataFile), fs.createWriteStream(sqlFile, { flags: 'a' }));
+      await schema('post-data');
+    });
+    await fsp.rm(dataFile, { force: true });
   }
 
   private async swapStorage(restored: string, work: string) {

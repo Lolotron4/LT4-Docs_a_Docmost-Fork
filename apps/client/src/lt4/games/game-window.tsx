@@ -50,6 +50,10 @@ import { DefenseBoard } from "./boards/defense-board";
 import { BubblesBoard } from "./boards/bubbles-board";
 import { CipherBoard } from "./boards/cipher-board";
 import { PlanetsBoard } from "./boards/planets-board";
+import { ClickerBoard } from "./boards/clicker-board";
+import { formatBig } from "./big-number";
+import { TycoonBoard } from "./boards/tycoon-board";
+import { useMoney } from "./use-money";
 import classes from "./games.module.css";
 
 const BOARDS: Record<string, (p: BoardProps) => ReactNode> = {
@@ -62,7 +66,7 @@ const BOARDS: Record<string, (p: BoardProps) => ReactNode> = {
   drawing: DrawingBoard, snake: SnakeBoard, bricks: BricksBoard, quizduel: QuizBoard, cables: CablesBoard,
   merge: MergeBoard, crates: CratesBoard, codebreaker: CodebreakerBoard, fivedice: DiceBoard, reversi: ReversiBoard, dots: DotsBoard,
   golf: GolfBoard, subnets: SubnetsBoard, ports: PortsBoard, typing: TypingBoard,
-  blackjack: BlackjackBoard, craters: CratersBoard, gaps: GapsBoard, water: WaterBoard, land: LandBoard, defense: DefenseBoard, bubbles: BubblesBoard, cipher: CipherBoard, planets: PlanetsBoard,
+  blackjack: BlackjackBoard, craters: CratersBoard, gaps: GapsBoard, water: WaterBoard, land: LandBoard, defense: DefenseBoard, bubbles: BubblesBoard, cipher: CipherBoard, planets: PlanetsBoard, clicker: ClickerBoard, tycoon: TycoonBoard,
 };
 
 /** Deutsche Kürzel der Schachfiguren (Felder sind immer klein geschrieben). */
@@ -139,13 +143,14 @@ function Content({ state, fetchedAt, onOpen, onPick }: { state: IGameState; fetc
   const giveUp = () =>
     modals.openConfirmModal({
       title: t("Give up this game?"),
+      ...(game.game === "clicker" ? { children: <Text size="sm">{t("Your factory closes for good and counts as it stands now. To take a break, simply close the window.")}</Text> } : {}),
       labels: { confirm: t("Give up"), cancel: t("Keep playing") },
       confirmProps: { color: "red" },
       zIndex: 450,
       onConfirm: () => action.mutate({ action: "leave" }),
     });
   const solo = gameInfo(game.game)?.players[0] === 1 && !gameInfo(game.game)?.bots;
-  const canGiveUp = playing && game.status === "running" && (!solo || myTurn);
+  const canGiveUp = playing && game.status === "running" && (!solo || myTurn || !!gameInfo(game.game)?.saves);
 
   return (
     <div className={classes.layout}>
@@ -185,7 +190,7 @@ function Content({ state, fetchedAt, onOpen, onPick }: { state: IGameState; fetc
                   {[...view.log].reverse().map((e: { s: number | null; k: string; v?: Record<string, string | number> }, i: number) => (
                     <Text key={view.log.length - i} size="xs">
                       {e.s !== null && <b>{nameOf(e.s)}: </b>}
-                      {t(e.k, { ...e.v, ...(german && game.game === "chess" && e.v?.move ? { move: germanMove(String(e.v.move)) } : {}), ...(e.v?.other === undefined ? {} : { other: nameOf(Number(e.v.other)) }) })}
+                      {t(e.k, { ...e.v, ...(e.v?.tech ? { tech: t(String(e.v.tech)) } : {}), ...(german && game.game === "chess" && e.v?.move ? { move: germanMove(String(e.v.move)) } : {}), ...(e.v?.other === undefined ? {} : { other: nameOf(Number(e.v.other)) }) })}
                     </Text>
                   ))}
                 </Stack>
@@ -277,16 +282,17 @@ function Lobby({ game, seat, meId }: { game: IGame; seat: number | null; meId?: 
 }
 
 function Players({ state, nameOf }: { state: IGameState; nameOf: (s: number) => string }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { game, seat, now } = state;
   const action = useGameAction(game.id);
   const until = new Date(game.turnAt).getTime() + game.turnMinutes * 60_000;
+  const money = useMoney();
   return (
     <Stack gap={2}>
       <Text size="xs" fw={700} tt="uppercase" c="dimmed">{t("Players")}</Text>
       {game.seats.map((s, i) => {
         const turn = game.status === "running" && game.active.includes(i);
-        const canReplace = turn && seat !== null && i !== seat && !game.seats[seat].left && !s.bot && !s.away && !s.left;
+        const canReplace = turn && seat !== null && i !== seat && !game.seats[seat].left && !s.bot && !s.away && !s.left && !(game.game === "clicker" && game.options.end === "never");
         const winner = game.result?.winners.includes(i);
         return (
           <div key={i} className={`${classes.playerRow} ${turn ? classes.playerTurn : ""}`}>
@@ -295,7 +301,7 @@ function Players({ state, nameOf }: { state: IGameState; nameOf: (s: number) => 
               {s.bot ? <Avatar size={24} radius="xl">🤖</Avatar> : <CustomAvatar size={24} radius="xl" name={s.name ?? "?"} avatarUrl={s.avatarUrl ?? undefined} />}
               <Text size="sm" truncate style={{ flex: 1 }} td={s.left ? "line-through" : undefined} fw={i === seat ? 700 : 400}>{nameOf(i)}</Text>
               {winner && <span role="img" aria-label={t("Winner")}>🏆</span>}
-              {game.result?.scores && <Badge size="sm" variant="light" color="gray">{game.result.scores[i]}</Badge>}
+              {game.result?.scores && <Badge size="sm" variant="light" color="gray" tt="none">{game.game === "clicker" ? formatBig(game.result.scores[i], i18n.language) : game.game === "tycoon" ? money(game.result.scores[i]) : game.result.scores[i]}</Badge>}
             </Group>
             {(s.left || s.away) && game.status === "running" && <Text size="xs" c="dimmed">{t("The computer plays for this person.")}</Text>}
             {canReplace && (

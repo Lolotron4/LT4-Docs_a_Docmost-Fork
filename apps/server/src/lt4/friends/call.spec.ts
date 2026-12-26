@@ -267,6 +267,7 @@ describe('Räume und Moderation', () => {
     const b = await h.join('ben', GROUP, { existingOnly: true, screen: true }, 's-ben-2');
     expect(b.call.participants[1]).toMatchObject({ screen: true, hand: expect.any(Number) });
     await mod(h, 'lowerHand', { userId: 'ben' });
+    await flush();
     expect(h.to('user-anna', 'call').pop().call.participants[1].hand).toBeNull();
     h.service.react('s-ben-2', '👍');
     expect(h.to('s-anna', 'reaction')).toHaveLength(1);

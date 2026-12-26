@@ -17,6 +17,7 @@ import {
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
+import { basename } from 'node:path';
 import { WorkspaceRepo } from '@docmost/db/repos/workspace/workspace.repo';
 import { FileInterceptor } from '../../common/interceptors/file.interceptor';
 import { AuditEvent, AuditResource } from '../../common/events/audit-events';
@@ -34,6 +35,7 @@ const publicInfo = (b: BackupInfo) => ({
   createdAt: b.originalCreatedAt ?? b.createdAt,
   size: b.size,
   includesFiles: b.includesFiles,
+  encrypted: b.encrypted,
 });
 
 @Controller('lt4-backups/setup')
@@ -70,15 +72,18 @@ export class BackupSetupController {
   @Post('restore')
   async restore(@Body() dto: RestoreDto) {
     if (!(await this.backups.find(dto.id))) throw new NotFoundException('Backup not found');
+    let password: string | null;
     try {
       await this.backups.assertRestorable(dto.id);
+      password = await this.backups.unlock(dto.id, dto.password);
     } catch (err: any) {
       throw new BadRequestException(err?.message ?? 'Invalid backup');
     }
+    const fileName = basename(this.backups.filePath(dto.id));
     try {
       this.backups.startRestore(
         dto.id,
-        { restoreFiles: dto.restoreFiles ?? true, createdBy: null },
+        { restoreFiles: dto.restoreFiles ?? true, createdBy: null, password },
         async () => {
           const workspace = await this.workspaceRepo.findFirst();
           if (!workspace) return;
@@ -86,7 +91,7 @@ export class BackupSetupController {
             {
               event: AuditEvent.BACKUP_RESTORED,
               resourceType: AuditResource.BACKUP,
-              metadata: { fileName: `${dto.id}.tar.gz`, source: 'setup' },
+              metadata: { fileName, source: 'setup' },
             },
             { workspaceId: workspace.id, actorType: 'system' },
           );

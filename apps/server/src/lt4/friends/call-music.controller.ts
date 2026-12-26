@@ -3,13 +3,14 @@
 import { Controller, Get, Param, ParseUUIDPipe, Req, Res, UseGuards } from '@nestjs/common';
 import { FastifyReply, FastifyRequest } from 'fastify';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
+import { ExamChatGuard } from '../exam/exam-chat.guard';
 import { AuthUser } from '../../common/decorators/auth-user.decorator';
 import { User } from '@docmost/db/types/entity.types';
 import { StorageService } from '../../integrations/storage/storage.service';
 import { parseRange } from './call-music';
 import { CallMusicService } from './call-music.service';
 
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, ExamChatGuard)
 @Controller('lt4-friends/call-music')
 export class CallMusicController {
   constructor(

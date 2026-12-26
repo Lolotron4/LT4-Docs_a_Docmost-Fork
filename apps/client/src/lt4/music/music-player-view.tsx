@@ -5,7 +5,7 @@
  * Export und ein externer Speicher automatisch). Bearbeiten darf, wer die
  * Seite bearbeiten darf – auch im Lesemodus.
  */
-import { useCallback, useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { type NodeViewProps, useEditorState } from "@tiptap/react";
 import { notifications } from "@mantine/notifications";
 import type { MusicCover, MusicTrack } from "@docmost/editor-ext";
@@ -17,6 +17,8 @@ import { getEditorUploadTarget } from "@/features/editor/utils/upload-target";
 import i18n from "@/i18n.ts";
 import MusicPlayerBlock, { type MusicUploadResult } from "./music-player-block";
 import type { MusicLibrary, MusicLibraryItem } from "./music-library-modal";
+import { AddToListModal } from "./music-list-modals";
+import { pageTrackInputs, type MusicTrackInput } from "./music-lists-service";
 import { inspectStream, streamNowPlaying } from "./music-api";
 import { serverNow, syncServerClock } from "../timer/server-clock";
 
@@ -101,23 +103,28 @@ export default function MusicPlayerView(props: NodeViewProps) {
     void syncServerClock();
   }, []);
 
+  const [adding, setAdding] = useState<MusicTrackInput[] | null>(null);
   const pageHref = typeof window !== "undefined" ? window.location.pathname + window.location.search : null;
 
   return (
-    <MusicPlayerBlock
-      {...props}
-      canEdit={!!canEdit && !shared}
-      resolveUrl={resolveUrl}
-      resolveCoverUrl={resolveCoverUrl}
-      downloadUrl={downloadUrl}
-      upload={upload}
-      library={libraries?.audio}
-      imageLibrary={libraries?.image}
-      inspect={shared ? null : inspectStream}
-      nowPlaying={shared ? null : streamNowPlaying}
-      pageHref={pageHref}
-      now={serverNow}
-      onError={(message) => notifications.show({ color: "red", message })}
-    />
+    <>
+      <MusicPlayerBlock
+        {...props}
+        canEdit={!!canEdit && !shared}
+        resolveUrl={resolveUrl}
+        resolveCoverUrl={resolveCoverUrl}
+        downloadUrl={downloadUrl}
+        upload={upload}
+        library={libraries?.audio}
+        imageLibrary={libraries?.image}
+        inspect={shared ? null : inspectStream}
+        nowPlaying={shared ? null : streamNowPlaying}
+        pageHref={pageHref}
+        now={serverNow}
+        onAddToPlaylist={shared ? undefined : (tracks) => setAdding(pageTrackInputs(tracks))}
+        onError={(message) => notifications.show({ color: "red", message })}
+      />
+      {!shared && <AddToListModal tracks={adding} onClose={() => setAdding(null)} />}
+    </>
   );
 }

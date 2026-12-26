@@ -21,6 +21,8 @@ export interface GameInfo {
   bots: boolean;
   /** zusätzliche Suchwörter, damit man das Spiel auch unter bekannten Namen findet */
   search: string;
+  /** Spielstände lassen sich speichern und laden */
+  saves?: boolean;
   options?: OptionDef[];
 }
 const v = (value: string | number | boolean, label = String(value)) => ({ value, label });
@@ -309,6 +311,29 @@ export const GAMES: GameInfo[] = [
       { key: "level", label: "Strength of the computer", values: [v("medium", "Medium"), v("easy", "Easy"), v("hard", "Hard")] },
       { key: "size", label: "Number of planets", values: [v("medium", "Medium"), v("small", "Few"), v("large", "Many")] },
       { key: "rounds", label: "Rounds", values: [v(1), v(3)] },
+    ],
+  },
+  {
+    id: "clicker", name: "Hardware Clicker", icon: "🖱️", about: "Make chips by clicking and grow a chip factory", players: [1, 8], bots: false, search: "hardware klicker clicker cookie idle incremental chips fabrik",
+    options: [
+      {
+        key: "end", label: "The game ends",
+        values: [
+          v("never", "Never: your factory stays"), v("m10", "After 10 minutes"), v("m30", "After 30 minutes"), v("m60", "After 1 hour"), v("m1440", "After 1 day"),
+          v("c6", "At 1 million chips"), v("c9", "At 1 billion chips"), v("c12", "At 1 trillion chips (long)"),
+        ],
+      },
+    ],
+  },
+  {
+    id: "tycoon", name: "Hardware Tycoon", icon: "🏭", about: "Build your own hardware company from 1975 to 2028", players: [1, 6], bots: false, saves: true,
+    search: "hardware tycoon firma computer konsole wirtschaft simulation wirtschaftssimulation management game dev",
+    options: [
+      { key: "mode", label: "With several people", values: [v("versus", "Versus: everyone has their own company"), v("coop", "Together: one company for all")] },
+      { key: "period", label: "Period", values: [v("full", "1975 to 2028 (long)"), v("early", "1975 to 2000"), v("middle", "1990 to 2010 (short)"), v("late", "2005 to 2028")] },
+      { key: "step", label: "One round lasts", values: [v(2, "Half a year"), v(1, "A quarter (precise)"), v(4, "A year (fast)")] },
+      { key: "level", label: "Difficulty", values: [v("medium", "Medium"), v("easy", "Easy"), v("hard", "Hard")] },
+      { key: "rivals", label: "Competing companies", values: [v("normal", "Up to 9"), v("few", "Up to 5"), v("many", "Up to 14"), v("none", "None, only you")] },
     ],
   },
   {

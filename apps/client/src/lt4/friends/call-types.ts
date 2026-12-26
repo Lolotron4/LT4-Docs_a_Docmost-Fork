@@ -74,7 +74,7 @@ export interface IRing {
   caller: { id: string; name: string | null; avatarUrl: string | null };
 }
 
-export type LeftReason = "ended" | "declined" | "missed" | "moved" | "noAccess" | "removed" | "roomDeleted";
+export type LeftReason = "ended" | "declined" | "missed" | "moved" | "noAccess" | "removed" | "roomDeleted" | "exam";
 
 export interface ISignal {
   /** gehört zur Bildschirm-Verbindung, nicht zum Ton */

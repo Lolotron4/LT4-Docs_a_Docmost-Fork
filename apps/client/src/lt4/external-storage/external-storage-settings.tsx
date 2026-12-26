@@ -41,12 +41,14 @@ import {
   IconDownload,
   IconExternalLink,
   IconFile,
+  IconFingerprint,
   IconFolder,
   IconPencil,
   IconPlugConnected,
   IconPlus,
   IconSearch,
   IconServer,
+  IconShieldCheck,
   IconTrash,
 } from "@tabler/icons-react";
 import { modals } from "@mantine/modals";
@@ -360,6 +362,8 @@ function TargetsCard({
 }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
+  const { can } = useUserRole();
+  const canBackups = can("backups");
   const [busy, setBusy] = useState<string | null>(null);
 
   const test = async (target: StorageTarget) => {
@@ -449,12 +453,25 @@ function TargetsCard({
               </Table.Tr>
             </Table.Thead>
             <Table.Tbody>
-              {data.targets.map((target) => (
+              {data.targets.map((target) => {
+                const forBackups = data.settings.backupTargetId === target.id;
+                // Dorthin gehen Kopien aller Daten: ändern nur mit dem Recht "Sicherungen"
+                const locked = forBackups && !canBackups;
+                return (
                 <Table.Tr key={target.id}>
                   <Table.Td>
                     <Text size="sm" fw={500}>{target.name}</Text>
                     {target.config.accountName && (
                       <Text size="xs" c="dimmed">{target.config.accountName}</Text>
+                    )}
+                    {forBackups && (
+                      <Tooltip
+                        label={t("Backups are copied here. Only people who may manage backups can change this storage.")}
+                        multiline
+                        w={260}
+                      >
+                        <Badge size="xs" variant="light" color="teal">{t("Backups")}</Badge>
+                      </Tooltip>
                     )}
                   </Table.Td>
                   <Table.Td>
@@ -471,7 +488,7 @@ function TargetsCard({
                   <Table.Td>
                     <Group gap={4} justify="flex-end" wrap="nowrap">
                       {OAUTH.includes(target.type) && !target.connected ? (
-                        <Button size="xs" leftSection={<IconPlugConnected size={14} />} onClick={() => connect(target)}>
+                        <Button size="xs" leftSection={<IconPlugConnected size={14} />} disabled={locked} onClick={() => connect(target)}>
                           {t("Connect")}
                         </Button>
                       ) : (
@@ -486,11 +503,11 @@ function TargetsCard({
                           </ActionIcon>
                         </Menu.Target>
                         <Menu.Dropdown>
-                          <Menu.Item leftSection={<IconPencil size={14} />} onClick={() => onEdit(target)}>
+                          <Menu.Item leftSection={<IconPencil size={14} />} disabled={locked} onClick={() => onEdit(target)}>
                             {t("Edit")}
                           </Menu.Item>
                           {OAUTH.includes(target.type) && target.connected && (
-                            <Menu.Item leftSection={<IconPlugConnected size={14} />} onClick={() => connect(target)}>
+                            <Menu.Item leftSection={<IconPlugConnected size={14} />} disabled={locked} onClick={() => connect(target)}>
                               {t("Connect again")}
                             </Menu.Item>
                           )}
@@ -505,7 +522,7 @@ function TargetsCard({
                           <Menu.Item
                             color="red"
                             leftSection={<IconTrash size={14} />}
-                            disabled={target.files > 0}
+                            disabled={target.files > 0 || locked}
                             onClick={() => remove(target)}
                           >
                             {t("Delete")}
@@ -515,7 +532,8 @@ function TargetsCard({
                     </Group>
                   </Table.Td>
                 </Table.Tr>
-              ))}
+                );
+              })}
             </Table.Tbody>
           </Table>
         </Table.ScrollContainer>
@@ -633,13 +651,41 @@ function TargetModal({
   const fields = fieldsFor(type, data.mountRoot);
   const set = (k: string, v: any) => setValues((s) => ({ ...s, [k]: v }));
 
+  // SFTP: Der Schlüssel gehört zu genau einem Server und wird vor dem Speichern bestätigt
+  const host = String(values.host ?? "").trim();
+  const port = Number(values.port) || 22;
+  const savedHostKey: string | undefined =
+    target?.config.host === host && (Number(target?.config.port) || 22) === port
+      ? target?.config.hostKey
+      : undefined;
+  const [hostKey, setHostKey] = useState<HostKeyState | null>(null);
+  const checked = hostKey?.host === host && hostKey.port === port ? hostKey : null;
+  const [loadingKey, setLoadingKey] = useState(false);
+
+  const loadHostKey = async () => {
+    setLoadingKey(true);
+    try {
+      const { hostKey: key } = await storageApi.hostKey(host, port);
+      setHostKey({ host, port, key });
+    } catch (err) {
+      setHostKey({ host, port, error: errorMessage(err) });
+    } finally {
+      setLoadingKey(false);
+    }
+  };
+
+  const insecure = /^http:\/\//i.test(String((type === "s3" ? values.endpoint : values.url) ?? "").trim());
+  const confirmKey = type === "sftp" && !savedHostKey && !checked;
+
   const save = async () => {
+    if (confirmKey && host) return loadHostKey();
     setSaving(true);
     try {
+      const { hostKey: _old, ...rest } = values;
       const body = {
         name: name.trim() || t(preset.label),
         enabled,
-        config: values,
+        config: type === "sftp" ? { ...rest, hostKey: checked?.key ?? savedHostKey } : rest,
       };
       const saved = target
         ? await storageApi.update({ targetId: target.id, ...body })
@@ -758,6 +804,16 @@ function TargetModal({
             />
           );
         })}
+        {insecure && (
+          <Alert color="yellow" variant="light" icon={<IconAlertTriangle size={16} />}>
+            <Text size="sm">
+              {t("This address uses http without encryption. Password and files can be read on the way. Only use it inside your own network.")}
+            </Text>
+          </Alert>
+        )}
+        {type === "sftp" && (savedHostKey || checked) && (
+          <HostKeyBox saved={savedHostKey} checked={checked} loading={loadingKey} onCheck={loadHostKey} />
+        )}
         <FolderEditor
           base={(values.basePath ?? "").trim()}
           rules={values.folders ?? DEFAULT_FOLDER_RULES}
@@ -766,12 +822,80 @@ function TargetModal({
         <Switch label={t("Enabled")} checked={enabled} onChange={(e) => setEnabled(e.currentTarget.checked)} />
         <Group justify="flex-end" mt="sm">
           <Button variant="default" onClick={onClose}>{t("Cancel")}</Button>
-          <Button loading={saving} onClick={save}>
-            {OAUTH.includes(type) && !target?.connected ? t("Save and connect") : t("Save")}
+          <Button
+            loading={saving || loadingKey}
+            color={checked?.key && savedHostKey && checked.key !== savedHostKey ? "red" : undefined}
+            onClick={save}
+          >
+            {OAUTH.includes(type) && !target?.connected
+              ? t("Save and connect")
+              : confirmKey
+                ? t("Continue")
+                : checked?.key && checked.key !== savedHostKey
+                  ? t("Trust this server and save")
+                  : checked?.error
+                    ? t("Save anyway")
+                    : t("Save")}
           </Button>
         </Group>
       </Stack>
     </Modal>
+  );
+}
+
+type HostKeyState = { host: string; port: number; key?: string; error?: string };
+
+/** Fingerabdruck des SFTP-Servers zeigen und bestätigen lassen. */
+function HostKeyBox({
+  saved,
+  checked,
+  loading,
+  onCheck,
+}: {
+  saved?: string;
+  checked: HostKeyState | null;
+  loading: boolean;
+  onCheck: () => void;
+}) {
+  const { t } = useTranslation();
+  const changed = !!checked?.key && !!saved && checked.key !== saved;
+  const same = !!checked?.key && checked.key === saved;
+  const key = checked?.key ?? saved;
+  const text = checked?.error
+    ? `${t("The server could not be reached, so its key is not checked yet.")} ${checked.error}`
+    : changed
+      ? t("The server now shows a different key than before. That is normal after a new installation, but it can also mean that someone is posing as your server. Only continue if you know why it changed.")
+      : same
+        ? t("The server still shows the saved key.")
+        : checked
+          ? t("Compare this fingerprint with the one your provider shows. From now on, LT4-Docs only connects if the server shows this key.")
+          : t("LT4-Docs only connects if the server shows this key.");
+  return (
+    <Alert
+      variant="light"
+      color={checked?.error ? "yellow" : changed ? "red" : same || !checked ? "gray" : "blue"}
+      icon={changed || checked?.error ? <IconAlertTriangle size={16} /> : same ? <IconShieldCheck size={16} /> : <IconFingerprint size={16} />}
+      title={t("Server key (fingerprint)")}
+    >
+      <Stack gap={6}>
+        <Text size="sm">{text}</Text>
+        {changed && (
+          <Text size="xs" ff="monospace" c="dimmed" td="line-through" style={{ wordBreak: "break-all" }}>
+            {saved}
+          </Text>
+        )}
+        {key && (
+          <Text size="xs" ff="monospace" style={{ wordBreak: "break-all" }}>
+            {key}
+          </Text>
+        )}
+        <Group>
+          <Button size="compact-xs" variant="default" loading={loading} onClick={onCheck}>
+            {t("Check server key again")}
+          </Button>
+        </Group>
+      </Stack>
+    </Alert>
   );
 }
 
@@ -969,6 +1093,16 @@ function RulesCard({ data, onChanged }: { data: StorageOverview; onChanged: () =
           allowDeselect={false}
           maw={420}
         />
+        {s.backupTargetId && !data.backupsEncrypted && (
+          <Alert color="yellow" variant="light" icon={<IconAlertTriangle size={16} />}>
+            <Text size="sm">
+              {t("Backups are copied to an external storage without encryption. Whoever can read that storage can read all pages. Set a password to protect them.")}{" "}
+              {canBackups && (
+                <Anchor component={Link} to="/settings/backups" size="sm">{t("Set password")}</Anchor>
+              )}
+            </Text>
+          </Alert>
+        )}
         {usable.length === 0 && (
           <Text size="xs" c="dimmed">{t("Add and connect a storage target first.")}</Text>
         )}

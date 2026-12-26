@@ -58,10 +58,22 @@ export interface GameEngine<S = any> {
   tick?(s: S, now: number, rng: Rng): boolean;
   /** Pause vor dem nächsten Computer-Zug in ms (Standard 900), z. B. bis der Stoß abgespielt ist. */
   botDelay?(s: S): number;
-  /** Zug ändert nur eigene Entwürfe: andere nicht benachrichtigen */
-  quiet?(m: any): boolean;
+  /** Zug ändert nur eigene Entwürfe: andere nicht benachrichtigen. 'own' = der neue Stand kommt trotzdem zurück */
+  quiet?(m: any): boolean | 'own';
+  /** false = Abwesende dürfen nicht für beendet erklärt werden, ihr Stand bleibt liegen */
+  replaceable?(s: S): boolean;
   /** false = eigene Züge lassen sich nicht zurücknehmen (Echtzeit oder eigene Lösung) */
   undo?: boolean;
+  /** Aufgeben regelt das Spiel selbst (statt „die andere Seite gewinnt“) */
+  leave?(s: S, seat: number): void;
+  /** Spielstände lassen sich speichern und in einem Chat wieder laden (game-saves.service.ts) */
+  saves?: boolean;
+  /** Ändert sich der Wert, legt der Server einen automatischen Spielstand an */
+  checkpoint?(s: S): number;
+  /** Kurzangaben für die Liste der Spielstände */
+  info?(s: S): Record<string, unknown>;
+  /** Geladenen Stand an die Plätze anpassen, die noch besetzt sind */
+  reseat?(s: S, keep: boolean[]): void;
   /** Zug des Computers (auch für Ausgestiegene). */
   auto(s: S, seat: number, rng: Rng): any;
 }

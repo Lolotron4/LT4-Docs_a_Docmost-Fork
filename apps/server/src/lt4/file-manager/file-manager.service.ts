@@ -5,6 +5,8 @@
 // Sichtbar ist eine Datei, wenn die Person Mitglied des Bereichs ist und die
 // Seite öffnen darf, zu der die Datei gehört (Seitenrechte werden beachtet).
 // Das ist dieselbe Regel wie beim Herunterladen über /api/files/…
+// Dateien auf Seiten, die für die Person gerade durch eine Prüfung oder einen
+// Lernpfad gesperrt sind, fehlen in Liste, Zählung, ZIP und beim Löschen.
 //
 // "Verwendet" heißt: die ID der Datei steht im Inhalt (oder Titelbild) einer
 // Seite, die nicht im Papierkorb liegt. Die Verwendung wird bei jeder Abfrage
@@ -55,6 +57,7 @@ import { CollaborationGateway } from '../../collaboration/collaboration.gateway'
 import { AttachmentRepo } from '@docmost/db/repos/attachment/attachment.repo';
 import { prepareFile } from '../../core/attachment/attachment.utils';
 import { streamMultipartFile } from '../../common/helpers';
+import { lockedPageIds } from '../common/page-locks';
 import { fileUrl } from './file-node-attrs';
 
 export const FILE_KINDS = [
@@ -203,7 +206,17 @@ export class FileManagerService {
    * CTE "vis": alle Dateien, die die Person sehen darf, mit Status und Art.
    * Danach kann gefiltert, sortiert oder gezählt werden.
    */
-  private visibleCte(user: User, workspaceId: string, spaceIds: string[], extra?: RawBuilder<unknown>) {
+  private async visibleCte(user: User, workspaceId: string, spaceIds: string[], extra?: RawBuilder<unknown>) {
+    const withFiles = await this.db
+      .selectFrom('attachments')
+      .select('pageId')
+      .distinct()
+      .where('workspaceId', '=', workspaceId)
+      .where('spaceId', 'in', spaceIds)
+      .where('pageId', 'is not', null)
+      .where('deletedAt', 'is', null)
+      .execute();
+    const locked = await lockedPageIds(withFiles.map((r) => r.pageId), user.id);
     return sql`with ${this.usageCte(workspaceId)},
     vis as (
       select
@@ -230,6 +243,7 @@ export class FileManagerService {
         and a.type in ('file', 'page-cover')
         and a.space_id = any(${spaceIds}::uuid[])
         and ${this.pagePermissionRepo.canUserAccessPageExpression(user.id)}
+        ${locked.length ? sql`and a.page_id <> all(${locked}::uuid[])` : sql``}
         ${extra ?? sql``}
     )`;
   }
@@ -312,7 +326,7 @@ export class FileManagerService {
           ? sql`coalesce(file_size, 0) ${dir}, id`
           : sql`created_at ${dir}, id`;
 
-    const { rows } = await sql<VisibleRow>`${this.visibleCte(user, workspace.id, spaceIds)}
+    const { rows } = await sql<VisibleRow>`${await this.visibleCte(user, workspace.id, spaceIds)}
       select *, count(*) over() as total, coalesce(sum(file_size) over(), 0)::float8 as total_size
       from vis ${where}
       order by ${orderBy}
@@ -351,7 +365,7 @@ export class FileManagerService {
     const spaceIds = await this.visibleSpaceIds(user);
     if (spaceIds.length === 0) return [];
     const { rows } = await sql<{ spaceId: string; spaceName: string; count: string }>`
-      ${this.visibleCte(user, workspace.id, spaceIds, mine ? sql`and a.creator_id = ${user.id}` : undefined)}
+      ${await this.visibleCte(user, workspace.id, spaceIds, mine ? sql`and a.creator_id = ${user.id}` : undefined)}
       select space_id, space_name, count(*) as count from vis
       where kind = ${kind} and status <> 'trash' ${exts ? sql`and lower(file_ext) = any(${exts}::text[])` : sql``}
       group by space_id, space_name
@@ -407,7 +421,7 @@ export class FileManagerService {
 
   /**
    * Seiten, in denen die Dateien vorkommen. Seiten, die die Person nicht
-   * öffnen darf, werden nur gezählt.
+   * öffnen darf oder die gerade gesperrt sind, werden nur gezählt.
    */
   private async usageDetails(user: User, workspaceId: string, ids: string[]) {
     const out = new Map<
@@ -453,9 +467,10 @@ export class FileManagerService {
       order by trashed, pages.title
     `.execute(this.db);
 
+    const locked = new Set(await lockedPageIds(rows.filter((r) => r.visible).map((r) => r.pageId), user.id));
     for (const r of rows) {
       const entry = out.get(r.attId) ?? { pages: [], hidden: 0 };
-      if (r.visible) {
+      if (r.visible && !locked.has(r.pageId)) {
         entry.pages.push({
           id: r.pageId,
           title: r.title,
@@ -503,7 +518,7 @@ export class FileManagerService {
       size: number;
       oldCount: string;
       oldSize: number;
-    }>`${this.visibleCte(user, workspace.id, spaceIds)}
+    }>`${await this.visibleCte(user, workspace.id, spaceIds)}
       select space_id, space_name, space_slug, kind, status,
         count(*) as count, coalesce(sum(file_size), 0)::float8 as size,
         count(*) filter (where created_at < now() - make_interval(hours => ${BULK_DELETE_MIN_AGE_HOURS})) as old_count,
@@ -563,7 +578,7 @@ export class FileManagerService {
   async loadVisible(user: User, workspaceId: string, ids: string[]) {
     const spaceIds = await this.spaceMemberRepo.getUserSpaceIds(user.id);
     if (spaceIds.length === 0 || ids.length === 0) return [];
-    const { rows } = await sql<VisibleRow>`${this.visibleCte(
+    const { rows } = await sql<VisibleRow>`${await this.visibleCte(
       user,
       workspaceId,
       spaceIds,
@@ -605,7 +620,7 @@ export class FileManagerService {
     const spaceIds = await this.visibleSpaceIds(user, opts.spaceId);
     const statuses = opts.includeTrash ? ['unused', 'trash'] : ['unused'];
     if (spaceIds.length === 0) return { deleted: 0, freed: 0, count: 0, size: 0 };
-    const { rows } = await sql<VisibleRow>`${this.visibleCte(user, workspace.id, spaceIds)}
+    const { rows } = await sql<VisibleRow>`${await this.visibleCte(user, workspace.id, spaceIds)}
       select * from vis
       where status = any(${statuses}::text[])
         and created_at < now() - make_interval(hours => ${BULK_DELETE_MIN_AGE_HOURS})

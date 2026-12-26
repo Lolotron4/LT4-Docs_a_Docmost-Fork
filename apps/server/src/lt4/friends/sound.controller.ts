@@ -19,6 +19,7 @@ import {
 import { IsUUID } from 'class-validator';
 import { FastifyReply } from 'fastify';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
+import { ExamChatGuard } from '../exam/exam-chat.guard';
 import { AuthUser } from '../../common/decorators/auth-user.decorator';
 import { FileInterceptor } from '../../common/interceptors/file.interceptor';
 import { User } from '@docmost/db/types/entity.types';
@@ -29,7 +30,7 @@ class SoundIdDto {
   id: string;
 }
 
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, ExamChatGuard)
 @Controller('lt4-friends/sounds')
 export class SoundController {
   constructor(private readonly sounds: SoundService) {}
