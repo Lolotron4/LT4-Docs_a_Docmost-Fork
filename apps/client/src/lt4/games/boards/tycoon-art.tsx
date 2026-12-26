@@ -115,6 +115,68 @@ function drawing(cat: TycoonCat, year: number, c: string): ReactNode {
       );
     case "tablet":
       return <g><rect x={12} y={12} width={96} height={66} rx={6} fill={c} /><Glass x={year < 2015 ? 19 : 15} y={year < 2015 ? 17 : 15} w={year < 2015 ? 82 : 90} h={year < 2015 ? 56 : 60} r={3} />{[0, 1, 2, 3].map((i) => <rect key={i} x={28 + i * 17} y={56} width={11} height={11} rx={2.5} fill={["#ff8787", "#ffd43b", "#69db7c", "#da77f2"][i]} />)}</g>;
+    case "ram":
+      return year < 1986 ? (
+        <g>
+          {[20, 50].map((y) => <g key={y}><rect x={22} y={y} width={76} height={20} rx={2} fill={DARK} /><path d={`M22,${y + 6} a4,4 0 0 1 0,8Z`} fill={hi} /><rect x={34} y={y + 6} width={40} height={8} rx={1} fill={c} />{Array.from({ length: 8 }, (_, i) => <g key={i} fill="#adb5bd"><rect x={27 + i * 9} y={y - 5} width={3.4} height={5} /><rect x={27 + i * 9} y={y + 20} width={3.4} height={5} /></g>)}</g>)}
+        </g>
+      ) : (
+        <g>
+          <rect x={8} y={28} width={104} height={34} rx={2} fill="#2b8a3e" /><rect x={8} y={62} width={48} height={6} fill="#d4a72c" /><rect x={60} y={62} width={52} height={6} fill="#d4a72c" />
+          {year < 2006 ? Array.from({ length: 8 }, (_, i) => <rect key={i} x={12 + i * 12.4} y={35} width={9} height={18} rx={1} fill={i % 4 === 1 ? c : DARK} />) : <g><path d="M8,24 H112 V56 H64 L58,50 H8Z" fill={c} /><path d="M8,24 H112 V30 H8Z" fill={hi} /><path d="M20,36 H60 M20,42 H48" stroke={lo} strokeWidth={2.4} /></g>}
+        </g>
+      );
+    case "storage":
+      if (year < 1986) return <g><rect x={24} y={8} width={72} height={74} rx={2} fill={c} /><rect x={34} y={14} width={52} height={15} fill={hi} /><circle cx={60} cy={50} r={11} fill={DARK} /><circle cx={60} cy={50} r={6} fill={lo} /><rect x={56} y={66} width={8} height={16} rx={4} fill={DARK} /></g>;
+      if (year < 2011) return (
+        <g>
+          <rect x={26} y={4} width={68} height={82} rx={4} fill={c} /><circle cx={60} cy={38} r={27} fill="#dee2e6" /><circle cx={60} cy={38} r={27} fill="none" stroke={lo} strokeWidth={1.5} /><circle cx={60} cy={38} r={7} fill={lo} />
+          <path d="M84,76 L62,48" stroke={DARK} strokeWidth={5} strokeLinecap="round" /><circle cx={84} cy={76} r={6} fill={DARK} /><rect x={32} y={72} width={28} height={9} rx={1} fill="#2b8a3e" />
+        </g>
+      );
+      if (year < 2019) return <g><rect x={24} y={12} width={72} height={66} rx={5} fill={DARK} /><rect x={30} y={18} width={60} height={30} rx={2} fill={c} /><text x={60} y={39} fontSize={16} fontWeight={800} textAnchor="middle" fill="#fff">SSD</text><rect x={30} y={56} width={36} height={3} fill={lo} /><rect x={30} y={63} width={24} height={3} fill={lo} /></g>;
+      return <g><rect x={6} y={32} width={108} height={28} rx={2} fill="#1b4332" /><rect x={6} y={34} width={5} height={24} fill="#d4a72c" /><rect x={18} y={36} width={34} height={20} rx={1} fill={c} /><rect x={56} y={36} width={18} height={20} rx={1} fill={DARK} /><rect x={78} y={36} width={26} height={20} rx={1} fill={c} /><circle cx={112} cy={46} r={4} fill="#dee2e6" /></g>;
+    case "display":
+      return year < 2002 ? (
+        <g><path d="M22,8 H98 Q104,8 104,14 V60 Q104,66 98,66 H22 Q16,66 16,60 V14 Q16,8 22,8Z" fill={c} /><Glass x={24} y={14} w={72} h={44} on={year < 1981 ? "#69db7c" : "#74c0fc"} r={7} /><path d="M42,66 H78 L86,80 H34Z" fill={lo} /><circle cx={96} cy={62} r={1.8} fill="#69db7c" /></g>
+      ) : (
+        <g><rect x={year < 2006 ? 22 : 6} y={8} width={year < 2006 ? 76 : 108} height={56} rx={3} fill={DARK} /><Glass x={year < 2006 ? 26 : 8.5} y={year < 2006 ? 12 : 10.5} w={year < 2006 ? 68 : 103} h={year < 2006 ? 48 : 50} /><rect x={54} y={64} width={12} height={13} fill={lo} /><rect x={34} y={76} width={52} height={5} rx={2.5} fill={c} /></g>
+      );
+    case "case":
+      return year < 1992 ? (
+        <g><rect x={8} y={26} width={104} height={40} rx={3} fill={c} /><rect x={8} y={26} width={104} height={6} rx={3} fill={hi} />{[40, 52].map((y) => <rect key={y} x={66} y={y} width={36} height={8} rx={1} fill={lo} />)}{[42, 47, 52, 57].map((y) => <rect key={y} x={16} y={y} width={32} height={2} fill={lo} />)}</g>
+      ) : (
+        <g>
+          <path d="M34,8 L78,4 V86 L34,80Z" fill={c} /><path d="M78,4 L94,10 V80 L78,86Z" fill={lo} />
+          {year < 2009 ? <g fill={hi}><path d="M40,15 L72,12 V20 L40,22Z M40,27 L72,25 V33 L40,34Z" /><circle cx={56} cy={56} r={4} /></g> : <g><path d="M39,14 L73,10 V79 L39,75Z" fill="#14202b" />{[28, 46, 64].map((y, i) => <ellipse key={y} cx={56} cy={y} rx={9} ry={8} fill="none" stroke={["#4dabf7", "#da77f2", "#ff8787"][i]} strokeWidth={2.2} />)}</g>}
+        </g>
+      );
+    case "os":
+      return (
+        <g>
+          <rect x={14} y={10} width={92} height={70} rx={4} fill={DARK} />
+          {year < 1985 ? <g fill="#69db7c"><text x={21} y={27} fontSize={11} fontFamily="monospace">READY.</text><text x={21} y={42} fontSize={11} fontFamily="monospace">&gt; RUN</text><rect x={21} y={49} width={7} height={10} /></g> : (
+            <g><rect x={17} y={13} width={86} height={64} rx={2} fill={c} /><rect x={26} y={20} width={50} height={36} rx={2} fill="#f8f9fa" /><rect x={26} y={20} width={50} height={7} rx={2} fill={lo} /><circle cx={71} cy={23.5} r={1.8} fill="#ff8787" /><rect x={50} y={34} width={46} height={30} rx={2} fill="#fff" stroke={lo} /><rect x={50} y={34} width={46} height={7} rx={2} fill={hi} />{[47, 52, 57].map((y) => <rect key={y} x={55} y={y} width={y === 57 ? 18 : 32} height={2} fill="#adb5bd" />)}<rect x={17} y={70} width={86} height={7} fill={DARK} opacity={0.75} />{[0, 1, 2, 3].map((i) => <rect key={i} x={20 + i * 8} y={71.5} width={5} height={4} rx={1} fill={["#4dabf7", "#ffd43b", "#69db7c", "#ff8787"][i]} />)}</g>
+          )}
+        </g>
+      );
+    case "psu":
+      return (
+        <g>
+          <rect x={14} y={16} width={72} height={58} rx={3} fill={c} /><rect x={14} y={16} width={72} height={6} rx={3} fill={hi} />
+          <circle cx={44} cy={48} r={21} fill={DARK} />{[0, 45, 90, 135].map((a) => <ellipse key={a} cx={44} cy={48} rx={18} ry={3.4} fill={lo} transform={`rotate(${a + 10} 44 48)`} />)}<circle cx={44} cy={48} r={5} fill={hi} />
+          <rect x={72} y={30} width={9} height={14} rx={1.5} fill={DARK} /><path d="M77,31.5 L73.5,38 H76.5 L75.5,42.5 L79.5,36 H76.5Z" fill="#ffd43b" />
+          {[["#ff8787", 0], ["#ffd43b", 5], ["#dee2e6", 10]].map(([x, d]) => <path key={x} d={`M86,${52 + Number(d)} Q100,${50 + Number(d)} 104,${64 + Number(d)}`} fill="none" stroke={String(x)} strokeWidth={3} />)}<rect x={99} y={66} width={13} height={14} rx={1.5} fill={DARK} />
+        </g>
+      );
+    case "periphery":
+      return (
+        <g>
+          <path d="M8,42 H82 L86,72 H4Z" fill={c} /><path d="M8,42 H82 L82.7,46 H7.4Z" fill={hi} /><Keys x={12} y={50} w={67} rows={4} c={DARK} />
+          {year >= 2014 && <path d="M4,72 H86" stroke="#da77f2" strokeWidth={3} />}
+          {year < 1984 ? <g><rect x={92} y={56} width={22} height={16} rx={3} fill={DARK} /><rect x={101} y={36} width={4} height={21} fill={lo} /><circle cx={103} cy={34} r={5} fill="#ff6b6b" /></g> : <g><path d="M103,50 Q103,30 88,30 H70" fill="none" stroke={DARK} strokeWidth={year < 2004 ? 2 : 0} /><rect x={93} y={48} width={20} height={31} rx={year < 1996 ? 4 : 10} fill={lo} /><path d="M103,48 V60 M93,60 H113" stroke={hi} strokeWidth={1.2} />{year >= 1996 && <rect x={101} y={52} width={4} height={7} rx={2} fill={DARK} />}</g>}
+        </g>
+      );
     case "watch":
       return <g><path d="M46,4 H74 L78,28 H42Z M42,62 H78 L74,86 H46Z" fill={c} /><rect x={36} y={24} width={48} height={42} rx={11} fill={lo} /><rect x={40} y={28} width={40} height={34} rx={8} fill="#14202b" /><text x={60} y={50} fontSize={13} fontWeight={700} fill="#fff" textAnchor="middle">20:28</text><rect x={84} y={40} width={4} height={9} rx={2} fill={hi} /></g>;
   }

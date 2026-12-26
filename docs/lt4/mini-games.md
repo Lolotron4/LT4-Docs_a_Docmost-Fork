@@ -58,7 +58,7 @@ eigenen Server, es werden keine fremden Dienste aufgerufen.
 | Geheimschrift | 1–8 | nein | Cryptogram |
 | Planetenschwarm | 1–6 | bis zu 3 | Galcon |
 | Hardware-Klicker (ab v1.40.1) | 1–8 | nein | Clicker-Spiele |
-| Hardware-Tycoon (Solo, Versus oder Koop) | 1–6 | bis zu 9 Konkurrenzfirmen | |
+| Hardware-Tycoon (Solo, Versus oder Koop) | 1–6 | bis zu 15 Konkurrenzfirmen | |
 
 Bei Markenspielen verwendet LT4-Docs eigene Namen, eigene Grafiken und eigene Regeltexte. Die Suche in
 der Spielauswahl findet sie auch unter dem bekannten Namen.
@@ -162,11 +162,17 @@ gewinnt.
   geheim. Bei **Koop** führen alle gemeinsam eine Firma gegen die Computer-Konkurrenz.
 - **Zeitraum**: 1975 bis 2028 oder nur ein Teil davon. Eine Runde dauert ein Quartal, ein halbes Jahr oder ein Jahr. Alle
   planen gleichzeitig, die Zeit läuft weiter, wenn alle fertig sind.
-- **Schwierigkeit** und **Konkurrenzfirmen**: keine, bis zu 5, bis zu 9 oder bis zu 14. Es gibt 28 erfundene Firmen. Sie kommen
-  und gehen im Lauf der Jahrzehnte.
-- **Geräte**: Computer, Prozessor, Spielkonsole, Laptop, Server, Grafikkarte, Handy, Tablet und Smartwatch, jeweils ab dem
-  Jahr, in dem es sie gab. Man wählt Bauteile, verteilt Entwicklungspunkte, legt Preis und Werbung fest und sieht vorher
-  eine Schätzung der Verkäufe. Eigene Prozessoren und Grafikkarten lassen sich in eigene Geräte einbauen.
+- **Schwierigkeit** und **Konkurrenzfirmen**: keine, bis zu 9, bis zu 15 oder bis zu 24. Es gibt 41 erfundene Firmen,
+  Gerätehersteller und Zulieferer für einzelne Komponenten. Sie kommen und gehen im Lauf der Jahrzehnte.
+- **Geräte**: Computer, Spielkonsole, Laptop, Server, Handy, Tablet und Smartwatch, jeweils ab dem Jahr, in dem
+  es sie gab. Man wählt Bauteile, verteilt Entwicklungspunkte, legt Preis und Werbung fest und sieht vorher eine Schätzung
+  der Verkäufe.
+- **Eigene Komponenten**: Prozessor, Grafikkarte, Speichermodul, Laufwerk, Display, Gehäuse, Betriebssystem, Netzteil oder
+  Akku und Peripherie. Unter **Design > Eigene Komponenten** entwirfst du sie, danach stehen sie beim passenden Bauteil
+  deiner Geräte zur Auswahl. Sie kosten in der Herstellung 40 % weniger als ein Standardteil auf demselben Stand, ihre
+  Mängel übertragen sich aber auf das Gerät. Komponenten haben eigene Entwicklungsplätze.
+- **Komponenten einzeln verkaufen** geht ab einem bestimmten Forschungsstand. Welcher das ist, steht beim Entwerfen und mit
+  einem Schloss im Reiter **Forschung**. Fertige Komponenten lassen sich auch später unter **Produkte** in den Handel bringen.
 - **Forschung** bringt neue Technik früher als der Konkurrenz. Ohne Forschung kommt sie drei Jahre später als Standardteil.
 - **Firma**: Labor, Studio, Fabrik und Kundendienst ausbauen, Dauerwerbung schalten, Kredite aufnehmen. Große Firmen können
   kleinere übernehmen. Dazu kommen Aufträge, Rückrufe und Ereignisse aus der Computergeschichte.
@@ -221,7 +227,7 @@ die Mitspielenden hören davon nichts. Liegt der Tab im Hintergrund, macht die M
 
 Wer allein oder nur gegen Computer spielt, kann Züge zurücknehmen: mit **Rückgängig** im Spielfenster oder
 **Strg+Z**. Das nimmt den letzten eigenen Zug und die Computer-Züge danach zurück, bis zu 50 Züge weit und
-auch nach dem Spielende. Beim Hardware-Tycoon sind es wegen des großen Spielstands nur rund zehn. Würfel und Karten fallen danach wieder gleich, ein Wurf lässt sich also nicht so
+auch nach dem Spielende. Beim Hardware-Tycoon sind es wegen des großen Spielstands je nach Spielstand nur etwa sechs bis zehn. Würfel und Karten fallen danach wieder gleich, ein Wurf lässt sich also nicht so
 lange wiederholen, bis er passt.
 
 Nicht möglich ist das, sobald ein zweiter Mensch mitspielt, nach dem Aufgeben und bei Spielen in Echtzeit

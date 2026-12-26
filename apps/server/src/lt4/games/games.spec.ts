@@ -34,7 +34,7 @@ import {
   solveWater, startDefenseWave, stepDefense, stepLand, stepPlanets, TOWERS, upgradeCost, WATER_COLORS, waterDone,
 } from '@docmost/editor-ext';
 import { clickerAway, clickerCost, clickerMax, clickerOffer, clickerPatents, clickerStep, ClickerStep, clickerTo, newClickerRun } from '@docmost/editor-ext';
-import { emptyDesign, TYCOON_CATS, TYCOON_LINES } from '@docmost/editor-ext';
+import { emptyDesign, rateDesign, TYCOON_CATS, TYCOON_COMPONENTS, TYCOON_LINES, unitCost } from '@docmost/editor-ext';
 import { blackjackValue } from './engines/blackjack';
 import { CIPHER_TEXTS } from './engines/cipher-texts';
 import { quizItemsOf } from './quiz-pages.service';
@@ -1416,6 +1416,88 @@ describe('Hardware-Tycoon', () => {
     while (!e.result(s)) go(0, { t: 'ready' });
     expect(e.result(s)!.reason).toBe('Bankrupt');
     expect(s.q).toBeLessThan(1985 * 4);
+  });
+
+  const part = (s: any, cat: any, extra: object = {}) => ({ ...emptyDesign(cat, s.q / 4, s.firms[0].tech, { ...s.firms[0] }), name: 'Teil', ...extra });
+
+  it('entwickelt alle neun Komponenten für eigene Geräte und macht sie dadurch billiger', () => {
+    for (const cat of TYCOON_COMPONENTS) {
+      const { s, go } = start(1, { rivals: 'none' });
+      go(0, { t: 'develop', design: part(s, cat), launch: 0, sell: false });
+      while (!s.firms[0].chips.length) go(0, { t: 'ready' });
+      const f = s.firms[0];
+      expect(f.products).toEqual([]);
+      const device = design(s);
+      expect(Object.values(device.parts)).toContain(f.chips[0].id);
+      const line = Object.keys(device.parts).find((l) => (device.parts as any)[l] === f.chips[0].id)!;
+      const plain = { ...device, parts: { ...device.parts, [line]: 0 } };
+      expect(unitCost(device, s.q / 4, f)).toBeLessThan(unitCost(plain, s.q / 4, f));
+      go(0, { t: 'develop', design: device, launch: 0 });
+      expect(f.dev).toHaveLength(1);
+    }
+  });
+
+  it('verkauft Komponenten erst ab dem nötigen Forschungsstand einzeln', () => {
+    const { s, go } = start(1, { rivals: 'none' });
+    const f = s.firms[0];
+    f.cash = 1e9;
+    s.q = 1978 * 4;
+    expect(() => go(0, { t: 'develop', design: part(s, 'ram'), launch: 0, sell: true })).toThrow('Your research is not far enough');
+    go(0, { t: 'develop', design: part(s, 'ram'), launch: 2, sell: false });
+    while (!f.chips.length) go(0, { t: 'ready' });
+    const id = f.chips[0].id;
+    expect(() => go(0, { t: 'market', id, price: 90 })).toThrow('Your research is not far enough');
+    go(0, { t: 'research', line: 'ram' });
+    while (f.jobs.length) go(0, { t: 'ready' });
+    expect(() => go(0, { t: 'market', id: 'p99', price: 90 })).toThrow();
+    expect(() => go(0, { t: 'market', id, price: -1 })).toThrow();
+    go(0, { t: 'market', id, price: 90 });
+    expect(() => go(0, { t: 'market', id, price: 90 })).toThrow();
+    go(0, { t: 'ready' });
+    expect(f.products[0].sold).toBeGreaterThan(0);
+    // Vom Markt genommen bleibt sie für eigene Geräte da
+    go(0, { t: 'end', id });
+    expect(f.chips.map((c: any) => c.id)).toContain(id);
+  });
+
+  it('hält Komponenten auseinander: eigene Plätze, nur passende Teile, nicht ineinander', () => {
+    const { s, go } = start();
+    const f = s.firms[0];
+    f.cash = 1e9;
+    go(0, { t: 'develop', design: design(s), launch: 0 });
+    go(0, { t: 'develop', design: part(s, 'case'), launch: 0, sell: false });
+    go(0, { t: 'develop', design: part(s, 'ram'), launch: 0, sell: false });
+    expect(() => go(0, { t: 'develop', design: part(s, 'psu'), launch: 0, sell: false })).toThrow('The studio is busy');
+    while (f.dev.length) go(0, { t: 'ready' });
+    const ram = f.chips.find((c: any) => c.cat === 'ram')!.id;
+    const d = design(s);
+    expect(() => go(0, { t: 'develop', design: { ...d, parts: { ...d.parts, os: ram } }, launch: 0 })).toThrow();
+    const p = part(s, 'ram');
+    expect(() => go(0, { t: 'develop', design: { ...p, parts: { ...p.parts, ram } }, launch: 0, sell: false })).toThrow();
+  });
+
+  it('überträgt Mängel einer Komponente auf das Gerät', () => {
+    const { s } = start();
+    const own = (defect: number) => ({ ...s.firms[0], chips: [{ id: 'x', cat: 'cpu' as const, tech: 1975, defect }] });
+    const d = design(s, { parts: { ...design(s).parts, cpu: 'x' } });
+    expect(rateDesign(d, 1975, own(0.1)).defect).toBeGreaterThan(rateDesign(d, 1975, own(0.01)).defect);
+  });
+
+  it('spielt Stände von vor den Komponenten weiter', () => {
+    const { e, s, go } = start();
+    const f: any = s.firms[0];
+    for (const l of ['monitor', 'psu', 'periphery']) delete f.tech[l];
+    const { monitor: _m, psu: _p, periphery: _y, ...parts }: any = design(s).parts;
+    f.chips.push({ id: 'p1', cat: 'cpu', tech: 1975, name: 'Alt' });
+    f.products.push({ ...design(s), parts: { ...parts, cpu: 'p1' }, id: 'p2', tech: 1975, defect: 0.03, launch: 0, since: s.q, sold: 0, earned: 0, units: 0 });
+    f.dev.push({ ...part(s, 'cpu'), id: 'p3', launch: 0, left: 1, total: 4 });
+    go(0, { t: 'ready' });
+    expect(f.products[0].sold).toBeGreaterThan(0);
+    expect(Number.isFinite(f.cash)).toBe(true);
+    expect(f.products.map((p: any) => p.id)).toContain('p3');
+    for (let i = 0; i < 20; i++) go(0, e.auto(s, 0, seeded(i)));
+    expect(JSON.stringify(s)).not.toContain('null,"defect"');
+    expect(Number.isFinite(f.value)).toBe(true);
   });
 
   it('nimmt Plätze ohne Person beim Laden heraus', () => {

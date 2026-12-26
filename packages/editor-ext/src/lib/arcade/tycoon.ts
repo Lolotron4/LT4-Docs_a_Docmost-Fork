@@ -2,12 +2,12 @@
 // Rechenregeln für "Hardware-Tycoon", die Server (Quartalsabrechnung) und Browser (Vorschau im Entwurf) brauchen.
 // Zeit t ist ein Jahr mit Bruchteil: 1983.25 = zweites Quartal 1983.
 import {
-  Curve, TYCOON_BOUGHT, TYCOON_BUILDINGS, TYCOON_CATS, TYCOON_EVENTS, TYCOON_LINES, TYCOON_SCALE, TYCOON_SEGMENTS, TycoonBuilding, TycoonCat, TycoonCategory, TycoonLine,
+  Curve, TYCOON_BOUGHT, TYCOON_BUILDINGS, TYCOON_CATS, TYCOON_FITS, TYCOON_EVENTS, TYCOON_LINES, TYCOON_SCALE, TYCOON_SEGMENTS, TycoonBuilding, TycoonCat, TycoonCategory, TycoonLine,
 } from "./tycoon-data";
 
 export * from "./tycoon-data";
 
-/** Bauteil: Stufe der Technik-Reihe oder Kennung eines eigenen Chips */
+/** Bauteil: Stufe der Technik-Reihe oder Kennung einer eigenen Komponente */
 export type TycoonPart = number | string;
 export interface TycoonDesign {
   name: string;
@@ -16,7 +16,7 @@ export interface TycoonDesign {
   parts: Partial<Record<TycoonLine, TycoonPart>>;
   /** Entwicklungspunkte: Leistung, Design, Qualität, Software */
   focus: number[];
-  /** Takt eigener Chips: 1 sparsam … 5 am Limit */
+  /** Wie weit eine Komponente ausgereizt ist, bei Chips der Takt: 1 sparsam … 5 am Limit */
   clock: number;
   price: number;
 }
@@ -42,8 +42,8 @@ export interface TycoonOwn {
   service: number;
   ads: number;
   exp: Partial<Record<TycoonCat, number>>;
-  /** Technikstand fertiger eigener Chips */
-  chips: { id: string; cat: TycoonCat; tech: number }[];
+  /** fertige eigene Komponenten; ältere Spielstände kennen ihre Mängel nicht */
+  chips: { id: string; cat: TycoonCat; tech: number; defect?: number }[];
 }
 
 export const tycoonTime = (q: number) => q / 4;
@@ -85,8 +85,16 @@ export function bestLevel(line: TycoonLine, t: number, tech: Partial<Record<Tyco
   if (TYCOON_BOUGHT.includes(line)) return usualLevel(line, t);
   return Math.max(tech[line] ?? 0, usualLevel(line, t - TYCOON_FREE_AFTER));
 }
-/** Eigene Chips passen anstelle der zugekauften */
-export const chipFor = (line: TycoonLine): TycoonCat | null => (line === "gpu" ? "gpu" : line === "cpu" || line === "soc" ? "cpu" : null);
+export const isComponent = (cat: TycoonCat) => !!tycoonCat(cat).component;
+/** Eigene Komponenten passen anstelle der Standardteile, aber nur in Geräte und nicht ineinander */
+export const chipFor = (line: TycoonLine, cat: TycoonCat): TycoonCat | null => (isComponent(cat) ? null : (TYCOON_FITS[line] ?? null));
+/** Einzelverkauf: Der Markt muss da sein und die eigene Forschung weit genug */
+export function sellable(cat: TycoonCat, t: number, tech: Partial<Record<TycoonLine, number>>): boolean {
+  const c = tycoonCat(cat);
+  return t >= c.from && (!c.sell || (tech[c.sell.line] ?? 0) >= c.sell.level);
+}
+/** Entwicklungsplätze für Komponenten; Geräte haben ihre eigenen */
+export const componentPlaces = (studio: number) => studio + 1;
 export const TYCOON_AHEAD = 4;
 /** Forschung an der Stufe: Kosten und Dauer, null = zu weit in der Zukunft */
 export function researchOf(line: TycoonLine, level: number, t: number, lab: number): { cost: number; time: number } | null {
@@ -102,8 +110,16 @@ export function researchOf(line: TycoonLine, level: number, t: number, lab: numb
 /** Üblicher Technikstand einer Geräteart als Jahr */
 export const usualTech = (cat: TycoonCat, t: number) => tycoonParts(cat).reduce((a, [l, w]) => a + w * TYCOON_LINES[l][usualLevel(l, t)][0], 0);
 
-const partYear = (line: TycoonLine, p: TycoonPart | undefined, own: TycoonOwn): number =>
-  typeof p === "string" ? (own.chips.find((c) => c.id === p)?.tech ?? TYCOON_LINES[line][0][0]) : TYCOON_LINES[line][p ?? 0][0];
+/** Fehlt ein Teil (Geräte aus älteren Spielständen), zählt das Übliche */
+const partYear = (line: TycoonLine, p: TycoonPart | undefined, own: TycoonOwn, t: number): number =>
+  (typeof p === "string" ? own.chips.find((c) => c.id === p)?.tech : p === undefined ? undefined : TYCOON_LINES[line][p][0]) ?? TYCOON_LINES[line][usualLevel(line, t)][0];
+/** Mängel eigener Komponenten übertragen sich auf das Gerät: 1 = wie ein Standardteil */
+const partFaults = (d: TycoonDesign, own: TycoonOwn) =>
+  tycoonParts(d.cat).reduce((a, [l, w]) => {
+    const p = d.parts[l];
+    const defect = typeof p === "string" ? own.chips.find((c) => c.id === p)?.defect : undefined;
+    return defect === undefined ? a : a + 0.6 * w * Math.min(4, defect / 0.03 - 1);
+  }, 1);
 
 export interface TycoonRating {
   tech: number;
@@ -118,17 +134,17 @@ export function rateDesign(d: TycoonDesign, t: number, own: TycoonOwn): TycoonRa
   const c = tycoonCat(d.cat);
   const years: TycoonRating["years"] = {};
   let tech = 0;
-  for (const [l, w] of tycoonParts(d.cat)) tech += w * (years[l] = partYear(l, d.parts[l], own));
+  for (const [l, w] of tycoonParts(d.cat)) tech += w * (years[l] = partYear(l, d.parts[l], own, t));
   // Ein lahmes Bauteil bremst den Rest
   const spread = tycoonParts(d.cat).reduce((a, [l, w]) => a + w * Math.max(0, tech - years[l]! - 2), 0);
-  const chip = d.cat === "cpu" || d.cat === "gpu";
+  const chip = isComponent(d.cat);
   const clock = chip ? d.clock - 3 : 0;
   const exp = own.exp[d.cat] ?? 0;
   const ahead = Math.max(0, tech - usualTech(d.cat, t));
   return {
     years,
     tech: tech - 0.3 * spread + 0.12 * d.focus[0] + 0.5 * clock,
-    defect: Math.min(0.3, 0.075 * Math.exp(-0.22 * d.focus[2]) * Math.pow(1.45, clock) * (1 + 0.12 * ahead) * (1 - 0.06 * exp) * (1 - 0.05 * own.service) + 0.004),
+    defect: Math.min(0.3, 0.075 * Math.exp(-0.22 * d.focus[2]) * Math.pow(1.45, clock) * (1 + 0.12 * ahead) * (1 - 0.06 * exp) * (1 - 0.05 * own.service) * partFaults(d, own) + 0.004),
     dev: niceMoney(c.dev * tycoonScale(t) * (1 + 0.15 * ahead) * (1 - 0.06 * exp)),
     time: Math.max(1, Math.round((c.time + ahead * 0.4) * (1.12 - 0.08 * own.studio))),
   };
@@ -138,12 +154,12 @@ export function unitCost(d: TycoonDesign, t: number, own: TycoonOwn): number {
   let k = 0;
   for (const [l, w] of tycoonParts(d.cat)) {
     const p = d.parts[l];
-    const gap = partYear(l, p, own) - TYCOON_LINES[l][usualLevel(l, t)][0];
+    const gap = partYear(l, p, own, t) - TYCOON_LINES[l][usualLevel(l, t)][0];
     k += w * Math.exp(0.16 * Math.max(-9, gap)) * (typeof p === "string" ? 0.6 : 1);
   }
-  const chip = d.cat === "cpu" || d.cat === "gpu";
+  const chip = isComponent(d.cat);
   const extra = 1 + 0.012 * (d.focus[1] + d.focus[2]) + (chip ? 0.07 * (d.clock - 3) : 0);
-  const part = tycoonCat(d.cat).eco > 0.03 ? 0.62 : 0.5;
+  const part = tycoonCat(d.cat).making ?? (tycoonCat(d.cat).eco > 0.03 ? 0.62 : 0.5);
   return Math.max(1, tycoonPrice(d.cat, t) * part * k * extra * (1 - 0.04 * own.factory) * costFactor(t));
 }
 
@@ -198,7 +214,7 @@ export const upkeep = (b: TycoonBuilding, level: number, t: number) => (level ? 
 export const adCost = (level: number, t: number, revenue: number) => (level ? niceMoney(level * (3500 * tycoonScale(t) + 0.012 * revenue)) : 0);
 export const launchCost = (launch: number, dev: number) => niceMoney([0, 0.25, 0.7][launch] * dev);
 export const TYCOON_INTEREST = 0.02;
-export const TYCOON_MAX_PRODUCTS = 16;
+export const TYCOON_MAX_PRODUCTS = 20;
 
 /** Entwurf auf das bringen, was zum Zeitpunkt t nutzbar ist (für gespeicherte Konzepte und Nachfolger) */
 export function fitDesign(d: TycoonDesign, t: number, tech: Partial<Record<TycoonLine, number>>, own: TycoonOwn, newest: boolean): TycoonDesign {
@@ -206,7 +222,11 @@ export function fitDesign(d: TycoonDesign, t: number, tech: Partial<Record<Tycoo
   for (const [l] of tycoonParts(d.cat)) {
     const best = bestLevel(l, t, tech);
     const p = d.parts[l];
-    if (typeof p === "string" && own.chips.some((c) => c.id === p)) parts[l] = p;
+    const kind = chipFor(l, d.cat);
+    // Eine eigene Komponente ist billiger, darum geht sie bei gleichem Stand vor
+    const mine = newest ? own.chips.filter((c) => c.cat === kind && c.tech >= TYCOON_LINES[l][best][0] - 0.5).sort((a, b) => b.tech - a.tech)[0] : undefined;
+    if (mine) parts[l] = mine.id;
+    else if (!newest && typeof p === "string" && own.chips.some((c) => c.id === p && c.cat === kind)) parts[l] = p;
     else parts[l] = newest || typeof p !== "number" ? best : Math.min(best, p);
   }
   return { ...d, parts };
