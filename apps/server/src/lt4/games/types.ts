@@ -62,6 +62,16 @@ export interface GameEngine<S = any> {
   quiet?(m: any): boolean;
   /** false = eigene Züge lassen sich nicht zurücknehmen (Echtzeit oder eigene Lösung) */
   undo?: boolean;
+  /** Aufgeben regelt das Spiel selbst (statt „die andere Seite gewinnt“) */
+  leave?(s: S, seat: number): void;
+  /** Spielstände lassen sich speichern und in einem Chat wieder laden (game-saves.service.ts) */
+  saves?: boolean;
+  /** Ändert sich der Wert, legt der Server einen automatischen Spielstand an */
+  checkpoint?(s: S): number;
+  /** Kurzangaben für die Liste der Spielstände */
+  info?(s: S): Record<string, unknown>;
+  /** Geladenen Stand an die Plätze anpassen, die noch besetzt sind */
+  reseat?(s: S, keep: boolean[]): void;
   /** Zug des Computers (auch für Ausgestiegene). */
   auto(s: S, seat: number, rng: Rng): any;
 }
