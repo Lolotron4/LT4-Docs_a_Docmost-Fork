@@ -129,7 +129,7 @@ export class GamesService implements OnModuleInit, OnModuleDestroy {
     });
     if (!next) return null;
     this.schedule(next);
-    if (!quiet) await this.emit(next);
+    if (!quiet || next.status !== 'running') await this.emit(next);
     this.scheduleNotify(next, before);
     return next;
   }
@@ -366,6 +366,7 @@ export class GamesService implements OnModuleInit, OnModuleDestroy {
       }
       if (!e.active(g.state).includes(seat)) throw new GameError('This person does not have to move');
       const gone = !members.some((m) => m.userId === s.u);
+      if (!gone && e.replaceable?.(g.state) === false) throw new GameError('This is not possible right now');
       if (!gone && Date.now() - new Date(g.turnAt).getTime() < g.turnMinutes * 60_000) {
         throw new GameError('This person still has time to move');
       }
@@ -399,9 +400,9 @@ export class GamesService implements OnModuleInit, OnModuleDestroy {
         if (canUndo(e, g.seats)) moveWithUndo(e, g.state, seat, m, Date.now());
         else e.move(g.state, seat, m, rng, Date.now());
       },
-      quiet,
+      quiet !== false,
     );
-    return quiet ? { ok: true } : this.get(user, id);
+    return quiet === true ? { ok: true } : this.get(user, id);
   }
 
   /** Letzten eigenen Zug zurücknehmen, samt der Computer-Züge danach. Geht auch nach dem Spielende. */

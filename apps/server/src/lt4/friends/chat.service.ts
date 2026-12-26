@@ -186,6 +186,12 @@ export class ChatService implements OnModuleInit, OnModuleDestroy {
         WHERE m.workspace_id = w.id
           ${wsFilter}
           AND m.created_at < now() - make_interval(days => ${days('retentionDays')})
+          -- Hardware-Klicker läuft über Wochen: die Frist zählt ab dem letzten Klick
+          AND NOT EXISTS (
+            SELECT 1 FROM lt4_chat_games g
+            WHERE g.message_id = m.id AND g.game = 'clicker' AND g.status = 'running'
+              AND g.turn_at >= now() - make_interval(days => ${days('retentionDays')})
+          )
       `.execute(this.db);
       messages = Number(res.numAffectedRows ?? 0);
 

@@ -312,6 +312,18 @@ export const GAMES: GameInfo[] = [
     ],
   },
   {
+    id: "clicker", name: "Hardware Clicker", icon: "🖱️", about: "Make chips by clicking and grow a chip factory", players: [1, 8], bots: false, search: "hardware klicker clicker cookie idle incremental chips fabrik",
+    options: [
+      {
+        key: "end", label: "The game ends",
+        values: [
+          v("never", "Never: your factory stays"), v("m10", "After 10 minutes"), v("m30", "After 30 minutes"), v("m60", "After 1 hour"), v("m1440", "After 1 day"),
+          v("c6", "At 1 million chips"), v("c9", "At 1 billion chips"), v("c12", "At 1 trillion chips (long)"),
+        ],
+      },
+    ],
+  },
+  {
     id: "bitbattle", name: "Bit Battle", icon: "💡", about: "Binary numbers and IPv4 against the clock (LF5)", players: [1, 8], bots: false, search: "binary game cisco binär binaer ipv4 lf5 lernfeld 5 subnetz bitbattle",
     options: [
       { key: "mode", label: "Tasks", values: [v("ipv4", "IPv4: masks, networks and binary numbers"), v("binary", "Only binary numbers")] },

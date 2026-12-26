@@ -33,6 +33,7 @@ import {
   newBubblesRun, newCraterWorld, newDefenseRun, newGapsRun, newLandWorld, newPlanetWorld, newWater, planetsOver, planetTotals, playDefenseWave, runLand, runPlanets, runWater,
   solveWater, startDefenseWave, stepDefense, stepLand, stepPlanets, TOWERS, upgradeCost, WATER_COLORS, waterDone,
 } from '@docmost/editor-ext';
+import { clickerAway, clickerCost, clickerMax, clickerOffer, clickerPatents, clickerStep, ClickerStep, clickerTo, newClickerRun } from '@docmost/editor-ext';
 import { blackjackValue } from './engines/blackjack';
 import { CIPHER_TEXTS } from './engines/cipher-texts';
 import { quizItemsOf } from './quiz-pages.service';
@@ -1147,6 +1148,95 @@ describe('Mini-Games: die neun Neuen', () => {
     expect(playDefenseWave(r, [[40, 'b', 35, 'firewall']])).toBe(true);
     expect(r).toEqual(a);
     expect(playDefenseWave(r, [[99_999, 'b', 0, 'firewall']])).toBe(false);
+  });
+
+  it('Hardware-Klicker: Produktion hängt nicht davon ab, wie oft gerechnet wird', () => {
+    const r = newClickerRun();
+    const go = (...step: ClickerStep) => clickerStep(r, 5, step);
+    go('c', 1000, 16);
+    expect(r.start).toBe(1000);
+    expect(go('b', 1100, 0, 1)).not.toBeNull();
+    expect(go('b', 1100, 0, 5)).toBeNull();
+    r.boost = { k: 'rate', until: 21_100 };
+    const once = structuredClone(r);
+    const often = structuredClone(r);
+    clickerTo(once, 200_000);
+    for (let at = 1100; at < 200_000; at += 700) clickerTo(often, at);
+    clickerTo(often, 200_000);
+    expect(often.chips).toBeCloseTo(once.chips, 6);
+    // Lange weg: fünf Minuten voll, danach halb und höchstens acht Stunden
+    expect(clickerAway(r, 60_000)).toBe(60);
+    expect(clickerAway(r, 65 * 60_000)).toBe(300 + 1800);
+    expect(clickerAway(r, 1e12)).toBe(300 + 4 * 3600);
+    // Ein Klickprogramm bringt nicht mehr als 16 Klicks pro Sekunde
+    const auto = newClickerRun();
+    for (let k = 0; k < 100; k++) clickerStep(auto, 5, ['c', 1000 + k * 100, 100]);
+    expect(auto.clicks).toBeLessThanOrEqual(48 + 16 * 10);
+    // So viele wie angezeigt sind auch bezahlbar, eins mehr nicht
+    for (const chips of [5, 12, 1e4, 1e9, 1e40]) {
+      auto.chips = chips;
+      const n = clickerMax(auto, 0);
+      if (n) expect(clickerCost(auto, 0, n)).toBeLessThanOrEqual(chips);
+      if (n < 1000) expect(clickerCost(auto, 0, n + 1)).toBeGreaterThan(chips);
+    }
+  });
+
+  it('Hardware-Klicker: Angebote, neue Generation und Patente', () => {
+    const r = newClickerRun();
+    clickerStep(r, 9, ['c', 1000, 40]);
+    r.total = 1e12;
+    const found: number[] = [];
+    for (let at = 1000; at < 1000 + 20 * 100_000; at += 1000) {
+      const offer = clickerOffer(r, 9, at);
+      if (!offer) continue;
+      expect(clickerStep(r, 9, ['l', at, offer.slot + 1])).toBeNull();
+      expect(clickerStep(r, 9, ['l', at, offer.slot])).not.toBeNull();
+      expect(clickerStep(r, 9, ['l', at, offer.slot])).toBeNull();
+      found.push(offer.slot);
+    }
+    expect(found).toEqual(range(20));
+    const more = clickerPatents(r);
+    expect(more).toBeGreaterThan(9);
+    expect(clickerStep(r, 9, ['x', r.t, 0])).toBeNull();
+    expect(clickerStep(r, 9, ['g', r.t])).not.toBeNull();
+    expect(clickerStep(r, 9, ['g', r.t])).toBeNull();
+    expect([r.patents, r.chips, r.gens]).toEqual([more, 0, 1]);
+    expect(clickerStep(r, 9, ['x', r.t, 0])).not.toBeNull();
+    expect(r.spent).toBe(1);
+    expect(clickerStep(r, 9, ['b', r.t, 99, 1])).toBeNull();
+    expect(clickerStep(r, 9, ['z' as any, r.t])).toBeNull();
+  });
+
+  it('Hardware-Klicker: Server rechnet nach, Zeitlimit, Ziel und doppelte Pakete', () => {
+    const { e, s } = make('clicker', 2, { end: 'm10' });
+    const t0 = 10_000_000;
+    const send = (seat: number, from: number, q: any[], now = t0 + 1000) => e.move(s, seat, { t: 'go', from, q }, seeded(1), now);
+    expect(e.deadline!(s)).toBeNull();
+    send(0, 0, [['c', t0, 20], ['b', t0 + 10, 0, 1]]);
+    send(0, 0, [['c', t0, 20], ['b', t0 + 10, 0, 1], ['c', t0 + 500, 2]]);
+    expect(s.seats[0].run.clicks).toBe(22);
+    for (const q of [[['c', t0 + 60_000, 1]], [['c', t0 - 5, 1]], [['c', t0 + 600, 1e9]], ['c'], [], [['b', t0 + 600, 11, 1]]]) expect(() => send(0, 3, q)).toThrow();
+    expect(() => send(0, 9, [['c', t0 + 600, 1]])).toThrow();
+    expect(e.quiet!({ t: 'go' })).toBe('own');
+    expect(e.quiet!({ t: 'giveup' })).toBe(false);
+    // Die Uhr läuft für jede Person ab dem eigenen ersten Klick
+    expect(e.deadline!(s)).toBe(t0 + 600_000);
+    expect(e.tick!(s, t0 + 601_500, seeded(1))).toBe(true);
+    expect(e.active(s)).toEqual([1]);
+    expect(s.seats[0].run.t).toBe(t0 + 600_000);
+    send(1, 0, [['c', t0 + 700_000, 5]], t0 + 700_100);
+    send(1, 1, [['c', t0 + 1_300_000, 5]], t0 + 1_300_000);
+    expect(e.result(s)!.winners).toEqual([0]);
+
+    const race = make('clicker', 2, { end: 'c6' });
+    for (const seat of [0, 1]) {
+      race.e.move(race.s, seat, { t: 'go', from: 0, q: [['c', t0, 1]] }, seeded(1), t0);
+      race.s.seats[seat].run.own[4] = 20 + seat * 20;
+      race.e.move(race.s, seat, { t: 'go', from: 1, q: [['h', t0 + 290_000 - seat * 100_000]] }, seeded(1), t0 + 290_000);
+    }
+    expect(race.e.result(race.s)).toMatchObject({ winners: [1] });
+    expect(race.e.replaceable!(race.s)).toBe(true);
+    expect(e.replaceable!(make('clicker', 2, {}).s)).toBe(false);
   });
 
   it('Seifenblasen: Bahn endet immer auf einem freien Feld, Felder sind zu schaffen', () => {
