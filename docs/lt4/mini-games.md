@@ -336,6 +336,17 @@ auch früher starten, wenn genug Personen da sind. Im Chat erscheint davon nicht
 - Ist man dran und schaut gerade nicht zu, kommt eine kurze Meldung, nach 20 Sekunden zusätzlich ein
   Eintrag in der Glocke (Reiter **Chat**) und auf Wunsch eine Push-Nachricht.
 
+### Schachfiguren aussuchen
+
+Ab v1.40.1 sucht sich beim Schach jede Person ihre eigenen Figuren aus: **Klassisch, Holz, Minimal, Kristall, Pixel,
+Hardware, Tiere, Weltraum** oder **Buchstaben** (mit K, D, T, L, S und B, gut zum Lernen).
+
+- Wer einlädt, wählt beim Einstellen des Spiels. Wer mitspielt, wählt am Brett vor dem ersten Zug.
+- Beide Designs sind für alle zu sehen, auch beim Zuschauen. Weiß bleibt hell und Schwarz dunkel.
+- Mit **Figuren ändern** über dem Brett geht es auch später noch. Das zählt nicht als Zug.
+- Gegen den Computer lassen sich dort auch seine Figuren aussuchen.
+- Der Browser merkt sich die letzte Auswahl fürs nächste Spiel.
+
 ### Echte Würfel
 
 Bei Fünf Würfel, Ludo, Gipfelsturm, Häusermeer, Backgammon und Weltenreich gibt es beim Einladen die Einstellung

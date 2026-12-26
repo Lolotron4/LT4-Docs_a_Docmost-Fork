@@ -5362,5 +5362,19 @@
   "{{n}} of {{m}} people have survived ({{p}} %).": "{{n}} of {{m}} people have survived ({{p}} %).",
   "{{n}} people have been flown out.": "{{n}} people have been flown out.",
   "Stay indoors": "Stay indoors",
-  "Mouse wheel or two fingers zoom the map, dragging moves it": "Mouse wheel or two fingers zoom the map, dragging moves it"
+  "Mouse wheel or two fingers zoom the map, dragging moves it": "Mouse wheel or two fingers zoom the map, dragging moves it",
+  "Your chess pieces": "Your chess pieces",
+  "Choose your chess pieces": "Choose your chess pieces",
+  "Change pieces": "Change pieces",
+  "Pieces of the computer": "Pieces of the computer",
+  "The other side chooses its own pieces.": "The other side chooses its own pieces.",
+  "Classic figures": "Classic",
+  "Turned wood": "Wood",
+  "Minimal figures": "Minimal",
+  "Crystal": "Crystal",
+  "Pixel art": "Pixel",
+  "Computer hardware": "Hardware",
+  "Animal kingdom": "Animals",
+  "Outer space": "Outer space",
+  "Letter tokens": "Letters"
 }

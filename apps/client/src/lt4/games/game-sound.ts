@@ -175,6 +175,8 @@ export function stateSounds(now: IGameState, before: IGameState): SoundName[] {
   const { game, seat, view } = now;
   const old = before.game;
   if (game.seq === old.seq && game.status === old.status) return [];
+  // Nur andere Figuren ausgesucht, niemand hat gezogen
+  if (game.status === old.status && game.seats.some((s, i) => s.look !== old.seats[i]?.look)) return [];
   if (old.status === "running" && game.status === "finished") {
     const won = game.result?.winners ?? [];
     if (game.seats.length === 1) return ["done"];

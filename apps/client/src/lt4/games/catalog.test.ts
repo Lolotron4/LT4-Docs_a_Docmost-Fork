@@ -1,6 +1,10 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
+import { readFileSync } from "node:fs";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import de from "../../../public/locales/de-DE/translation.json";
+import { CHESS_SETS, chessSet, ChessPiece, PIECE_KINDS } from "./boards/chess-sets";
 import { GAMES } from "./catalog";
 import { stateSounds } from "./game-sound";
 import { composeTune, GAME_MOOD } from "./music-tunes";
@@ -65,6 +69,12 @@ describe("Soundeffekte", () => {
     expect(stateSounds(state("ludo", 2, {}, { shown: 4 }), state("ludo", 1, {}, { shown: 3 }))).toEqual(["dice"]);
   });
 
+  it("bleibt still, wenn jemand nur andere Figuren aussucht", () => {
+    const seats = (look: string) => ({ seats: [{ look }, {}] });
+    expect(stateSounds(state("chess", 2, seats("wood")), state("chess", 1, seats("space")))).toEqual([]);
+    expect(stateSounds(state("chess", 2, seats("wood")), state("chess", 1, seats("wood")))).toEqual(["place"]);
+  });
+
   it("meldet Sieg und Niederlage", () => {
     const end = (winners: number[]) => stateSounds(state("chess", 2, { status: "finished", result: { winners } }), state("chess", 1));
     expect(end([0])).toEqual(["win"]);
@@ -76,5 +86,23 @@ describe("Soundeffekte", () => {
     const log = (s: number) => ({ log: [{ s, k: "solves level {{n}} in {{m}} steps" }] });
     expect(stateSounds(state("water", 2, {}, log(1), [0]), state("water", 1))).toEqual([]);
     expect(stateSounds(state("water", 2, {}, log(0), [0]), state("water", 1))).toEqual(["done"]);
+  });
+});
+
+describe("Schachfiguren", () => {
+  it("kennt dieselben Designs wie der Server", () => {
+    const engine = readFileSync("../server/src/lt4/games/engines/chess.ts", "utf8");
+    const looks = /looks: \[([^\]]*)\]/.exec(engine)![1].match(/\w+/g);
+    expect(CHESS_SETS.map((s) => s.id)).toEqual(looks);
+    for (const s of CHESS_SETS) expect(texts[s.name], s.name).toBeTruthy();
+    expect(chessSet("unknown").id).toBe("classic");
+  });
+
+  it("zeichnet jede Figur eigenständig und beide Farben verschieden", () => {
+    for (const { id } of CHESS_SETS) {
+      const all = PIECE_KINDS.flatMap((k) => [k.toUpperCase(), k]).map((p) => renderToStaticMarkup(createElement(ChessPiece, { p, set: id, german: true })));
+      expect(new Set(all).size, id).toBe(12);
+      expect(all.join(""), id).not.toMatch(/NaN|undefined/);
+    }
   });
 });

@@ -1270,3 +1270,50 @@ button.peg {
     animation-timing-function: step-end;
   }
 }
+
+/* Schach: Figuren-Design aussuchen */
+.chessSets {
+  container-type: inline-size;
+}
+/* Neun Designs: in einer Reihe, in zwei oder am Handy in drei */
+.chessSetGrid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+@container (min-width: 390px) {
+  .chessSetGrid {
+    grid-template-columns: repeat(5, 1fr);
+  }
+}
+@container (min-width: 680px) {
+  .chessSetGrid {
+    grid-template-columns: repeat(9, 1fr);
+  }
+}
+/* Beim Aussuchen bleibt das ganze Brett sichtbar */
+.chessSetPanel + .svg {
+  max-height: max(280px, calc(100dvh - 390px));
+}
+.chessSet {
+  padding: 4px;
+  border: 2px solid light-dark(var(--mantine-color-gray-3), var(--mantine-color-dark-4));
+  border-radius: var(--mantine-radius-md);
+}
+.chessSet svg {
+  display: block;
+  width: 100%;
+  margin-bottom: 4px;
+  border-radius: 4px;
+}
+.chessSet:hover {
+  background: light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-5));
+}
+.chessSet[aria-pressed="true"] {
+  border-color: var(--mantine-primary-color-filled);
+  background: var(--mantine-primary-color-light);
+}
+.chessSet:focus-visible {
+  outline: 3px solid var(--mantine-primary-color-filled);
+  outline-offset: 1px;
+}

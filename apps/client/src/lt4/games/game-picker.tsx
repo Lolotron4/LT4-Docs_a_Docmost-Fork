@@ -1,6 +1,6 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 // Spiel aussuchen, einstellen und in den Chat einladen (oder allein losspielen).
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { Button, Checkbox, CloseButton, Group, Modal, NumberInput, ScrollArea, Select, SimpleGrid, Stack, Text, TextInput, UnstyledButton } from "@mantine/core";
 import { IconArrowLeft, IconPlus, IconSearch } from "@tabler/icons-react";
 import { useMutation } from "@tanstack/react-query";
@@ -13,6 +13,8 @@ import { GameInfo, GAMES, OptionDef } from "./catalog";
 import { GameTarget, openGameAtom, startGame, useCreateGame } from "./games-service";
 import { SavedGames } from "./tycoon-saves";
 import classes from "./games.module.css";
+
+const SavedChessSet = lazy(() => import("./boards/chess-set-picker").then((m) => ({ default: m.SavedChessSet })));
 
 export function GamePicker({ opened, onClose, conversationId, round, disabledGames, onCreated }: {
   opened: boolean;
@@ -122,6 +124,7 @@ function Setup({ game, conversationId, round, onBack, onDone }: { game: GameInfo
         ),
       )}
       {!conversationId && max > 1 && <InviteFriends value={invited} onChange={setInvite} max={max - 1 - bots} />}
+      {game.id === "chess" && <Suspense fallback={null}><SavedChessSet /></Suspense>}
       {game.bots && (
         <NumberInput
           label={t("Computer players")} description={conversationId && !round ? t("Free places can be taken by people from this chat.") : undefined}

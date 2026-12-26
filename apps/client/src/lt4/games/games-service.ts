@@ -6,6 +6,7 @@ import { atom, PrimitiveAtom } from "jotai";
 import { useTranslation } from "react-i18next";
 import api from "@/lib/api-client";
 import { errorText, FRIENDS_SUMMARY_KEY } from "../friends/friends-service";
+import { savedLooks } from "./chess-looks";
 
 export interface IGameResult {
   winners: number[];
@@ -19,6 +20,8 @@ export interface IGameSeat {
   bot: boolean;
   left: boolean;
   away: boolean;
+  /** gewähltes Design der Figuren, null = Standard */
+  look: string | null;
 }
 export interface IGame {
   id: string;
@@ -97,7 +100,10 @@ export function useCreateGame() {
       options: Record<string, unknown>;
       bots: number;
       turnMinutes: number;
-    }) => post<{ id: string; status: IGame["status"] }>("create", input),
+    }) => {
+      const looks = savedLooks();
+      return post<{ id: string; status: IGame["status"] }>("create", { ...input, look: looks.own, botLook: looks.computer });
+    },
     onError,
   });
 }
@@ -107,7 +113,7 @@ export function useGameAction(id: string) {
   const onError = useError();
   return useMutation({
     mutationFn: ({ action, ...body }: { action: "join" | "decline" | "start" | "leave" | "replace" | "come-back"; seat?: number }) =>
-      post(action, { id, ...body }),
+      post(action, { id, ...body, ...(action === "join" ? { look: savedLooks().own } : {}) }),
     onSettled: () => {
       notifications.hide(inviteToast(id));
       queryClient.invalidateQueries({ queryKey: [GAME_KEY, id] });
@@ -115,6 +121,22 @@ export function useGameAction(id: string) {
       queryClient.invalidateQueries({ queryKey: [FRIENDS_SUMMARY_KEY] });
     },
     onError,
+  });
+}
+
+/** Design der eigenen Figuren oder der Figuren des Computers wechseln; sofort sichtbar, auch bei den anderen. */
+export function useLook(id: string) {
+  const queryClient = useQueryClient();
+  const onError = useError();
+  return useMutation({
+    mutationFn: (input: { seat: number; look: string }) => post("look", { id, ...input }),
+    onMutate: ({ seat, look }) => {
+      queryClient.setQueryData<IGameState>([GAME_KEY, id], (old) =>
+        old && { ...old, game: { ...old.game, seats: old.game.seats.map((s, i) => (i === seat ? { ...s, look } : s)) } },
+      );
+    },
+    onError,
+    onSettled: () => queryClient.invalidateQueries({ queryKey: [GAME_KEY, id] }),
   });
 }
 

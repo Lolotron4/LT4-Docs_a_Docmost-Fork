@@ -9926,5 +9926,18 @@
   "Friends you invite below get their place back if they played. The computer takes over for the others.": "Freunde, die du unten einlädst, bekommen ihren Platz zurück, wenn sie mitgespielt haben. Für die anderen übernimmt der Computer.",
   "You can only invite people you are allowed to message": "Du kannst nur Personen einladen, denen du schreiben darfst",
   "You have too many open games. Finish or give up one first.": "Du hast zu viele offene Spiele. Beende zuerst eines oder gib es auf.",
-  "You cannot play with everyone from this round anymore. Start a new game from the friends menu.": "Du kannst nicht mehr mit allen aus dieser Runde spielen. Starte ein neues Spiel im Freunde-Menü."
+  "You cannot play with everyone from this round anymore. Start a new game from the friends menu.": "Du kannst nicht mehr mit allen aus dieser Runde spielen. Starte ein neues Spiel im Freunde-Menü.",
+  "Your chess pieces": "Deine Figuren",
+  "Choose your chess pieces": "Such dir deine Figuren aus",
+  "Change pieces": "Figuren ändern",
+  "Pieces of the computer": "Figuren des Computers",
+  "The other side chooses its own pieces.": "Die andere Seite sucht sich ihre Figuren selbst aus.",
+  "Classic figures": "Klassisch",
+  "Turned wood": "Holz",
+  "Minimal figures": "Minimal",
+  "Crystal": "Kristall",
+  "Pixel art": "Pixel",
+  "Computer hardware": "Hardware",
+  "Animal kingdom": "Tiere",
+  "Letter tokens": "Buchstaben"
 }

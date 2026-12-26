@@ -42,6 +42,8 @@ export interface GameEngine<S = any> {
   options?: Record<string, OptionValue[]>;
   /** Freitext-Optionen: Name -> höchste Länge */
   textOptions?: Record<string, number>;
+  /** Designs, die sich jede Person für die eigenen Figuren aussucht (nur Aussehen). Das erste ist der Standard. */
+  looks?: string[];
   /** Computer-Mitspieler möglich? */
   bots: boolean;
   /** extra = vorab geladene Daten (GameRow.state eines offenen Spiels), z. B. Fragen aus Seiten */
