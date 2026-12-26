@@ -166,8 +166,8 @@ gewinnt.
   geheim. Bei **Koop** führen alle gemeinsam eine Firma gegen die Computer-Konkurrenz.
 - **Zeitraum**: 1975 bis 2028 oder nur ein Teil davon. Eine Runde dauert ein Quartal, ein halbes Jahr oder ein Jahr. Alle
   planen gleichzeitig, die Zeit läuft weiter, wenn alle fertig sind.
-- **Schwierigkeit** und **Konkurrenzfirmen**: keine, bis zu 9, bis zu 15 oder bis zu 24. Es gibt 41 erfundene Firmen,
-  Gerätehersteller und Zulieferer für einzelne Komponenten. Sie kommen und gehen im Lauf der Jahrzehnte.
+- **Schwierigkeit** und **Konkurrenzfirmen**: keine, bis zu 11, bis zu 18 oder bis zu 29. Es gibt 51 erfundene Firmen:
+  Gerätehersteller, Zulieferer für einzelne Komponenten sowie Software- und Spielefirmen. Sie kommen und gehen im Lauf der Jahrzehnte.
 - **Geräte**: Computer, Spielkonsole, Laptop, Server, Handy, Tablet und Smartwatch, jeweils ab dem Jahr, in dem
   es sie gab. Man wählt Bauteile, verteilt Entwicklungspunkte, legt Preis und Werbung fest und sieht vorher eine Schätzung
   der Verkäufe.
@@ -181,11 +181,28 @@ gewinnt.
   Lieferfirma übernommen, gehören die Teile dir.
 - **Komponenten einzeln verkaufen** geht ab einem bestimmten Forschungsstand. Welcher das ist, steht beim Entwerfen und mit
   einem Schloss im Reiter **Forschung**. Fertige Komponenten lassen sich auch später unter **Produkte** in den Handel bringen.
+- **Software & Spiele** stehen unter **Design > Eigene Komponenten**. Du wählst die Art (zum Beispiel Büro, Rollenspiel oder
+  Strategie), Technik, Schwerpunkte und Preis. Sie haben eigene Entwicklungsplätze und eigene Forschung (Spieltechnik,
+  Programmierung). Bis zu fünf eigene Programme machen deine Computer, Konsolen und Handys attraktiver.
+- **Fortsetzung und Nachfolger**: Spiele bekommen eine Fortsetzung, die vom Erfolg des letzten Teils lebt. Nachfolger gibt es
+  für alles. Bei Software und Spielen baut der Nachfolger auf der alten Fassung auf (40 % billiger) und ersetzt sie.
+- **Open Source**: Software, Spiele und Betriebssysteme lassen sich verschenken. Die Einnahmen fallen weg, dafür kommen Fans
+  dazu. Das lässt sich nicht zurücknehmen.
+- **Plattform**: Bei Computern, Laptops, Servern, Konsolen, Handys, Tablets, Smartwatches und Betriebssystemen legst du fest,
+  wer Programme dafür anbieten darf. **Geschlossen**: nur du, lohnt sich mit etwa fünf eigenen Programmen. **Lizenzen**:
+  andere zahlen dafür. **Offen**: kaum Einnahmen, dafür mehr Käufer und Fans. Zwischen geschlossen und Lizenzen kannst du
+  jederzeit wechseln. Offen bleibt offen, erst ein Nachfolger kann wieder geschlossen sein.
+- **Später vermarkten und archivieren**: Ohne den Schalter **Gleich in den Handel bringen** wartet ein fertiges Produkt im
+  Archiv, bis du es vermarktest. Was im Handel ist, lässt sich jederzeit neu bewerben (alle vier Quartale) oder archivieren
+  und später wieder verkaufen. Das Archiv fasst zwölf Produkte, danach fällt das älteste heraus.
+- **Fans** stehen oben neben dem Ansehen und unter **Firma**. Sie greifen bei deinen Produkten eher zu. Du gewinnst sie mit
+  Ansehen, Kundendienst, offenen Plattformen und Open Source, Rückrufe und Mängel vertreiben sie.
 - **Markt**: **Im Handel** zeigt alle Geräte und Komponenten der Konkurrenz mit Preis, Verkäufen und Technikstand, nach Art
   und Hersteller gefiltert. **Details** listet die Bauteile auf und vergleicht mit deinem eigenen Gerät. Bei gespielten Firmen
   bleiben die Bauteile geheim. Dazu gibt es Marktanteile und eine Liste aller Firmen. Beim Entwerfen stehen die
   Konkurrenzprodukte derselben Art gleich dabei.
 - **Forschung** bringt neue Technik früher als der Konkurrenz. Ohne Forschung kommt sie drei Jahre später als Standardteil.
+  Angezeigt wird nur, was sich gerade erforschen lässt. Technik, die mehr als vier Jahre entfernt ist, bleibt ausgeblendet.
 - **Firma**: Labor, Studio, Fabrik und Kundendienst ausbauen, Dauerwerbung schalten, Kredite aufnehmen. Große Firmen können
   kleinere übernehmen. Dazu kommen Aufträge, Rückrufe und Ereignisse aus der Computergeschichte.
 - Der Knopf mit den zwei Pfeilen lässt die Zeit laufen, bis etwas passiert.

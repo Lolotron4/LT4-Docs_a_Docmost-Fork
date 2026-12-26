@@ -27,6 +27,7 @@ const Keys = ({ x, y, w, rows, c }: { x: number; y: number; w: number; rows: num
   </g>
 );
 
+const range = (n: number) => Array.from({ length: n }, (_, i) => i);
 function drawing(cat: TycoonCat, year: number, c: string): ReactNode {
   const lo = shade(c, -0.28);
   const hi = shade(c, 0.35);
@@ -177,6 +178,39 @@ function drawing(cat: TycoonCat, year: number, c: string): ReactNode {
           {year < 1984 ? <g><rect x={92} y={56} width={22} height={16} rx={3} fill={DARK} /><rect x={101} y={36} width={4} height={21} fill={lo} /><circle cx={103} cy={34} r={5} fill="#ff6b6b" /></g> : <g><path d="M103,50 Q103,30 88,30 H70" fill="none" stroke={DARK} strokeWidth={year < 2004 ? 2 : 0} /><rect x={93} y={48} width={20} height={31} rx={year < 1996 ? 4 : 10} fill={lo} /><path d="M103,48 V60 M93,60 H113" stroke={hi} strokeWidth={1.2} />{year >= 1996 && <rect x={101} y={52} width={4} height={7} rx={2} fill={DARK} />}</g>}
         </g>
       );
+    case "software":
+      return year < 2012 ? (
+        <g>
+          <path d="M22,12 L70,6 V80 L22,84Z" fill={c} /><path d="M22,12 L14,18 V78 L22,84Z" fill={lo} /><path d="M30,20 L62,16 V26 L30,29Z" fill="#fff" opacity={0.9} /><path d="M30,36 L62,33 V62 L30,65Z" fill={hi} />
+          {[40, 47, 54].map((y) => <path key={y} d={`M35,${y + 1} L${y === 54 ? 48 : 57},${y - 1}`} stroke={lo} strokeWidth={2.4} />)}
+          {year < 1994 ? <g><rect x={74} y={42} width={36} height={36} rx={2} fill={DARK} /><rect x={81} y={42} width={20} height={12} fill="#ced4da" /><rect x={94} y={44} width={4} height={8} fill={DARK} /><rect x={79} y={59} width={26} height={19} fill="#f1f3f5" /><path d="M83,65 H101 M83,71 H96" stroke="#868e96" strokeWidth={1.6} /></g>
+            : <g><circle cx={90} cy={58} r={22} fill="#dee2e6" /><path d="M90,58 L108,45 A22,22 0 0 1 112,58Z" fill="#a5d8ff" /><path d="M90,58 L72,71 A22,22 0 0 1 68,58Z" fill="#eebefa" /><circle cx={90} cy={58} r={7} fill={c} /><circle cx={90} cy={58} r={3} fill="#fff" /></g>}
+        </g>
+      ) : (
+        <g>
+          <path d="M34,74 a19,19 0 0 1 -2,-38 a27,27 0 0 1 51,-6 a22,22 0 0 1 5,44Z" fill={hi} /><rect x={42} y={32} width={36} height={36} rx={9} fill={c} />
+          <path d="M55,42 L47,50 L55,58 M65,42 L73,50 L65,58" fill="none" stroke="#fff" strokeWidth={3.4} strokeLinecap="round" strokeLinejoin="round" />
+        </g>
+      );
+    case "game": {
+      const scene = (x: number, y: number) => <g transform={`translate(${x} ${y})`}><rect width={40} height={28} fill="#14202b" /><circle cx={31} cy={7} r={3.4} fill="#ffd43b" /><path d="M0,28 V21 H12 V17 H22 V23 H40 V28Z" fill="#69db7c" /><rect x={14} y={9} width={5} height={8} fill={hi} /><path d="M26,14 H34" stroke="#ff8787" strokeWidth={2.4} /></g>;
+      return year < 1996 ? (
+        <g>
+          <path d="M24,8 H96 V70 H88 V82 H32 V70 H24Z" fill={c} /><path d="M24,8 H96 V14 H24Z" fill={hi} /><rect x={36} y={20} width={48} height={40} rx={2} fill="#f8f9fa" />{scene(40, 24)}
+          <rect x={42} y={55} width={36} height={2.4} fill={lo} />{range(7).map((i) => <rect key={i} x={38 + i * 6.6} y={74} width={3.6} height={8} fill="#ffd43b" />)}
+        </g>
+      ) : year < 2012 ? (
+        <g>
+          <rect x={12} y={6} width={62} height={78} rx={3} fill={DARK} /><rect x={18} y={9} width={53} height={72} rx={1.5} fill={c} />{scene(24.5, 24)}<rect x={24.5} y={14} width={34} height={5} fill="#fff" opacity={0.9} /><rect x={24.5} y={60} width={26} height={3} fill={hi} />
+          <circle cx={90} cy={54} r={22} fill="#dee2e6" /><path d="M90,54 L108,41 A22,22 0 0 1 112,54Z" fill="#a5d8ff" /><circle cx={90} cy={54} r={7} fill={c} /><circle cx={90} cy={54} r={3} fill="#fff" />
+        </g>
+      ) : (
+        <g>
+          <rect x={26} y={2} width={68} height={52} rx={6} fill={DARK} /><g transform="translate(-24 -18) scale(1.42)">{scene(39, 18)}</g>
+          <path d="M38,52 H82 Q96,52 100,74 Q101,86 92,85 Q86,84 79,73 H41 Q34,84 28,85 Q19,86 20,74 Q24,52 38,52Z" fill={c} /><path d="M40,58 V68 M35,63 H45" stroke="#fff" strokeWidth={3.4} /><circle cx={77} cy={67} r={2.6} fill="#ff8787" /><circle cx={84} cy={61} r={2.6} fill="#69db7c" />
+        </g>
+      );
+    }
     case "watch":
       return <g><path d="M46,4 H74 L78,28 H42Z M42,62 H78 L74,86 H46Z" fill={c} /><rect x={36} y={24} width={48} height={42} rx={11} fill={lo} /><rect x={40} y={28} width={40} height={34} rx={8} fill="#14202b" /><text x={60} y={50} fontSize={13} fontWeight={700} fill="#fff" textAnchor="middle">20:28</text><rect x={84} y={40} width={4} height={9} rx={2} fill={hi} /></g>;
   }

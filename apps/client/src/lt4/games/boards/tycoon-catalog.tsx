@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Badge, Button, Collapse, Group, Select, SimpleGrid, Stack, Text } from "@mantine/core";
 import { useTranslation } from "react-i18next";
-import { isComponent, partsAt, TYCOON_COMPONENTS, TYCOON_DEVICES, TYCOON_LINES, TYCOON_RIVALS, TycoonCat, tycoonPrice, usualTech } from "@docmost/editor-ext";
+import { partsAt, teamOf, TYCOON_COMPONENTS, TYCOON_DEVICES, TYCOON_LINES, TYCOON_RIVALS, TYCOON_SOFTWARE, TycoonCat, tycoonPrice, usualTech } from "@docmost/editor-ext";
 import { useCount, useMoney } from "../use-money";
 import { DevicePicture } from "./tycoon-art";
 import { CAT_NAMES, LINE_ICONS, LINE_NAMES } from "./tycoon-names";
@@ -60,7 +60,7 @@ export function Catalog({ view, firm, onFirm }: { view: any; firm: string; onFir
   const maker = firm === "rivals" || all.some((x) => x.firm === firm) ? firm : "all";
   const makers = [...new Map(all.map((x) => [x.firm, x.by]))].sort((a, b) => a[1].localeCompare(b[1]));
   const list = all
-    .filter((x) => (maker === "all" || (maker === "rivals" ? !x.own : x.firm === maker)) && (kind === "all" || (kind === "devices" ? !isComponent(x.cat) : kind === "parts" ? isComponent(x.cat) : x.cat === kind)))
+    .filter((x) => (maker === "all" || (maker === "rivals" ? !x.own : x.firm === maker)) && (kind === "all" || x.cat === kind || `team-${teamOf(x.cat)}` === kind))
     .sort((a, b) => SORTS[sort].by(a, b) || a.id.localeCompare(b.id));
   const cats = (group: TycoonCat[]) => group.filter((c) => all.some((x) => x.cat === c) || c === kind).map((c) => ({ value: c as string, label: t(CAT_NAMES[c]) }));
   const pickFrom = (set: (v: string) => void) => (v: string | null) => {
@@ -75,8 +75,8 @@ export function Catalog({ view, firm, onFirm }: { view: any; firm: string; onFir
         <Select
           {...common} label={t("Kind")} value={kind} onChange={pickFrom(setKind)}
           data={[
-            { group: t("Everything"), items: [{ value: "all", label: t("Devices and components") }, { value: "devices", label: t("All devices") }, { value: "parts", label: t("All components") }] },
-            { group: t("Devices"), items: cats(TYCOON_DEVICES) }, { group: t("Single components"), items: cats(TYCOON_COMPONENTS) },
+            { group: t("Everything"), items: [{ value: "all", label: t("All products") }, { value: "team-device", label: t("All devices") }, { value: "team-component", label: t("All components") }, { value: "team-software", label: t("Software and games") }] },
+            { group: t("Devices"), items: cats(TYCOON_DEVICES) }, { group: t("Single components"), items: cats(TYCOON_COMPONENTS) }, { group: t("Software and games"), items: cats(TYCOON_SOFTWARE) },
           ].filter((g) => g.items.length)}
         />
         <Select
@@ -124,7 +124,7 @@ function OfferCard({ x, view, mine }: { x: Offer; view: any; mine?: Offer }) {
           {x.firm[0] === "r" && partsAt(x.cat, x.lead + usualTech(x.cat, now)).map(([l, level]) => (
             <Group key={l} justify="space-between" gap="xs" wrap="nowrap"><Text size="xs" c="dimmed">{LINE_ICONS[l]} {t(LINE_NAMES[l])}</Text><Text size="xs" ta="right">{t(TYCOON_LINES[l][level][1])}</Text></Group>
           ))}
-          {x.firm[0] === "r" && isComponent(x.cat) && <Text size="xs" mt={4}>🤝 {t("You can buy it for your own devices: choose it as a part when designing.")}</Text>}
+          {x.firm[0] === "r" && teamOf(x.cat) === "component" && <Text size="xs" mt={4}>🤝 {t("You can buy it for your own devices: choose it as a part when designing.")}</Text>}
           <Text size="xs" mt={4}>{Math.abs(usual) < 3 ? t("The price is about as usual.") : usual > 0 ? t("{{n}} % more expensive than usual.", { n: usual }) : t("{{n}} % cheaper than usual.", { n: -usual })}</Text>
           {mine && <Text size="xs">{t("Your {{name}}: {{price}}, {{lead}}, {{n}} sold", { name: mine.name, price: money(mine.price), lead: leadText(mine.lead), n: count(mine.units) })}</Text>}
         </Stack>

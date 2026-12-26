@@ -333,7 +333,7 @@ export const GAMES: GameInfo[] = [
       { key: "period", label: "Period", values: [v("full", "1975 to 2028 (long)"), v("early", "1975 to 2000"), v("middle", "1990 to 2010 (short)"), v("late", "2005 to 2028")] },
       { key: "step", label: "One round lasts", values: [v(2, "Half a year"), v(1, "A quarter (precise)"), v(4, "A year (fast)")] },
       { key: "level", label: "Difficulty", values: [v("medium", "Medium"), v("easy", "Easy"), v("hard", "Hard")] },
-      { key: "rivals", label: "Competing companies", values: [v("normal", "Up to 15"), v("few", "Up to 9"), v("many", "Up to 24"), v("none", "None, only you")] },
+      { key: "rivals", label: "Competing companies", values: [v("normal", "Up to 18"), v("few", "Up to 11"), v("many", "Up to 29"), v("none", "None, only you")] },
     ],
   },
   {

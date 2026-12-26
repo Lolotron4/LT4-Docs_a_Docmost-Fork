@@ -1376,6 +1376,130 @@ describe('Hardware-Tycoon', () => {
     expect(s.firms[0].dev).toEqual([]);
   });
 
+  /** Spielt, bis nichts mehr in Entwicklung ist */
+  const finish = (s: any, go: (seat: number, m: any) => void) => {
+    while (s.firms[0].dev.length) go(0, { t: 'ready' });
+  };
+  const program = (s: any, cat: 'software' | 'game', extra: object = {}) => ({ ...emptyDesign(cat, s.q / 4, s.firms[0].tech, { ...s.firms[0] }), name: 'Prog', ...extra });
+
+  it('entwickelt Spiele mit Fortsetzung und neuer Fassung', () => {
+    const { s, go } = start(1, { period: 'middle' });
+    s.firms[0].cash = 1e9;
+    go(0, { t: 'develop', design: program(s, 'game', { genre: 3 }), launch: 0 });
+    finish(s, go);
+    const [one] = s.firms[0].products;
+    expect(one).toMatchObject({ cat: 'game', genre: 3 });
+    expect(one.sold).toBeGreaterThan(0);
+    // kein Bauteil für Geräte
+    expect(s.firms[0].chips).toEqual([]);
+    for (const bad of [{ follow: 'sequel', prev: 'p99' }, { follow: 'x', prev: one.id }, { genre: 7 }]) expect(() => go(0, { t: 'develop', design: program(s, 'game', bad), launch: 0 })).toThrow();
+    expect(() => go(0, { t: 'develop', design: program(s, 'software', { follow: 'version', prev: one.id }), launch: 0 })).toThrow();
+    one.sold = 1e9;
+    go(0, { t: 'develop', design: program(s, 'game', { name: 'Teil 2', follow: 'sequel', prev: one.id }), launch: 0 });
+    expect(s.firms[0].dev[0].hype).toBeGreaterThan(0.2);
+    finish(s, go);
+    // Die Fortsetzung steht neben dem ersten Teil, die neue Fassung löst ihn ab
+    expect(s.firms[0].products.map((p: any) => p.name)).toEqual(['Prog', 'Teil 2']);
+    const cash = s.firms[0].cash;
+    go(0, { t: 'develop', design: program(s, 'game', { name: 'Neu', follow: 'version', prev: one.id }), launch: 0 });
+    const cheap = cash - s.firms[0].cash;
+    expect(s.firms[0].dev[0].genre).toBe(3);
+    finish(s, go);
+    expect(s.firms[0].products.map((p: any) => p.name)).toEqual(['Teil 2', 'Neu']);
+    expect(s.firms[0].archive[0]).toMatchObject({ id: one.id, out: true, units: 0 });
+    const before = s.firms[0].cash;
+    go(0, { t: 'develop', design: program(s, 'game'), launch: 0 });
+    expect(before - s.firms[0].cash).toBeGreaterThan(cheap * 1.3);
+  });
+
+  it('macht Programme zu Open Source: keine Einnahmen, mehr Fans', () => {
+    const { s, go } = start(1, { period: 'middle' });
+    const f = s.firms[0];
+    f.cash = 1e9;
+    go(0, { t: 'develop', design: program(s, 'software'), launch: 0 });
+    go(0, { t: 'develop', design: design(s, { cat: 'laptop', parts: emptyDesign('laptop', s.q / 4, f.tech, { ...f }).parts }), launch: 0 });
+    finish(s, go);
+    const soft = f.products.find((p: any) => p.cat === 'software');
+    const fans = f.fans;
+    expect(() => go(0, { t: 'source', id: f.products.find((p: any) => p.cat === 'laptop').id })).toThrow();
+    go(0, { t: 'source', id: soft.id });
+    expect(f.fans).toBeGreaterThan(fans);
+    expect(f.products.some((p: any) => p.id === soft.id)).toBe(false);
+    expect(f.open).toMatchObject([{ id: soft.id, name: 'Prog' }]);
+    expect(() => go(0, { t: 'source', id: soft.id })).toThrow();
+    expect(() => go(0, { t: 'market', id: soft.id, price: 50 })).toThrow();
+  });
+
+  it('hält eine geöffnete Plattform offen, erst der Nachfolger darf wieder geschlossen sein', () => {
+    const { s, go } = start();
+    const f = s.firms[0];
+    f.cash = 1e9;
+    go(0, { t: 'develop', design: design(s), launch: 0 });
+    finish(s, go);
+    const [p] = f.products;
+    expect(p.platform).toBe(1);
+    go(0, { t: 'platform', id: p.id, n: 0 });
+    go(0, { t: 'platform', id: p.id, n: 1 });
+    go(0, { t: 'platform', id: p.id, n: 2 });
+    for (const n of [0, 1, 2, 3]) expect(() => go(0, { t: 'platform', id: p.id, n })).toThrow();
+    // auch nicht über Archiv und Rückkehr
+    go(0, { t: 'end', id: p.id });
+    expect(() => go(0, { t: 'platform', id: p.id, n: 0 })).toThrow();
+    go(0, { t: 'market', id: p.id, price: 500 });
+    expect(f.products[0].platform).toBe(2);
+    go(0, { t: 'develop', design: design(s, { name: 'Zwei', platform: 0, follow: 'version', prev: p.id }), launch: 0 });
+    finish(s, go);
+    expect(f.products.map((x: any) => x.platform)).toEqual([2, 0]);
+  });
+
+  it('hält Fertiges zurück, vermarktet es später, archiviert und wirbt', () => {
+    const { s, go } = start();
+    const f = s.firms[0];
+    f.cash = 1e9;
+    go(0, { t: 'develop', design: design(s), launch: 2, sell: false });
+    finish(s, go);
+    expect(f.products).toEqual([]);
+    const [kept] = f.archive;
+    expect(kept.out).toBeUndefined();
+    go(0, { t: 'ready' });
+    expect(kept.sold).toBe(0);
+    let cash = f.cash;
+    go(0, { t: 'market', id: kept.id, price: 700, launch: 1 });
+    expect(f.cash).toBeLessThan(cash);
+    expect(f.products[0]).toMatchObject({ since: s.q, price: 700, launch: 1 });
+    expect(f.archive).toEqual([]);
+    expect(() => go(0, { t: 'promo', id: kept.id, n: 1 })).toThrow('The last campaign is still running');
+    go(0, { t: 'ready' });
+    go(0, { t: 'ready' });
+    cash = f.cash;
+    for (const n of [0, 3, undefined]) expect(() => go(0, { t: 'promo', id: kept.id, n })).toThrow();
+    go(0, { t: 'promo', id: kept.id, n: 2 });
+    expect(f.cash).toBeLessThan(cash);
+    expect(f.products[0]).toMatchObject({ launch: 2, promo: s.q });
+    const { since, sold } = f.products[0];
+    go(0, { t: 'end', id: kept.id });
+    go(0, { t: 'ready' });
+    expect(f.archive[0].sold).toBe(sold);
+    // Eine Rückkehr ist keine Neuheit
+    go(0, { t: 'market', id: kept.id, price: 300 });
+    expect(f.products[0].since).toBe(since);
+  });
+
+  it('spielt Spielstände ohne Fans, Archiv und Plattformen weiter', () => {
+    const { e, s, go } = start();
+    const f = s.firms[0];
+    go(0, { t: 'develop', design: design(s), launch: 0 });
+    finish(s, go);
+    for (const k of ['fans', 'archive', 'open']) delete f[k];
+    for (const k of ['platform', 'live']) delete f.products[0][k];
+    expect(e.view(s, 0).me.fans).toBeGreaterThan(0);
+    go(0, { t: 'ready' });
+    expect(f.fans).toBeGreaterThan(0);
+    expect(f.report.eco).toBeGreaterThan(0);
+    go(0, { t: 'end', id: f.products[0].id });
+    expect(f.archive).toHaveLength(1);
+  });
+
   it('hält im Versus Geld, Forschung und Entwürfe der anderen geheim', () => {
     const { e, s, go } = start(2);
     go(0, { t: 'develop', design: design(s, { name: 'Geheimprojekt' }), launch: 0 });
