@@ -54,13 +54,14 @@ import { cipher } from './engines/cipher';
 import { planets } from './engines/planets';
 import { clicker } from './engines/clicker';
 import { tycoon } from './engines/tycoon';
+import { outbreak } from './engines/outbreak';
 
 export const GAMES: GameEngine[] = [
   chess, checkers, mill, backgammon, barricade, conquest, pool, connect4, ludo, battleship,
   pairs, poker, colors, stacks, stages, solitaire, elevens, categories, hangman, sudoku,
   tictactoe, estate, mines, pinball, blocks, bitbattle, drawing, snake, bricks, quizduel, cables,
   merge, crates, codebreaker, fivedice, reversi, dots, golf, subnets, ports, typing,
-  blackjack, craters, gaps, water, land, defense, bubbles, cipher, planets, clicker, tycoon,
+  blackjack, craters, gaps, water, land, defense, bubbles, cipher, planets, clicker, tycoon, outbreak,
 ];
 const byId = new Map(GAMES.map((g) => [g.id, g]));
 export const GAME_IDS = GAMES.map((g) => g.id);

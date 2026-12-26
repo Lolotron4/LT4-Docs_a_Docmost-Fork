@@ -106,7 +106,7 @@ export const GAME_MOOD: Record<string, string> = {
   bitbattle: "tech", subnets: "tech", ports: "tech", cables: "tech", defense: "tech", clicker: "tech", tycoon: "tech",
   planets: "space", conquest: "quest", battleship: "quest", craters: "quest",
   water: "dream", bubbles: "dream",
-  hangman: "mystery", codebreaker: "mystery", cipher: "mystery", mines: "mystery", crates: "mystery",
+  hangman: "mystery", codebreaker: "mystery", cipher: "mystery", mines: "mystery", crates: "mystery", outbreak: "mystery",
 };
 
 function random(text: string) {

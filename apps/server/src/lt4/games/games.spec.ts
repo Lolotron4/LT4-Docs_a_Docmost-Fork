@@ -35,6 +35,9 @@ import {
 } from '@docmost/editor-ext';
 import { clickerAway, clickerCost, clickerMax, clickerOffer, clickerPatents, clickerStep, ClickerStep, clickerTo, newClickerRun } from '@docmost/editor-ext';
 import { emptyDesign, TYCOON_CATS, TYCOON_LINES } from '@docmost/editor-ext';
+import {
+  acrossRoad, applyOrder, bridgeCells, canBuild, cityWalkable, copyOutbreak, GROUND, lineCells, makeCity, newOutbreak, outbreakAlive, outbreakCount, outbreakMoney, OutbreakOrder, OutbreakSetup, runOutbreak, stepOutbreak,
+} from '@docmost/editor-ext';
 import { blackjackValue } from './engines/blackjack';
 import { CIPHER_TEXTS } from './engines/cipher-texts';
 import { quizItemsOf } from './quiz-pages.service';
@@ -1431,5 +1434,139 @@ describe('Hardware-Tycoon', () => {
       expect(Object.values(c.parts).reduce((a, b) => a + b, 0)).toBeCloseTo(1);
       expect(c.wants.reduce((a, b) => a + b, 0)).toBe(10);
     }
+  });
+});
+
+describe('Sperrstunde', () => {
+  const set = (x: Partial<OutbreakSetup> = {}): OutbreakSetup => ({ seed: 5, kind: 'river', size: 'small', level: 'medium', breed: 'mixed', sick: 8, guards: 1, free: false, horde: -1, ...x });
+  const make = (id: string, n: number, o: any) => {
+    const e = engineOf(id);
+    return { e, s: e.setup(n, cleanOptions(e, o), seeded(1), 1000) as any };
+  };
+  const print = (w: any) => JSON.stringify([w.t, w.done, w.rnd, [...w.x], [...w.y], [...w.kind], [...w.sick], [...w.inside], [...w.door], w.builds, w.spent, w.earned, outbreakCount(w)]);
+  const kinds = ['river', 'grid', 'village', 'island'] as const;
+
+  it('baut zusammenhängende Städte mit erreichbaren Türen', () => {
+    for (const kind of kinds) for (const size of ['small', 'medium', 'large'] as const) for (let seed = 1; seed <= 6; seed++) {
+      const c = makeCity(seed, kind, size);
+      const open = [...c.ground.keys()].filter((i) => cityWalkable(c.ground[i]));
+      const seen = new Set([open[0]]);
+      for (const i of seen) for (const d of [1, -1, c.w, -c.w]) {
+        const to = i + d;
+        if (Math.abs((to % c.w) - (i % c.w)) < 2 && cityWalkable(c.ground[to] ?? 9)) seen.add(to);
+      }
+      expect(seen.size).toBe(open.length);
+      expect(c.houses.length).toBeGreaterThan(12);
+      expect(c.edge.length).toBeGreaterThan(3);
+      for (const b of c.houses) expect(cityWalkable(c.ground[b.door])).toBe(true);
+      expect(new Set(c.houses.map((b) => b.use))).toContain('hospital');
+      if (kind === 'river' || kind === 'island') expect(c.ground.includes(GROUND.bridge)).toBe(true);
+    }
+  });
+
+  it('kommt mit Zurückspringen und Pausen auf denselben Stand', () => {
+    const w = newOutbreak(set());
+    const road = [...w.city.ground.keys()].filter((c) => w.city.ground[c] === GROUND.road);
+    const orders: OutbreakOrder[] = [
+      { k: 0, s: 0, t: 'build', b: 'evac', c: [road[200]] }, { k: 0, s: 0, t: 'build', b: 'tower', c: [road[90]] }, { k: 20, s: 0, t: 'rule', n: 2 }, { k: 130, s: 0, t: 'squad', c: road[150] },
+      { k: 200, s: 0, t: 'send', id: 1, c: road[10] }, { k: 260, s: 0, t: 'strike', b: 'bomb', c: road[60] }, { k: 420, s: 0, t: 'rule', n: 1 },
+    ];
+    runOutbreak(w, orders, 700);
+    // Zweiter Browser: erfährt jeden Befehl erst fünf Schritte zu spät und rechnet ab einer Kopie neu
+    let v = newOutbreak(set());
+    let keep = copyOutbreak(v);
+    for (let t = 1; t <= 700; t++) {
+      const known = orders.filter((o) => o.k + 5 <= t || o.k === 0);
+      if (known[v.done] && known[v.done].k < v.t) v = copyOutbreak(keep);
+      if (v.t % 10 === 0 && !(known[v.done] && known[v.done].k <= v.t)) {
+        if (!orders[v.done] || orders[v.done].k > v.t) keep = copyOutbreak(v);
+      }
+      runOutbreak(v, known, t);
+    }
+    expect(print(v)).toBe(print(w));
+  });
+
+  it('verliert ohne Verteidigung und hält die Zahl der Menschen ein', () => {
+    const w = newOutbreak(set());
+    while (!w.over) {
+      runOutbreak(w, [], w.t + 50);
+      const [ok, sick, , saved, dead] = outbreakCount(w);
+      expect(ok + sick + saved + dead).toBeLessThanOrEqual(w.people);
+    }
+    expect(outbreakAlive(w)).toBeLessThan(w.people / 2);
+  });
+
+  it('heilt, sprengt, evakuiert und verrechnet Geld', () => {
+    const w = newOutbreak(set({ free: true }));
+    const road = [...w.city.ground.keys()].filter((c) => w.city.ground[c] === GROUND.road && w.on[c] < 0);
+    const bridge = w.city.ground.indexOf(GROUND.bridge);
+    const cells = bridgeCells(w, bridge);
+    expect(cells.length).toBeGreaterThan(5);
+    expect(applyOrder(w, { k: 0, s: 0, t: 'strike', b: 'blast', c: bridge })).toBe(true);
+    expect(applyOrder(w, { k: 0, s: 0, t: 'strike', b: 'blast', c: bridge })).toBe(false);
+    applyOrder(w, { k: 0, s: 0, t: 'build', b: 'evac', c: [road[200]] });
+    applyOrder(w, { k: 0, s: 0, t: 'rule', n: 2 });
+    for (let i = 0; i < 700; i++) stepOutbreak(w);
+    expect(cells.every((c) => w.city.ground[c] === GROUND.water)).toBe(true);
+    expect(w.saved).toBeGreaterThan(10);
+    const p = newOutbreak(set());
+    const money = outbreakMoney(p, 0);
+    const spot = road.find((c) => canBuild(p, 'wall', c))!;
+    applyOrder(p, { k: 0, s: 0, t: 'build', b: 'wall', c: [spot, spot] });
+    expect(outbreakMoney(p, 0)).toBe(money - 8);
+    applyOrder(p, { k: 0, s: 0, t: 'remove', c: spot });
+    expect(outbreakMoney(p, 0)).toBe(money);
+    expect(applyOrder(p, { k: 0, s: 0, t: 'free', kind: 5, n: 3, c: spot })).toBe(false);
+    expect(applyOrder(p, { k: 0, s: 0, t: 'horde', b: 'howl', c: spot })).toBe(false);
+  });
+
+  it('sperrt Straßen ohne Lücke', () => {
+    const w = newOutbreak(set({ kind: 'grid' }));
+    const line = lineCells(w, 60, 60 + 5 * w.city.w + 7);
+    for (let i = 1; i < line.length; i++) expect([1, -1, w.city.w, -w.city.w]).toContain(line[i] - line[i - 1]);
+    const c = [...w.city.ground.keys()].find((i) => w.city.ground[i] === GROUND.road && acrossRoad(w, i).length === 2)!;
+    for (const end of acrossRoad(w, c)) expect(acrossRoad(w, end)).toEqual(acrossRoad(w, c));
+  });
+
+  it('führt Uhr, Pause und Ergebnis auf dem Server', () => {
+    const { e, s } = make('outbreak', 2, { mode: 'coop', size: 'small', level: 'hard' });
+    const go = (seat: number, m: any, now: number) => e.move(s, seat, JSON.parse(JSON.stringify(m)), seeded(1), now);
+    go(0, { t: 'ready' }, 2000);
+    expect(s.cities[0].started).toBe(false);
+    expect(e.deadline!(s)).toBeNull();
+    go(1, { t: 'ready' }, 3000);
+    expect(s.cities[0].started).toBe(true);
+    go(0, { t: 'rate', n: 0 }, 13_000);
+    go(1, { t: 'order', o: { t: 'rule', n: 1, extra: 'x' } }, 60_000);
+    expect(s.cities[0].orders).toEqual([{ k: 100, s: 1, t: 'rule', n: 1 }]);
+    expect(() => go(0, { t: 'order', o: { t: 'build', b: 'wall', c: [99_999] } }, 60_000)).toThrow();
+    expect(() => go(0, { t: 'order', o: { t: 'free', kind: 3, n: 5, c: 1 } }, 60_000)).toThrow();
+    go(0, { t: 'rate', n: 3 }, 70_000);
+    let now = e.deadline!(s)!;
+    for (let k = 0; k < 40 && !e.result(s); k++) {
+      e.tick!(s, now, seeded(1));
+      now = e.deadline!(s) ?? now;
+    }
+    expect(e.result(s)).toMatchObject({ winners: [], reason: 'Too few people have survived' });
+    expect(e.active(s)).toEqual([]);
+  });
+
+  it('wertet Wettbewerb, Zombie-Lenkung und freie Simulation', () => {
+    const versus = make('outbreak', 3, { mode: 'versus', size: 'small' });
+    for (const i of [0, 1, 2]) versus.e.move(versus.s, i, { t: 'ready' }, seeded(1), 1000);
+    versus.e.move(versus.s, 0, { t: 'giveup' }, seeded(1), 5000);
+    expect(versus.e.active(versus.s)).toEqual([1, 2]);
+    expect(versus.e.view(versus.s, 1).others[0].end).toEqual({ t: 40, alive: 0 });
+    const horde = make('outbreak', 2, { mode: 'horde', size: 'small' });
+    horde.e.tick!(horde.s, horde.s.until, seeded(1));
+    expect(horde.s.cities[0].started).toBe(true);
+    expect(() => horde.e.move(horde.s, 1, { t: 'order', o: { t: 'horde', b: 'speed' } }, seeded(1), horde.s.until + 10)).toThrow();
+    expect(() => horde.e.move(horde.s, 0, { t: 'rate', n: 0 }, seeded(1), horde.s.until + 10)).toThrow();
+    horde.e.move(horde.s, 0, { t: 'giveup' }, seeded(1), horde.s.until + 1000);
+    expect(horde.e.result(horde.s)!.winners).toEqual([1]);
+    const free = make('outbreak', 1, { mode: 'free', size: 'small' });
+    free.e.move(free.s, 0, { t: 'ready' }, seeded(1), 1000);
+    free.e.move(free.s, 0, { t: 'stop' }, seeded(1), 3000);
+    expect(free.e.result(free.s)).toMatchObject({ winners: [], reason: 'Simulation finished' });
   });
 });

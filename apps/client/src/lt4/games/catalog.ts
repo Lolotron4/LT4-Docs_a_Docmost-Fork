@@ -344,6 +344,18 @@ export const GAMES: GameInfo[] = [
       { key: "help", label: "Place values (128 64 32 …)", values: YES_NO("Show", "Do not show") },
     ],
   },
+  {
+    id: "outbreak", name: "Curfew", icon: "🧟", about: "Zombie apocalypse simulator: save the people of a city", players: [1, 6], bots: false,
+    search: "sperrstunde zombie zombies apokalypse apocalypse simulator zombies aren't real stadt verteidigen seuche ausbruch outbreak horde evakuieren tower defence",
+    options: [
+      { key: "mode", label: "Mode", values: [v("coop", "Defend together (or alone)"), v("versus", "Compete: everyone saves the same city on their own"), v("horde", "One against all: you lead the zombies"), v("free", "Free simulation: everything for free, no goal")] },
+      { key: "city", label: "City", values: [v("random", "Random"), v("river", "Old town by the river"), v("grid", "Big city"), v("village", "Village"), v("island", "Island with bridges")] },
+      { key: "size", label: "Size of the city", values: [v("medium", "Medium: 700 people"), v("small", "Small: 350 people"), v("large", "Large: 1200 people")] },
+      { key: "level", label: "Difficulty", values: [v("medium", "Medium"), v("easy", "Easy"), v("hard", "Hard")], when: (o) => o.mode !== "free" },
+      { key: "breed", label: "Zombies", values: [v("mixed", "Mixed: slow with a few runners"), v("slow", "Slow, like in old films"), v("fast", "Almost only runners")] },
+      { key: "sick", label: "From bite to zombie", values: [v(8, "About 8 seconds"), v(4, "About 4 seconds"), v(20, "About 20 seconds")] },
+    ],
+  },
 ];
 const byId = new Map(GAMES.map((g) => [g.id, g]));
 export const gameInfo = (id: string): GameInfo | undefined => byId.get(id);

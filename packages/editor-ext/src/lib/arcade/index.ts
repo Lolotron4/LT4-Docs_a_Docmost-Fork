@@ -21,3 +21,5 @@ export * from "./planets";
 export * from "./defense";
 export * from "./clicker";
 export * from "./tycoon";
+export * from "./outbreak-city";
+export * from "./outbreak";
