@@ -30,6 +30,7 @@ Die Versionsnummer von LT4-Docs steht in den Einstellungen unter der Docmost-Ver
 - **Externer Speicher**: SFTP-Server werden an ihrem Schlüssel wiedererkannt, Hinweis bei Adressen ohne Verschlüsselung. Das Ziel für Sicherungen kann nur ändern, wer auch Sicherungen verwalten darf ([Anleitung](docs/lt4/externer-speicher.md#server-schlüssel-bei-sftp))
 - **Datei-Manager und Duplizieren** richten sich jetzt auch nach Prüfungen und Lernpfaden
 - **Musik-Bereich mit Playlisten und Alben**: neuer Punkt „Musik“ auf der Startseite. Playlisten gehören jeder Person selbst, Alben können alle abspielen. Titel hochladen, aus gespeicherter Musik oder als Web-Stream hinzufügen, oder direkt aus einem Musik-Player auf einer Seite übernehmen. Die Musik läuft im Mini-Player weiter. Neue Rollenrechte „Alben anlegen“ und „Alben verwalten“ ([Anleitung](docs/lt4/musik.md))
+- **Hardware-Klicker**: neues Mini-Game im Chat. Chips anklicken, Geräte kaufen, Strukturen verkleinern und mit jeder neuen Generation Patente sammeln, allein ohne Ende oder zu mehreren auf Zeit oder bis zu einem Ziel. Die Fabrik läuft weiter, wenn das Fenster zu ist ([Anleitung](docs/lt4/mini-games.md#hardware-klicker))
 
 ## Neu in v1.40.0
 

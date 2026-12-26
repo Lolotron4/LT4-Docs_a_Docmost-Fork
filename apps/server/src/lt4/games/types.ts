@@ -58,8 +58,10 @@ export interface GameEngine<S = any> {
   tick?(s: S, now: number, rng: Rng): boolean;
   /** Pause vor dem nächsten Computer-Zug in ms (Standard 900), z. B. bis der Stoß abgespielt ist. */
   botDelay?(s: S): number;
-  /** Zug ändert nur eigene Entwürfe: andere nicht benachrichtigen */
-  quiet?(m: any): boolean;
+  /** Zug ändert nur eigene Entwürfe: andere nicht benachrichtigen. 'own' = der neue Stand kommt trotzdem zurück */
+  quiet?(m: any): boolean | 'own';
+  /** false = Abwesende dürfen nicht für beendet erklärt werden, ihr Stand bleibt liegen */
+  replaceable?(s: S): boolean;
   /** false = eigene Züge lassen sich nicht zurücknehmen (Echtzeit oder eigene Lösung) */
   undo?: boolean;
   /** Zug des Computers (auch für Ausgestiegene). */

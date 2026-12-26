@@ -26,7 +26,7 @@ function Row({ game, myTurn }: { game: IGame; myTurn: boolean }) {
         <Text size="sm" fw={500} truncate>{label.name}</Text>
         <Text size="xs" c="dimmed" truncate>{game.seats.map((_, i) => nameOf(i)).join(", ")}</Text>
       </Box>
-      {myTurn ? <Badge size="sm" color="orange">{t("Your turn")}</Badge> : game.status === "open" ? <Badge size="sm" variant="light" color="gray">{t("Waiting")}</Badge> : null}
+      {myTurn && game.game !== "clicker" ? <Badge size="sm" color="orange">{t("Your turn")}</Badge> : game.status === "open" ? <Badge size="sm" variant="light" color="gray">{t("Waiting")}</Badge> : game.game === "clicker" ? <Badge size="sm" variant="light">{t("Running")}</Badge> : null}
     </Group>
   );
 }
