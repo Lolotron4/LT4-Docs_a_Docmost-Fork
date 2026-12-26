@@ -37,6 +37,8 @@ export interface Offer {
   units: number;
   since: number;
   lead: number;
+  colors?: string[];
+  on?: number[];
 }
 export const offersOf = (view: any): Offer[] => [
   ...view.firms.flatMap((f: any, i: number) => (f.bust ? [] : f.products.map((x: any, k: number) => ({ ...x, id: `f${i}-${k}-${x.name}`, firm: `f${i}`, by: f.name, own: i === view.mine })))),
@@ -94,6 +96,12 @@ export function Catalog({ view, firm, onFirm }: { view: any; firm: string; onFir
   );
 }
 
+/** Farbpunkte, sobald es mehr als eine Farbe gibt */
+export function Colors({ x }: { x: { color: string; colors?: string[] } }) {
+  const { t } = useTranslation();
+  if (!x.colors?.length) return null;
+  return <Group gap={3} mt={2} role="img" aria-label={t("{{n}} colors", { n: x.colors.length + 1 })}>{[x.color, ...x.colors].map((c) => <span key={c} style={{ width: 10, height: 10, borderRadius: 5, background: c, border: "1px solid var(--mantine-color-default-border)" }} />)}</Group>;
+}
 function OfferCard({ x, view, mine }: { x: Offer; view: any; mine?: Offer }) {
   const { t } = useTranslation();
   const money = useMoney();
@@ -111,6 +119,7 @@ function OfferCard({ x, view, mine }: { x: Offer; view: any; mine?: Offer }) {
           <Group justify="space-between" gap={6} wrap="nowrap"><Text size="sm" fw={600} truncate>{x.name}</Text><Text size="sm" fw={600} className={classes.num} style={{ whiteSpace: "nowrap" }}>{money(x.price)}</Text></Group>
           <Text size="xs" c="dimmed">{x.own ? t("Your company") : x.by} · {t(CAT_NAMES[x.cat])}</Text>
           <Text size="xs" c="dimmed">{t("since {{date}}", { date: date(x.since) })}</Text>
+          <Colors x={x} />
         </div>
       </Group>
       <Group justify="space-between" gap={6} mt={6} wrap="nowrap">

@@ -186,6 +186,13 @@ gewinnt.
   Programmierung). Bis zu fünf eigene Programme machen deine Computer, Konsolen und Handys attraktiver.
 - **Fortsetzung und Nachfolger**: Spiele bekommen eine Fortsetzung, die vom Erfolg des letzten Teils lebt. Nachfolger gibt es
   für alles. Bei Software und Spielen baut der Nachfolger auf der alten Fassung auf (40 % billiger) und ersetzt sie.
+- **Portierungen**: Programme laufen auf Computern, Konsolen (nur Spiele), Mobilgeräten (ab 2000) oder im Web (nur Software, ab
+  1996). Beim Entwerfen wählst du mindestens eine Plattform, jede weitere macht die Entwicklung 25 % teurer. Unter
+  **Produkte > Portieren** kommt später eine dazu, das dauert zwei Quartale und belegt einen Platz für Programme. Eigene
+  Geräte profitieren nur von Programmen, die auf ihnen laufen.
+- **Farben und Editionen**: 22 Farben und eine frei wählbare. Unter **Produkte > Editionen** bekommen Geräte, Gehäuse,
+  Displays, Grafikkarten und Peripherie bis zu sechs weitere Farben, jede lockt dauerhaft etwas Kundschaft an. Sondereditionen
+  gibt es auch von Software und Spielen. Sie wirken ein Jahr lang stark und bringen Fans, danach ist die nächste möglich.
 - **Open Source**: Software, Spiele und Betriebssysteme lassen sich verschenken. Die Einnahmen fallen weg, dafür kommen Fans
   dazu. Das lässt sich nicht zurücknehmen.
 - **Plattform**: Bei Computern, Laptops, Servern, Konsolen, Handys, Tablets, Smartwatches und Betriebssystemen legst du fest,

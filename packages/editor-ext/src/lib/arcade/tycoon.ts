@@ -2,7 +2,7 @@
 // Rechenregeln für "Hardware-Tycoon", die Server (Quartalsabrechnung) und Browser (Vorschau im Entwurf) brauchen.
 // Zeit t ist ein Jahr mit Bruchteil: 1983.25 = zweites Quartal 1983.
 import {
-  Curve, TYCOON_BOUGHT, TYCOON_BUILDINGS, TYCOON_CAT_IDS, TYCOON_CATS, TYCOON_EVENTS, TYCOON_FITS, TYCOON_GENRES, TYCOON_LINES, TYCOON_PLATFORMS, TYCOON_RIVALS, TYCOON_SCALE, TYCOON_SEGMENTS, TYCOON_SOFTWARE, TycoonBuilding, TycoonCat, TycoonCategory, TycoonLine,
+  Curve, TYCOON_BOUGHT, TYCOON_BUILDINGS, TYCOON_CAT_IDS, TYCOON_CATS, TYCOON_EVENTS, TYCOON_FITS, TYCOON_GENRES, TYCOON_LINES, TYCOON_PLATFORMS, TYCOON_RIVALS, TYCOON_SCALE, TYCOON_SEGMENTS, TYCOON_SOFTWARE, TYCOON_SYSTEMS, TycoonBuilding, TycoonCat, TycoonCategory, TycoonLine,
 } from "./tycoon-data";
 
 export * from "./tycoon-data";
@@ -23,12 +23,20 @@ export interface TycoonDesign {
   genre?: number;
   /** Geräte und Betriebssysteme: Wer Programme dafür anbieten darf. Fehlt es (ältere Spielstände), gelten Lizenzen */
   platform?: TycoonPlatform;
+  /** Programme: Nummern aus TYCOON_SYSTEMS, für die es sie gibt. Fehlt es (ältere Spielstände), laufen sie überall */
+  on?: number[];
   /** Fortsetzung (neuer Teil) oder neue Fassung, prev = Kennung des Vorgängers */
   follow?: "sequel" | "version";
   prev?: string;
 }
 /** 0 geschlossen (nur eigene Programme), 1 Lizenzen (andere zahlen), 2 offen für alle */
 export type TycoonPlatform = 0 | 1 | 2;
+/** Sonderedition, q = Quartal der Vorstellung */
+export interface TycoonSpecial {
+  name: string;
+  color: string;
+  q: number;
+}
 export interface TycoonProduct extends TycoonDesign {
   id: string;
   /** Technikstand als Jahr */
@@ -44,6 +52,10 @@ export interface TycoonProduct extends TycoonDesign {
   units: number;
   /** Quartal der letzten Werbekampagne nach dem Start */
   promo?: number;
+  /** weitere Farben neben der ersten */
+  colors?: string[];
+  /** letzte Sonderedition */
+  special?: TycoonSpecial;
   /** Vorfreude dank Vorgänger */
   hype?: number;
   /** Geräte im Umlauf, nur bei Plattformen */
@@ -77,8 +89,8 @@ export interface TycoonOwn {
   /** Menschen, die der Firma treu sind; fehlt in älteren Spielständen */
   fans?: number;
   /** für die Zahl der eigenen Programme */
-  products?: { cat: TycoonCat }[];
-  open?: { cat: TycoonCat }[];
+  products?: { cat: TycoonCat; on?: number[] }[];
+  open?: { cat: TycoonCat; on?: number[] }[];
 }
 
 export const tycoonTime = (q: number) => q / 4;
@@ -195,6 +207,32 @@ export interface TycoonRating {
   dev: number;
   time: number;
 }
+/** Systeme, für die sich ein Programm zum Zeitpunkt t machen lässt */
+export const systemsFor = (cat: TycoonCat, t: number): number[] => TYCOON_SYSTEMS.flatMap((x, i) => (x.share[cat] && t >= x.from ? [i] : []));
+/** Anteil der Kundschaft, den ein Programm auf seinen Systemen erreicht, 0–1 */
+export function reachOf(p: { cat: TycoonCat; on?: number[] }, t: number): number {
+  if (!isSoftware(p.cat) || !p.on) return 1;
+  const weight = (i: number) => curveAt(TYCOON_SYSTEMS[i].share[p.cat]!, t);
+  const all = systemsFor(p.cat, t);
+  return all.reduce((a, i) => a + (p.on!.includes(i) ? weight(i) : 0), 0) / all.reduce((a, i) => a + weight(i), 0);
+}
+/** Portierung: ein weiteres System für ein fertiges Programm */
+export const TYCOON_PORT_TIME = 2;
+export const portCost = (cat: TycoonCat, t: number) => niceMoney(0.35 * usualDev(cat, t));
+/** Gleich mitentwickelt ist jedes weitere System billiger als später portiert */
+const systemCost = (d: TycoonDesign) => (reuses(d) ? 1 : 1 + 0.25 * Math.max(0, (d.on?.length ?? 1) - 1));
+
+/** Farben gibt es für alles, was man sieht; Sondereditionen auch von Programmen */
+export const hasColors = (cat: TycoonCat) => !isComponent(cat) || ["case", "periphery", "gpu", "display"].includes(cat);
+export const hasSpecial = (cat: TycoonCat) => hasColors(cat) || isSoftware(cat);
+export const TYCOON_MAX_COLORS = 6;
+/** Eine Sonderedition wirkt vier Quartale, danach ist die nächste möglich */
+export const TYCOON_SPECIAL_PAUSE = 4;
+export const colorCost = (cat: TycoonCat, t: number) => niceMoney(0.06 * usualDev(cat, t));
+export const specialCost = (cat: TycoonCat, t: number) => niceMoney(0.2 * usualDev(cat, t));
+/** Anziehung durch Farbauswahl und Sonderedition */
+export const editionExtra = (p: { colors?: string[]; special?: { q: number } }, q: number) => 0.03 * (p.colors?.length ?? 0) + (p.special ? 0.2 * Math.max(0, 1 - (q - p.special.q) / TYCOON_SPECIAL_PAUSE) : 0);
+
 /** Eine neue Fassung baut auf dem alten Quelltext auf; ein Gerät entsteht auch als Nachfolger neu */
 const reuses = (d: TycoonDesign) => d.follow === "version" && isSoftware(d.cat);
 /** Bewertet einen Entwurf */
@@ -213,7 +251,7 @@ export function rateDesign(d: TycoonDesign, t: number, own: TycoonOwn): TycoonRa
     years,
     tech: tech - 0.3 * spread + 0.12 * d.focus[0] + 0.5 * clock,
     defect: Math.min(0.3, 0.075 * Math.exp(-0.22 * d.focus[2]) * Math.pow(1.45, clock) * (1 + 0.12 * ahead) * (1 - 0.06 * exp) * (1 - 0.05 * own.service) * partFaults(d, own) + 0.004),
-    dev: niceMoney(c.dev * tycoonScale(t) * (1 + 0.15 * ahead) * (1 - 0.06 * exp) * (reuses(d) ? 0.6 : 1)),
+    dev: niceMoney(c.dev * tycoonScale(t) * (1 + 0.15 * ahead) * (1 - 0.06 * exp) * (reuses(d) ? 0.6 : 1) * systemCost(d)),
     time: Math.max(1, Math.round((c.time + ahead * 0.4) * (1.12 - 0.08 * own.studio) * (reuses(d) ? 0.7 : 1))),
   };
 }
@@ -267,8 +305,9 @@ export function appeal(o: { cat: TycoonCat; tech: number; price: number; brand: 
 }
 /** So viele eigene Programme zählen höchstens */
 export const TYCOON_MAX_TITLES = 5;
-/** Eigene Software und Spiele, die gerade zu haben sind */
-export const titlesOf = (own: TycoonOwn) => Math.min(TYCOON_MAX_TITLES, [...(own.products ?? []), ...(own.open ?? [])].filter((p) => isSoftware(p.cat)).length);
+/** Eigene Software und Spiele, die gerade zu haben sind und auf diesem Gerät laufen */
+export const titlesOf = (own: TycoonOwn, cat: TycoonCat) =>
+  Math.min(TYCOON_MAX_TITLES, [...(own.products ?? []), ...(own.open ?? [])].filter((p) => isSoftware(p.cat) && (!p.on || p.on.some((i) => TYCOON_SYSTEMS[i].cats.includes(cat)))).length);
 /** Geschlossen lohnt sich erst mit eigenen Programmen, offen zieht immer Kundschaft an */
 const platformExtra = (platform: TycoonPlatform, titles: number) => [-0.15 + 0.07 * titles, 0.02 * titles, 0.17 + 0.02 * titles][platform];
 /** Einnahmen aus fremden und eigenen Programmen je Gerät: Ohne fremde Programme zählen nur eigene, offen zahlt kaum jemand */
@@ -279,7 +318,7 @@ export const ecoRate = (cat: TycoonCat) => tycoonCat(cat).eco || (TYCOON_PLATFOR
 export function appealExtra(own: TycoonOwn, p: { cat: TycoonCat; launch: number; defect: number; hype?: number; platform?: TycoonPlatform }, age: number, t: number, adAge = age): number {
   return (
     0.1 * own.ads + 0.05 * own.service + [0, 0.25, 0.5][p.launch] * Math.max(0, 1 - adAge / 5) + 0.12 * Math.max(0, 1 - age / 3) - 4 * p.defect +
-    0.3 * popularity(own, t) + (p.hype ?? 0) * Math.max(0, 1 - age / 8) + (isPlatform(p.cat) ? platformExtra(p.platform ?? 1, titlesOf(own)) : 0) -
+    0.3 * popularity(own, t) + (p.hype ?? 0) * Math.max(0, 1 - age / 8) + (isPlatform(p.cat) ? platformExtra(p.platform ?? 1, titlesOf(own, p.cat)) : 0) -
     // Spiele sind schnell durchgespielt
     (p.cat === "game" ? 0.08 * Math.max(0, age - 3) : 0)
   );
@@ -289,7 +328,7 @@ export const tycoonOthers = (t: number) => curveAt([[1975, 1.4], [1980, 3.2], [1
 
 /** Geschätzter Absatz im nächsten Quartal. sums = Anziehungskraft aller Angebote je Käufergruppe im letzten Quartal */
 export function forecast(d: TycoonDesign, r: { tech: number; defect: number }, launch: number, t: number, own: TycoonOwn, sums: number[], hype = 0): { units: number; segments: number[] } {
-  const size = marketSize(d.cat, t);
+  const size = marketSize(d.cat, t) * reachOf(d, t);
   const segments = TYCOON_SEGMENTS.map((s, i) => {
     const a = appeal({ cat: d.cat, tech: r.tech, price: d.price, brand: own.brand, match: focusMatch(d, i), extra: appealExtra(own, { cat: d.cat, platform: d.platform, hype, launch, defect: r.defect }, 0, t) }, i, t);
     return (size * s.part * a) / (tycoonOthers(t) + (sums[i] ?? 0) + a);
@@ -347,7 +386,7 @@ export function fitDesign(d: TycoonDesign, t: number, tech: Partial<Record<Tycoo
   return { ...d, parts };
 }
 export const emptyDesign = (cat: TycoonCat, t: number, tech: Partial<Record<TycoonLine, number>>, own: TycoonOwn): TycoonDesign => {
-  const d = fitDesign({ name: "", cat, color: "#adb5bd", parts: {}, focus: [...wantsOf({ cat })], clock: 3, price: 0, ...(isSoftware(cat) ? { genre: 0 } : {}), ...(isPlatform(cat) ? { platform: 1 as const } : {}) }, t, tech, own, true);
+  const d = fitDesign({ name: "", cat, color: "#adb5bd", parts: {}, focus: [...wantsOf({ cat })], clock: 3, price: 0, ...(isSoftware(cat) ? { genre: 0, on: [0] } : {}), ...(isPlatform(cat) ? { platform: 1 as const } : {}) }, t, tech, own, true);
   return { ...d, price: suggestPrice(d, t, own) };
 };
 /** Preis mit üblichem Gewinn. Programme kosten fast nur in der Entwicklung, darum ist er dort höher. */

@@ -1412,6 +1412,49 @@ describe('Hardware-Tycoon', () => {
     expect(before - s.firms[0].cash).toBeGreaterThan(cheap * 1.3);
   });
 
+  it('portiert Programme auf weitere Systeme', () => {
+    const { s, go } = start(1, { period: 'middle' });
+    const f = s.firms[0];
+    f.cash = 1e9;
+    for (const on of [[], [2], [3], ['0'], 0]) expect(() => go(0, { t: 'develop', design: program(s, 'game', { on }), launch: 0 })).toThrow();
+    go(0, { t: 'develop', design: program(s, 'game'), launch: 0 });
+    finish(s, go);
+    const [p] = f.products;
+    expect(p.on).toEqual([0]);
+    const units = p.units;
+    // 1990 gibt es noch keine Mobilgeräte, Web ist nichts für Spiele
+    for (const to of [0, 2, 3, undefined]) expect(() => go(0, { t: 'port', id: p.id, to })).toThrow();
+    go(0, { t: 'port', id: p.id, to: 1 });
+    expect(() => go(0, { t: 'port', id: p.id, to: 1 })).toThrow();
+    // belegt den einzigen Platz für Programme
+    expect(() => go(0, { t: 'develop', design: program(s, 'game'), launch: 0 })).toThrow('The studio is busy');
+    go(0, { t: 'ready' });
+    expect(p.on).toEqual([0, 1]);
+    expect(p.units).toBeGreaterThan(units * 1.3);
+    go(0, { t: 'develop', design: program(s, 'game', { follow: 'version', prev: p.id }), launch: 0 });
+    expect(f.dev[0].on).toEqual([0, 1]);
+  });
+
+  it('bringt Farben und Sondereditionen heraus', () => {
+    const { s, go } = start();
+    const f = s.firms[0];
+    f.cash = 1e9;
+    go(0, { t: 'develop', design: design(s), launch: 0 });
+    finish(s, go);
+    const [p] = f.products;
+    for (const m of [{ color: p.color }, { color: 'red' }, {}, { color: '#112233', special: true, name: ' ' }]) expect(() => go(0, { t: 'edition', id: p.id, ...m })).toThrow();
+    for (let i = 0; i < 6; i++) go(0, { t: 'edition', id: p.id, color: `#00000${i}` });
+    expect(() => go(0, { t: 'edition', id: p.id, color: '#00000a' })).toThrow('There are enough colors of this product');
+    const fans = f.fans;
+    go(0, { t: 'edition', id: p.id, color: '#d4af37', special: true, name: 'Eins Gold' });
+    expect(f.fans).toBeGreaterThanOrEqual(fans);
+    expect(p.special).toEqual({ name: 'Eins Gold', color: '#d4af37', q: s.q });
+    expect(() => go(0, { t: 'edition', id: p.id, color: '#d4af37', special: true, name: 'Noch eine' })).toThrow('The last special edition is still on sale');
+    go(0, { t: 'ready' });
+    go(0, { t: 'ready' });
+    go(0, { t: 'edition', id: p.id, color: '#d4af37', special: true, name: 'Noch eine' });
+  });
+
   it('macht Programme zu Open Source: keine Einnahmen, mehr Fans', () => {
     const { s, go } = start(1, { period: 'middle' });
     const f = s.firms[0];

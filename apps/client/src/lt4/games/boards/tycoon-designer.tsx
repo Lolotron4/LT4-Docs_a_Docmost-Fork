@@ -5,8 +5,8 @@ import { Alert, Badge, Button, Collapse, Group, NumberInput, Paper, Select, Segm
 import { IconBulb, IconDeviceFloppy, IconMinus, IconPlus, IconX } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import {
-  bestLevel, chipFor, emptyDesign, fitDesign, followHype, forecast, isComponent, isPlatform, isSoftware, launchCost, placesOf, rateDesign, sellable, suggestPrice, teamOf, titlesOf, TYCOON_CATS, TYCOON_COLORS, TYCOON_COMPONENTS, TYCOON_DEVICES, TYCOON_FOCUS_POINTS,
-  TYCOON_GENRES, TYCOON_LINES, TYCOON_SEGMENTS, TYCOON_SOFTWARE, TycoonPlatform, wantsOf,
+  bestLevel, chipFor, emptyDesign, fitDesign, followHype, forecast, isComponent, isPlatform, isSoftware, launchCost, placesOf, rateDesign, reachOf, sellable, suggestPrice, systemsFor, teamOf, titlesOf, TYCOON_CATS, TYCOON_COLORS, TYCOON_COMPONENTS, TYCOON_DEVICES, TYCOON_FOCUS_POINTS,
+  TYCOON_GENRES, TYCOON_LINES, TYCOON_SEGMENTS, TYCOON_SOFTWARE, TYCOON_SYSTEMS, TycoonPlatform, wantsOf,
   TycoonCat, tycoonCat, TycoonDesign, TycoonLine, TycoonOwn, partCosts, tycoonParts, TYCOON_RIVALS, unitCost, withSuppliers, usualLevel, usualTech, focusMatch,
 } from "@docmost/editor-ext";
 import { DeleteSave, useGameSaves, useSaveConcept } from "../tycoon-saves";
@@ -189,10 +189,30 @@ export function Designer({ view, first, playing, busy, move, onSent }: {
         <Stack gap="xs" style={{ flex: 1, minWidth: 0 }}>
           <TextInput label={t("Product name")} maxLength={28} value={d.name} onChange={(e) => { const name = e.currentTarget.value; setD((x) => ({ ...x, name })); }} />
           <Group gap={8} role="group" aria-label={t("Color")}>
-            {TYCOON_COLORS.map((c) => <button key={c} type="button" className={classes.swatch} style={{ background: c }} aria-pressed={d.color === c} aria-label={c} onClick={() => setD((x) => ({ ...x, color: c }))} />)}
+            <Swatches value={d.color} onChange={(color) => setD((x) => ({ ...x, color }))} />
           </Group>
         </Stack>
       </Group>
+
+      {soft && d.on && (
+        <div>
+          <Text size="sm" fw={600} mb={4}>{t("Runs on")}</Text>
+          <Group gap={6}>
+            {systemsFor(d.cat, now).map((i) => {
+              const on = d.on!.includes(i);
+              // Eine neue Fassung läuft überall, wo die alte lief
+              const fixed = !!prev && d.follow === "version";
+              return (
+                <button key={i} type="button" className={classes.pick} style={{ minWidth: 96 }} data-on={on} aria-pressed={on} disabled={fixed || (on && d.on!.length === 1)} onClick={() => change({ on: on ? d.on!.filter((x) => x !== i) : [...d.on!, i].sort((a, b) => a - b) })}>
+                  <span>{TYCOON_SYSTEMS[i].icon} {t(TYCOON_SYSTEMS[i].name)}</span>
+                  <span style={{ fontSize: 11, fontWeight: 400 }}>{t("{{n}} % of customers", { n: Math.round(100 * reachOf({ cat: d.cat, on: [i] }, now)) })}</span>
+                </button>
+              );
+            })}
+          </Group>
+          <Text size="xs" c="dimmed" mt={4}>{t("Each additional platform makes development 25 % more expensive. You can also port the program later.")}</Text>
+        </div>
+      )}
 
       <RivalOffers key={d.cat} view={view} cat={d.cat} />
 
@@ -238,7 +258,7 @@ export function Designer({ view, first, playing, busy, move, onSent }: {
         <div>
           <Text size="sm" fw={600} mb={4}>{t("Software and games from other companies")}</Text>
           <SegmentedControl fullWidth value={String(d.platform ?? 1)} onChange={(v) => change({ platform: Number(v) as TycoonPlatform })} data={PLATFORM_NAMES.map((n, i) => ({ value: String(i), label: t(n) }))} />
-          <Text size="xs" c="dimmed" mt={4}>{t(PLATFORM_HELP[d.platform ?? 1])}{d.platform === 0 ? ` ${t("You have {{n}} right now.", { n: titlesOf(me) })}` : ""}</Text>
+          <Text size="xs" c="dimmed" mt={4}>{t(PLATFORM_HELP[d.platform ?? 1])}{d.platform === 0 ? ` ${t("You have {{n}} right now.", { n: titlesOf(me, d.cat) })}` : ""}</Text>
         </div>
       )}
       <Switch
@@ -285,6 +305,20 @@ export function Designer({ view, first, playing, busy, move, onSent }: {
         <Button disabled={!playing || full || price > me.cash || !d.name.trim() || left !== 0 || d.price < 1} loading={busy} onClick={send}>{t("Develop for {{money}}", { money: money(price) })}</Button>
       </Group>
     </Stack>
+  );
+}
+
+/** Fertige Farben, dazu eine frei gewählte */
+export function Swatches({ value, onChange, without = [] }: { value: string; onChange: (color: string) => void; without?: string[] }) {
+  const { t } = useTranslation();
+  const own = !TYCOON_COLORS.includes(value);
+  return (
+    <>
+      {TYCOON_COLORS.filter((c) => !without.includes(c)).map((c) => <button key={c} type="button" className={classes.swatch} style={{ background: c }} aria-pressed={value === c} aria-label={c} onClick={() => onChange(c)} />)}
+      <Tooltip label={t("Choose any color")} withArrow zIndex={450}>
+        <input type="color" className={classes.swatch} data-own={own} aria-label={t("Choose any color")} value={value} onChange={(e) => onChange(e.currentTarget.value)} />
+      </Tooltip>
+    </>
   );
 }
 

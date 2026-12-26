@@ -210,13 +210,13 @@ export const TYCOON_CATS = {
     component: true, making: 0.12,
     from: 1977, parts: { code: 0.75, os: 0.25 }, wants: [2, 2, 3, 3], dev: 26_000, time: 3, eco: 0,
     price: [[1977, 60], [1985, 250], [1995, 180], [2005, 120], [2015, 80], [2028, 100]],
-    size: [[1977, 3], [1983, 300], [1990, 6000], [1995, 20000], [2000, 42000], [2010, 70000], [2020, 90000], [2028, 100000]],
+    size: [[1977, 3], [1983, 300], [1990, 6000], [1995, 21000], [2000, 48000], [2010, 95000], [2020, 135000], [2028, 150000]],
   },
   game: {
     component: true, making: 0.12,
     from: 1976, parts: { engine: 0.7, code: 0.3 }, wants: [2, 3, 1, 4], dev: 30_000, time: 3, eco: 0,
     price: [[1976, 30], [1985, 35], [1995, 45], [2010, 45], [2020, 55], [2028, 65]],
-    size: [[1976, 5], [1980, 400], [1983, 1500], [1985, 700], [1990, 7000], [1995, 22000], [2000, 50000], [2010, 130000], [2020, 220000], [2028, 250000]],
+    size: [[1976, 5], [1980, 560], [1983, 2100], [1985, 1000], [1990, 10000], [1995, 31000], [2000, 70000], [2010, 185000], [2020, 320000], [2028, 370000]],
   },
 } satisfies Record<string, TycoonCategory>;
 export type TycoonCat = keyof typeof TYCOON_CATS;
@@ -241,6 +241,20 @@ export const TYCOON_GENRES: Partial<Record<TycoonCat, TycoonGenre[]>> = {
     { name: "Racing and sports", icon: "🏁", wants: [5, 3, 1, 1] }, { name: "Puzzle", icon: "🧩", wants: [0, 3, 3, 4] }, { name: "Simulation", icon: "🏗️", wants: [3, 1, 3, 3] },
   ],
 };
+/** Wofür Programme gemacht sind, Reihenfolge = Nummer im Spielstand. share = Gewicht je Zeit, cats = Geräte dafür */
+export interface TycoonSystem {
+  name: string;
+  icon: string;
+  from: number;
+  cats: TycoonCat[];
+  share: Partial<Record<TycoonCat, Curve>>;
+}
+export const TYCOON_SYSTEMS: TycoonSystem[] = [
+  { name: "Computers", icon: "🖥️", from: 1975, cats: ["desktop", "laptop", "os", "server"], share: { game: [[1975, 1]], software: [[1975, 1]] } },
+  { name: "Consoles", icon: "🎮", from: 1977, cats: ["console"], share: { game: [[1977, 0.8], [1985, 1.2], [1995, 1.3], [2028, 1.1]] } },
+  { name: "Mobile devices", icon: "📱", from: 2000, cats: ["phone", "tablet", "watch"], share: { game: [[2000, 0.05], [2007, 0.2], [2012, 1], [2028, 1.6]], software: [[2000, 0.05], [2007, 0.2], [2012, 0.8], [2028, 1.1]] } },
+  { name: "Web", icon: "🌐", from: 1996, cats: ["server"], share: { software: [[1996, 0.1], [2005, 0.5], [2015, 0.9], [2028, 1.1]] } },
+];
 /** Worauf Programme laufen. Anteil der Lizenzgebühren je Gerät im Umlauf und Quartal, wo eco null ist */
 export const TYCOON_PLATFORMS: Partial<Record<TycoonCat, number>> = { desktop: 0.004, laptop: 0.004, server: 0.004, os: 0.02, console: 0, phone: 0, tablet: 0, watch: 0 };
 /** Welche eigene Komponente an die Stelle einer Technik-Reihe tritt */
@@ -341,7 +355,8 @@ export const TYCOON_RIVALS: TycoonRivalInfo[] = [
 
 /** Namen für eigene Firmen, wenn niemand einen eintippt */
 export const TYCOON_FIRM_NAMES = ["Garagen-Byte", "Silikata", "Nordlicht Computer", "Bitwerk", "Lötstelle & Co.", "Pixelschmiede", "Volta Systems", "Kupferkern"];
-export const TYCOON_COLORS = ["#e8590c", "#1971c2", "#2f9e44", "#9c36b5", "#e03131", "#0c8599", "#f08c00", "#343a40", "#e64980", "#adb5bd"];
+export const TYCOON_COLORS = ["#e8590c", "#1971c2", "#2f9e44", "#9c36b5", "#e03131", "#0c8599", "#f08c00", "#343a40", "#e64980", "#adb5bd",
+  "#f1f3f5", "#ffd43b", "#94d82d", "#38d9a9", "#74c0fc", "#364fc7", "#b197fc", "#ffa8a8", "#862e2e", "#7f5539", "#d4af37", "#c0c7ce"];
 
 /** Zeitgeschehen: von Quartal bis Quartal (Jahr + 0, 0.25, 0.5, 0.75), wirkt auf Nachfrage oder Kosten */
 export interface TycoonEvent {
