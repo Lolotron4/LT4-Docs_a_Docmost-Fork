@@ -191,7 +191,7 @@ export const TYCOON_CATS = {
     component: true, sell: { line: "os", level: 2 }, making: 0.3,
     from: 1977, parts: { os: 0.7, arch: 0.3 }, wants: [2, 2, 2, 4], dev: 36_000, time: 3, eco: 0,
     price: [[1977, 50], [1985, 80], [1995, 90], [2010, 100], [2028, 110]],
-    size: [[1977, 5], [1983, 400], [1990, 3500], [1995, 12000], [2000, 24000], [2010, 50000], [2028, 45000]],
+    size: [[1977, 5], [1983, 500], [1990, 4500], [1995, 15000], [2000, 29000], [2010, 65000], [2028, 65000]],
   },
   psu: {
     component: true, sell: { line: "psu", level: 1 },
@@ -246,6 +246,8 @@ export interface TycoonSystem {
   name: string;
   icon: string;
   from: number;
+  /** ab dann verschwunden */
+  to?: number;
   cats: TycoonCat[];
   share: Partial<Record<TycoonCat, Curve>>;
   /** Nummer des Systems, mit dem es sich nicht verträgt */
@@ -259,6 +261,13 @@ export const TYCOON_SYSTEMS: TycoonSystem[] = [
   // Programme für Server sind etwas Eigenes und laufen nicht auf Computern
   { name: "Servers", icon: "🗄️", from: 1984, cats: ["server"], share: { software: [[1984, 0.15], [1995, 0.4], [2010, 0.5], [2028, 0.6]] }, not: 0 },
   { name: "Smartwatches", icon: "⌚", from: 2012, cats: ["watch"], share: { software: [[2012, 0.02], [2016, 0.08], [2028, 0.18]] } },
+  // Prozessorfamilien für Betriebssysteme. In Handys, Tablets und Uhren stecken nur die sparsamen.
+  { name: "8-bit chips", icon: "🔲", from: 1975, to: 1995, cats: ["desktop", "console", "laptop"], share: { os: [[1975, 1], [1983, 0.6], [1988, 0.15], [1995, 0.02]] } },
+  { name: "ix86", icon: "🔷", from: 1978, cats: ["desktop", "laptop", "server", "console"], share: { os: [[1978, 0.1], [1983, 0.6], [1990, 1.1], [2005, 1.4], [2028, 1]] } },
+  { name: "M68", icon: "🔶", from: 1979, to: 2005, cats: ["desktop", "laptop", "server", "console"], share: { os: [[1979, 0.1], [1986, 0.4], [1993, 0.25], [2005, 0.02]] } },
+  { name: "ARN", icon: "💪", from: 1985, cats: ["desktop", "laptop", "server", "console", "phone", "tablet", "watch"], share: { os: [[1985, 0.03], [2000, 0.08], [2007, 0.3], [2012, 1], [2028, 1.4]] } },
+  { name: "PowerRISC", icon: "⚡", from: 1991, to: 2020, cats: ["desktop", "laptop", "server", "console"], share: { os: [[1991, 0.04], [1997, 0.25], [2006, 0.15], [2020, 0.02]] } },
+  { name: "RISC-5", icon: "🌱", from: 2014, cats: ["desktop", "laptop", "server", "console", "phone", "tablet", "watch"], share: { os: [[2014, 0.01], [2022, 0.08], [2028, 0.3]] } },
 ];
 /** Worauf Programme laufen. Anteil der Lizenzgebühren je Gerät im Umlauf und Quartal, wo eco null ist */
 export const TYCOON_PLATFORMS: Partial<Record<TycoonCat, number>> = { desktop: 0.004, laptop: 0.004, server: 0.004, os: 0.02, console: 0, phone: 0, tablet: 0, watch: 0 };

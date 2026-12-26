@@ -40,3 +40,5 @@ export const TUNING_LEVELS = ["Very low", "Low", "Balanced", "High", "At the lim
 export const CLOCK_NAMES = ["Very economical", "Economical", "Balanced", "Fast", "At the limit"];
 export const LAUNCH_NAMES = ["No advertising", "Launch campaign", "Big launch show"];
 export const ADS_NAMES = ["None", "Small", "Medium", "Large", "Everywhere"];
+/** Bei Betriebssystemen ist die Technik-Reihe gemeint, nicht die Prozessorfamilie */
+export const lineName = (line: TycoonLine, cat: TycoonCat) => (cat === "os" && line === "arch" ? "Hardware support" : LINE_NAMES[line]);

@@ -5,7 +5,7 @@ import { Alert, Badge, Button, Collapse, Group, NumberInput, Paper, Select, Segm
 import { IconBulb, IconDeviceFloppy, IconMinus, IconPlus, IconX } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import {
-  bestLevel, chipFor, emptyDesign, fitDesign, followHype, forecast, isComponent, isPlatform, isSoftware, launchCost, placesOf, rateDesign, reachOf, sellable, suggestPrice, teamOf, titlesOf, TYCOON_CATS, TYCOON_COLORS, TYCOON_COMPONENTS, TYCOON_DEVICES, TYCOON_FOCUS_POINTS,
+  bestLevel, busyPlaces, chipFor, emptyDesign, fitsInto, systemsFor, fitDesign, followHype, forecast, isComponent, isPlatform, isSoftware, launchCost, placesOf, rateDesign, reachOf, sellable, suggestPrice, teamOf, titlesOf, TYCOON_CATS, TYCOON_COLORS, TYCOON_COMPONENTS, TYCOON_DEVICES, TYCOON_FOCUS_POINTS,
   TYCOON_GENRES, TYCOON_LINES, TYCOON_SEGMENTS, TYCOON_SOFTWARE, TYCOON_SYSTEMS, TycoonPlatform, wantsOf,
   TycoonCat, tycoonCat, TycoonDesign, TycoonLine, TycoonOwn, partCosts, tycoonParts, TYCOON_RIVALS, unitCost, withSuppliers, usualLevel, usualTech, focusMatch, specOf, TycoonChip,
 } from "@docmost/editor-ext";
@@ -13,7 +13,7 @@ import { DeleteSave, useGameSaves, useSaveConcept } from "../tycoon-saves";
 import { useCount, useMoney } from "../use-money";
 import { DevicePicture } from "./tycoon-art";
 import { RivalOffers, useLead } from "./tycoon-catalog";
-import { CAT_NAMES, CLOCK_NAMES, FOCUS_HELP, FOCUS_NAMES, LAUNCH_NAMES, LINE_ICONS, LINE_NAMES, PLATFORM_HELP, PLATFORM_NAMES, SEGMENT_NAMES, SOFT_FOCUS_HELP, SOFT_FOCUS_NAMES, TUNING_LEVELS, TUNING_NAMES } from "./tycoon-names";
+import { CAT_NAMES, CLOCK_NAMES, FOCUS_HELP, FOCUS_NAMES, LAUNCH_NAMES, LINE_ICONS, LINE_NAMES, lineName, PLATFORM_HELP, PLATFORM_NAMES, SEGMENT_NAMES, SOFT_FOCUS_HELP, SOFT_FOCUS_NAMES, TUNING_LEVELS, TUNING_NAMES } from "./tycoon-names";
 import classes from "./tycoon.module.css";
 
 export const CAT_SINCE = (cat: TycoonCat) => TYCOON_CATS[cat].from;
@@ -89,8 +89,8 @@ export function Designer({ view, first, playing, busy, move, onSent }: {
   const locked = saleHint(d.cat, now, me.tech);
   const sell = wantSale && !locked;
   const price = r.dev + (sell ? launchCost(launch, r.dev) : 0);
-  const slow = tycoonParts(d.cat).filter(([l]) => r.years[l]! < r.tech - 3.5).map(([l]) => t(LINE_NAMES[l]));
-  const full = me.dev.filter((x: { cat: TycoonCat }) => teamOf(x.cat) === team).length >= placesOf(team, me.studio);
+  const slow = tycoonParts(d.cat).filter(([l]) => r.years[l]! < r.tech - 3.5).map(([l]) => t(lineName(l, d.cat)));
+  const full = busyPlaces(view.me, team) >= placesOf(team, me.studio);
   const softFrom = Math.min(...TYCOON_SOFTWARE.map(CAT_SINCE));
   const send = () => {
     move({ t: "develop", design: { ...d, name: d.name.trim(), ...(prev ? {} : { follow: undefined, prev: undefined }) }, launch: sell ? launch : 0, sell });
@@ -194,16 +194,16 @@ export function Designer({ view, first, playing, busy, move, onSent }: {
         </Stack>
       </Group>
 
-      {soft && d.on && (
+      {d.on && (
         <div>
-          <Text size="sm" fw={600} mb={4}>{t("Runs on")}</Text>
+          <Text size="sm" fw={600} mb={4}>{t(soft ? "Runs on" : "Processor families")}</Text>
           <Group gap={6}>
             {TYCOON_SYSTEMS.map((x, i) => {
-              if (!x.share[d.cat]) return null;
+              if (!x.share[d.cat] || (now >= (x.to ?? Infinity) && !d.on!.includes(i))) return null;
               const on = d.on!.includes(i);
               const soon = now < x.from;
               // Eine neue Fassung läuft überall, wo die alte lief
-              const fixed = !!prev && d.follow === "version";
+              const fixed = soft && !!prev && d.follow === "version";
               const pick = () => change({ on: on ? d.on!.filter((o) => o !== i) : [...d.on!.filter((o) => o !== x.not), i].sort((a, b) => a - b) });
               return (
                 <button key={i} type="button" className={classes.pick} style={{ minWidth: 96, opacity: soon ? 0.5 : undefined }} data-on={on} aria-pressed={on} disabled={soon || fixed || (on && d.on!.length === 1)} onClick={pick}>
@@ -213,7 +213,7 @@ export function Designer({ view, first, playing, busy, move, onSent }: {
               );
             })}
           </Group>
-          <Text size="xs" c="dimmed" mt={4}>{t("Each additional platform makes development 25 % more expensive. You can also port the program later.")}{d.cat === "software" && ` ${t("Server software does not run on computers.")}`}</Text>
+          <Text size="xs" c="dimmed" mt={4}>{soft ? t("Each additional platform makes development 25 % more expensive. You can also port the program later.") : t("Each additional processor family makes development 25 % more expensive. You can also port the operating system later. Phones, tablets and smartwatches need ARN or RISC-5.")}{d.cat === "software" && ` ${t("Server software does not run on computers.")}`}</Text>
         </div>
       )}
 
@@ -334,7 +334,7 @@ function InDevices({ d, view }: { d: TycoonDesign; view: any }) {
   const { t } = useTranslation();
   const now = view.q / 4;
   const uses = TYCOON_DEVICES.filter((c) => CAT_SINCE(c) <= now + 2)
-    .map((c) => ({ c, w: tycoonParts(c).filter(([l]) => chipFor(l, c) === d.cat).reduce((a, x) => a + x[1], 0) }))
+    .map((c) => ({ c, w: tycoonParts(c).filter(([l]) => chipFor(l, c) === d.cat && fitsInto(d, c)).reduce((a, x) => a + x[1], 0) }))
     .filter((x) => x.w > 0);
   return (
     <Stack gap={6}>
@@ -358,7 +358,8 @@ function PartSelect({ d, line, weight, me, now, onChange, onOwn }: {
   const levels = Array.from({ length: best + 1 }, (_, i) => best - i).slice(0, 6);
   if (typeof value === "number" && !levels.includes(value)) levels.push(value);
   const kind = chipFor(line, cat);
-  const chips = me.chips.filter((c) => c.cat === kind).sort((a, b) => b.tech - a.tech);
+  const chips = me.chips.filter((c) => c.cat === kind && fitsInto(c, cat)).sort((a, b) => b.tech - a.tech);
+  const unfit = me.chips.filter((c) => c.cat === kind && c.from === undefined && !fitsInto(c, cat));
   const cost = (p: number | string) => partCosts({ ...d, parts: { ...d.parts, [line]: p } }, now, me).find(([l]) => l === line)![1];
   const option = (p: number | string, label: string) => ({ value: String(p), label: `${label} · ${money(cost(p))}` });
   const spec = (c: TycoonChip) => t(specOf(c.cat, c.tech, line));
@@ -373,11 +374,12 @@ function PartSelect({ d, line, weight, me, now, onChange, onOwn }: {
   return (
     <div>
       <Select
-        label={`${LINE_ICONS[line]} ${t(LINE_NAMES[line])}`} description={t(isSoftware(cat) ? "{{n}} % of the program" : isComponent(cat) ? "{{n}} % of the component" : "{{n}} % of the device", { n: Math.round(weight * 100) })} allowDeselect={false} comboboxProps={{ zIndex: 500 }} maxDropdownHeight={300}
+        label={`${LINE_ICONS[line]} ${t(lineName(line, cat))}`} description={t(isSoftware(cat) ? "{{n}} % of the program" : isComponent(cat) ? "{{n}} % of the component" : "{{n}} % of the device", { n: Math.round(weight * 100) })} allowDeselect={false} comboboxProps={{ zIndex: 500 }} maxDropdownHeight={300}
         data={data.length > 1 ? data : data[0].items} value={String(value)} onChange={(v) => v !== null && onChange(/^\d+$/.test(v) ? Number(v) : v)}
       />
       {chosen && <Text size="xs" mt={2}>{t("Performance: {{spec}}, {{lead}}", { spec: spec(chosen), lead: lead(chosen.tech) })}</Text>}
       {supplier !== undefined && <Text size="xs" c="orange" mt={2}>{t("{{name}} earns {{money}} on every unit you sell.", { name: TYCOON_RIVALS[supplier].name, money: money(cost(value)) })}</Text>}
+      {unfit.length > 0 && <Text size="xs" c="dimmed" mt={2}>{t("Does not run on this device yet: {{list}}. Port it to: {{systems}}", { list: unfit.map((c) => c.name).join(", "), systems: systemsFor("os", now).filter((i) => TYCOON_SYSTEMS[i].cats.includes(cat)).map((i) => t(TYCOON_SYSTEMS[i].name)).join(", ") })}</Text>}
       {kind && <Button size="compact-xs" variant="subtle" mt={2} onClick={() => onOwn(kind)}>{t("Design your own: {{name}}", { name: t(CAT_NAMES[kind]) })}</Button>}
     </div>
   );

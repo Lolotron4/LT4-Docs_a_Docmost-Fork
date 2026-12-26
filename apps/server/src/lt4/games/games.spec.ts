@@ -34,7 +34,7 @@ import {
   solveWater, startDefenseWave, stepDefense, stepLand, stepPlanets, TOWERS, upgradeCost, WATER_COLORS, waterDone,
 } from '@docmost/editor-ext';
 import { clickerAway, clickerCost, clickerMax, clickerOffer, clickerPatents, clickerStep, ClickerStep, clickerTo, newClickerRun } from '@docmost/editor-ext';
-import { emptyDesign, systemsFor, titlesOf, partsAt, rateDesign, specOf, suggestPrice, TYCOON_CAT_IDS, TYCOON_CATS, TYCOON_COMPONENTS, TYCOON_LINES, tycoonParts, unitCost, usualLevel, usualTech } from '@docmost/editor-ext';
+import { busyPlaces, fitsInto, emptyDesign, systemsFor, titlesOf, partsAt, rateDesign, specOf, suggestPrice, TYCOON_CAT_IDS, TYCOON_CATS, TYCOON_COMPONENTS, TYCOON_LINES, tycoonParts, unitCost, usualLevel, usualTech } from '@docmost/editor-ext';
 import {
   acrossRoad, applyOrder, bridgeCells, canBuild, cityWalkable, copyOutbreak, GROUND, lineCells, makeCity, newOutbreak, outbreakAlive, outbreakCount, outbreakMoney, OutbreakOrder, OutbreakSetup, runOutbreak, stepOutbreak,
 } from '@docmost/editor-ext';
@@ -1450,6 +1450,102 @@ describe('Hardware-Tycoon', () => {
     go(0, { t: 'port', id: p.id, to: 2 });
     go(0, { t: 'ready' });
     expect(p.on).toEqual([2, 4]);
+  });
+
+  it('entwickelt Betriebssysteme für mehrere Prozessorfamilien und portiert sie später', () => {
+    const { s, go } = start(1, { period: 'late' });
+    const f = s.firms[0];
+    f.cash = 1e10;
+    f.studio = 3;
+    const [ix86, , arn] = [7, 8, 9];
+    const os = (on?: number[]) => ({ ...emptyDesign('os', s.q / 4, f.tech, f), name: 'System', ...(on ? { on } : {}) });
+    expect(os().on).toEqual([ix86]);
+    const cost = (on: number[]) => rateDesign(os(on), s.q / 4, f).dev;
+    expect(cost([ix86, arn])).toBeGreaterThan(cost([ix86]) * 1.2);
+    // 0 = Computer gilt für Programme, 8-Bit-Chips gibt es 2005 nicht mehr
+    for (const on of [[], [0], [6]]) expect(() => go(0, { t: 'develop', design: os(on), launch: 0, sell: false })).toThrow();
+    go(0, { t: 'develop', design: os([ix86]), launch: 0, sell: false });
+    finish(s, go);
+    const [chip] = f.chips;
+    expect(chip.on).toEqual([ix86]);
+    const phone = { ...emptyDesign('phone', s.q / 4, f.tech, f), name: 'Handy' };
+    expect(phone.parts.os).not.toBe(chip.id);
+    expect(emptyDesign('desktop', s.q / 4, f.tech, f).parts.os).toBe(chip.id);
+    const send = () => go(0, { t: 'develop', design: { ...phone, parts: { ...phone.parts, os: chip.id } }, launch: 0 });
+    expect(send).toThrow();
+    go(0, { t: 'port', id: chip.id, to: arn });
+    expect(busyPlaces(f, 'component')).toBe(1);
+    expect(busyPlaces(f, 'software')).toBe(0);
+    while (f.ports.length) go(0, { t: 'ready' });
+    expect(chip.on).toEqual([ix86, arn]);
+    send();
+    // Im Handel gilt dieselbe Liste
+    if (!f.products.some((p: any) => p.id === chip.id)) go(0, { t: 'market', id: chip.id, price: 100, n: 0 });
+    expect(f.products.find((p: any) => p.id === chip.id).on).toEqual([ix86, arn]);
+    // Ohne Angabe (ältere Spielstände) läuft es überall
+    delete chip.on;
+    expect(fitsInto(chip, 'watch')).toBe(true);
+  });
+
+  it('verbessert Betriebssysteme mit Patches und Updates, auch in Geräten', () => {
+    const { s, go } = start(1, { period: 'late' });
+    const f = s.firms[0];
+    f.cash = 1e10;
+    f.studio = 3;
+    const wait = () => { while (f.works?.length) go(0, { t: 'ready' }); };
+    go(0, { t: 'develop', design: { ...emptyDesign('os', s.q / 4, f.tech, f), name: 'System' }, launch: 0, sell: false });
+    finish(s, go);
+    const [chip] = f.chips;
+    chip.defect = 0.1;
+    go(0, { t: 'develop', design: { ...emptyDesign('desktop', s.q / 4, f.tech, f), name: 'PC' }, launch: 0 });
+    finish(s, go);
+    const pc = f.products.find((p: any) => p.name === 'PC');
+    expect(pc.parts.os).toBe(chip.id);
+    const old = { ...pc };
+    go(0, { t: 'upgrade', id: chip.id, kind: 'patch' });
+    expect(busyPlaces(f, 'component')).toBe(1);
+    expect(() => go(0, { t: 'upgrade', id: chip.id, kind: 'patch' })).toThrow();
+    wait();
+    expect(chip.defect).toBeCloseTo(0.045);
+    expect(chip.ver).toEqual([0, 1]);
+    expect(pc.defect).toBeLessThan(old.defect);
+    expect(pc.tech).toBe(old.tech);
+    chip.tech -= 3;
+    const { tech } = chip;
+    go(0, { t: 'upgrade', id: chip.id, kind: 'update' });
+    wait();
+    expect(chip.tech).toBeCloseTo(tech + 1.5);
+    expect(chip.ver).toEqual([1, 0]);
+    expect(pc.tech).toBeGreaterThan(old.tech);
+    // Nur Spiele bekommen Erweiterungen, Geräte gar nichts davon
+    expect(() => go(0, { t: 'upgrade', id: chip.id, kind: 'dlc', name: 'Mehr', price: 5 })).toThrow();
+    expect(() => go(0, { t: 'upgrade', id: pc.id, kind: 'patch' })).toThrow();
+    expect(() => go(0, { t: 'upgrade', id: chip.id, kind: 'constructor' })).toThrow();
+  });
+
+  it('verkauft Erweiterungen für Spiele an die Spielerschaft', () => {
+    const { s, go } = start(1, { period: 'late' });
+    const f = s.firms[0];
+    f.cash = 1e10;
+    f.studio = 3;
+    go(0, { t: 'develop', design: { ...emptyDesign('game', s.q / 4, f.tech, f), name: 'Spiel' }, launch: 2 });
+    finish(s, go);
+    const [game] = f.products;
+    game.sold = 1_000_000;
+    for (const price of [-1, 2.5, '9']) expect(() => go(0, { t: 'upgrade', id: game.id, kind: 'dlc', name: 'Insel', price })).toThrow();
+    go(0, { t: 'upgrade', id: game.id, kind: 'dlc', name: 'Insel', price: 15 });
+    go(0, { t: 'stop', id: game.id, upgrade: true });
+    expect(f.works).toEqual([]);
+    go(0, { t: 'upgrade', id: game.id, kind: 'dlc', name: 'Insel', price: 15 });
+    while (f.works.length) go(0, { t: 'ready' });
+    go(0, { t: 'ready' });
+    const [dlc] = game.dlcs;
+    expect(dlc.sold).toBeGreaterThan(50_000);
+    expect(dlc.sold).toBeLessThan(game.sold * 0.6);
+    expect(dlc.earned).toBe(dlc.sold * 15);
+    go(0, { t: 'upgrade', id: game.id, kind: 'dlc', name: 'Geschenk', price: 0 });
+    while (f.works.length) go(0, { t: 'ready' });
+    expect(game.dlcs[1].earned).toBe(0);
   });
 
   it('portiert Programme auf weitere Systeme', () => {
