@@ -337,6 +337,17 @@ export const GAMES: GameInfo[] = [
     ],
   },
   {
+    id: "redphone", name: "Red Telephone", icon: "☎️", about: "USA against USSR: win the Cold War without a hot one", players: [2, 2], bots: true,
+    search: "rotes telefon wargames war games kalter krieg cold war usa udssr ussr sowjetunion strategie atomkrieg defcon",
+    options: [
+      { key: "mode", label: "Game mode", values: [v("cold", "Cold War from 1949 to 1989"), v("hot", "Red alert: four waves (short)")] },
+      { key: "rounds", label: "Length", when: (o) => o.mode !== "hot", values: [v(10, "10 rounds"), v(6, "6 rounds (short)"), v(16, "16 rounds (long)")] },
+      { key: "side", label: "You play", values: [v("random", "Chance decides"), v("usa", "The USA"), v("sov", "The USSR")] },
+      { key: "ending", label: "If nuclear war breaks out", when: (o) => o.mode !== "hot", values: [v("none", "Nobody wins"), v("fight", "Fight it out in four waves")] },
+      { key: "level", label: "Strength of the computer", values: [v("medium", "Medium"), v("easy", "Easy"), v("hard", "Hard")] },
+    ],
+  },
+  {
     id: "bitbattle", name: "Bit Battle", icon: "💡", about: "Binary numbers and IPv4 against the clock (LF5)", players: [1, 8], bots: false, search: "binary game cisco binär binaer ipv4 lf5 lernfeld 5 subnetz bitbattle",
     options: [
       { key: "mode", label: "Tasks", values: [v("ipv4", "IPv4: masks, networks and binary numbers"), v("binary", "Only binary numbers")] },

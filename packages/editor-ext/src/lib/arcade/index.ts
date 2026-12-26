@@ -21,3 +21,4 @@ export * from "./planets";
 export * from "./defense";
 export * from "./clicker";
 export * from "./tycoon";
+export * from "./redphone";

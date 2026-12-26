@@ -1,6 +1,6 @@
 # Mini-Games im Chat (LT4 v1.40.1)
 
-52 Spiele direkt im Chat, mit Freunden, in Gruppen, allein oder gegen den Computer. Alles läuft auf dem
+53 Spiele direkt im Chat, mit Freunden, in Gruppen, allein oder gegen den Computer. Alles läuft auf dem
 eigenen Server, es werden keine fremden Dienste aufgerufen.
 
 ## Spiele
@@ -59,6 +59,7 @@ eigenen Server, es werden keine fremden Dienste aufgerufen.
 | Planetenschwarm | 1–6 | bis zu 3 | Galcon |
 | Hardware-Klicker (ab v1.40.1) | 1–8 | nein | Clicker-Spiele |
 | Hardware-Tycoon (Solo, Versus oder Koop) | 1–6 | bis zu 9 Konkurrenzfirmen | |
+| Rotes Telefon (USA gegen UdSSR) | 2 | ja | |
 
 Bei Markenspielen verwendet LT4-Docs eigene Namen, eigene Grafiken und eigene Regeltexte. Die Suche in
 der Spielauswahl findet sie auch unter dem bekannten Namen.
@@ -111,6 +112,7 @@ der Spielauswahl findet sie auch unter dem bekannten Namen.
 - **Planetenschwarm**: Computer und ihre Stärke, Zahl der Planeten, Runden. Allein braucht es mindestens einen Computer. Mehrere eigene
   Planeten wählt man mit einem Rahmen aus, den man im freien Raum aufzieht. Mit **Umschalt** kommen weitere dazu.
 - **Hardware-Tycoon**: siehe unten.
+- **Rotes Telefon**: siehe unten.
 
 Minensuche, Flipper, Blocksturz, Bit-Battle, Steinbrecher, 2048, Kistenschieber, Farbcode knacken, Minigolf,
 Subnetz-Rennen, Port-Alarm, Lückenfüller, Wasser sortieren, Hardware Defence, Seifenblasen, Geheimschrift und Hardware-Klicker spielt jede Person für sich, wann sie möchte. Alle haben dasselbe Feld, dieselben Steine
@@ -180,6 +182,41 @@ Computer. Gespeicherte Stände bleiben auch dann erhalten, wenn der Chat gelösc
 **Konzepte**: Mit **Als Konzept speichern** merkt sich die App einen Entwurf, bis zu 100 pro Person. Unter **Meine
 Konzepte** steht er in jeder Partie bereit. Gibt es ein Bauteil in der Partie noch nicht, nimmt die App das beste
 verfügbare.
+
+### Rotes Telefon
+
+USA gegen UdSSR, 1949 bis 1989, zu zweit oder gegen den Computer. Wer am Ende mehr **Ansehen** hat, gewinnt. Regeln, Karte
+und Texte sind eigene.
+
+- **Weltkarte** mit 41 Regionen. Jede hat einen Kurs in sieben Stufen von „fest bei den USA“ bis „fest bei der UdSSR“. Ab
+  der zweiten Stufe ist sie verbündet und bringt jede Runde ihr Ansehen (1 bis 3), mit Öl oder Industrie auch Geld.
+  Die Mehrheit auf einem Kontinent (mindestens die Hälfte der Regionen) bringt 4 dazu. Zwei **Brennpunkte** zählen pro Runde dreifach.
+- **Schlagzeilen** aus der Zeit verändern jede Runde die Lage, zum Beispiel Luftbrücke, Ölkrise oder Entspannung.
+- **Befehle**: Beide geben verdeckt bis zu vier Befehle, dann wird alles gleichzeitig ausgeführt.
+
+| Befehl | Preis | Wirkung | Spannung |
+| --- | --- | --- | --- |
+| Verhandeln | 3 | ein Schritt | |
+| Wirtschaftshilfe | 5 | zwei Schritte, nur in offenen oder eigenen Regionen | |
+| Geheimoperation | 3 | zwei Schritte, wenn sie gelingt, sonst −3 Ansehen | +7 |
+| Truppen stationieren | 3 | blockiert Verhandlungen und Hilfe des Gegners, schützt vor Umsturz und Krieg | +5, an der Grenze des Gegners +12 |
+| Stellvertreterkrieg | 5 | drei Schritte bei einem Sieg, braucht eine Grenze oder Truppen nebenan | +13 |
+| Raketen bauen | 3 | Überlegenheit bringt in Krisen mehr | +5 |
+| Weltraumprogramm | 3 | sieben Schritte vom Satelliten bis zur Raumfähre, die Ersten bekommen mehr | |
+| Geheimdienst | 2 | Umstürze des Gegners scheitern öfter, in der nächsten Runde sind zwei seiner Befehle zu sehen | |
+| Rotes Telefon | 1 | rufen beide an, sinkt die Spannung viel stärker | −6 |
+
+- **Krise**: Ab einer Spannung von 70 entscheiden beide verdeckt: nachgeben, hart bleiben oder eskalieren. Wer allein
+  nachgibt, verliert Ansehen und Einfluss. Gibt niemand nach, wächst in bis zu drei Stufen die Kriegsgefahr.
+- **Atomkrieg**: Dann gewinnt niemand, auch nicht, wer weit vorne lag. Mit der Einstellung „In vier Wellen ausspielen“ folgt
+  stattdessen der Rote Alarm.
+- **Roter Alarm** gibt es auch allein als kurzes Spiel: Vier Wellen lang verteilen beide Raketen auf Ziele und
+  Abfangraketen auf eigene Orte. Es gewinnt, wo mehr Menschen überleben. Bieten beide in derselben Welle einen
+  Waffenstillstand an, gewinnen beide.
+- **Einstellungen**: Kalter Krieg oder Roter Alarm, 6, 10 oder 16 Runden, welche Seite du spielst, Ausgang eines Atomkriegs,
+  Stärke des Computers.
+- Die Karte lässt sich auf Kontinente vergrößern, Regionen findet man auch über die Suche. Verbündete erkennt man zusätzlich
+  zur Farbe an der Form: Quadrat (USA), Raute (UdSSR), Kreis (offen).
 
 ## Spielen
 
@@ -300,3 +337,6 @@ verschwindet auch das Spiel. Gespeicherte Spielstände vom Hardware-Tycoon sind 
   für Server und Vorschau in `tycoon.ts`, der Ablauf in `engines/tycoon.ts`. Spielstände und Konzepte liegen in
   `lt4_game_saves` (Migration `20261226T150000-lt4-game-saves`, Code in `game-saves.service.ts`). Ein anderes Spiel bekommt
   Spielstände mit `saves: true` in der Regel-Datei und in `catalog.ts`.
+- Rotes Telefon: Regionen, Preise, Chancen und die Prüfung der Befehle stehen in `packages/editor-ext/src/lib/arcade/redphone.ts`
+  (für Server und Anzeige), Ablauf, Schlagzeilen und Computer in `engines/redphone.ts`, Namen und Texte in
+  `boards/redphone-texts.ts`. Die Umrisse in `boards/redphone-map.ts` stammen aus Natural Earth (gemeinfrei). Tests: `redphone.spec.ts`.
