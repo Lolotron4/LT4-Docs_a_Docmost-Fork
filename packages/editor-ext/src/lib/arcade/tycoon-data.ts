@@ -167,7 +167,7 @@ export const TYCOON_CATS = {
     component: true, sell: { line: "ram", level: 1 },
     from: 1977, parts: { ram: 0.6, process: 0.4 }, wants: [5, 0, 4, 1], dev: 14_000, time: 2, eco: 0,
     price: [[1977, 90], [1985, 120], [1995, 150], [2005, 70], [2015, 65], [2024, 90], [2028, 130]],
-    size: [[1977, 3], [1982, 150], [1990, 1500], [1995, 5000], [2000, 12000], [2010, 25000], [2020, 22000], [2028, 24000]],
+    size: [[1977, 9], [1982, 450], [1990, 4500], [1995, 15000], [2000, 36000], [2010, 75000], [2020, 66000], [2028, 72000]],
   },
   storage: {
     component: true, sell: { line: "storage", level: 2 },
@@ -185,7 +185,7 @@ export const TYCOON_CATS = {
     component: true, sell: { line: "case", level: 2 },
     from: 1981, parts: { case: 1 }, wants: [1, 6, 3, 0], dev: 7_000, time: 1, eco: 0,
     price: [[1981, 60], [1995, 50], [2010, 55], [2028, 90]],
-    size: [[1981, 10], [1990, 900], [2000, 7000], [2010, 10000], [2028, 11000]],
+    size: [[1981, 30], [1990, 2700], [2000, 21000], [2010, 30000], [2028, 33000]],
   },
   os: {
     component: true, sell: { line: "os", level: 2 }, making: 0.3,
@@ -197,13 +197,13 @@ export const TYCOON_CATS = {
     component: true, sell: { line: "psu", level: 1 },
     from: 1981, parts: { psu: 0.8, process: 0.2 }, wants: [3, 1, 6, 0], dev: 6_000, time: 1, eco: 0,
     price: [[1981, 60], [2000, 45], [2010, 60], [2028, 110]],
-    size: [[1981, 10], [1990, 900], [2000, 8000], [2010, 12000], [2028, 13000]],
+    size: [[1981, 30], [1990, 2700], [2000, 24000], [2010, 36000], [2028, 39000]],
   },
   periphery: {
     component: true, sell: { line: "periphery", level: 2 },
     from: 1979, parts: { periphery: 0.8, case: 0.2 }, wants: [2, 4, 3, 1], dev: 6_000, time: 1, eco: 0,
     price: [[1979, 60], [1990, 50], [2000, 30], [2010, 35], [2028, 60]],
-    size: [[1979, 10], [1985, 500], [1995, 9000], [2000, 25000], [2010, 45000], [2028, 60000]],
+    size: [[1979, 30], [1985, 1500], [1995, 27000], [2000, 75000], [2010, 135000], [2028, 180000]],
   },
   // Software: passt in kein Gerät, macht aber eigene Plattformen attraktiver
   software: {
@@ -289,10 +289,10 @@ export const TYCOON_SCALE: Curve = [
 ];
 
 export const TYCOON_BUILDINGS = {
-  lab: { min: 1, max: 6, cost: 40_000 },
-  studio: { min: 1, max: 6, cost: 45_000 },
-  factory: { min: 0, max: 6, cost: 80_000 },
-  service: { min: 0, max: 5, cost: 25_000 },
+  lab: { min: 1, max: 10, cost: 40_000 },
+  studio: { min: 1, max: 10, cost: 45_000 },
+  factory: { min: 0, max: 10, cost: 80_000 },
+  service: { min: 0, max: 8, cost: 25_000 },
 } as const;
 export type TycoonBuilding = keyof typeof TYCOON_BUILDINGS;
 

@@ -225,7 +225,9 @@ gewinnt.
   jederzeit wechseln. Offen bleibt offen, erst ein Nachfolger kann wieder geschlossen sein.
 - **Später vermarkten und archivieren**: Ohne den Schalter **Gleich in den Handel bringen** wartet ein fertiges Produkt im
   Archiv, bis du es vermarktest. Was im Handel ist, lässt sich jederzeit neu bewerben (alle vier Quartale) oder archivieren
-  und später wieder verkaufen. Das Archiv fasst zwölf Produkte, danach fällt das älteste heraus.
+  und später wieder verkaufen. Archivierte Komponenten stehen beim Entwerfen nicht mehr zur Wahl, auch solche, die nur im
+  Regal lagen und dort archiviert wurden. Geräte, in denen sie schon stecken, laufen weiter. Auch
+  eigene Komponenten, die mehr als acht Jahre zurückliegen, werden nicht mehr angeboten. Das Archiv fasst zwölf Produkte, danach fällt das älteste heraus.
 - **Fans** stehen oben neben dem Ansehen und unter **Firma**. Sie greifen bei deinen Produkten eher zu. Du gewinnst sie mit
   Ansehen, Kundendienst, offenen Plattformen und Open Source, Rückrufe und Mängel vertreiben sie.
 - **Markt**: **Im Handel** zeigt alle Geräte und Komponenten der Konkurrenz mit Preis, Verkäufen und Technikstand, nach Art
@@ -234,7 +236,33 @@ gewinnt.
   Konkurrenzprodukte derselben Art gleich dabei.
 - **Forschung** bringt neue Technik früher als der Konkurrenz. Ohne Forschung kommt sie drei Jahre später als Standardteil.
   Angezeigt wird nur, was sich gerade erforschen lässt. Technik, die mehr als vier Jahre entfernt ist, bleibt ausgeblendet.
-- **Firma**: Labor, Studio, Fabrik und Kundendienst ausbauen, Dauerwerbung schalten, Kredite aufnehmen. Große Firmen können
+- **Testberichte**: Jedes neue Produkt bekommt eine Note von 1 bis 100 samt Begründung (Technik, Qualität, Preis,
+  Schwerpunkte). Die voraussichtliche Note steht schon beim Entwerfen. Gute Noten ziehen anderthalb Jahre lang Kundschaft an.
+- **Produktion und Lager**: Geräte und Komponenten werden **nach Bedarf** gefertigt oder in einer **festen Menge** pro
+  Quartal. Das ist 8 % billiger, aber zu wenig heißt ausverkauft, und was liegen bleibt, kostet Lagergeld (3 % vom
+  Herstellungswert). Beim Archivieren geht der Rest zum halben Herstellungspreis weg.
+- **Kompakte Produktliste**: eine Zeile pro Produkt mit Umsatz, Verkäufen und Hinweisen (Veraltet, Update möglich, Viele
+  Mängel, Ausverkauft, Volles Lager, Verkauf mit Verlust). Ein Klick klappt alles Weitere auf.
+- **Regionen**: Europa, Amerika und Asien haben eigene Vorlieben und unterschiedlich große Märkte. Du startest in einer und
+  expandierst unter **Firma > Regionen**. Jede weitere kostet 1 % vom Umsatz. Ältere Spielstände verkaufen weiter überall.
+- **Team**: Bis zu fünf bekannte Köpfe (Technik, Qualität, Marketing, Forschung, Finanzen) mit ein bis drei Sternen.
+  Bewerbungen kommen jedes Jahr. Bei anderen gespielten Firmen lassen sie sich abwerben, frühestens nach zwei Jahren.
+- **Dienste**: Spiele-Abo (ab 2005), Cloud-Speicher (ab 2006) und App-Store (ab 2008) bringen jedes Quartal Geld von allen,
+  die deine Geräte besitzen. Der Preis ist in drei Stufen wählbar.
+- **Ereignisse mit Entscheidung**: Rückruf, Datenleck, knappe Teile, Streik, Klage und mehr. Kosten, Folgen und Risiko stehen bei
+  jeder Möglichkeit. Ohne Entscheidung gilt die letzte.
+- **Patente**: Wer eine Technik mindestens neun Monate vor ihrer Zeit fertig erforscht, bekommt sechs Jahre lang Gebühren von
+  allen, die sie einbauen.
+- **Handel zwischen Mitspielenden** (Versus): Einzeln verkaufte Komponenten können die anderen in ihre Geräte einbauen, das
+  Geld geht an die Firma, die sie herstellt. Unter **Forschung > Zusammen forschen** lädst du eine Firma auf demselben Stand
+  ein: Jede zahlt 60 %, beide bekommen die Technik.
+- **Meilensteine und Museum**: 20 Ziele wie „Erste Million Handys verkauft“ bringen Ansehen und Fans. Das Museum zeigt bis zu 40 deiner
+  Produkte mit Jahr, Verkäufen und Note.
+- **Konkurrenz reagiert**: Läuft ihr eine Firma davon, werden ihre Produkte besser, sie ahmt Ideen nach, führt Preiskämpfe
+  gegen Marktführer und schluckt schwächere Firmen. Wie stark, hängt von der Schwierigkeit ab.
+- **Große Firmen zahlen mehr**: Forschung, Entwicklung, Werbekampagnen und Updates werden mit dem Umsatz teurer, dafür werden
+  auch Aufträge größer.
+- **Firma**: Labor, Studio und Fabrik bis Stufe 10, Kundendienst bis Stufe 8 ausbauen (ab Stufe 7 halbe Wirkung), Dauerwerbung schalten, Kredite aufnehmen. Große Firmen können
   kleinere übernehmen. Dazu kommen Aufträge, Rückrufe und Ereignisse aus der Computergeschichte.
 - Der Knopf mit den zwei Pfeilen lässt die Zeit laufen, bis etwas passiert.
 
@@ -455,7 +483,7 @@ aufbewahrt werden. Gespeicherte Spielstände vom Hardware-Tycoon sind davon nich
 - Neue Karte für Weltenreich: `engines/conquest-maps.ts` und die Auswahl in `catalog.ts`.
 - Neues Spiel ergänzen: Regel-Datei, `registry.ts`, `catalog.ts`, `rules.ts`, Brett und Übersetzungen, Stimmung der Musik, bei Bedarf eigene Klänge.
 - Hardware-Tycoon: Zahlen, Firmen und Ereignisse stehen in `packages/editor-ext/src/lib/arcade/tycoon-data.ts`, die Formeln
-  für Server und Vorschau in `tycoon.ts`, der Ablauf in `engines/tycoon.ts`. Spielstände und Konzepte liegen in
+  für Server und Vorschau in `tycoon.ts` und `tycoon-extra.ts` (Regionen, Team, Dienste, Ereignisse, Patente, Ziele), der Ablauf in `engines/tycoon.ts` und `engines/tycoon-company.ts`. Spielstände und Konzepte liegen in
   `lt4_game_saves` (Migration `20261226T150000-lt4-game-saves`, Code in `game-saves.service.ts`). Ein anderes Spiel bekommt
   Spielstände mit `saves: true` in der Regel-Datei und in `catalog.ts`.
 - Rotes Telefon: Regionen, Preise, Chancen und die Prüfung der Befehle stehen in `packages/editor-ext/src/lib/arcade/redphone.ts`

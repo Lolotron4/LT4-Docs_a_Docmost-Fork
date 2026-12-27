@@ -34,7 +34,7 @@ import {
   solveWater, startDefenseWave, stepDefense, stepLand, stepPlanets, TOWERS, upgradeCost, WATER_COLORS, waterDone,
 } from '@docmost/editor-ext';
 import { clickerAway, clickerCost, clickerMax, clickerOffer, clickerPatents, clickerStep, ClickerStep, clickerTo, newClickerRun } from '@docmost/editor-ext';
-import { busyPlaces, fitsInto, emptyDesign, systemsFor, titlesOf, partsAt, rateDesign, specOf, suggestPrice, TYCOON_CAT_IDS, TYCOON_CATS, TYCOON_COMPONENTS, TYCOON_LINES, tycoonParts, unitCost, usualLevel, usualTech } from '@docmost/editor-ext';
+import { bestLevel, fitDesign, forecast, playerMakers, researchOf, withSuppliers, busyPlaces, fitsInto, emptyDesign, systemsFor, titlesOf, partsAt, rateDesign, specOf, suggestPrice, TYCOON_CAT_IDS, TYCOON_CATS, TYCOON_COMPONENTS, TYCOON_LINES, tycoonParts, unitCost, usualLevel, usualTech } from '@docmost/editor-ext';
 import {
   acrossRoad, applyOrder, bridgeCells, canBuild, cityWalkable, copyOutbreak, GROUND, lineCells, makeCity, newOutbreak, outbreakAlive, outbreakCount, outbreakMoney, OutbreakOrder, OutbreakSetup, runOutbreak, stepOutbreak,
 } from '@docmost/editor-ext';
@@ -1378,7 +1378,7 @@ describe('Hardware-Tycoon', () => {
     const [p] = s.firms[0].products;
     expect(p.sold).toBeGreaterThan(0);
     const r = s.firms[0].report;
-    expect(r.profit).toBe(r.revenue + r.eco - r.making - r.running - r.ads - r.interest);
+    expect(r.profit).toBe(r.revenue + r.eco + r.services + r.patents - r.making - r.running - r.ads - r.interest);
     expect(s.q).toBe(1976 * 4);
   });
 
@@ -1927,6 +1927,208 @@ describe('Hardware-Tycoon', () => {
       expect(Object.values(c.parts).reduce((a, b) => a + b, 0)).toBeCloseTo(1);
       expect(c.wants.reduce((a, b) => a + b, 0)).toBe(10);
     }
+  });
+
+  /** Stellt der Firma ein fertiges Produkt in den Laden */
+  const shelf = (s: any, go: any, extra: object = {}, i = 0) => {
+    s.firms[i].cash = 1e9;
+    go(i, { t: 'develop', design: design(s, extra), launch: 0, sell: true });
+    while (s.firms[i].dev.length) for (let k = 0; k < s.firms.length; k++) go(k, { t: 'ready' });
+    return s.firms[i].products[s.firms[i].products.length - 1];
+  };
+
+  it('verkauft nur in erschlossenen Regionen und wählt die Heimat bei der Gründung', () => {
+    const { s, go } = start(1, { step: 1 });
+    expect(s.firms[0].regions).toEqual([0]);
+    go(0, { t: 'name', name: 'Neu', color: '#123456', region: 1 });
+    expect(s.firms[0].regions).toEqual([1]);
+    expect(() => go(0, { t: 'region', i: 1 })).toThrow();
+    expect(() => go(0, { t: 'region', i: 9 })).toThrow();
+    s.firms[0].cash = 1e9;
+    go(0, { t: 'region', i: 2 });
+    expect(s.firms[0].regions).toEqual([1, 2]);
+    expect(s.firms[0].cash).toBeLessThan(1e9);
+    go(0, { t: 'ready' });
+    // Umziehen geht danach nicht mehr
+    go(0, { t: 'name', name: 'Neu', color: '#123456', region: 0 });
+    expect(s.firms[0].regions).toEqual([1, 2]);
+    const f = (regions?: number[]) => forecast(design(s), { tech: 1976, defect: 0.03 }, 0, 1976, { ...s.firms[0], regions }, [3, 3, 3]).units;
+    expect(f([1])).toBeLessThan(f([1, 2]));
+    expect(f([0, 1, 2])).toBeGreaterThan(0.9 * f(undefined));
+  });
+
+  it('fertigt feste Mengen auf Lager', () => {
+    const { s, go } = start(1, { period: 'middle', step: 1 });
+    const p = shelf(s, go);
+    const usual = p.units;
+    expect(usual).toBeGreaterThan(20);
+    for (const n of [-1, 1.5, 1e12, 'x']) expect(() => go(0, { t: 'plan', id: p.id, n })).toThrow();
+    go(0, { t: 'plan', id: p.id, n: 10 });
+    go(0, { t: 'ready' });
+    expect(p).toMatchObject({ units: 10 });
+    expect(p.missed).toBeGreaterThan(0);
+    go(0, { t: 'plan', id: p.id, n: usual * 50 });
+    go(0, { t: 'ready' });
+    expect(p.missed).toBeUndefined();
+    expect(p.stock).toBe(usual * 50 - p.units);
+    const stock = p.stock;
+    go(0, { t: 'plan', id: p.id, n: null });
+    go(0, { t: 'ready' });
+    // Erst wird das Lager geräumt
+    expect(p.stock).toBe(stock - p.units);
+    const cash = s.firms[0].cash;
+    go(0, { t: 'end', id: p.id });
+    expect(s.firms[0].cash).toBeGreaterThan(cash);
+    expect(s.firms[0].archive[0].stock).toBeUndefined();
+  });
+
+  it('bewertet neue Produkte mit Begründung und stellt sie ins Museum', () => {
+    const { s, go } = start(1, { period: 'middle', step: 1 });
+    const good = shelf(s, go);
+    const bad = shelf(s, go, { name: 'Wucher', price: good.price * 8, focus: [0, 0, 0, 10] });
+    expect(bad.review.n).toBeLessThan(good.review.n);
+    expect(bad.review.bad).toEqual(expect.arrayContaining([2, 3]));
+    const f = s.firms[0];
+    expect(f.museum.map((x: any) => x.name)).toEqual(['Eins', 'Wucher']);
+    expect(f.museum[0].sold).toBe(good.sold);
+    expect(f.goals.map((x: any) => x[0])).toContain('first');
+  });
+
+  it('fragt bei Ereignissen nach einer Entscheidung', () => {
+    const { s, go, e } = start(1, { period: 'middle', step: 1 });
+    const p = shelf(s, go);
+    const f = s.firms[0];
+    f.choice = { id: 'recall', on: p.id, name: p.name };
+    p.defect = 0.2;
+    const { cash, brand } = f;
+    expect(() => go(0, { t: 'choice', n: 5 })).toThrow();
+    go(0, { t: 'choice', n: 0 });
+    expect(f.cash).toBeLessThan(cash);
+    expect(f.brand).toBe(brand + 2);
+    expect(p.defect).toBeLessThan(0.2);
+    expect(f.choice).toBeUndefined();
+    expect(() => go(0, { t: 'choice', n: 0 })).toThrow();
+    // Wer nichts tut, bekommt die letzte Möglichkeit
+    f.choice = { id: 'waste', on: p.id, name: p.name };
+    go(0, { t: 'ready' });
+    expect(f.outcome).toMatchObject({ id: 'waste', n: 2 });
+    expect((e.view(s, 0) as any).me.outcome.id).toBe('waste');
+  });
+
+  it('stellt Personal ein, das abgeworben werden kann', () => {
+    const { s, go } = start(2, { mode: 'versus', step: 1 });
+    const [a, b] = s.firms;
+    a.cash = b.cash = 1e9;
+    expect(a.hires).toHaveLength(3);
+    const p = a.hires[0];
+    go(0, { t: 'hire', id: p.id });
+    expect(a.staff[0]).toMatchObject({ name: p.name, since: s.q });
+    expect(() => go(0, { t: 'hire', id: p.id })).toThrow();
+    // Wer gerade erst angefangen hat, bleibt
+    expect(() => go(1, { t: 'hire', id: p.id, from: 0 })).toThrow();
+    a.staff[0].since -= 8;
+    go(1, { t: 'hire', id: p.id, from: 0 });
+    expect([a.staff.length, b.staff.length]).toEqual([0, 1]);
+    go(1, { t: 'dismiss', id: p.id });
+    expect(b.staff).toEqual([]);
+  });
+
+  it('betreibt Dienste für alle, die eigene Geräte haben', () => {
+    const { s, go } = start(1, { period: 'middle', step: 1 });
+    const f = s.firms[0];
+    f.cash = 1e12;
+    expect(() => go(0, { t: 'service', i: 2 })).toThrow();
+    s.q = 2010 * 4;
+    f.base.phone = 1e7;
+    go(0, { t: 'service', i: 2, price: 1 });
+    go(0, { t: 'ready' });
+    expect(f.services[0].users).toBeGreaterThan(1e5);
+    expect(f.report.services).toBeGreaterThan(0);
+    go(0, { t: 'service', i: 2, price: 2 });
+    expect(f.services).toHaveLength(1);
+    go(0, { t: 'service', i: 2, stop: true });
+    expect(f.services).toEqual([]);
+  });
+
+  it('forscht gemeinsam und vergibt Patente', () => {
+    const { s, go } = start(2, { mode: 'versus', step: 1 });
+    const [a, b] = s.firms;
+    a.cash = b.cash = 1e9;
+    const level = bestLevel('ram', 1975, a.tech) + 1;
+    expect(() => go(0, { t: 'invite', with: 0, line: 'ram' })).toThrow();
+    go(0, { t: 'invite', with: 1, line: 'ram' });
+    expect(() => go(0, { t: 'join', from: 1, line: 'ram', yes: true })).toThrow();
+    go(1, { t: 'join', from: 0, line: 'ram', yes: true });
+    expect([a, b].map((f: any) => f.jobs[0].joint)).toEqual([1, 0]);
+    expect(a.cash).toBeLessThan(1e9);
+    a.jobs[0].left = b.jobs[0].left = 1;
+    [0, 1].forEach((i) => go(i, { t: 'ready' }));
+    expect([a.tech.ram, b.tech.ram]).toEqual([level, level]);
+    // Patent: Wer das Teil einbaut, zahlt an die andere Firma
+    s.patents = [{ f: 1, line: 'ram', level, until: s.q + 8 }];
+    shelf(s, go, { parts: { ...design(s).parts, ram: level } });
+    expect(a.report.patents).toBeLessThan(0);
+    expect(b.report.patents).toBeGreaterThanOrEqual(-a.report.patents);
+  });
+
+  it('verkauft Komponenten an andere gespielte Firmen', () => {
+    const { s, go, e } = start(2, { mode: 'versus', period: 'middle', step: 1 });
+    const [a, b] = s.firms;
+    a.cash = b.cash = 1e10;
+    a.tech.cpu = 99;
+    a.tech.cpu = bestLevel('cpu', s.q / 4, {}) + 1;
+    go(0, { t: 'develop', design: { ...emptyDesign('cpu', s.q / 4, a.tech, { ...a }), name: 'Kern' }, launch: 0, sell: true });
+    while (a.dev.length) [0, 1].forEach((i) => go(i, { t: 'ready' }));
+    const chip = a.products.find((p: any) => p.name === 'Kern');
+    const id = `f0-${chip.id}`;
+    // Die Ansicht enthält alles, was der Entwurf für die Vorschau braucht
+    const view = e.view(s, 1) as any;
+    const seen = withSuppliers(view.me, [...view.rivals, ...playerMakers(view.firms, 1)], s.q / 4).chips.find((c: any) => c.id === id)!;
+    expect(seen).toMatchObject({ name: 'Kern', from: 1000 });
+    const fresh = emptyDesign('desktop', s.q / 4, b.tech, { ...b });
+    go(1, { t: 'develop', design: { ...fresh, name: 'Gast', parts: { ...fresh.parts, cpu: id } }, launch: 0, sell: true });
+    while (b.dev.length) [0, 1].forEach((i) => go(i, { t: 'ready' }));
+    expect(b.chips.find((c: any) => c.id === id).paid).toBeGreaterThan(0);
+    expect(chip.supplied).toBeGreaterThanOrEqual(b.products[0].units);
+    // Auch nach dem Aus für die Komponente läuft der Vertrag weiter
+    go(0, { t: 'end', id: chip.id });
+    const { paid } = b.chips.find((c: any) => c.id === id);
+    [0, 1].forEach((i) => go(i, { t: 'ready' }));
+    expect(b.chips.find((c: any) => c.id === id).paid).toBeGreaterThan(paid);
+  });
+
+  it('bietet archivierte Komponenten nicht mehr als Bauteil an', () => {
+    const { s, go } = start(1, { period: 'middle', step: 1 });
+    const f = s.firms[0];
+    f.cash = 1e9;
+    for (const sell of [true, false]) {
+      go(0, { t: 'develop', design: { ...emptyDesign('cpu', s.q / 4, f.tech, { ...f }), name: sell ? 'Laden' : 'Regal' }, launch: 0, sell });
+      while (f.dev.length) go(0, { t: 'ready' });
+    }
+    const [a, b] = f.chips;
+    const choice = () => fitDesign(design(s), s.q / 4, f.tech, { ...f }, true).parts.cpu;
+    a.tech = b.tech = 2020;
+    expect([a.id, b.id]).toContain(choice());
+    expect(() => go(0, { t: 'shelve', id: a.id, off: true })).toThrow();
+    go(0, { t: 'end', id: a.id });
+    expect(choice()).toBe(b.id);
+    go(0, { t: 'shelve', id: b.id, off: true });
+    expect(typeof choice()).toBe('number');
+    go(0, { t: 'market', id: a.id, price: 100, launch: 0 });
+    expect(choice()).toBe(a.id);
+  });
+
+  it('macht Forschung mit wachsender Firma teurer und spielt Stände ohne die neuen Felder weiter', () => {
+    const { s, go, e } = start(1, { period: 'middle' });
+    const f = s.firms[0];
+    const cost = (revenues: number[]) => researchOf('ram', bestLevel('ram', 1990, f.tech) + 1, 1990, f.lab, { ...f, revenues })!.cost;
+    expect(cost([1e9, 1e9, 1e9, 1e9])).toBeGreaterThan(3 * cost([]));
+    for (const k of ['regions', 'staff', 'hires', 'services', 'museum', 'goals', 'total', 'seen', 'choice', 'invites', 'dear']) delete f[k];
+    delete s.patents;
+    expect(() => e.view(s, 0)).not.toThrow();
+    for (let i = 0; i < 6; i++) go(0, { t: 'ready', help: true });
+    expect(f.regions).toBeUndefined();
+    expect(f.products.length).toBeGreaterThan(0);
   });
 });
 

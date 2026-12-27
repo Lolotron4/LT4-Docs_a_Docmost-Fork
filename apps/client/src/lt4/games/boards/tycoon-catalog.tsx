@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Badge, Button, Collapse, Group, Select, SimpleGrid, Stack, Text } from "@mantine/core";
 import { useTranslation } from "react-i18next";
-import { partsAt, specOf, teamOf, TYCOON_COMPONENTS, TYCOON_DEVICES, TYCOON_LINES, TYCOON_RIVALS, TYCOON_SOFTWARE, TycoonCat, tycoonPrice, usualTech } from "@docmost/editor-ext";
+import { partsAt, specOf, teamOf, TYCOON_COMPONENTS, TYCOON_DEVICES, TYCOON_LINES, TYCOON_PLAYERS, TYCOON_RIVALS, TYCOON_SOFTWARE, TycoonCat, tycoonPrice, usualTech } from "@docmost/editor-ext";
 import { useCount, useMoney } from "../use-money";
 import { DevicePicture } from "./tycoon-art";
 import { CAT_NAMES, LINE_ICONS, lineName } from "./tycoon-names";
@@ -39,6 +39,8 @@ export interface Offer {
   lead: number;
   colors?: string[];
   on?: number[];
+  /** Punkte im Testbericht */
+  review?: number;
   /** Komponenten der Konkurrenz: genauer Technikstand */
   tech?: number;
   /** Teile von anderen Firmen */
@@ -105,6 +107,9 @@ export function Catalog({ view, firm, onFirm }: { view: any; firm: string; onFir
   );
 }
 
+/** Lieferfirma einer zugekauften Komponente: Konkurrenz oder gespielte Firma */
+export const supplierOf = (view: any, from: number): { name: string; color: string } => (from >= TYCOON_PLAYERS ? view.firms[from - TYCOON_PLAYERS] : TYCOON_RIVALS[from]);
+
 /** Farbpunkte, sobald es mehr als eine Farbe gibt */
 export function Colors({ x }: { x: { color: string; colors?: string[] } }) {
   const { t } = useTranslation();
@@ -130,7 +135,7 @@ function OfferCard({ x, view, mine }: { x: Offer; view: any; mine?: Offer }) {
           <Group justify="space-between" gap={6} wrap="nowrap"><Text size="sm" fw={600} truncate>{x.name}</Text><Text size="sm" fw={600} className={classes.num} style={{ whiteSpace: "nowrap" }}>{money(x.price)}</Text></Group>
           <Text size="xs" c="dimmed">{x.own ? t("Your company") : x.by} · {t(CAT_NAMES[x.cat])}</Text>
           {spec && <Text size="xs">{spec}</Text>}
-          <Text size="xs" c="dimmed">{t("since {{date}}", { date: date(x.since) })}</Text>
+          <Text size="xs" c="dimmed">{t("since {{date}}", { date: date(x.since) })}{x.review !== undefined && ` · 📝 ${t("{{n}} points", { n: x.review })}`}</Text>
           <Colors x={x} />
         </div>
       </Group>
@@ -146,7 +151,7 @@ function OfferCard({ x, view, mine }: { x: Offer; view: any; mine?: Offer }) {
             <Group key={l} justify="space-between" gap="xs" wrap="nowrap"><Text size="xs" c="dimmed">{LINE_ICONS[l]} {t(lineName(l, x.cat))}</Text><Text size="xs" ta="right">{t(TYCOON_LINES[l][level][1])}</Text></Group>
           ))}
           {x.uses?.map((u) => <Text key={u.cat + u.name} size="xs" fw={u.by === `f${view.mine}` ? 600 : undefined}>🤝 {t("{{part}}: {{name}} by {{firm}}", { part: t(CAT_NAMES[u.cat]), name: u.name, firm: makerOf(u.by) })}</Text>)}
-          {x.firm[0] === "r" && teamOf(x.cat) === "component" && <Text size="xs" mt={4}>🤝 {t("You can buy it for your own devices: choose it as a part when designing.")}</Text>}
+          {!x.own && teamOf(x.cat) === "component" && <Text size="xs" mt={4}>🤝 {t("You can buy it for your own devices: choose it as a part when designing.")}</Text>}
           <Text size="xs" mt={4}>{Math.abs(usual) < 3 ? t("The price is about as usual.") : usual > 0 ? t("{{n}} % more expensive than usual.", { n: usual }) : t("{{n}} % cheaper than usual.", { n: -usual })}</Text>
           {mine && <Text size="xs">{t("Your {{name}}: {{price}}, {{lead}}, {{n}} sold", { name: mine.name, price: money(mine.price), lead: leadText(mine.lead), n: count(mine.units) })}</Text>}
         </Stack>

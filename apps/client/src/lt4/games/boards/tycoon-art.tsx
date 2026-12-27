@@ -228,10 +228,12 @@ const windows = (x: number, y: number, cols: number, rows: number, lit: number) 
 export type Site = Record<TycoonBuilding, number>;
 
 /** Gelände mit allen Gebäuden; ein Klick öffnet den Ausbau */
-export function Campus({ site, name, color, q, busy, onOpen }: { site: Site; name: string; color: string; q: number; busy: { lab: boolean; studio: boolean }; onOpen: () => void }) {
+export function Campus({ site: real, name, color, q, busy, onOpen }: { site: Site; name: string; color: string; q: number; busy: { lab: boolean; studio: boolean }; onOpen: () => void }) {
   const { t } = useTranslation();
   const season = q % 4;
   const year = q / 4;
+  // Ab Stufe 6 wächst das Bild nicht mehr mit
+  const site = Object.fromEntries(Object.entries(real).map(([k, n]) => [k, typeof n === "number" ? Math.min(6, n) : n])) as Site;
   const small = site.lab + site.studio + site.factory + site.service <= 2;
   const floors = Math.min(6, 1 + site.studio);
   const top = 118 - floors * 14 - 12;
