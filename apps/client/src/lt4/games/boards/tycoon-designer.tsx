@@ -7,12 +7,13 @@ import { useTranslation } from "react-i18next";
 import {
   bestLevel, busyPlaces, chipFor, emptyDesign, fitsInto, systemsFor, fitDesign, followHype, forecast, isComponent, isPlatform, isSoftware, launchCost, placesOf, rateDesign, reachOf, sellable, suggestPrice, teamOf, titlesOf, TYCOON_CATS, TYCOON_COLORS, TYCOON_COMPONENTS, TYCOON_DEVICES, TYCOON_FOCUS_POINTS,
   TYCOON_GENRES, TYCOON_LINES, TYCOON_SEGMENTS, TYCOON_SOFTWARE, TYCOON_SYSTEMS, TycoonPlatform, wantsOf,
-  TycoonCat, tycoonCat, TycoonDesign, TycoonLine, TycoonOwn, partCosts, tycoonParts, TYCOON_RIVALS, unitCost, withSuppliers, usualLevel, usualTech, focusMatch, specOf, TycoonChip,
+  TycoonCat, tycoonCat, TycoonDesign, TycoonLine, TycoonOwn, partCosts, tycoonParts, playerMakers, reviewOf, unitCost, withSuppliers, usualLevel, usualTech, focusMatch, specOf, TycoonChip,
 } from "@docmost/editor-ext";
 import { DeleteSave, useGameSaves, useSaveConcept } from "../tycoon-saves";
 import { useCount, useMoney } from "../use-money";
 import { DevicePicture } from "./tycoon-art";
-import { RivalOffers, useLead } from "./tycoon-catalog";
+import { ReviewText } from "./tycoon-company";
+import { RivalOffers, supplierOf, useLead } from "./tycoon-catalog";
 import { CAT_NAMES, CLOCK_NAMES, FOCUS_HELP, FOCUS_NAMES, LAUNCH_NAMES, LINE_ICONS, LINE_NAMES, lineName, PLATFORM_HELP, PLATFORM_NAMES, SEGMENT_NAMES, SOFT_FOCUS_HELP, SOFT_FOCUS_NAMES, TUNING_LEVELS, TUNING_NAMES } from "./tycoon-names";
 import classes from "./tycoon.module.css";
 
@@ -37,7 +38,10 @@ export function Designer({ view, first, playing, busy, move, onSent }: {
   const count = useCount();
   const leadText = useLead();
   // Zugekauft werden kann alles, was die Konkurrenz gerade an Komponenten verkauft
-  const me = withSuppliers(view.me as TycoonOwn & { tech: Partial<Record<TycoonLine, number>>; [key: string]: any }, view.rivals);
+  // Archivierte Komponenten stehen nicht mehr zur Wahl; ältere Spielstände merken sich das nur im Archiv
+  const stored = new Set((view.me.archive ?? []).map((x: { id: string }) => x.id));
+  const chips = view.me.chips.map((c: TycoonChip) => (stored.has(c.id) ? { ...c, off: true } : c));
+  const me = withSuppliers({ ...view.me, chips } as TycoonOwn & { tech: Partial<Record<TycoonLine, number>>; [key: string]: any }, [...view.rivals, ...playerMakers(view.firms, view.mine)], view.q / 4);
   const now = view.q / 4;
   const [d, setD] = useState<TycoonDesign>(() => (first ? withPrice(fitDesign(first, now, me.tech, me, true)) : emptyDesign("desktop", now, me.tech, me)));
   // Der angefangene Entwurf der anderen Sorte bleibt liegen: erst das Gerät, dann schnell ein Bauteil dafür
@@ -222,7 +226,7 @@ export function Designer({ view, first, playing, busy, move, onSent }: {
       <Group justify="space-between"><Text size="sm" fw={600}>{t("Parts")}</Text><Button size="compact-xs" variant="subtle" onClick={() => change({ parts: fitDesign(d, now, me.tech, me, true).parts })}>{t("Use the newest parts")}</Button></Group>
       <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xs" verticalSpacing="xs">
         {tycoonParts(d.cat).map(([l, w]) => (
-          <PartSelect key={l} d={d} line={l} weight={w} me={me} now={now} onChange={(p) => change({ parts: { ...d.parts, [l]: p } })} onOwn={setCat} />
+          <PartSelect key={l} d={d} line={l} weight={w} view={view} me={me} now={now} onChange={(p) => change({ parts: { ...d.parts, [l]: p } })} onOwn={setCat} />
         ))}
       </SimpleGrid>
       {chip && (
@@ -275,6 +279,7 @@ export function Designer({ view, first, playing, busy, move, onSent }: {
             <Row label={soft ? t("Returns because of bugs") : chip ? t("Faulty units") : t("Faulty devices")}>{count(Math.round(r.defect * 1000) / 10)} %</Row>
             <Row label={t("Development time")}>{r.time === 1 ? t("1 quarter") : t("{{n}} quarters", { n: r.time })}</Row>
             <Row label={t("Production cost per unit")}>{money(cost)}</Row>
+            {(sell || !part) && <ReviewText review={reviewOf({ ...d, price: Math.max(1, d.price), tech: r.tech, defect: r.defect }, now)} />}
             {(sell || !part) && <NumberInput
               label={t("Selling price")} min={1} max={1_000_000} allowDecimal={false} hideControls suffix=" €" thousandSeparator=" " value={d.price}
               description={ownPrice ? undefined : t("Suggestion, follows your design")}
@@ -345,8 +350,10 @@ function InDevices({ d, view }: { d: TycoonDesign; view: any }) {
   );
 }
 
-function PartSelect({ d, line, weight, me, now, onChange, onOwn }: {
-  d: TycoonDesign; line: TycoonLine; weight: number; me: TycoonOwn & { tech: Partial<Record<TycoonLine, number>> }; now: number; onChange: (p: number | string) => void; onOwn: (cat: TycoonCat) => void;
+/** Eigene Komponenten, die so viele Jahre zurückliegen, stehen nur noch im Regal */
+const TOO_OLD = 8;
+function PartSelect({ d, line, weight, view, me, now, onChange, onOwn }: {
+  d: TycoonDesign; line: TycoonLine; weight: number; view: any; me: TycoonOwn & { tech: Partial<Record<TycoonLine, number>> }; now: number; onChange: (p: number | string) => void; onOwn: (cat: TycoonCat) => void;
 }) {
   const { t } = useTranslation();
   const money = useMoney();
@@ -358,8 +365,8 @@ function PartSelect({ d, line, weight, me, now, onChange, onOwn }: {
   const levels = Array.from({ length: best + 1 }, (_, i) => best - i).slice(0, 6);
   if (typeof value === "number" && !levels.includes(value)) levels.push(value);
   const kind = chipFor(line, cat);
-  const chips = me.chips.filter((c) => c.cat === kind && fitsInto(c, cat)).sort((a, b) => b.tech - a.tech);
-  const unfit = me.chips.filter((c) => c.cat === kind && c.from === undefined && !fitsInto(c, cat));
+  const chips = me.chips.filter((c) => c.cat === kind && fitsInto(c, cat) && (c.id === d.parts[line] || (!c.off && (c.from !== undefined || c.tech > usualTech(kind!, now) - TOO_OLD)))).sort((a, b) => b.tech - a.tech);
+  const unfit = me.chips.filter((c) => c.cat === kind && c.from === undefined && !c.off && !fitsInto(c, cat));
   const cost = (p: number | string) => partCosts({ ...d, parts: { ...d.parts, [line]: p } }, now, me).find(([l]) => l === line)![1];
   const option = (p: number | string, label: string) => ({ value: String(p), label: `${label} · ${money(cost(p))}` });
   const spec = (c: TycoonChip) => t(specOf(c.cat, c.tech, line));
@@ -378,7 +385,7 @@ function PartSelect({ d, line, weight, me, now, onChange, onOwn }: {
         data={data.length > 1 ? data : data[0].items} value={String(value)} onChange={(v) => v !== null && onChange(/^\d+$/.test(v) ? Number(v) : v)}
       />
       {chosen && <Text size="xs" mt={2}>{t("Performance: {{spec}}, {{lead}}", { spec: spec(chosen), lead: lead(chosen.tech) })}</Text>}
-      {supplier !== undefined && <Text size="xs" c="orange" mt={2}>{t("{{name}} earns {{money}} on every unit you sell.", { name: TYCOON_RIVALS[supplier].name, money: money(cost(value)) })}</Text>}
+      {supplier !== undefined && <Text size="xs" c="orange" mt={2}>{t("{{name}} earns {{money}} on every unit you sell.", { name: supplierOf(view, supplier).name, money: money(cost(value)) })}</Text>}
       {unfit.length > 0 && <Text size="xs" c="dimmed" mt={2}>{t("Does not run on this device yet: {{list}}. Port it to: {{systems}}", { list: unfit.map((c) => c.name).join(", "), systems: systemsFor("os", now).filter((i) => TYCOON_SYSTEMS[i].cats.includes(cat)).map((i) => t(TYCOON_SYSTEMS[i].name)).join(", ") })}</Text>}
       {kind && <Button size="compact-xs" variant="subtle" mt={2} onClick={() => onOwn(kind)}>{t("Design your own: {{name}}", { name: t(CAT_NAMES[kind]) })}</Button>}
     </div>

@@ -4,8 +4,10 @@
 import {
   Curve, TYCOON_BOUGHT, TYCOON_BUILDINGS, TYCOON_CAT_IDS, TYCOON_CATS, TYCOON_EVENTS, TYCOON_FITS, TYCOON_GENRES, TYCOON_LINES, TYCOON_PLATFORMS, TYCOON_RIVALS, TYCOON_SCALE, TYCOON_SEGMENTS, TYCOON_SOFTWARE, TYCOON_SYSTEMS, TycoonBuilding, TycoonCat, TycoonCategory, TycoonLine,
 } from "./tycoon-data";
+import { firmExtra, levelEffect, regionReach, sizeFactor, staffSkill, TycoonPerson, TycoonReview } from "./tycoon-extra";
 
 export * from "./tycoon-data";
+export * from "./tycoon-extra";
 
 /** Bauteil: Stufe der Technik-Reihe oder Kennung einer eigenen oder bei der Konkurrenz gekauften Komponente */
 export type TycoonPart = number | string;
@@ -66,6 +68,14 @@ export interface TycoonProduct extends TycoonDesign {
   ver?: [number, number];
   /** Spiele: Erweiterungen */
   dlcs?: TycoonDlc[];
+  /** Testbericht zum Verkaufsstart */
+  review?: TycoonReview;
+  /** Geräte und Komponenten: feste Menge pro Quartal; fehlt = Fertigung nach Bedarf */
+  plan?: number;
+  /** auf Lager */
+  stock?: number;
+  /** letztes Quartal: Nachfrage, die mangels Ware leer ausging */
+  missed?: number;
   /** im Archiv: war schon im Handel */
   out?: boolean;
 }
@@ -89,10 +99,12 @@ export interface TycoonChip {
   ver?: [number, number];
   /** Betriebssysteme: Prozessorfamilien; fehlt = alle */
   on?: number[];
-  /** Zukauf: Nummer der Lieferfirma in TYCOON_RIVALS */
+  /** Zukauf: Nummer der Lieferfirma in TYCOON_RIVALS, ab TYCOON_PLAYERS eine gespielte Firma */
   from?: number;
   /** Zukauf: Preis im Vergleich zum Standardteil auf demselben Stand */
   rate?: number;
+  /** archiviert: steckt weiter in alten Geräten, steht für neue aber nicht mehr zur Wahl */
+  off?: boolean;
 }
 /** Was für Kosten und Technikstand über die eigene Firma bekannt sein muss */
 export interface TycoonOwn {
@@ -106,6 +118,11 @@ export interface TycoonOwn {
   chips: TycoonChip[];
   /** Menschen, die der Firma treu sind; fehlt in älteren Spielständen */
   fans?: number;
+  /** Umsatz der letzten vier Quartale */
+  revenues?: number[];
+  staff?: TycoonPerson[];
+  /** fehlt in älteren Spielständen: überall */
+  regions?: number[];
   /** für die Zahl der eigenen Programme */
   products?: { cat: TycoonCat; on?: number[] }[];
   open?: { cat: TycoonCat; on?: number[] }[];
@@ -167,18 +184,29 @@ export function sellable(cat: TycoonCat, t: number, tech: Partial<Record<TycoonL
 }
 /** Eine eigene Komponente kostet so viel vom Preis eines Standardteils auf demselben Stand */
 const OWN_RATE = 0.6;
-/** Was die Konkurrenz an Komponenten verkauft, passt auch in eigene Geräte. Teure Marken nehmen mehr. */
-export const supplierOffers = (rivals: { i: number; products: { name: string; cat: TycoonCat; tech?: number }[] }[]): TycoonChip[] =>
-  rivals.flatMap((r) =>
+/** Zukauf bei einer gespielten Firma: Nummer der Firma + TYCOON_PLAYERS */
+export const TYCOON_PLAYERS = 1000;
+interface Maker {
+  i: number;
+  products: { id?: string; name: string; cat: TycoonCat; tech?: number; price?: number; defect?: number; on?: number[] }[];
+}
+/** Gespielte Firmen als Lieferanten für die Firma mine */
+export const playerMakers = (firms: { bust?: boolean; products: Maker["products"] }[], mine: number): Maker[] => firms.flatMap((f, i) => (i === mine || f.bust ? [] : [{ i: TYCOON_PLAYERS + i, products: f.products }]));
+/** Preis im Vergleich zum Standardteil: Teure Marken nehmen mehr, bei gespielten Firmen zählt ihr Verkaufspreis */
+const makerRate = (i: number, p: Maker["products"][number], t: number) =>
+  Math.round(90 * (i < TYCOON_PLAYERS ? Math.pow(TYCOON_RIVALS[i].price, 0.4) : Math.max(0.6, Math.min(2.5, Math.pow((p.price ?? 1) / (tycoonPrice(p.cat, t) * Math.exp(0.16 * (p.tech! - usualTech(p.cat, t)))), 0.8))))) / 100;
+/** Was andere an Komponenten verkaufen, passt auch in eigene Geräte */
+export const supplierOffers = (makers: Maker[], t: number): TycoonChip[] =>
+  makers.flatMap((r) =>
     r.products.flatMap((p) =>
       isComponent(p.cat) && !isSoftware(p.cat) && p.tech !== undefined
-        ? [{ id: `r${r.i}-${p.name}`, cat: p.cat, tech: Math.round(p.tech * 100) / 100, name: p.name, from: r.i, rate: Math.round(90 * Math.pow(TYCOON_RIVALS[r.i].price, 0.4)) / 100 }]
+        ? [{ id: r.i < TYCOON_PLAYERS ? `r${r.i}-${p.name}` : `f${r.i - TYCOON_PLAYERS}-${p.id}`, cat: p.cat, tech: Math.round(p.tech * 100) / 100, name: p.name, from: r.i, rate: makerRate(r.i, p, t), ...(p.defect === undefined ? {} : { defect: p.defect }), ...(p.on ? { on: p.on } : {}) }]
         : [],
     ),
   );
 /** Eigene Firma samt allem, was gerade zugekauft werden kann */
-export function withSuppliers<T extends TycoonOwn>(own: T, rivals: Parameters<typeof supplierOffers>[0]): T {
-  return { ...own, chips: [...own.chips, ...supplierOffers(rivals).filter((x) => !own.chips.some((c) => c.id === x.id))] };
+export function withSuppliers<T extends TycoonOwn>(own: T, makers: Maker[], t: number): T {
+  return { ...own, chips: [...own.chips, ...supplierOffers(makers, t).filter((x) => !own.chips.some((c) => c.id === x.id))] };
 }
 /** Geräte, Komponenten und Software haben getrennte Entwicklungsplätze */
 export type TycoonTeam = "device" | "component" | "software";
@@ -208,14 +236,14 @@ export const busyPlaces = (f: { dev: { cat: TycoonCat }[]; ports?: TycoonPort[];
   [...f.dev.map((d) => d.cat), ...(f.ports ?? []).map((p) => p.cat ?? "software"), ...(f.works ?? []).map((w) => w.cat)].filter((c) => teamOf(c) === team).length;
 export const TYCOON_AHEAD = 4;
 /** Forschung an der Stufe: Kosten und Dauer, null = zu weit in der Zukunft */
-export function researchOf(line: TycoonLine, level: number, t: number, lab: number): { cost: number; time: number } | null {
+export function researchOf(line: TycoonLine, level: number, t: number, lab: number, own: TycoonOwn): { cost: number; time: number } | null {
   const l = TYCOON_LINES[line][level];
   if (!l || l[0] - t > TYCOON_AHEAD) return null;
   const ahead = Math.max(0, l[0] - t);
   const late = Math.max(0, t - l[0]);
   return {
-    cost: niceMoney(14_000 * tycoonScale(t) * (1 + 0.45 * ahead) * Math.max(0.4, 1 - 0.2 * late)),
-    time: Math.max(1, Math.round((3 + ahead * 1.2 - Math.min(1, late)) * (1.1 - 0.1 * lab))),
+    cost: niceMoney(14_000 * tycoonScale(t) * (1 + 0.45 * ahead) * Math.max(0.4, 1 - 0.2 * late) * sizeFactor(own, t) * (1 - 0.07 * staffSkill(own, 3))),
+    time: Math.max(1, Math.round((3 + ahead * 1.2 - Math.min(1, late)) * (1.1 - 0.1 * Math.min(8, levelEffect(lab))))),
   };
 }
 /** Üblicher Technikstand einer Geräteart als Jahr */
@@ -298,13 +326,13 @@ export function reachOf(p: { cat: TycoonCat; on?: number[] }, t: number): number
 }
 /** Portierung: ein weiteres System für ein fertiges Programm */
 export const TYCOON_PORT_TIME = 2;
-export const portCost = (cat: TycoonCat, t: number) => niceMoney(0.35 * usualDev(cat, t));
+export const portCost = (cat: TycoonCat, t: number, own: TycoonOwn) => niceMoney(0.35 * usualDev(cat, t, own));
 /** Gleich mitentwickelt ist jedes weitere System billiger als später portiert */
 const systemCost = (d: TycoonDesign) => (reuses(d) ? 1 : 1 + 0.25 * Math.max(0, (d.on?.length ?? 1) - 1));
 
 /** Quartale und Anteil an den üblichen Entwicklungskosten */
 export const TYCOON_WORK = { patch: { time: 1, cost: 0.06 }, update: { time: 2, cost: 0.25 }, dlc: { time: 2, cost: 0.3 } } as const;
-export const workCost = (kind: TycoonWork["kind"], cat: TycoonCat, t: number) => niceMoney(TYCOON_WORK[kind].cost * usualDev(cat, t));
+export const workCost = (kind: TycoonWork["kind"], cat: TycoonCat, t: number, own: TycoonOwn) => niceMoney(TYCOON_WORK[kind].cost * usualDev(cat, t, own));
 export const versionOf = ([updates, patches]: [number, number] = [0, 0]) => `1.${updates}${patches ? `.${patches}` : ""}`;
 /** Ein Patch behebt gut die Hälfte der Mängel, ganz fehlerfrei wird nichts */
 export const patchedDefect = (defect: number) => Math.max(0.004, 0.45 * defect);
@@ -329,8 +357,8 @@ export const hasSpecial = (cat: TycoonCat) => hasColors(cat) || isSoftware(cat);
 export const TYCOON_MAX_COLORS = 6;
 /** Eine Sonderedition wirkt vier Quartale, danach ist die nächste möglich */
 export const TYCOON_SPECIAL_PAUSE = 4;
-export const colorCost = (cat: TycoonCat, t: number) => niceMoney(0.06 * usualDev(cat, t));
-export const specialCost = (cat: TycoonCat, t: number) => niceMoney(0.2 * usualDev(cat, t));
+export const colorCost = (cat: TycoonCat, t: number, own: TycoonOwn) => niceMoney(0.06 * usualDev(cat, t, own));
+export const specialCost = (cat: TycoonCat, t: number, own: TycoonOwn) => niceMoney(0.2 * usualDev(cat, t, own));
 /** Anziehung durch Farbauswahl und Sonderedition */
 export const editionExtra = (p: { colors?: string[]; special?: { q: number } }, q: number) => 0.03 * (p.colors?.length ?? 0) + (p.special ? 0.2 * Math.max(0, 1 - (q - p.special.q) / TYCOON_SPECIAL_PAUSE) : 0);
 
@@ -350,10 +378,10 @@ export function rateDesign(d: TycoonDesign, t: number, own: TycoonOwn): TycoonRa
   const ahead = Math.max(0, tech - usualTech(d.cat, t));
   return {
     years,
-    tech: tech - 0.3 * spread + 0.12 * d.focus[0] + 0.5 * clock,
-    defect: Math.min(0.3, 0.075 * Math.exp(-0.22 * d.focus[2]) * Math.pow(1.45, clock) * (1 + 0.12 * ahead) * (1 - 0.06 * exp) * (1 - 0.05 * own.service) * partFaults(d, own) + 0.004),
-    dev: niceMoney(c.dev * tycoonScale(t) * (1 + 0.15 * ahead) * (1 - 0.06 * exp) * (reuses(d) ? 0.6 : 1) * systemCost(d)),
-    time: Math.max(1, Math.round((c.time + ahead * 0.4) * (1.12 - 0.08 * own.studio) * (reuses(d) ? 0.7 : 1))),
+    tech: tech - 0.3 * spread + 0.12 * d.focus[0] + 0.5 * clock + 0.15 * staffSkill(own, 0),
+    defect: Math.min(0.3, 0.075 * Math.exp(-0.22 * d.focus[2]) * Math.pow(1.45, clock) * (1 + 0.12 * ahead) * (1 - 0.06 * exp) * (1 - 0.05 * levelEffect(own.service)) * (1 - 0.08 * staffSkill(own, 1)) * partFaults(d, own) + 0.004),
+    dev: niceMoney(c.dev * tycoonScale(t) * sizeFactor(own, t) * (1 + 0.15 * ahead) * (1 - 0.06 * exp) * (reuses(d) ? 0.6 : 1) * systemCost(d)),
+    time: Math.max(1, Math.round((c.time + ahead * 0.4) * (1.12 - 0.08 * levelEffect(own.studio)) * (reuses(d) ? 0.7 : 1))),
   };
 }
 /** Herstellungskosten pro Stück, aufgeteilt auf die Bauteile */
@@ -361,7 +389,7 @@ export function partCosts(d: TycoonDesign, t: number, own: TycoonOwn): [TycoonLi
   const chip = isComponent(d.cat);
   const extra = 1 + 0.012 * (d.focus[1] + d.focus[2]) + (chip ? 0.07 * (d.clock - 3) : 0);
   const part = tycoonCat(d.cat).making ?? (tycoonCat(d.cat).eco > 0.03 ? 0.62 : 0.5);
-  const all = tycoonPrice(d.cat, t) * part * extra * (1 - 0.04 * own.factory) * costFactor(t);
+  const all = tycoonPrice(d.cat, t) * part * extra * (1 - 0.04 * levelEffect(own.factory)) * costFactor(t);
   return tycoonParts(d.cat).map(([l, w]) => {
     const p = d.parts[l];
     const gap = partYear(l, p, own, t) - TYCOON_LINES[l][usualLevel(l, t)][0];
@@ -418,7 +446,7 @@ export const ecoRate = (cat: TycoonCat) => tycoonCat(cat).eco || (TYCOON_PLATFOR
 /** Zusatz durch Werbung, Kundendienst, Neuheit, Mängel, Fans, Vorgänger und Plattform. adAge = Quartale seit der letzten Kampagne */
 export function appealExtra(own: TycoonOwn, p: { cat: TycoonCat; launch: number; defect: number; hype?: number; platform?: TycoonPlatform }, age: number, t: number, adAge = age): number {
   return (
-    0.1 * own.ads + 0.05 * own.service + [0, 0.25, 0.5][p.launch] * Math.max(0, 1 - adAge / 5) + 0.12 * Math.max(0, 1 - age / 3) - 4 * p.defect +
+    0.1 * own.ads + 0.05 * levelEffect(own.service) + [0, 0.25, 0.5][p.launch] * Math.max(0, 1 - adAge / 5) + 0.12 * Math.max(0, 1 - age / 3) - 4 * p.defect +
     0.3 * popularity(own, t) + (p.hype ?? 0) * Math.max(0, 1 - age / 8) + (isPlatform(p.cat) ? platformExtra(p.platform ?? 1, titlesOf(own, p.cat)) : 0) -
     // Spiele sind schnell durchgespielt
     (p.cat === "game" ? 0.08 * Math.max(0, age - 3) : 0)
@@ -429,9 +457,9 @@ export const tycoonOthers = (t: number) => curveAt([[1975, 1.4], [1980, 3.2], [1
 
 /** Geschätzter Absatz im nächsten Quartal. sums = Anziehungskraft aller Angebote je Käufergruppe im letzten Quartal */
 export function forecast(d: TycoonDesign, r: { tech: number; defect: number }, launch: number, t: number, own: TycoonOwn, sums: number[], hype = 0): { units: number; segments: number[] } {
-  const size = marketSize(d.cat, t) * reachOf(d, t);
+  const size = marketSize(d.cat, t) * reachOf(d, t) * regionReach(own, d.cat, t);
   const segments = TYCOON_SEGMENTS.map((s, i) => {
-    const a = appeal({ cat: d.cat, tech: r.tech, price: d.price, brand: own.brand, match: focusMatch(d, i), extra: appealExtra(own, { cat: d.cat, platform: d.platform, hype, launch, defect: r.defect }, 0, t) }, i, t);
+    const a = appeal({ cat: d.cat, tech: r.tech, price: d.price, brand: own.brand, match: focusMatch(d, i), extra: appealExtra(own, { cat: d.cat, platform: d.platform, hype, launch, defect: r.defect }, 0, t) + firmExtra(own, d, 0, t) }, i, t);
     return (size * s.part * a) / (tycoonOthers(t) + (sums[i] ?? 0) + a);
   });
   return { units: Math.round(segments.reduce((a, b) => a + b, 0)), segments };
@@ -462,11 +490,11 @@ export const lastPromo = (p: { launch: number; promo?: number; since: number }) 
 
 export const buildCost = (b: TycoonBuilding, level: number, t: number) => niceMoney(TYCOON_BUILDINGS[b].cost * Math.pow(1.8, level) * tycoonScale(t));
 /** Laufende Kosten eines Gebäudes pro Quartal */
-export const upkeep = (b: TycoonBuilding, level: number, t: number) => (level ? niceMoney(TYCOON_BUILDINGS[b].cost * 0.05 * (Math.pow(1.7, level) - 0.7) * tycoonScale(t)) : 0);
+export const upkeep = (b: TycoonBuilding, level: number, t: number) => (level ? niceMoney(TYCOON_BUILDINGS[b].cost * 0.05 * (Math.pow(1.7, Math.min(level, 6)) * Math.pow(1.25, Math.max(0, level - 6)) - 0.7) * tycoonScale(t)) : 0);
 /** Dauerwerbung pro Quartal, Stufe 0–4 */
 export const adCost = (level: number, t: number, revenue: number) => (level ? niceMoney(level * (3500 * tycoonScale(t) + 0.012 * revenue)) : 0);
 /** Übliche Entwicklungskosten, Grundlage für spätere Werbekampagnen */
-export const usualDev = (cat: TycoonCat, t: number) => niceMoney(tycoonCat(cat).dev * tycoonScale(t));
+export const usualDev = (cat: TycoonCat, t: number, own: TycoonOwn) => niceMoney(tycoonCat(cat).dev * tycoonScale(t) * sizeFactor(own, t));
 export const launchCost = (launch: number, dev: number) => niceMoney([0, 0.25, 0.7][launch] * dev);
 export const TYCOON_INTEREST = 0.02;
 export const TYCOON_MAX_PRODUCTS = 20;
@@ -479,9 +507,9 @@ export function fitDesign(d: TycoonDesign, t: number, tech: Partial<Record<Tycoo
     const p = d.parts[l];
     const kind = chipFor(l, d.cat);
     // Eine eigene Komponente ist billiger, darum geht sie bei gleichem Stand vor
-    const mine = newest ? own.chips.filter((c) => c.from === undefined && c.cat === kind && fitsInto(c, d.cat) && c.tech >= TYCOON_LINES[l][best][0] - 0.5).sort((a, b) => b.tech - a.tech)[0] : undefined;
+    const mine = newest ? own.chips.filter((c) => c.from === undefined && !c.off && c.cat === kind && fitsInto(c, d.cat) && c.tech >= TYCOON_LINES[l][best][0] - 0.5).sort((a, b) => b.tech - a.tech)[0] : undefined;
     if (mine) parts[l] = mine.id;
-    else if (!newest && typeof p === "string" && own.chips.some((c) => c.id === p && c.cat === kind && fitsInto(c, d.cat))) parts[l] = p;
+    else if (!newest && typeof p === "string" && own.chips.some((c) => c.id === p && !c.off && c.cat === kind && fitsInto(c, d.cat))) parts[l] = p;
     else parts[l] = newest || typeof p !== "number" ? best : Math.min(best, p);
   }
   if (!hasSystems(d.cat)) return { ...d, parts };
