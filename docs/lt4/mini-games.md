@@ -127,12 +127,14 @@ Auf den Prozessor klicken, Chips herstellen und davon eine Chipfabrik aufbauen, 
 
 - **Geräte** (12 Sorten) arbeiten von allein weiter. Ab 5, 25, 50, 100 … Stück einer Sorte gibt es einen Ausbau, der sie
   verdoppelt.
-- **Forschung** macht die Strukturen kleiner, von 10 µm bis 2 nm, und verbessert das Klicken.
+- **Forschung** macht die Strukturen kleiner, von 10 µm bis 2 nm, und verbessert das Klicken. Dazu kommen 16
+  **Forschungsprojekte**, vom besseren Lötzinn bis zum Fusionskraftwerk: Sie verstärken einzelne Gerätesorten, Klicks,
+  Großaufträge oder alles zusammen und gelten bis zur nächsten Generation.
 - **Angebote** erscheinen ab und zu für 14 Sekunden auf dem Feld: Großauftrag, Übertaktung (5-fache Produktion) oder
   Lötfieber (15-fache Klicks).
 - **Neue Generation**: von vorn anfangen und dafür Patente bekommen. Jedes bringt dauerhaft 8 % mehr. Patente lassen sich
-  außerdem für acht Verbesserungen einsetzen, der Bonus bleibt dabei erhalten.
-- **Erfolge**: 32 Stück, jeder bringt 1 % mehr.
+  außerdem für 20 Verbesserungen einsetzen, der Bonus bleibt dabei erhalten.
+- **Erfolge**: 36 Stück, jeder bringt 1 % mehr.
 
 Unter **Das Spiel endet** stehen „Nie“ (die Fabrik bleibt bestehen), 10 Minuten, 30 Minuten, 1 Stunde, 1 Tag oder ein Ziel von
 1 Million, 1 Milliarde oder 1 Billion Chips. Die Uhr läuft für jede Person ab ihrem ersten Klick. Bei einem Ziel gewinnt
