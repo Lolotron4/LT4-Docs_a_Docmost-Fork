@@ -238,7 +238,13 @@ export function ClickerBoard({ view, game, seat, myTurn, busy, move, nameOf, clo
             <div className={classes.heat}><Text size="xs">🌡 {t("Temperature")}</Text><Progress size="sm" color="orange" value={((r.heat ?? 0) / CLICKER_HEAT) * 100} style={{ flex: 1 }} aria-label={t("Temperature")} /></div>
           )}
           <div className={classes.shelf} aria-hidden>
-            {r.own.flatMap((n, i) => Array.from({ length: Math.min(3, Math.ceil(n / 25)) }, (_, k) => <DevicePicture key={`${i}-${k}`} i={i} size={28} />))}
+            {/* So viele Bilder wie Ausbaustufen, ab Stufe 3 ein Bild mit Zahl */}
+            {r.own.flatMap((n, i) => {
+              const level = r.up[i];
+              if (!n) return [];
+              if (level < 3) return Array.from({ length: Math.max(1, level) }, (_, k) => <DevicePicture key={`${i}-${k}`} i={i} size={28} />);
+              return [<span key={i} className={classes.stack} data-level={level}><DevicePicture i={i} size={28} /><b>x{level}</b></span>];
+            })}
           </div>
         </div>
 

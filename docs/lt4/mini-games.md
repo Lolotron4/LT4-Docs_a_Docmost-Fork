@@ -126,7 +126,7 @@ gleichzeitig dabei: Es geht los, wenn alle auf **Ich bin bereit** geklickt haben
 Auf den Prozessor klicken, Chips herstellen und davon eine Chipfabrik aufbauen, vom Lötkolben bis zur Orbitalfabrik.
 
 - **Geräte** (12 Sorten) arbeiten von allein weiter. Ab 5, 25, 50, 100 … Stück einer Sorte gibt es einen Ausbau, der sie
-  verdoppelt.
+  verdoppelt. Unter dem Prozessor steht jede Sorte so oft wie ihre Ausbaustufe, ab Stufe 3 einmal mit „x3“, „x4“ …
 - **Forschung** macht die Strukturen kleiner, von 10 µm bis 2 nm, und verbessert das Klicken. Dazu kommen 16
   **Forschungsprojekte**, vom besseren Lötzinn bis zum Fusionskraftwerk: Sie verstärken einzelne Gerätesorten, Klicks,
   Großaufträge oder alles zusammen und gelten bis zur nächsten Generation.
