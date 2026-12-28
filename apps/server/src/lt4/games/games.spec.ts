@@ -33,7 +33,7 @@ import {
   newBubblesRun, newCraterWorld, newDefenseRun, newGapsRun, newLandWorld, newPlanetWorld, newWater, planetsOver, planetTotals, playDefenseWave, runLand, runPlanets, runWater,
   solveWater, startDefenseWave, stepDefense, stepLand, stepPlanets, TOWERS, upgradeCost, WATER_COLORS, waterDone,
 } from '@docmost/editor-ext';
-import { clickerAway, clickerCost, clickerMax, clickerOffer, clickerPatents, clickerStep, ClickerStep, clickerTo, newClickerRun } from '@docmost/editor-ext';
+import { clickerAway, clickerCost, clickerMax, clickerOffer, clickerPatents, clickerRobotic, clickerStep, ClickerStep, clickerTo, newClickerRun } from '@docmost/editor-ext';
 import { busyPlaces, fitsInto, emptyDesign, systemsFor, titlesOf, partsAt, rateDesign, specOf, suggestPrice, TYCOON_CAT_IDS, TYCOON_CATS, TYCOON_COMPONENTS, TYCOON_LINES, tycoonParts, unitCost, usualLevel, usualTech } from '@docmost/editor-ext';
 import {
   acrossRoad, applyOrder, bridgeCells, canBuild, cityWalkable, copyOutbreak, GROUND, lineCells, makeCity, newOutbreak, outbreakAlive, outbreakCount, outbreakMoney, OutbreakOrder, OutbreakSetup, runOutbreak, stepOutbreak,
@@ -1231,6 +1231,42 @@ describe('Mini-Games: die neun Neuen', () => {
     e.move(later, 0, { t: 'go', from: 2, q: [['h', t0 + 900_000 + 5 * 86_400_000]] }, seeded(1), t0 + 900_000 + 5 * 86_400_000);
     expect(e.checkpoint!(later)).toBeGreaterThan(mark);
     expect(e.info!(later, 0)).toMatchObject({ generation: 1 });
+  });
+
+  it('Hardware-Klicker: Schutz vor Auto-Klickern', () => {
+    const { e, s } = make('clicker', 2, { end: 'never', guard: 'on' });
+    const t0 = 10_000_000;
+    const send = (seat: number, ...q: any[]) => e.move(s, seat, { t: 'go', from: s.seats[seat].run.n, q }, seeded(1), q[q.length - 1][1]);
+    const run = s.seats[0].run;
+    // Zehn Klicks pro Sekunde ohne Pause überhitzen nach gut einer Minute, danach zählt nichts mehr
+    let sec = 0;
+    while (!run.hot && sec < 300) send(0, ['c', t0 + ++sec * 1000, 10]);
+    expect(sec).toBeGreaterThan(55);
+    expect(sec).toBeLessThan(70);
+    const before = run.clicks;
+    send(0, ['c', t0 + ++sec * 1000, 10]);
+    expect(run.clicks).toBe(before);
+    send(0, ['f', t0 + ++sec * 1000], ['c', t0 + sec * 1000 + 10, 10]);
+    expect(run.clicks).toBe(before + 10);
+    send(0, ['o', t0 + ++sec * 1000]);
+    expect(run.hot).toBe(true);
+    // Umschalten darf nur, wer eingeladen hat, und es gilt für alle
+    expect(() => send(1, ['s', t0, 0])).toThrow();
+    expect(e.quiet!({ t: 'go', q: [['s', t0, 0]] })).toBe(false);
+    send(0, ['s', t0 + ++sec * 1000, 0]);
+    expect(s.seats.map((x: any) => [x.run.guard, x.run.hot])).toEqual([[false, false], [false, false]]);
+    send(0, ['o', t0 + ++sec * 1000], ['c', t0 + sec * 1000, 10]);
+    expect(run.clicks).toBe(before + 20);
+  });
+
+  it('Hardware-Klicker: erkennt Auto-Klicker an gleichmäßigen Abständen', () => {
+    const rng = seeded(5);
+    const gaps = (mid: number, spread: number) => range(40).map(() => mid + (rng.int(2001) / 1000 - 1) * spread * mid);
+    expect(clickerRobotic(gaps(100, 0.05))).toBe(true);
+    expect(clickerRobotic([...gaps(500, 0.01).slice(3), 900, 30, 700])).toBe(true);
+    expect(clickerRobotic(gaps(20, 0.5))).toBe(true);
+    for (let i = 0; i < 200; i++) expect(clickerRobotic(gaps(150, 0.2))).toBe(false);
+    expect(clickerRobotic(gaps(100, 0).slice(1))).toBe(false);
   });
 
   it('Hardware-Klicker: Server rechnet nach, Zeitlimit, Ziel und doppelte Pakete', () => {

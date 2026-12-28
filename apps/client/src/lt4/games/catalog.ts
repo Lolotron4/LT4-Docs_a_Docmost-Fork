@@ -323,6 +323,7 @@ export const GAMES: GameInfo[] = [
           v("c6", "At 1 million chips"), v("c9", "At 1 billion chips"), v("c12", "At 1 trillion chips (long)"),
         ],
       },
+      { key: "guard", label: "Auto-clicker protection", values: [v("on", "On: overheats when an auto-clicker clicks"), v("off", "Off")] },
     ],
   },
   {

@@ -82,18 +82,28 @@ export interface ClickerRun {
   /** noch erlaubte Klicks, füllt sich mit der Zeit auf */
   energy: number;
   goals: number[];
+  /** Schutz vor Auto-Klickern: Klicken macht heiß, bei Überhitzung zählt bis zum Lüften kein Klick (fehlt = aus) */
+  guard?: boolean;
+  heat?: number;
+  hot?: boolean;
+  /** so oft gelüftet, bestimmt den nächsten Platz des Lüfters */
+  fans?: number;
 }
 /**
  * Schritt: Art, Uhrzeit, Werte.
  * c = n Klicks, b = Gerät i kaufen (n Stück), u = Gerät i ausbauen, k = Klick ausbauen, p = Fertigung verkleinern,
- * g = neue Generation, x = Patent-Verbesserung i, l = Angebot i einsammeln, h = nur weiterrechnen
+ * g = neue Generation, x = Patent-Verbesserung i, l = Angebot i einsammeln, h = nur weiterrechnen,
+ * s = Schutz vor Auto-Klickern an (1) oder aus (0), o = überhitzt, weil zu gleichmäßig geklickt wurde, f = Lüfter angetippt
  */
-export type ClickerStep = [kind: "c" | "b" | "u" | "k" | "p" | "g" | "x" | "l" | "h", at: number, a?: number, b?: number];
+export type ClickerStep = [kind: "c" | "b" | "u" | "k" | "p" | "g" | "x" | "l" | "h" | "s" | "o" | "f", at: number, a?: number, b?: number];
 
 const MAX = 1e300;
 /** Mehr Klicks pro Sekunde schafft kein Mensch; darüber zählen sie nicht */
 export const CLICKER_CPS = 16;
 const ENERGY = 48;
+/** Mit Schutz: So viele Klicks ohne Pause überhitzen den Prozessor, so viele kühlen pro Sekunde wieder ab */
+export const CLICKER_HEAT = 500;
+const COOLING = 2;
 /** So lange läuft die Fabrik ohne Lebenszeichen mit voller Kraft weiter */
 const AWAY_AFTER = 5 * 60_000;
 const HOUR = 3_600_000;
@@ -141,6 +151,7 @@ export function clickerTo(r: ClickerRun, at: number) {
   if (boosted(r, "rate", r.t)) sum += plain * 4 * (Math.min(ms, r.boost!.until - r.t, AWAY_AFTER) / 1000);
   earn(r, sum);
   r.energy = Math.min(ENERGY, r.energy + (ms / 1000) * CLICKER_CPS);
+  if (r.heat) r.heat = Math.max(0, r.heat - (ms / 1000) * COOLING);
   r.t = at;
   if (r.boost && at >= r.boost.until) r.boost = null;
 }
@@ -194,6 +205,27 @@ export function clickerOffer(r: ClickerRun, seed: number, at: number): ClickerOf
   const kind = (["order", "rate", "order", "click"] as const)[rnd(4)];
   return at >= from && at < until ? { slot, kind, from, until, x: 8 + rnd(80), y: 8 + rnd(70) } : null;
 }
+/** Platz des Lüfters in Prozent, immer neben dem Prozessor: Wer nur auf derselben Stelle klickt, trifft ihn nicht */
+export function clickerFan(r: ClickerRun, seed: number): { x: number; y: number } {
+  const rnd = arcadeRandom(seed + (r.fans ?? 0) * 7919 + 13);
+  return { x: rnd(2) ? 88 : 10, y: 24 + rnd(40) };
+}
+/** Schaltet den Schutz vor Auto-Klickern um */
+export function clickerGuard(r: ClickerRun, on: boolean) {
+  Object.assign(r, { guard: on, heat: 0, hot: false });
+}
+/**
+ * Erkennt Auto-Klicker an den letzten Abständen zwischen Klicks (in ms): fast genau gleich lang oder schneller, als
+ * ein Mensch klickt. Einzelne Ausreißer, etwa durch einen langsamen Browser, stören nicht.
+ */
+export function clickerRobotic(gaps: number[]): boolean {
+  if (gaps.length < CLICKER_GAPS) return false;
+  const g = gaps.slice(-CLICKER_GAPS).sort((a, b) => a - b);
+  const mid = g[CLICKER_GAPS / 2];
+  return mid < 1000 / CLICKER_CPS || g[Math.floor(CLICKER_GAPS * 0.9)] - g[Math.floor(CLICKER_GAPS * 0.1)] < mid * 0.12;
+}
+export const CLICKER_GAPS = 40;
+
 /** Wert eines Großauftrags: zehn Minuten Produktion, höchstens ein Fünftel des Bestands plus etwas */
 export const clickerOrder = (r: ClickerRun) => Math.min(clickerRate(r, Infinity) * 600, r.chips * 0.2 + clickerRate(r, Infinity) * 60) + clickerPower(r, Infinity) * 20;
 
@@ -244,8 +276,12 @@ export function clickerStep(r: ClickerRun, seed: number, step: ClickerStep): Cli
     case "c": {
       if (!int(a, 1, 100)) return null;
       const power = clickerPower(r, at);
-      for (let i = 0; i < a && r.energy >= 1; i++) {
+      for (let i = 0; i < a && r.energy >= 1 && !r.hot; i++) {
         r.energy--;
+        if (r.guard) {
+          r.heat = (r.heat ?? 0) + 1;
+          r.hot = r.heat >= CLICKER_HEAT;
+        }
         r.clicks++;
         const lucky = golden(r, seed, r.clicks);
         if (lucky) {
@@ -303,6 +339,16 @@ export function clickerStep(r: ClickerRun, seed: number, step: ClickerStep): Cli
       else r.boost = { k: offer.kind, until: at + (offer.kind === "rate" ? 30_000 : 15_000) * (clickerHas(r, "sales") ? 2 : 1) };
       break;
     }
+    case "s":
+      if (!int(a, 0, 1)) return null;
+      clickerGuard(r, a === 1);
+      break;
+    case "o":
+      if (r.guard) r.hot = true;
+      break;
+    case "f":
+      if (r.hot) Object.assign(r, { hot: false, heat: 0, fans: (r.fans ?? 0) + 1 });
+      break;
     default:
       return null;
   }

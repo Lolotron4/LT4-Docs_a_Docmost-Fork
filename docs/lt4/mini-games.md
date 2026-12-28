@@ -144,6 +144,13 @@ Nachtschicht bis zu 24 Stunden voll. Die Speicherdauer des Chats zählt bei eine
 und nicht ab der Einladung. Wer länger nicht spielt, als Nachrichten aufbewahrt werden, verliert die Fabrik.
 Mehr als 16 Klicks pro Sekunde zählen nicht.
 
+**Schutz vor Auto-Klickern** (beim Start wählbar, Standard an): Wer 40 Mal fast genau gleichmäßig klickt, schneller als ein
+Mensch klickt oder sehr lange ohne Pause klickt (rund 500 Klicks am Stück), überhitzt den Prozessor. Klicks zählen dann erst
+wieder nach einem Klick auf den Lüfter, der an wechselnden Stellen neben dem Prozessor erscheint. Von Skripten ausgelöste
+Klicks zählen gar nicht. Die Geräte arbeiten weiter, verloren geht nichts. Wer eingeladen hat, kann den Schutz im Spiel für
+alle umschalten, das steht dann im Verlauf. Bei Spielen von vor dieser Einstellung ist er aus. Der Schutz hält übliche
+Auto-Klicker auf, aber keinen eigens veränderten Browser.
+
 **Speichern** merkt den Stand unter einem Namen, bis zu 20 pro Person. Fortsetzen lässt er sich in jedem Chat über **+ > Spiel
 spielen > Hardware-Klicker** oder im Freunde-Menü, auch wenn der alte Chat gelöscht ist. Zwischen Speichern und Fortsetzen steht die Fabrik still,
 auch eine Spielzeit läuft nicht weiter. Beim Spielen speichert der Server zusätzlich alle 10 Minuten automatisch, die Stände

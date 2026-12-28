@@ -9939,5 +9939,14 @@
   "Pixel art": "Pixel",
   "Computer hardware": "Hardware",
   "Animal kingdom": "Tiere",
-  "Letter tokens": "Buchstaben"
+  "Letter tokens": "Buchstaben",
+  "Auto-clicker protection": "Schutz vor Auto-Klickern",
+  "On: overheats when an auto-clicker clicks": "An: Prozessor überhitzt bei Auto-Klickern",
+  "Overheated! Click the fan, then it goes on.": "Überhitzt! Klicke auf den Lüfter, dann geht es weiter.",
+  "Fan: cool the processor": "Lüfter: Prozessor kühlen",
+  "Temperature": "Temperatur",
+  "Whoever clicks too evenly or for very long without a break overheats the processor. Clicks only count again after a click on the fan. Production goes on.": "Wer zu gleichmäßig oder sehr lange ohne Pause klickt, überhitzt den Prozessor. Klicks zählen erst wieder nach einem Klick auf den Lüfter. Die Produktion läuft weiter.",
+  "Only the person who invited can switch this.": "Umschalten kann das nur, wer eingeladen hat.",
+  "turns the auto-clicker protection on": "schaltet den Schutz vor Auto-Klickern ein",
+  "turns the auto-clicker protection off": "schaltet den Schutz vor Auto-Klickern aus"
 }

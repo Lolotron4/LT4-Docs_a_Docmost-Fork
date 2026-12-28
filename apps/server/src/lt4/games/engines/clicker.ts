@@ -1,7 +1,7 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 // "Hardware-Klicker": jede Person baut ihre eigene Chipfabrik auf. Der Browser rechnet vor und schickt
 // Klicks und Käufe gebündelt mit Uhrzeit, der Server rechnet sie mit demselben Code nach (lib/arcade/clicker).
-import { clickerStep, ClickerRun, ClickerStep, clickerTo, newClickerRun } from '@docmost/editor-ext';
+import { clickerGuard, clickerStep, ClickerRun, ClickerStep, clickerTo, newClickerRun } from '@docmost/editor-ext';
 import { best, fail, GameEngine, log, LogEntry, range } from '../types';
 
 /** Älter dürfen nachgereichte Schritte nicht sein, z. B. nach einer Netzstörung */
@@ -24,6 +24,9 @@ export interface ClickerState {
 }
 const endOf = (s: ClickerState, r: ClickerRun) => (s.limit && r.start ? r.start + s.limit : Infinity);
 
+/** Wer eingeladen hat; ist diese Person fertig oder nicht dabei, die nächste */
+const host = (s: ClickerState) => s.seats.findIndex((x) => !x.done);
+
 function finish(s: ClickerState, seat: number, at: number) {
   const me = s.seats[seat];
   clickerTo(me.run, Math.min(at, endOf(s, me.run)));
@@ -40,13 +43,13 @@ export const clicker: GameEngine<ClickerState> = {
   max: 8,
   bots: false,
   undo: false,
-  options: { end: ['never', 'm10', 'm30', 'm60', 'm1440', 'c6', 'c9', 'c12'] },
+  options: { end: ['never', 'm10', 'm30', 'm60', 'm1440', 'c6', 'c9', 'c12'], guard: ['on', 'off'] },
   setup(n, o, rng) {
     const end = String(o.end);
     const value = Number(end.slice(1)) || 0;
     return {
       seed: rng.int(1_000_000_000), goal: end[0] === 'c' ? 10 ** value : 0, limit: end[0] === 'm' ? value * 60_000 : 0, log: [],
-      seats: range(n).map(() => ({ run: newClickerRun(), done: false, time: null })),
+      seats: range(n).map(() => ({ run: { ...newClickerRun(), guard: o.guard === 'on' }, done: false, time: null })),
     };
   },
   active: (s) => range(s.seats.length).filter((i) => !s.seats[i].done),
@@ -60,7 +63,13 @@ export const clicker: GameEngine<ClickerState> = {
     for (const step of (m.q as ClickerStep[]).slice(skip)) {
       if (!Array.isArray(step) || !Number.isInteger(step[1]) || step[1] > now + EARLY_MS || step[1] < now - LATE_MS) fail();
       if (step[1] >= endOf(s, me.run)) return finish(s, seat, step[1]);
+      // Den Schutz vor Auto-Klickern schaltet nur die einladende Person, und zwar für alle
+      if (step[0] === 's' && seat !== host(s)) fail();
       if (!clickerStep(me.run, s.seed, step)) fail();
+      if (step[0] === 's') {
+        for (const x of s.seats) if (x !== me && !x.done) clickerGuard(x.run, !!me.run.guard);
+        log(s, seat, me.run.guard ? 'turns the auto-clicker protection on' : 'turns the auto-clicker protection off');
+      }
       if (step[0] === 'g') log(s, seat, 'starts generation {{n}} (patents: {{m}})', { n: me.run.gens + 1, m: me.run.patents });
       if (s.goal && me.run.total >= s.goal) return finish(s, seat, step[1]);
     }
@@ -85,7 +94,7 @@ export const clicker: GameEngine<ClickerState> = {
     }
   },
   /** Die anderen brauchen nicht jeden Klick, ihr Browser rechnet die Produktion selbst weiter */
-  quiet: (m) => (m?.t === 'go' && m.show !== true ? 'own' : false),
+  quiet: (m) => (m?.t === 'go' && m.show !== true && !(Array.isArray(m.q) && m.q.some((x: unknown) => Array.isArray(x) && x[0] === 's')) ? 'own' : false),
   view: (s) => ({ seed: s.seed, goal: s.goal, limit: s.limit, seats: s.seats, log: s.log }),
   deadline(s) {
     const ends = s.seats.filter((x) => !x.done).map((x) => endOf(s, x.run)).filter(Number.isFinite);

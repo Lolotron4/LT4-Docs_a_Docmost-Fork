@@ -1,11 +1,12 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 // "Hardware-Klicker": links Prozessor und Angebote, rechts Geräte, Forschung, Patente und Erfolge.
 import { useEffect, useRef, useState } from "react";
-import { Alert, Button, Group, Progress, SegmentedControl, Stack, Text } from "@mantine/core";
+import { Alert, Button, Group, Progress, SegmentedControl, Stack, Switch, Text, Tooltip } from "@mantine/core";
+import { IconPropeller } from "@tabler/icons-react";
 import { modals } from "@mantine/modals";
 import { useTranslation } from "react-i18next";
 import {
-  CLICKER_CLICKS, clickerClickUpgrade, clickerCost, clickerDeviceRate, CLICKER_DEVICES, CLICKER_GOLD, ClickerGoalKind, clickerGoalValue, CLICKER_GOALS, clickerHas, clickerMax,
+  CLICKER_CLICKS, clickerClickUpgrade, clickerCost, clickerDeviceRate, CLICKER_DEVICES, CLICKER_GOLD, ClickerGoalKind, clickerGoalValue, CLICKER_HEAT, CLICKER_GOALS, clickerHas, clickerMax,
   clickerNodeCost, CLICKER_NODES, clickerOffer, ClickerPerk, clickerPatents, CLICKER_PERKS, clickerPower, clickerRate, ClickerResult, ClickerRun, ClickerStep, clickerTo, clickerUpgrade,
 } from "@docmost/editor-ext";
 import { BoardProps } from "../board-types";
@@ -122,12 +123,14 @@ export function ClickerBoard({ view, game, seat, myTurn, busy, move, nameOf, clo
     );
   }
   const can = myTurn && !c.over;
+  /** Den Schutz schaltet, wer eingeladen hat, für alle */
+  const host = seat === view.seats.findIndex((x: { done: boolean }) => !x.done);
   const offer = can ? clickerOffer(r, view.seed, c.now) : null;
   const patents = clickerPatents(r);
   const free = r.patents - r.spent;
 
-  const hit = (x: number, y: number) => {
-    if (!c.click()) return;
+  const hit = (x: number, y: number, e: { timeStamp: number; isTrusted: boolean }) => {
+    if (!c.click(e.timeStamp, e.isTrusted)) return;
     last.current = { x, y };
     playSound("key", 0.9 + Math.random() * 0.25);
     float(x + Math.random() * 8 - 4, y, `+${big(clickerPower(r, c.now), 1)}`);
@@ -156,7 +159,7 @@ export function ClickerBoard({ view, game, seat, myTurn, busy, move, nameOf, clo
         </Alert>
       )}
       <div className={classes.layout}>
-        <div className={classes.field} ref={field} data-boost={r.boost?.k}>
+        <div className={classes.field} ref={field} data-hot={!!c.fan || undefined} data-boost={r.boost?.k}>
           <div style={{ textAlign: "center" }}>
             <div className={classes.count} data-chips={r.chips}>{big(r.chips)}</div>
             <Text size="xs">{t("Computer chips")}</Text>
@@ -170,37 +173,51 @@ export function ClickerBoard({ view, game, seat, myTurn, busy, move, nameOf, clo
             onPointerDown={(e) => {
               if (e.button) return;
               const box = field.current!.getBoundingClientRect();
-              hit(((e.clientX - box.left) / box.width) * 100, ((e.clientY - box.top) / box.height) * 100);
+              hit(((e.clientX - box.left) / box.width) * 100, ((e.clientY - box.top) / box.height) * 100, e.nativeEvent);
             }}
             // Tastatur: ein Druck, ein Klick; Gedrückthalten zählt nicht
             onKeyDown={(e) => {
               if (e.repeat && (e.key === "Enter" || e.key === " ")) e.preventDefault();
             }}
-            onClick={(e) => e.detail === 0 && hit(50, 45)}
+            onClick={(e) => e.detail === 0 && hit(50, 45, e.nativeEvent)}
           >
             <Processor gen={r.gens} node={nodeText(CLICKER_NODES[r.node], lang)} />
           </button>
           {plus.map((p) => <span key={p.id} className={classes.plus} data-gold={p.gold || undefined} style={{ left: `${p.x}%`, top: `${p.y}%` }} aria-hidden>{p.text}</span>)}
+          {can && c.fan && (
+            <button
+              key={`fan${r.fans ?? 0}`} type="button" className={classes.fan} style={{ left: `${c.fan.x}%`, top: `${c.fan.y}%` }} aria-label={t("Fan: cool the processor")}
+              onClick={(e) => e.isTrusted && c.act("f") && playSound("powerup")}
+            >
+              <IconPropeller size={30} />
+            </button>
+          )}
           {offer && (
             <button key={offer.slot} type="button" className={classes.offer} style={{ left: `${offer.x}%`, top: `${offer.y}%`, marginLeft: -20 }} onClick={() => c.act("l", offer.slot)} aria-label={`${t("Offer")}: ${t(OFFERS[offer.kind].name)}`} data-offer={offer.kind}>
               {OFFERS[offer.kind].icon}
             </button>
           )}
           <Text size="sm" fw={700} h={40} ta="center" lineClamp={2} aria-live="polite">
-            {r.boost ? `${OFFERS[r.boost.k].icon} ${t(OFFERS[r.boost.k].text)} (${Math.max(0, Math.ceil((r.boost.until - c.now) / 1000))} s)` : news?.text ?? (r.start ? "" : t("Click the processor to start."))}
+            {can && c.fan ? `🔥 ${t("Overheated! Click the fan, then it goes on.")}` : r.boost ? `${OFFERS[r.boost.k].icon} ${t(OFFERS[r.boost.k].text)} (${Math.max(0, Math.ceil((r.boost.until - c.now) / 1000))} s)` : news?.text ?? (r.start ? "" : t("Click the processor to start."))}
           </Text>
+          {r.guard && !c.fan && (r.heat ?? 0) > CLICKER_HEAT / 2 && (
+            <div className={classes.heat}><Text size="xs">🌡 {t("Temperature")}</Text><Progress size="sm" color="orange" value={((r.heat ?? 0) / CLICKER_HEAT) * 100} style={{ flex: 1 }} aria-label={t("Temperature")} /></div>
+          )}
           <div className={classes.shelf} aria-hidden>
             {r.own.flatMap((n, i) => Array.from({ length: Math.min(3, Math.ceil(n / 25)) }, (_, k) => <DevicePicture key={`${i}-${k}`} i={i} size={28} />))}
           </div>
         </div>
 
         <Stack gap={8}>
-          {can && r.start > 0 && (
-            <Group justify="flex-end">
-              <SaveButton
+          {can && (
+            <Group justify="space-between" mih={30}>
+              <Tooltip multiline w={270} zIndex={500} label={`${t("Whoever clicks too evenly or for very long without a break overheats the processor. Clicks only count again after a click on the fan. Production goes on.")}${host ? "" : ` ${t("Only the person who invited can switch this.")}`}`}>
+                <div><Switch size="xs" checked={!!r.guard} disabled={!host} onChange={(e) => c.act("s", e.currentTarget.checked ? 1 : 0)} label={t("Auto-clicker protection")} /></div>
+              </Tooltip>
+              {r.start > 0 && <SaveButton
                 id={game.id} game="clicker" suggestion={t("Factory generation {{n}}", { n: r.gens + 1 })} onOpen={c.sync}
                 hint={t("You can continue the saved factory from the friends menu or in any chat: Play a game. It stands still until then and stays even if the chat is deleted. While you play, it is also saved automatically every 10 minutes.")}
-              />
+              />}
             </Group>
           )}
           <SegmentedControl
