@@ -148,7 +148,7 @@ function Content({ state, fetchedAt, onOpen, onClose, onPick }: { state: IGameSt
   const myTurn = playing && game.status === "running" && game.active.includes(seat);
   const german = !!i18n.language?.startsWith("de");
   const rules = RULES[game.game]?.[german ? "de" : "en"] ?? [];
-  const optionText = useOptionText()(game.game, game.options);
+  const optionText = useOptionText()(game.game, game.game === "clicker" && game.status !== "open" ? { ...game.options, guard: undefined } : game.options);
 
   const giveUp = () =>
     modals.openConfirmModal({

@@ -2,7 +2,7 @@
 // Hardware-Klicker im Browser: Schritte gelten sofort und gehen alle paar Sekunden gesammelt an den Server,
 // der sie mit denselben Uhrzeiten nachrechnet.
 import { useEffect, useReducer, useRef } from "react";
-import { ClickerResult, ClickerRun, clickerStep, ClickerStep, clickerTo } from "@docmost/editor-ext";
+import { clickerFan, CLICKER_GAPS, clickerRobotic, ClickerResult, ClickerRun, clickerStep, ClickerStep, clickerTo } from "@docmost/editor-ext";
 
 const CLICKS_MS = 150;
 const SEND_CLICKS = 2_500;
@@ -46,6 +46,10 @@ export function useClicker({ view, own, busy, active, others, clockOffset, send,
   const shown = useRef(0);
   const lastSend = useRef(0);
   const wait = useRef(0);
+
+  /** Abstände der letzten Klicks, um Auto-Klicker zu erkennen */
+  const gaps = useRef<number[]>([]);
+  const lastClick = useRef(0);
 
   const away = useRef<number | null>(null);
   if (away.current === null) {
@@ -105,6 +109,12 @@ export function useClicker({ view, own, busy, active, others, clockOffset, send,
       s.sent = false;
       if (++s.tries > 2) g.current = fresh(own.run);
       else s.due = Date.now() + SEND_BUY;
+    }
+    // Schutz vor Auto-Klickern wurde von jemand anderem umgeschaltet: offene Schritte neu ausrechnen
+    const cur = g.current!;
+    if (!!cur.run.guard !== !!own.run.guard && !cur.queue.some((x) => x[0] === "s") && cur.base === own.run.n) {
+      cur.run = structuredClone(own.run);
+      cur.queue = cur.queue.filter((x) => clickerStep(cur.run, view.seed, x));
     }
     draw();
   }, [view]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -166,8 +176,24 @@ export function useClicker({ view, own, busy, active, others, clockOffset, send,
     left: run && view.limit ? (run.start ? Math.max(0, endAt(run) - now) : view.limit) : null,
     away: away.current,
     over: !!s?.over,
-    click: () => {
+    fan: s?.run.hot ? clickerFan(s.run, view.seed) : null,
+    /** at = Uhrzeit des Ereignisses, real = von einem Eingabegerät und nicht von einem Skript */
+    click: (at: number, real: boolean) => {
       if (!s || !active || s.over) return false;
+      if (s.run.guard) {
+        if (!real || s.run.hot) return false;
+        const gap = at - lastClick.current;
+        lastClick.current = at;
+        // Nach einer Pause von vorn beobachten
+        gaps.current = gap < 2_000 ? [...gaps.current.slice(1 - CLICKER_GAPS), gap] : [];
+        if (clickerRobotic(gaps.current)) {
+          gaps.current = [];
+          flush(s);
+          apply(s, "o");
+          draw();
+          return false;
+        }
+      }
       if (!s.clicks) s.since = Date.now();
       s.clicks++;
       return true;

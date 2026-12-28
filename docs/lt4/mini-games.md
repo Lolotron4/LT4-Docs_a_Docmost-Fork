@@ -126,13 +126,15 @@ gleichzeitig dabei: Es geht los, wenn alle auf **Ich bin bereit** geklickt haben
 Auf den Prozessor klicken, Chips herstellen und davon eine Chipfabrik aufbauen, vom Lötkolben bis zur Orbitalfabrik.
 
 - **Geräte** (12 Sorten) arbeiten von allein weiter. Ab 5, 25, 50, 100 … Stück einer Sorte gibt es einen Ausbau, der sie
-  verdoppelt.
-- **Forschung** macht die Strukturen kleiner, von 10 µm bis 2 nm, und verbessert das Klicken.
+  verdoppelt. Unter dem Prozessor steht jede Sorte so oft wie ihre Ausbaustufe, ab Stufe 3 einmal mit „x3“, „x4“ …
+- **Forschung** macht die Strukturen kleiner, von 10 µm bis 2 nm, und verbessert das Klicken. Dazu kommen 16
+  **Forschungsprojekte**, vom besseren Lötzinn bis zum Fusionskraftwerk: Sie verstärken einzelne Gerätesorten, Klicks,
+  Großaufträge oder alles zusammen und gelten bis zur nächsten Generation.
 - **Angebote** erscheinen ab und zu für 14 Sekunden auf dem Feld: Großauftrag, Übertaktung (5-fache Produktion) oder
   Lötfieber (15-fache Klicks).
 - **Neue Generation**: von vorn anfangen und dafür Patente bekommen. Jedes bringt dauerhaft 8 % mehr. Patente lassen sich
-  außerdem für acht Verbesserungen einsetzen, der Bonus bleibt dabei erhalten.
-- **Erfolge**: 32 Stück, jeder bringt 1 % mehr.
+  außerdem für 20 Verbesserungen einsetzen, der Bonus bleibt dabei erhalten.
+- **Erfolge**: 36 Stück, jeder bringt 1 % mehr.
 
 Unter **Das Spiel endet** stehen „Nie“ (die Fabrik bleibt bestehen), 10 Minuten, 30 Minuten, 1 Stunde, 1 Tag oder ein Ziel von
 1 Million, 1 Milliarde oder 1 Billion Chips. Die Uhr läuft für jede Person ab ihrem ersten Klick. Bei einem Ziel gewinnt
@@ -143,6 +145,13 @@ das Fenster zu, läuft die Fabrik fünf Minuten voll weiter, danach bis zu acht 
 Nachtschicht bis zu 24 Stunden voll. Die Speicherdauer des Chats zählt bei einem laufenden Klicker ab dem letzten Zug
 und nicht ab der Einladung. Wer länger nicht spielt, als Nachrichten aufbewahrt werden, verliert die Fabrik.
 Mehr als 16 Klicks pro Sekunde zählen nicht.
+
+**Schutz vor Auto-Klickern** (beim Start wählbar, Standard an): Wer 40 Mal fast genau gleichmäßig klickt, schneller als ein
+Mensch klickt oder sehr lange ohne Pause klickt (rund 500 Klicks am Stück), überhitzt den Prozessor. Klicks zählen dann erst
+wieder nach einem Klick auf den Lüfter, der an wechselnden Stellen neben dem Prozessor erscheint. Von Skripten ausgelöste
+Klicks zählen gar nicht. Die Geräte arbeiten weiter, verloren geht nichts. Wer eingeladen hat, kann den Schutz im Spiel für
+alle umschalten, das steht dann im Verlauf. Bei Spielen von vor dieser Einstellung ist er aus. Der Schutz hält übliche
+Auto-Klicker auf, aber keinen eigens veränderten Browser.
 
 **Speichern** merkt den Stand unter einem Namen, bis zu 20 pro Person. Fortsetzen lässt er sich in jedem Chat über **+ > Spiel
 spielen > Hardware-Klicker** oder im Freunde-Menü, auch wenn der alte Chat gelöscht ist. Zwischen Speichern und Fortsetzen steht die Fabrik still,

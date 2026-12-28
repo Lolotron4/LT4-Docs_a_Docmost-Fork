@@ -95,6 +95,45 @@
   box-shadow: 0 0 22px #ffd43bcc;
   animation: pulse 0.9s ease-in-out infinite alternate;
 }
+.field[data-hot] {
+  box-shadow: inset 0 0 0 3px #ff6b6b;
+}
+.field[data-hot] .chip {
+  filter: drop-shadow(0 0 16px #ff6b6b) grayscale(0.7);
+}
+.fan {
+  position: absolute;
+  z-index: 4;
+  width: 54px;
+  height: 54px;
+  margin: -27px 0 0 -27px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 3px solid #d0ebff;
+  color: #fff;
+  background: radial-gradient(circle at 35% 30%, #4dabf7, #1864ab);
+  cursor: pointer;
+  box-shadow: 0 0 22px #74c0fccc;
+}
+.fan svg {
+  animation: spin 1.2s linear infinite;
+}
+.fan:focus-visible {
+  outline: 3px solid #ffd43b;
+  outline-offset: 3px;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.heat {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: min(230px, 80%);
+}
 @keyframes pulse {
   to {
     transform: scale(1.14);
@@ -104,8 +143,24 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 3px;
+  gap: 5px 3px;
   min-height: 30px;
+}
+.stack {
+  position: relative;
+  display: inline-flex;
+  margin-right: 9px;
+}
+.stack b {
+  position: absolute;
+  top: -5px;
+  right: -10px;
+  padding: 0 3px;
+  border-radius: 6px;
+  background: #ffd43b;
+  color: #212529;
+  font-size: 10px;
+  line-height: 14px;
 }
 .list {
   display: flex;
@@ -183,7 +238,8 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .offer {
+  .offer,
+  .fan svg {
     animation: none;
   }
   .plus {
