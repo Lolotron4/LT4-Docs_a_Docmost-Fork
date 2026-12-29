@@ -34,6 +34,7 @@ import {
   solveWater, startDefenseWave, stepDefense, stepLand, stepPlanets, TOWERS, upgradeCost, WATER_COLORS, waterDone,
 } from '@docmost/editor-ext';
 import { clickerAway, clickerCost, clickerMax, clickerOffer, clickerNextPatent, clickerPatents, clickerPower, clickerRate, clickerRobotic, CLICKER_LABS, CLICKER_PERKS, clickerStep, ClickerStep, clickerTo, newClickerRun } from '@docmost/editor-ext';
+import { dwAiNeed, dwCableError, dwCores, dwFlow, DW_KINDS, DW_LABS, DW_PERKS, dwNode, dwPrice, dwRate, DwRun, dwStep, DwStep, DW_SWAP_MS, dwTo, newDwRun } from '@docmost/editor-ext';
 import { bestLevel, fitDesign, forecast, playerMakers, researchOf, withSuppliers, busyPlaces, fitsInto, emptyDesign, systemsFor, titlesOf, partsAt, rateDesign, specOf, suggestPrice, TYCOON_CAT_IDS, TYCOON_CATS, TYCOON_COMPONENTS, TYCOON_LINES, tycoonParts, unitCost, usualLevel, usualTech } from '@docmost/editor-ext';
 import {
   acrossRoad, applyOrder, bridgeCells, canBuild, cityWalkable, copyOutbreak, GROUND, lineCells, makeCity, newOutbreak, outbreakAlive, outbreakCount, outbreakMoney, OutbreakOrder, OutbreakSetup, runOutbreak, stepOutbreak,
@@ -1211,6 +1212,186 @@ describe('Mini-Games: die neun Neuen', () => {
     expect(r.spent).toBe(1);
     expect(clickerStep(r, 9, ['b', r.t, 99, 1])).toBeNull();
     expect(clickerStep(r, 9, ['z' as any, r.t])).toBeNull();
+  });
+
+  describe('Datenwerk', () => {
+    const no = (id: string) => DW_KINDS.findIndex((k) => k.id === id);
+    const lab = (id: string) => DW_LABS.findIndex((l) => l.id === id);
+    /** Alles erforscht, genug Geld, Strom und Platz */
+    function rich(...labs: string[]) {
+      const r = newDwRun();
+      Object.assign(r, { credits: 1e12, power: 40, space: 20, labs: (labs.length ? labs : DW_LABS.map((l) => l.id)).map(lab) });
+      const go = (kind: DwStep[0], ...v: number[]) => dwStep(r, 5, [kind, r.t || 1000, ...v]);
+      const add = (id: string) => (expect(go('a', no(id), 0, 0)).not.toBeNull(), r.nodes.slice(-1)[0].id);
+      return { r, go, add };
+    }
+    const sold = (r: DwRun) => Object.fromEntries(dwFlow(r).sold);
+
+    it('verdient erst mit Kabel und rechnet unabhängig von der Taktung', () => {
+      const r = newDwRun();
+      expect(dwRate(r)).toBe(0);
+      expect(dwStep(r, 5, ['c', 1000, 1, 0, 2, 0])).not.toBeNull();
+      expect(r.jobs).toHaveLength(3);
+      // 2 MB/s Dokumente, ein Viertel davon befallen und fast wertlos
+      expect(dwRate(r)).toBeCloseTo(2 * (0.75 + 0.25 * 0.1), 9);
+      r.media = 500;
+      const [once, often] = [structuredClone(r), structuredClone(r)];
+      dwTo(once, 200_000);
+      for (let at = 1100; at < 200_000; at += 700) dwTo(often, at);
+      dwTo(often, 200_000);
+      expect(often.credits).toBeCloseTo(once.credits, 6);
+      expect(often.media).toBeCloseTo(once.media, 6);
+      expect(often.jobs.map((j) => j.got)).toEqual(once.jobs.map((j) => expect.closeTo(j.got, 6)));
+      // Geschlossen: fünf Minuten voll, danach halb und höchstens acht Stunden
+      const away = structuredClone(r);
+      away.media = 0;
+      dwTo(away, 1000 + 48 * 3_600_000);
+      expect(away.total).toBeCloseTo(dwRate(newRunLike(r)) * (300 + 4 * 3600), 3);
+    });
+    const newRunLike = (r: DwRun) => ({ ...r, media: 0 });
+
+    it('prüft Kabel: kein Kreis, nichts doppelt, nur vorhandene Anschlüsse', () => {
+      const { r, go, add } = rich();
+      const [a, b] = [add('plus'), add('pack')];
+      expect(go('c', a, 0, b, 0)).not.toBeNull();
+      expect(dwCableError(r, [b, 0, a, 0])).toBe('circle');
+      expect(dwCableError(r, [a, 0, a, 0])).toBe('circle');
+      expect(dwCableError(r, [a, 0, b, 0])).toBe('double');
+      expect(dwCableError(r, [a, 1, b, 0])).toBe('port');
+      expect(dwCableError(r, [2, 0, b, 0])).toBe('port');
+      expect(go('c', b, 0, a, 0)).toBeNull();
+      expect(go('d', a)).not.toBeNull();
+      expect(r.cables).toEqual([]);
+      for (const bad of [['a', 99, 0, 0], ['u', 1, 0], ['u', 1, 1.5], ['s', 1, 5], ['s', 2, 0], ['r', 999], ['k', 0], ['z', 1], ['m', 77, 0, 0]] as any[]) expect(go(bad[0], ...bad.slice(1))).toBeNull();
+    });
+
+    it('beachtet die Reihenfolge: gepackt lässt sich nicht prüfen, verschlüsselt nicht packen', () => {
+      const chain = (...ids: string[]) => {
+        const { r, go, add } = rich('scan', 'pack', 'lock', 'plus');
+        let last = 1;
+        for (const id of ids) {
+          const n = add(id);
+          go('c', last, 0, n, 0);
+          last = n;
+        }
+        go('c', last, 0, 2, 0);
+        return r;
+      };
+      // geprüft 2, veredelt 4, gepackt 8, verschlüsselt 16
+      expect(sold(chain('scan', 'plus', 'pack', 'lock'))).toEqual({ [2 + 4 + 8 + 16]: expect.any(Number) });
+      expect(Object.keys(sold(chain('pack', 'scan'))).map(Number)).toEqual([8, 9]);
+      expect(Object.keys(sold(chain('lock', 'pack'))).map(Number)).toEqual([16, 17]);
+      // Packen halbiert die Größe: derselbe Upload schafft doppelt so viele Dateien
+      const count = (r: DwRun) => dwFlow(r).sold.reduce((n, [, f]) => n + f, 0);
+      const [plain, packed] = [chain(), chain('pack')];
+      for (const r of [plain, packed]) for (const id of r.nodes.map((n) => n.id).filter((x) => x !== 2)) dwStep(r, 5, ['u', r.t, id, 9]);
+      expect(count(packed)).toBeCloseTo(count(plain) * 2, 6);
+    });
+
+    it('verteilt auf mehrere Kabel, staut zurück und nutzt nie mehr als den Durchsatz', () => {
+      const { r, go, add } = rich('scan');
+      const l = add('lab');
+      go('u', 1, 9);
+      go('c', 1, 0, 2, 0);
+      go('c', 1, 0, l, 0);
+      let f = dwFlow(r);
+      expect(f.cables.map((c) => c.mb)).toEqual([expect.closeTo(2), expect.closeTo(2)]);
+      expect(f.nodes[1]).toMatchObject({ use: expect.closeTo(4), state: 'wait' });
+      expect(f.nodes[2].state).toBe('full');
+      go('u', 2, 30);
+      f = dwFlow(r);
+      expect(f.nodes[1].state).toBe('full');
+      expect(f.cables[0].mb + f.cables[1].mb).toBeCloseTo(f.nodes[1].cap);
+      // Zu wenig Strom bremst alles
+      r.power = 0;
+      r.nodes = [...r.nodes];
+      expect(dwFlow(r).speed).toBeLessThan(1);
+      expect(dwFlow(r).used * dwFlow(r).speed).toBeCloseTo(dwFlow(r).supply);
+    });
+
+    it('Studio baut aus zwei Teilen und lässt Überzähliges für andere übrig', () => {
+      const { r, go, add } = rich('image', 'studio');
+      const [img, studio, up2] = [add('down'), add('studio'), add('up')];
+      go('s', 1, 0);
+      go('s', img, 1);
+      for (const id of [1, img, studio, 2, up2]) go('u', id, 9);
+      go('c', 1, 0, studio, 0);
+      go('c', img, 0, studio, 1);
+      go('c', studio, 0, 2, 0);
+      go('c', 1, 0, up2, 0);
+      const f = dwFlow(r);
+      const web = f.sold.filter(([k]) => k >> 5 === 5).reduce((n, [, x]) => n + x, 0);
+      const docs = f.sold.filter(([k]) => k >> 5 === 0).reduce((n, [, x]) => n + x, 0);
+      expect(web).toBeGreaterThan(0);
+      expect(web * 5).toBeLessThanOrEqual(f.nodes[img].cap * 1.001);
+      expect(web + docs).toBeCloseTo(f.nodes[1].use, 1);
+      expect(docs).toBeGreaterThan(web);
+      // Vertauschte Anschlüsse: falsche Dateien
+      go('x', 1, 0, studio, 0);
+      go('c', 1, 0, studio, 1);
+      expect(dwFlow(r).nodes[studio].state).toBe('wrong');
+    });
+
+    it('Aufträge, KI, Umzug und Verbesserungen', () => {
+      const { r, go } = rich('train');
+      go('c', 1, 0, 2, 0);
+      expect(go('o', 0)).toBeNull();
+      r.jobs[0].got = r.jobs[0].need;
+      const before = r.credits + r.know;
+      expect(go('o', 0)).not.toBeNull();
+      expect(r.credits + r.know).toBeGreaterThan(before);
+      expect(r.jobs[0].got).toBe(0);
+      expect(go('n', 1)).not.toBeNull();
+      expect(go('n', 1)).toBeNull();
+      expect(dwStep(r, 5, ['n', r.t + DW_SWAP_MS, 1])).not.toBeNull();
+      expect(go('t')).toBeNull();
+      r.data = dwAiNeed(r);
+      const rate = dwRate(r);
+      expect(go('t')).not.toBeNull();
+      expect(dwRate(r) / rate).toBeCloseTo(1.25, 1);
+      r.total = 1e12;
+      const more = dwCores(r);
+      expect(more).toBeGreaterThan(20);
+      go('u', 1, 5);
+      expect(go('g')).not.toBeNull();
+      expect(r).toMatchObject({ cores: more, moves: 1, ai: 0, credits: 60 });
+      expect(dwNode(r, 1)!.level).toBe(1);
+      expect(r.cables).toHaveLength(1);
+      expect(go('g')).toBeNull();
+      r.cores = 1e5;
+      DW_PERKS.forEach((_, i) => expect(go('k', i)).not.toBeNull());
+      expect(go('k', 0)).toBeNull();
+      // Geschenkte Stufen dürfen beim Abbauen kein Geld bringen
+      r.credits = 1e9;
+      const price = dwPrice(r, no('up'));
+      expect(go('a', no('up'), 0, 0)).not.toBeNull();
+      go('d', r.nodes.slice(-1)[0].id);
+      expect(r.credits).toBeLessThan(1e9 - price * 0.4);
+    });
+
+    it('Server rechnet Schritte nach, speichert und beendet', () => {
+      const { e, s } = make('dataworks', 2, { end: 'c6' });
+      const t0 = 10_000_000;
+      e.move(s, 0, { t: 'go', from: 0, q: [['c', t0, 1, 0, 2, 0], ['u', t0 + 10, 1, 1]] }, seeded(1), t0 + 10);
+      // Doppelt geschickt: wird übersprungen
+      e.move(s, 0, { t: 'go', from: 0, q: [['c', t0, 1, 0, 2, 0], ['u', t0 + 10, 1, 1], ['h', t0 + 20]] }, seeded(1), t0 + 20);
+      expect(s.seats[0].run.n).toBe(3);
+      for (const q of [[['h', t0 + 60_000]], [['u', t0 + 30, 1, 300]], [['c', t0 + 30, 1, 0, 2, 0]], [null], []]) expect(() => e.move(structuredClone(s), 0, { t: 'go', from: 3, q }, seeded(1), t0 + 30)).toThrow();
+      const later = JSON.parse(JSON.stringify(s));
+      e.reseat!(later, [true, false]);
+      e.shift!(later, 86_400_000);
+      expect(e.active(later)).toEqual([0]);
+      dwTo(s.seats[0].run, t0 + 60_000);
+      dwTo(later.seats[0].run, t0 + 60_000 + 86_400_000);
+      expect(later.seats[0].run.credits).toBeCloseTo(s.seats[0].run.credits, 6);
+      expect(e.info!(later, 0)).toMatchObject({ center: 1 });
+      expect(e.quiet!({ t: 'go' })).toBe('own');
+      expect(e.replaceable!(make('dataworks', 2, {}).s)).toBe(false);
+      s.seats[0].run.total = 1e6;
+      e.move(s, 0, { t: 'go', from: 3, q: [['h', t0 + 60_100]] }, seeded(1), t0 + 60_100);
+      e.move(s, 1, { t: 'giveup' }, seeded(1), t0 + 60_200);
+      expect(e.result(s)).toMatchObject({ winners: [0] });
+    });
   });
 
   it('Hardware-Klicker: gespeicherte Fabrik steht bis zum Laden still', () => {

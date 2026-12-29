@@ -9,7 +9,7 @@ import { useTranslation } from "react-i18next";
 import { useFriendsOverview } from "../friends/friends-service";
 import { PageLinkPicker } from "../friends/page-link-picker";
 import { PresenceAvatar } from "../friends/presence-avatar";
-import { GameInfo, GAMES, OptionDef } from "./catalog";
+import { GameInfo, GAMES, isIdle, OptionDef } from "./catalog";
 import { GameTarget, openGameAtom, startGame, useCreateGame } from "./games-service";
 import { SavedGames } from "./tycoon-saves";
 import classes from "./games.module.css";
@@ -131,7 +131,7 @@ function Setup({ game, conversationId, round, onBack, onDone }: { game: GameInfo
           min={0} max={max - 1} clampBehavior="strict" allowDecimal={false} value={bots} onChange={(v) => setBots(Number(v) || 0)}
         />
       )}
-      {max > 1 && game.id !== "clicker" && (
+      {max > 1 && !isIdle(game.id) && (
         <Select
           label={t("Thinking time per move")} description={t("After that, others may let the computer play for an absent person.")}
           allowDeselect={false} comboboxProps={{ zIndex: 500 }} value={turnMinutes} onChange={(v) => v && setTurnMinutes(v)}

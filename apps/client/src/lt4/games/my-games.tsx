@@ -5,6 +5,7 @@ import { ActionIcon, Badge, Box, Button, Group, Stack, Text, Tooltip } from "@ma
 import { IconDeviceGamepad2, IconX } from "@tabler/icons-react";
 import { useSetAtom } from "jotai";
 import { useTranslation } from "react-i18next";
+import { isIdle } from "./catalog";
 import friendsClasses from "../friends/friends.module.css";
 import { IGame, openGameAtom, useGameAction, useMyGames } from "./games-service";
 import { useGameLabel, useSeatName } from "./game-names";
@@ -30,7 +31,7 @@ function Row({ game, myTurn }: { game: IGame; myTurn: boolean }) {
         <Text size="sm" fw={500} truncate>{label.name}</Text>
         <Text size="xs" c="dimmed" truncate>{game.seats.map((_, i) => nameOf(i)).join(", ")}</Text>
       </Box>
-      {myTurn && game.game !== "clicker" ? <Badge size="sm" color="orange">{t("Your turn")}</Badge> : game.status === "open" ? <Badge size="sm" variant="light" color="gray">{t("Waiting")}</Badge> : game.game === "clicker" ? <Badge size="sm" variant="light">{t("Running")}</Badge> : null}
+      {myTurn && !isIdle(game.game) ? <Badge size="sm" color="orange">{t("Your turn")}</Badge> : game.status === "open" ? <Badge size="sm" variant="light" color="gray">{t("Waiting")}</Badge> : isIdle(game.game) ? <Badge size="sm" variant="light">{t("Running")}</Badge> : null}
     </Group>
   );
 }

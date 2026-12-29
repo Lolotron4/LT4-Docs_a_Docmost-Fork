@@ -327,6 +327,19 @@ export const GAMES: GameInfo[] = [
     ],
   },
   {
+    id: "dataworks", saves: true, name: "Data Works", icon: "🗄️", about: "Connect modules with cables and grow a data center that keeps running on its own", players: [1, 8], bots: false,
+    search: "datenwerk upload labs idle incremental knoten kabel dateien download server rechenzentrum automatisierung",
+    options: [
+      {
+        key: "end", label: "The game ends",
+        values: [
+          v("never", "Never: your data center stays"), v("m30", "After 30 minutes"), v("m60", "After 1 hour"), v("m1440", "After 1 day"),
+          v("c6", "At 1 million credits"), v("c9", "At 1 billion credits"), v("c12", "At 1 trillion credits (long)"),
+        ],
+      },
+    ],
+  },
+  {
     id: "tycoon", name: "Hardware Tycoon", icon: "🏭", about: "Build your own hardware company from 1975 to 2028", players: [1, 6], bots: false, saves: true,
     search: "hardware tycoon firma computer konsole wirtschaft simulation wirtschaftssimulation management game dev",
     options: [
@@ -371,6 +384,8 @@ export const GAMES: GameInfo[] = [
 ];
 const byId = new Map(GAMES.map((g) => [g.id, g]));
 export const gameInfo = (id: string): GameInfo | undefined => byId.get(id);
+/** Läuft von allein weiter und hat keine Züge, auf die andere warten */
+export const isIdle = (id: string) => id === "clicker" || id === "dataworks";
 
 /** Spielfarben der Plätze 0–7, gut unterscheidbar; dazu steht überall die Platznummer oder der Name. */
 export const SEAT_COLORS = ["#e03131", "#1971c2", "#2f9e44", "#f08c00", "#9c36b5", "#0c8599", "#e64980", "#5c4033"];
