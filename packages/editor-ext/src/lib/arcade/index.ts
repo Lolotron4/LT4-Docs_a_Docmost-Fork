@@ -24,3 +24,5 @@ export * from "./tycoon";
 export * from "./redphone";
 export * from "./outbreak-city";
 export * from "./outbreak";
+export * from "./scratch-tickets";
+export * from "./scratch";

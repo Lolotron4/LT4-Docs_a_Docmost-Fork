@@ -1,6 +1,6 @@
 # Mini-Games (LT4 v1.40.1)
 
-54 Spiele direkt im Freunde-Menü oder im Chat, mit Freunden, in Gruppen, allein oder gegen den Computer. Alles läuft auf dem
+55 Spiele direkt im Freunde-Menü oder im Chat, mit Freunden, in Gruppen, allein oder gegen den Computer. Alles läuft auf dem
 eigenen Server, es werden keine fremden Dienste aufgerufen.
 
 ## Spiele
@@ -61,6 +61,7 @@ eigenen Server, es werden keine fremden Dienste aufgerufen.
 | Hardware-Tycoon (Solo, Versus oder Koop) | 1–6 | bis zu 15 Konkurrenzfirmen | |
 | Rotes Telefon (USA gegen UdSSR) | 2 | ja | |
 | Sperrstunde (ab v1.40.1) | 1–6 | nein | Zombie-Apokalypse-Simulator |
+| Rubbelkiosk (ab v1.40.1, nur Spielwährung) | 1–8 | nein | Rubbellos-Spiele, Scritchy Scratchy |
 
 Bei Markenspielen verwendet LT4-Docs eigene Namen, eigene Grafiken und eigene Regeltexte. Die Suche in
 der Spielauswahl findet sie auch unter dem bekannten Namen.
@@ -117,7 +118,7 @@ der Spielauswahl findet sie auch unter dem bekannten Namen.
 - **Sperrstunde**: siehe unten.
 
 Minensuche, Flipper, Blocksturz, Bit-Battle, Steinbrecher, 2048, Kistenschieber, Farbcode knacken, Minigolf,
-Subnetz-Rennen, Port-Alarm, Lückenfüller, Wasser sortieren, Hardware Defence, Seifenblasen, Geheimschrift und Hardware-Klicker spielt jede Person für sich, wann sie möchte. Alle haben dasselbe Feld, dieselben Steine
+Subnetz-Rennen, Port-Alarm, Lückenfüller, Wasser sortieren, Hardware Defence, Seifenblasen, Geheimschrift, Hardware-Klicker und Rubbelkiosk spielt jede Person für sich, wann sie möchte. Alle haben dasselbe Feld, dieselben Steine
 oder dieselben Aufgaben. Bei Schlange, Malen und Raten, Quizduell, Tipp-Rennen, Grenzgänger und Planetenschwarm sind alle
 gleichzeitig dabei: Es geht los, wenn alle auf **Ich bin bereit** geklickt haben, spätestens nach 90 Sekunden.
 
@@ -157,6 +158,40 @@ Auto-Klicker auf, aber keinen eigens veränderten Browser.
 spielen > Hardware-Klicker** oder im Freunde-Menü, auch wenn der alte Chat gelöscht ist. Zwischen Speichern und Fortsetzen steht die Fabrik still,
 auch eine Spielzeit läuft nicht weiter. Beim Spielen speichert der Server zusätzlich alle 10 Minuten automatisch, die Stände
 der letzten fünf Spiele bleiben.
+
+### Rubbelkiosk
+
+Lose kaufen, mit Maus oder Finger freirubbeln, einlösen und vom Gewinn den Kiosk ausbauen. Bezahlt wird mit Kronkorken, einer
+reinen Spielwährung: Es gibt kein Echtgeld, nichts zu kaufen und nichts auszuzahlen. **Probelose** kosten nie etwas, pleitegehen
+geht also nicht. Wer Rubbellose als Thema trotzdem nicht möchte, schaltet das Spiel unter **Einstellungen > Freunde und Chat** ab.
+
+| Los | Regel |
+| --- | --- |
+| Probelos, Kleewiese | alle Symbole zählen zusammen |
+| Obstkorb | drei gleiche Früchte |
+| Zahlenjagd | eigene Zahlen gegen zwei Glückszahlen |
+| Wetterbericht | Sonnen zählen, Blitze ziehen ab |
+| Würfelduell | drei Duelle, drei Siege zählen doppelt |
+| Kristallhöhle | jeder Kristall erhöht den Gewinn, ein Stein nimmt alles |
+| Drei Wünsche | nur drei von neun Feldern öffnen |
+| Backstube | Gebäck mal Ofen |
+| Aquarium | volle Reihen auf 4 × 4 Feldern |
+| Sternschnuppen | Sterne zählen, Brocken halbieren, Sonnen verdoppeln |
+| Tresorknacker | drei Schlüssel, selten, aber 25-fach |
+
+- **Einlösen** geht jederzeit und bringt, was gerade offen liegt. Ein unberührtes Los lässt sich zurücklegen oder gegen eine andere
+  Sorte tauschen, der Preis kommt zurück. Wer bei Wetterbericht und Sternschnuppen erst ein Eckchen
+  freirubbelt, kann schlechte Felder zugedeckt lassen. Bei Kristallhöhle und Drei Wünsche springen Felder darum sofort ganz auf.
+- **Goldene Lose** zählen fünffach, mehrere Gewinne hintereinander bringen je 5 % mehr (bis 50 %).
+- **Sterne**: Je öfter eine Sorte von Hand gerubbelt wurde, desto mehr bringt sie (acht Sterne, je 40 %).
+- **Kiosk**: acht Werkzeuge vom Fingernagel bis zum Schneeschieber, Glücksbringer, Gewinnplan, Robotermotoren und ein
+  Laubbläser, der ein ganzes Los auf einmal freipustet.
+- **Roboter** rubbeln eine Sorte von allein weiter und bringen deren Durchschnitt nach Abzug des Lospreises.
+- **Treue**: neu eröffnen und Treuepunkte bekommen, jeder erhöht alle Gewinne dauerhaft um 6 %. Dazu 16 Prämien.
+- **Album**: 24 Sticker in vier Serien und 36 Erfolge bleiben für immer.
+
+Spielende, Speichern, Weiterlaufen bei geschlossenem Fenster und Aufbewahrung sind wie beim Hardware-Klicker. Mit Tastatur:
+Tab und Enter öffnen einzelne Felder, die Leertaste löst ein oder kauft dasselbe Los noch einmal.
 
 ### Quizduell mit eigenen Fragen
 
@@ -418,7 +453,7 @@ lange wiederholen, bis er passt.
 
 Nicht möglich ist das, sobald ein zweiter Mensch mitspielt, nach dem Aufgeben und bei Spielen in Echtzeit
 (Flipper, Blocksturz, Bit-Battle, Schlange, Steinbrecher, Quizduell, Port-Alarm, Tipp-Rennen,
-Grenzgänger, Planetenschwarm, Hardware Defence, Hardware-Klicker, Sperrstunde) sowie bei Minigolf, Farbcode knacken, Subnetz-Rennen, Blackjack und
+Grenzgänger, Planetenschwarm, Hardware Defence, Hardware-Klicker, Rubbelkiosk, Sperrstunde) sowie bei Minigolf, Farbcode knacken, Subnetz-Rennen, Blackjack und
 Geheimschrift. Kistenschieber, Wasser sortieren und Solitär haben eigene Knöpfe auf dem Spielfeld.
 
 ### Nach dem Spiel
@@ -481,6 +516,10 @@ aufbewahrt werden. Gespeicherte Spielstände vom Hardware-Tycoon sind davon nich
 - Hardware-Klicker: Jeder Schritt trägt seine Uhrzeit, `clicker.ts` rechnet die Produktion dazwischen aus. Der Browser
   schickt Klicks und Käufe alle paar Sekunden gebündelt, der Server rechnet sie nach. Preise und Erträge: `CLICKER_DEVICES`,
   Bilder: `boards/clicker-art.tsx`, Anzeige großer Zahlen: `big-number.ts`.
+- Rubbelkiosk: Was auf einem Los steht, würfelt `scratch-tickets.ts` aus Startzahl, Losnummer und Glück aus, die Wirtschaft steht in
+  `scratch.ts` (Schritte mit Uhrzeit wie beim Klicker). `scratch-foil.tsx` ist die Rubbelschicht: Messpunkte entscheiden, ab wann ein
+  Feld offen ist, gespeichert werden nur offene Felder. Neues Los: hinten an `SCRATCH_TICKETS` anfügen, dazu Regel, Bilder und Text.
+  Ein Spiel, das im Hintergrund weiterläuft, bekommt in `catalog.ts` `idle: true`.
 - Neue Texte für Geheimschrift: `engines/cipher-texts.ts`.
 - Rückgängig: `undo.ts` merkt sich die Stände vor jedem eigenen Zug im Spielstand (`undoLog`). Mit
   `undo: false` nimmt sich ein Spiel davon aus. Schlüssel im Spielstand dürfen keinen Unterstrich enthalten.

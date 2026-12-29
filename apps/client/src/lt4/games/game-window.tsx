@@ -56,6 +56,7 @@ import { formatBig } from "./big-number";
 import { TycoonBoard } from "./boards/tycoon-board";
 import { RedPhoneBoard } from "./boards/redphone-board";
 import { OutbreakBoard } from "./boards/outbreak-board";
+import { ScratchBoard } from "./boards/scratch-board";
 import { useMoney } from "./use-money";
 import classes from "./games.module.css";
 
@@ -69,7 +70,7 @@ const BOARDS: Record<string, (p: BoardProps) => ReactNode> = {
   drawing: DrawingBoard, snake: SnakeBoard, bricks: BricksBoard, quizduel: QuizBoard, cables: CablesBoard,
   merge: MergeBoard, crates: CratesBoard, codebreaker: CodebreakerBoard, fivedice: DiceBoard, reversi: ReversiBoard, dots: DotsBoard,
   golf: GolfBoard, subnets: SubnetsBoard, ports: PortsBoard, typing: TypingBoard,
-  blackjack: BlackjackBoard, craters: CratersBoard, gaps: GapsBoard, water: WaterBoard, land: LandBoard, defense: DefenseBoard, bubbles: BubblesBoard, cipher: CipherBoard, planets: PlanetsBoard, clicker: ClickerBoard, tycoon: TycoonBoard, redphone: RedPhoneBoard, outbreak: OutbreakBoard,
+  blackjack: BlackjackBoard, craters: CratersBoard, gaps: GapsBoard, water: WaterBoard, land: LandBoard, defense: DefenseBoard, bubbles: BubblesBoard, cipher: CipherBoard, planets: PlanetsBoard, clicker: ClickerBoard, tycoon: TycoonBoard, redphone: RedPhoneBoard, outbreak: OutbreakBoard, scratch: ScratchBoard,
 };
 
 /** Deutsche Kürzel der Schachfiguren (Felder sind immer klein geschrieben). */
@@ -153,14 +154,14 @@ function Content({ state, fetchedAt, onOpen, onClose, onPick }: { state: IGameSt
   const giveUp = () =>
     modals.openConfirmModal({
       title: t("Give up this game?"),
-      ...(game.game === "clicker" ? { children: <Text size="sm">{t("Your factory closes for good and counts as it stands now. To take a break, simply close the window.")}</Text> } : {}),
+      ...(gameInfo(game.game)?.idle ? { children: <Text size="sm">{t(game.game === "scratch" ? "Your kiosk closes for good and counts as it stands now. To take a break, simply close the window." : "Your factory closes for good and counts as it stands now. To take a break, simply close the window.")}</Text> } : {}),
       labels: { confirm: t("Give up"), cancel: t("Keep playing") },
       confirmProps: { color: "red" },
       zIndex: 450,
       onConfirm: () => action.mutate({ action: "leave" }),
     });
   const solo = gameInfo(game.game)?.players[0] === 1 && !gameInfo(game.game)?.bots;
-  const canGiveUp = playing && game.status === "running" && (!solo || myTurn || (game.game !== "clicker" && !!gameInfo(game.game)?.saves));
+  const canGiveUp = playing && game.status === "running" && (!solo || myTurn || (!gameInfo(game.game)?.idle && !!gameInfo(game.game)?.saves));
 
   return (
     <div className={classes.layout}>
@@ -310,7 +311,7 @@ function Players({ state, nameOf }: { state: IGameState; nameOf: (s: number) => 
       <Text size="xs" fw={700} tt="uppercase" c="dimmed">{t("Players")}</Text>
       {game.seats.map((s, i) => {
         const turn = game.status === "running" && game.active.includes(i);
-        const canReplace = turn && seat !== null && i !== seat && !game.seats[seat].left && !s.bot && !s.away && !s.left && !(game.game === "clicker" && game.options.end === "never");
+        const canReplace = turn && seat !== null && i !== seat && !game.seats[seat].left && !s.bot && !s.away && !s.left && !(gameInfo(game.game)?.idle && game.options.end === "never");
         const winner = game.result?.winners.includes(i);
         return (
           <div key={i} className={`${classes.playerRow} ${turn ? classes.playerTurn : ""}`}>
@@ -319,7 +320,7 @@ function Players({ state, nameOf }: { state: IGameState; nameOf: (s: number) => 
               {s.bot ? <Avatar size={24} radius="xl">🤖</Avatar> : <CustomAvatar size={24} radius="xl" name={s.name ?? "?"} avatarUrl={s.avatarUrl ?? undefined} />}
               <Text size="sm" truncate style={{ flex: 1 }} td={s.left ? "line-through" : undefined} fw={i === seat ? 700 : 400}>{nameOf(i)}</Text>
               {winner && <span role="img" aria-label={t("Winner")}>🏆</span>}
-              {game.result?.scores && <Badge size="sm" variant="light" color="gray" tt="none">{game.game === "clicker" ? formatBig(game.result.scores[i], i18n.language) : game.game === "tycoon" ? money(game.result.scores[i]) : game.result.scores[i]}</Badge>}
+              {game.result?.scores && <Badge size="sm" variant="light" color="gray" tt="none">{gameInfo(game.game)?.idle ? formatBig(game.result.scores[i], i18n.language) : game.game === "tycoon" ? money(game.result.scores[i]) : game.result.scores[i]}</Badge>}
             </Group>
             {(s.left || s.away) && game.status === "running" && <Text size="xs" c="dimmed">{t("The computer plays for this person.")}</Text>}
             {canReplace && (

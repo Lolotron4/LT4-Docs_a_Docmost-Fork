@@ -18,7 +18,7 @@ export interface GameSave {
   id: string;
   kind: "save" | "auto";
   name: string;
-  info: { year?: number; quarter?: number; coop?: boolean; firms?: string[]; value?: number; players?: number; chips?: number; generation?: number };
+  info: { year?: number; quarter?: number; coop?: boolean; firms?: string[]; value?: number; players?: number; chips?: number; generation?: number; caps?: number; kiosk?: number };
   updatedAt: string;
 }
 export interface GameConcept<T = any> {
@@ -101,7 +101,7 @@ export function SavedGames({ game, target, onLoaded }: { game: string; target: G
             <div style={{ minWidth: 0 }}>
               <Group gap={6} wrap="nowrap"><Text size="sm" fw={500} truncate>{title}</Text>{s.kind === "auto" && <Badge size="xs" variant="light" color="gray" style={{ flexShrink: 0 }}>{t("Automatic")}</Badge>}</Group>
               <Text size="xs" c="dimmed">
-                {[s.info.year, s.info.chips !== undefined && t("{{n}} chips made", { n: formatBig(s.info.chips, i18n.language) }), s.info.generation !== undefined && `${t("Generation")} ${s.info.generation}`, s.info.value !== undefined && money(s.info.value), s.info.players! > 1 && t("{{n}} players", { n: s.info.players }), formattedDate(new Date(s.updatedAt))].filter(Boolean).join(" · ")}
+                {[s.info.year, s.info.chips !== undefined && t("{{n}} chips made", { n: formatBig(s.info.chips, i18n.language) }), s.info.caps !== undefined && t("{{n}} bottle caps won", { n: formatBig(s.info.caps, i18n.language) }), s.info.kiosk !== undefined && t("Kiosk no. {{n}}", { n: s.info.kiosk }), s.info.generation !== undefined && `${t("Generation")} ${s.info.generation}`, s.info.value !== undefined && money(s.info.value), s.info.players! > 1 && t("{{n}} players", { n: s.info.players }), formattedDate(new Date(s.updatedAt))].filter(Boolean).join(" · ")}
               </Text>
             </div>
             <Group gap={4} wrap="nowrap">
@@ -113,8 +113,8 @@ export function SavedGames({ game, target, onLoaded }: { game: string; target: G
       })}
       {saves.length > 4 && !all && <Button size="compact-xs" variant="subtle" onClick={() => setAll(true)}>{t("Show all ({{n}})", { n: saves.length })}</Button>}
       <Text size="xs" c="dimmed">{"invite" in target
-        ? game === "clicker" ? t("Friends you invite below get their factory back if they played. The others' factories stand still.") : t("Friends you invite below get their place back if they played. The computer takes over for the others.")
-        : game === "clicker" ? t("Everyone who played and is in this chat gets their factory back. The others' factories stand still.") : t("Everyone who played and is in this chat gets their place back. The computer takes over for the others.")}</Text>
+        ? game === "scratch" ? t("Friends you invite below get their kiosk back if they played. The others' kiosks stay closed.") : game === "clicker" ? t("Friends you invite below get their factory back if they played. The others' factories stand still.") : t("Friends you invite below get their place back if they played. The computer takes over for the others.")
+        : game === "scratch" ? t("Everyone who played and is in this chat gets their kiosk back. The others' kiosks stay closed.") : game === "clicker" ? t("Everyone who played and is in this chat gets their factory back. The others' factories stand still.") : t("Everyone who played and is in this chat gets their place back. The computer takes over for the others.")}</Text>
     </Stack>
   );
 }

@@ -23,6 +23,8 @@ export interface GameInfo {
   search: string;
   /** Spielstände lassen sich speichern und laden */
   saves?: boolean;
+  /** Läuft auch bei geschlossenem Fenster weiter und jede Person für sich: kein „Du bist dran“, keine Bedenkzeit */
+  idle?: boolean;
   options?: OptionDef[];
 }
 const v = (value: string | number | boolean, label = String(value)) => ({ value, label });
@@ -314,7 +316,7 @@ export const GAMES: GameInfo[] = [
     ],
   },
   {
-    id: "clicker", saves: true, name: "Hardware Clicker", icon: "🖱️", about: "Make chips by clicking and grow a chip factory", players: [1, 8], bots: false, search: "hardware klicker clicker cookie idle incremental chips fabrik",
+    id: "clicker", saves: true, idle: true, name: "Hardware Clicker", icon: "🖱️", about: "Make chips by clicking and grow a chip factory", players: [1, 8], bots: false, search: "hardware klicker clicker cookie idle incremental chips fabrik",
     options: [
       {
         key: "end", label: "The game ends",
@@ -324,6 +326,19 @@ export const GAMES: GameInfo[] = [
         ],
       },
       { key: "guard", label: "Auto-clicker protection", values: [v("on", "On: overheats when an auto-clicker clicks"), v("off", "Off")] },
+    ],
+  },
+  {
+    id: "scratch", saves: true, idle: true, name: "Scratch Kiosk", icon: "🎟️", about: "Scratch tickets, collect bottle caps and expand your kiosk", players: [1, 8], bots: false,
+    search: "rubbelkiosk rubbellos rubbellose rubbeln lose scratchcard scratch card scritchy scratchy idle incremental clicker klicker kronkorken",
+    options: [
+      {
+        key: "end", label: "The game ends",
+        values: [
+          v("never", "Never: your kiosk stays"), v("m10", "After 10 minutes"), v("m30", "After 30 minutes"), v("m60", "After 1 hour"), v("m1440", "After 1 day"),
+          v("c6", "At 1 million bottle caps"), v("c9", "At 1 billion bottle caps"), v("c12", "At 1 trillion bottle caps (long)"),
+        ],
+      },
     ],
   },
   {
