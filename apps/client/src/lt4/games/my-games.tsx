@@ -14,6 +14,8 @@ const GamePicker = lazy(() => import("./game-picker").then((m) => ({ default: m.
 
 /** So viele Spiele stehen ohne Aufklappen da, damit die Freunde sichtbar bleiben. */
 const SHOWN = 4;
+/** Hier ist immer man selbst dran: kein Hinweis „Du bist dran“ */
+const ENDLESS = ["clicker", "patterns"];
 
 function Row({ game, myTurn }: { game: IGame; myTurn: boolean }) {
   const { t } = useTranslation();
@@ -30,7 +32,7 @@ function Row({ game, myTurn }: { game: IGame; myTurn: boolean }) {
         <Text size="sm" fw={500} truncate>{label.name}</Text>
         <Text size="xs" c="dimmed" truncate>{game.seats.map((_, i) => nameOf(i)).join(", ")}</Text>
       </Box>
-      {myTurn && game.game !== "clicker" ? <Badge size="sm" color="orange">{t("Your turn")}</Badge> : game.status === "open" ? <Badge size="sm" variant="light" color="gray">{t("Waiting")}</Badge> : game.game === "clicker" ? <Badge size="sm" variant="light">{t("Running")}</Badge> : null}
+      {myTurn && !ENDLESS.includes(game.game) ? <Badge size="sm" color="orange">{t("Your turn")}</Badge> : game.status === "open" ? <Badge size="sm" variant="light" color="gray">{t("Waiting")}</Badge> : ENDLESS.includes(game.game) ? <Badge size="sm" variant="light">{t("Running")}</Badge> : null}
     </Group>
   );
 }

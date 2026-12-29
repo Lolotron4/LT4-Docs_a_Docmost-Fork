@@ -368,6 +368,14 @@ export const GAMES: GameInfo[] = [
       { key: "sick", label: "From bite to zombie", values: [v(8, "About 8 seconds"), v(4, "About 4 seconds"), v(20, "About 20 seconds")] },
     ],
   },
+  {
+    id: "patterns", name: "Pattern Works", icon: "🧩", about: "Build a factory with belts and machines that makes mosaic tiles", players: [1, 6], bots: false, saves: true,
+    search: "musterwerk shapez formen fabrik factory factorio automatisierung automation fließband förderband belts muster mosaik fliesen",
+    options: [
+      { key: "mode", label: "With several people", values: [v("own", "Everyone builds their own factory"), v("coop", "Together: one factory for all")] },
+      { key: "end", label: "The game ends", values: [v("never", "Never: your factory stays"), v("o9", "After 9 orders"), v("o24", "After all 24 fixed orders (long)"), v("m30", "After 30 minutes of playing time"), v("m60", "After 1 hour of playing time")] },
+    ],
+  },
 ];
 const byId = new Map(GAMES.map((g) => [g.id, g]));
 export const gameInfo = (id: string): GameInfo | undefined => byId.get(id);

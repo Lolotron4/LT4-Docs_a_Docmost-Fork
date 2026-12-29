@@ -1,6 +1,6 @@
 # Mini-Games (LT4 v1.40.1)
 
-54 Spiele direkt im Freunde-Menü oder im Chat, mit Freunden, in Gruppen, allein oder gegen den Computer. Alles läuft auf dem
+55 Spiele direkt im Freunde-Menü oder im Chat, mit Freunden, in Gruppen, allein oder gegen den Computer. Alles läuft auf dem
 eigenen Server, es werden keine fremden Dienste aufgerufen.
 
 ## Spiele
@@ -61,6 +61,7 @@ eigenen Server, es werden keine fremden Dienste aufgerufen.
 | Hardware-Tycoon (Solo, Versus oder Koop) | 1–6 | bis zu 15 Konkurrenzfirmen | |
 | Rotes Telefon (USA gegen UdSSR) | 2 | ja | |
 | Sperrstunde (ab v1.40.1) | 1–6 | nein | Zombie-Apokalypse-Simulator |
+| Musterwerk (ab v1.40.1) | 1–6 | nein | Fabrik-Spiele mit Fließbändern |
 
 Bei Markenspielen verwendet LT4-Docs eigene Namen, eigene Grafiken und eigene Regeltexte. Die Suche in
 der Spielauswahl findet sie auch unter dem bekannten Namen.
@@ -345,6 +346,38 @@ Einstellbar sind außerdem die Stadt (Fluss, Raster, Dorf, Insel oder Zufall, je
 oder 1.200 Menschen), die Schwierigkeit, die Zombie-Art und die Zeit vom Biss bis zur Verwandlung (4, 8 oder 20 Sekunden).
 Mit der **Leertaste** pausieren, 1×, 2× oder 4× stellt das Tempo ein. Bauen geht auch in der Pause.
 
+### Musterwerk
+
+Die Halle in der Mitte der Karte wünscht sich ein Mosaikmuster aus 3 × 3 Steinen. Die Fabrik stellt es her:
+
+| Gebäude | Taste | Wirkung | ab Auftrag |
+| --- | --- | --- | --- |
+| Band | 1 | ziehen vom Anfang bis zum Ziel; Bänder laufen zusammen, wo sie sich treffen | Start |
+| Förderer | 2 | holt Fliesen oder Farbe aus einem Vorkommen; mehrere hintereinander reichen nach vorn durch | Start |
+| Fliesensäge | 3 | linke Spalte kommt links heraus, der Rest vorn | 2 |
+| Schredder | 0 | schluckt alles Überflüssige | 2 |
+| Drehtisch | 4 | Vierteldrehung im Uhrzeigersinn | 3 |
+| Verteiler | 9 | gleichmäßig nach links, vorn und rechts | 4 |
+| Kreuzung | 8 | zwei Bänder ohne Mischen; entsteht beim Ziehen über ein Band von selbst | 5 |
+| Presse | 5 | Fliese von der Seite kommt über die von hinten | 6 |
+| Färbewerk | 6 | färbt alle Steine einer Fliese | 7 |
+| Spiegel | M | vertauscht links und rechts | 8 |
+| Farbmischer | 7 | Rot + Gelb = Orange, Gelb + Blau = Grün, Rot + Blau = Violett | 9 |
+| Sortierer | T | ein Muster geradeaus, alles andere nach links | 10 |
+
+- **Aufträge**: 24 feste Muster, danach endlos zufällige. Gebäude kosten nichts. Jede gelieferte Fliese bringt Münzen,
+  frühere Muster weiter ihren alten Preis, Unbekanntes eine Münze. Münzen machen Bänder, Förderer, Werkstatt und Farbe
+  in je sieben Schritten schneller.
+- **Bedienung**: R dreht, H verschiebt, X reißt ab, C wählt einen Bereich zum Kopieren, Strg+Z nimmt Umbauten zurück.
+  Karte: Mausrad, rechte Maustaste, Pfeiltasten oder zwei Finger. Ein Rechtsklick legt das Werkzeug weg, mit der Hand
+  reißt er ein Gebäude ab.
+- **Zu mehreren**: jede Person baut auf derselben Karte ihre eigene Fabrik oder alle zusammen an einer.
+- **Ende**: nie, nach 9 oder 24 Aufträgen (kürzeste Spielzeit gewinnt) oder nach 30 bzw. 60 Minuten Spielzeit
+  (meiste Aufträge).
+- Die Fabrik läuft und die Spielzeit zählt nur, solange das Spiel offen ist. Speichern unter einem Namen geht jederzeit,
+  dazu kommt alle 10 Minuten Spielzeit ein automatischer Stand.
+- Höchstens 3.000 Gebäude pro Fabrik.
+
 ## Spielen
 
 ### Ohne Chat, direkt im Freunde-Menü (ab v1.40.1)
@@ -418,7 +451,7 @@ lange wiederholen, bis er passt.
 
 Nicht möglich ist das, sobald ein zweiter Mensch mitspielt, nach dem Aufgeben und bei Spielen in Echtzeit
 (Flipper, Blocksturz, Bit-Battle, Schlange, Steinbrecher, Quizduell, Port-Alarm, Tipp-Rennen,
-Grenzgänger, Planetenschwarm, Hardware Defence, Hardware-Klicker, Sperrstunde) sowie bei Minigolf, Farbcode knacken, Subnetz-Rennen, Blackjack und
+Grenzgänger, Planetenschwarm, Hardware Defence, Hardware-Klicker, Sperrstunde, Musterwerk) sowie bei Minigolf, Farbcode knacken, Subnetz-Rennen, Blackjack und
 Geheimschrift. Kistenschieber, Wasser sortieren und Solitär haben eigene Knöpfe auf dem Spielfeld.
 
 ### Nach dem Spiel
@@ -498,6 +531,9 @@ aufbewahrt werden. Gespeicherte Spielstände vom Hardware-Tycoon sind davon nich
 - Rotes Telefon: Regionen, Preise, Chancen und die Prüfung der Befehle stehen in `packages/editor-ext/src/lib/arcade/redphone.ts`
   (für Server und Anzeige), Ablauf, Schlagzeilen und Computer in `engines/redphone.ts`, Namen und Texte in
   `boards/redphone-texts.ts`. Die Umrisse in `boards/redphone-map.ts` stammen aus Natural Earth (gemeinfrei). Tests: `redphone.spec.ts`.
+- Musterwerk: zehn Rechenschritte pro Sekunde, nur ganze Zahlen (`patterns.ts`, `patterns-data.ts`). Der Browser rechnet
+  voraus und schickt Befehle mit Schrittnummer, der Server rechnet nach, höchstens so weit, wie Zeit vergangen ist, und
+  schickt seinen Stand zurück. Der Spielstand ist eine gepackte Zeichenkette in `lt4_chat_games`, keine Migration.
 - Sperrstunde: Der Server speichert nur Startzahl, Uhr und die Liste der Befehle. Stadt (`outbreak-city.ts`) und Simulation
   (`outbreak.ts`, beide in `packages/editor-ext/src/lib/arcade`) rechnen Browser und Server mit demselben Code aus. Dort sind
   darum nur Grundrechenarten und `Math.sqrt` erlaubt, kein `Math.random` und kein `Math.sin`. Kommt ein Befehl verspätet
