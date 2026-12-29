@@ -186,8 +186,9 @@ export class GamesController {
   @HttpCode(HttpStatus.OK)
   @Post('move')
   move(@Body() dto: MoveDto, @AuthUser() user: User) {
-    // Züge sind klein; nur beim Flipper kommen die Tastendrücke einer ganzen Kugel auf einmal
-    if (JSON.stringify(dto.move).length > 20_000) throw new BadRequestException('This move is not allowed');
+    // Züge sind klein; nur beim Flipper kommen die Tastendrücke einer ganzen Kugel auf einmal, in der
+    // Runenwerkstatt die eines ganzen Raums
+    if (JSON.stringify(dto.move).length > ((dto.move as { t?: string })?.t === 'fight' ? 100_000 : 20_000)) throw new BadRequestException('This move is not allowed');
     return this.games.move(user, dto.id, dto.move);
   }
 

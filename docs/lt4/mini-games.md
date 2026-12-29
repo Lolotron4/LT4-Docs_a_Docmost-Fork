@@ -1,6 +1,6 @@
 # Mini-Games (LT4 v1.40.1)
 
-54 Spiele direkt im Freunde-Menü oder im Chat, mit Freunden, in Gruppen, allein oder gegen den Computer. Alles läuft auf dem
+55 Spiele direkt im Freunde-Menü oder im Chat, mit Freunden, in Gruppen, allein oder gegen den Computer. Alles läuft auf dem
 eigenen Server, es werden keine fremden Dienste aufgerufen.
 
 ## Spiele
@@ -61,6 +61,7 @@ eigenen Server, es werden keine fremden Dienste aufgerufen.
 | Hardware-Tycoon (Solo, Versus oder Koop) | 1–6 | bis zu 15 Konkurrenzfirmen | |
 | Rotes Telefon (USA gegen UdSSR) | 2 | ja | |
 | Sperrstunde (ab v1.40.1) | 1–6 | nein | Zombie-Apokalypse-Simulator |
+| Runenwerkstatt (ab v1.40.1) | 1–4 | nein | Zauberstäbe selbst bauen, Raum für Raum |
 
 Bei Markenspielen verwendet LT4-Docs eigene Namen, eigene Grafiken und eigene Regeltexte. Die Suche in
 der Spielauswahl findet sie auch unter dem bekannten Namen.
@@ -115,6 +116,7 @@ der Spielauswahl findet sie auch unter dem bekannten Namen.
 - **Hardware-Tycoon**: siehe unten.
 - **Rotes Telefon**: siehe unten.
 - **Sperrstunde**: siehe unten.
+- **Runenwerkstatt**: siehe unten.
 
 Minensuche, Flipper, Blocksturz, Bit-Battle, Steinbrecher, 2048, Kistenschieber, Farbcode knacken, Minigolf,
 Subnetz-Rennen, Port-Alarm, Lückenfüller, Wasser sortieren, Hardware Defence, Seifenblasen, Geheimschrift und Hardware-Klicker spielt jede Person für sich, wann sie möchte. Alle haben dasselbe Feld, dieselben Steine
@@ -345,6 +347,40 @@ Einstellbar sind außerdem die Stadt (Fluss, Raster, Dorf, Insel oder Zufall, je
 oder 1.200 Menschen), die Schwierigkeit, die Zombie-Art und die Zeit vom Biss bis zur Verwandlung (4, 8 oder 20 Sekunden).
 Mit der **Leertaste** pausieren, 1×, 2× oder 4× stellt das Tempo ein. Bauen geht auch in der Pause.
 
+### Runenwerkstatt
+
+Baue deine Zauber selbst und kämpfe dich damit durch 5, 10 oder 15 Räume oder ohne Ende. Zwischen den Räumen steht die
+Werkstatt, im Raum läuft der Kampf in Echtzeit. Nach jedem fünften Raum wartet ein Boss.
+
+**Zauber bauen**: Jeder Stab hat Fassungen für Runen und wird von links nach rechts gelesen. Es gibt drei Arten:
+
+- **Geschosse** (rund) sind das, was herauskommt, zum Beispiel Funkenpfeil, Glutball oder Blitz.
+- **Verstärker** (eckig) wirken auf das nächste Geschoss: mehr Schaden, Abprallen, Lenken, Feuer, Gift, Teilen …
+- **Verbinder** (Blattform) fassen mehrere Geschosse zusammen. Der **Zünder** setzt das übernächste Geschoss dort frei,
+  wo das nächste trifft.
+
+Runen ziehen, oder erst die Rune und dann ihren neuen Platz antippen. Zwei gleiche Runen im Beutel lassen sich zweimal zu
+einer stärkeren verschmelzen. Der Übungsplatz darunter zeigt den Zauber sofort. Zu den 33 Runen kommen 9 Stäbe und
+18 Relikte, die den ganzen Lauf lang wirken.
+
+**Türen**: Vor jedem Raum wählst du, was dich erwartet: Rune, Stab, Relikt, starke Gegner, Laden oder Rast.
+
+| Steuerung | |
+| --- | --- |
+| Laufen | W A S D oder Pfeiltasten, am Handy das Steuerkreuz |
+| Zielen | mit der Maus oder von selbst, am Handy immer von selbst |
+| Ausweichen | Leertaste, am Handy der runde Knopf |
+| Stab wechseln | 1, 2, 3 oder Q |
+| Pausieren | P (allein und um die Wette) |
+
+| Art | So geht es |
+| --- | --- |
+| Gemeinsam (oder allein) | Alle kämpfen im selben Raum, jede Person hat eigene Stäbe. Über die Tür wird abgestimmt. Wer am Boden liegt, steht wieder auf, wenn jemand kurz danebensteht. Die Stäbe zielen dabei von selbst |
+| Um die Wette | Jede Person spielt dieselben Räume und Belohnungen für sich, wann sie möchte. Die meisten Punkte gewinnen |
+
+Wer das Fenster mitten im Kampf schließt, beginnt den Raum von vorn und verliert 10 Leben. Zwischen den Räumen kann ein
+Lauf beliebig lange liegen bleiben.
+
 ## Spielen
 
 ### Ohne Chat, direkt im Freunde-Menü (ab v1.40.1)
@@ -418,7 +454,7 @@ lange wiederholen, bis er passt.
 
 Nicht möglich ist das, sobald ein zweiter Mensch mitspielt, nach dem Aufgeben und bei Spielen in Echtzeit
 (Flipper, Blocksturz, Bit-Battle, Schlange, Steinbrecher, Quizduell, Port-Alarm, Tipp-Rennen,
-Grenzgänger, Planetenschwarm, Hardware Defence, Hardware-Klicker, Sperrstunde) sowie bei Minigolf, Farbcode knacken, Subnetz-Rennen, Blackjack und
+Grenzgänger, Planetenschwarm, Hardware Defence, Hardware-Klicker, Sperrstunde, Runenwerkstatt) sowie bei Minigolf, Farbcode knacken, Subnetz-Rennen, Blackjack und
 Geheimschrift. Kistenschieber, Wasser sortieren und Solitär haben eigene Knöpfe auf dem Spielfeld.
 
 ### Nach dem Spiel
@@ -502,3 +538,7 @@ aufbewahrt werden. Gespeicherte Spielstände vom Hardware-Tycoon sind davon nich
   (`outbreak.ts`, beide in `packages/editor-ext/src/lib/arcade`) rechnen Browser und Server mit demselben Code aus. Dort sind
   darum nur Grundrechenarten und `Math.sqrt` erlaubt, kein `Math.random` und kein `Math.sin`. Kommt ein Befehl verspätet
   an, rechnet `use-outbreak.ts` ab dem letzten gemerkten Stand neu.
+- Runenwerkstatt: Zauber, Stäbe und Gegner stehen in `runes-data.ts`, der Kampf in `runes.ts` und der Lauf zwischen den Räumen
+  in `runes-run.ts` (alle in `packages/editor-ext/src/lib/arcade`). Allein und um die Wette rechnet der Browser den Raum und schickt
+  die Eingaben, der Server spielt sie nach. Gemeinsam läuft der Raum auf dem Server mit (`use-live-world.ts`). Auch hier sind nur
+  Grundrechenarten und `Math.sqrt` erlaubt. Tests: `runes.spec.ts`.

@@ -46,6 +46,7 @@ export function useResultText(game: IGame | undefined, meId: string | undefined)
   if (!game.result) return "";
   const { winners } = game.result;
   if (!winners.length && game.game === "outbreak") return game.options.mode === "free" ? t("Simulation finished") : t("The city has fallen");
+  if (!winners.length && game.game === "runes") return t("Your run is over");
   if (!winners.length) return game.seats.length > 1 ? t("It is a draw") : t("Game over");
   if (winners.length === 1 && game.seats[winners[0]]?.userId === meId) return t("You won!");
   return t("Winner: {{names}}", { names: winners.map(nameOf).join(", ") });

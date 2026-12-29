@@ -368,6 +368,15 @@ export const GAMES: GameInfo[] = [
       { key: "sick", label: "From bite to zombie", values: [v(8, "About 8 seconds"), v(4, "About 4 seconds"), v(20, "About 20 seconds")] },
     ],
   },
+  {
+    id: "runes", name: "Rune Workshop", icon: "🪄", about: "Build your own spells from runes and fight your way room by room", players: [1, 4], bots: false,
+    search: "runenwerkstatt zauberhandwerk magicraft zauber zauberstab magie magic wand spell craft runen roguelike dungeon noita boss",
+    options: [
+      { key: "mode", label: "Mode", values: [v("coop", "Together through the same rooms (or alone)"), v("versus", "Compete: everyone on their own, same rooms and rewards")] },
+      { key: "level", label: "Difficulty", values: [v("medium", "Medium"), v("easy", "Easy"), v("hard", "Hard")] },
+      { key: "rooms", label: "Length", values: [v(15, "15 rooms, three bosses"), v(10, "10 rooms, two bosses"), v(5, "5 rooms, one boss (short)"), v(0, "Endless")] },
+    ],
+  },
 ];
 const byId = new Map(GAMES.map((g) => [g.id, g]));
 export const gameInfo = (id: string): GameInfo | undefined => byId.get(id);
