@@ -58,6 +58,7 @@ eigenen Server, es werden keine fremden Dienste aufgerufen.
 | Geheimschrift | 1–8 | nein | Cryptogram |
 | Planetenschwarm | 1–6 | bis zu 3 | Galcon |
 | Hardware-Klicker (ab v1.40.1) | 1–8 | nein | Clicker-Spiele |
+| Datenwerk (ab v1.40.1) | 1–8 | nein | Upload Labs |
 | Hardware-Tycoon (Solo, Versus oder Koop) | 1–6 | bis zu 15 Konkurrenzfirmen | |
 | Rotes Telefon (USA gegen UdSSR) | 2 | ja | |
 | Sperrstunde (ab v1.40.1) | 1–6 | nein | Zombie-Apokalypse-Simulator |
@@ -123,7 +124,7 @@ der Spielauswahl findet sie auch unter dem bekannten Namen.
 - **Runenwerkstatt**: siehe unten.
 
 Minensuche, Flipper, Blocksturz, Bit-Battle, Steinbrecher, 2048, Kistenschieber, Farbcode knacken, Minigolf,
-Subnetz-Rennen, Port-Alarm, Lückenfüller, Wasser sortieren, Hardware Defence, Seifenblasen, Geheimschrift, Hardware-Klicker und Datenputz spielt jede Person für sich, wann sie möchte. Alle haben dasselbe Feld, dieselben Steine
+Subnetz-Rennen, Port-Alarm, Lückenfüller, Wasser sortieren, Hardware Defence, Seifenblasen, Geheimschrift, Hardware-Klicker und Datenputz und Datenwerk spielt jede Person für sich, wann sie möchte. Alle haben dasselbe Feld, dieselben Steine
 oder dieselben Aufgaben. Bei Schlange, Malen und Raten, Quizduell, Tipp-Rennen, Grenzgänger und Planetenschwarm sind alle
 gleichzeitig dabei: Es geht los, wenn alle auf **Ich bin bereit** geklickt haben, spätestens nach 90 Sekunden.
 
@@ -163,6 +164,29 @@ Auto-Klicker auf, aber keinen eigens veränderten Browser.
 spielen > Hardware-Klicker** oder im Freunde-Menü, auch wenn der alte Chat gelöscht ist. Zwischen Speichern und Fortsetzen steht die Fabrik still,
 auch eine Spielzeit läuft nicht weiter. Beim Spielen speichert der Server zusätzlich alle 10 Minuten automatisch, die Stände
 der letzten fünf Spiele bleiben.
+
+### Datenwerk
+
+Ein Rechenzentrum aus Modulen und Kabeln aufbauen: Dateien herunterladen, veredeln und wieder hochladen.
+
+- **Verkabeln**: vom Ausgang (rechts) zum Eingang (links) ziehen oder beide Punkte antippen. Ein Ausgang darf mehrere Ziele
+  haben, ein Eingang mehrere Quellen. Module lassen sich verschieben, die Fläche auch, das Mausrad oder zwei Finger
+  vergrößern sie. Entf entfernt das ausgewählte Modul oder Kabel, Pfeiltasten verschieben das Modul.
+- **Module** (11 Arten): Download, Upload, Labor, Virenscanner, Packer, Desinfektion, Veredelung, Studio, Mediathek,
+  Verschlüsselung und KI-Training. Alle zehn Ausbaustufen verdoppelt sich der Durchsatz. Ein oranger Balken heißt
+  ausgelastet, ein blauer wartet auf das nächste Modul.
+- **Die Reihenfolge zählt**, wie in echt: In gepackte und verschlüsselte Dateien kann kein Modul hineinsehen, und
+  Verschlüsseltes lässt sich nicht mehr packen.
+- **Dateien** (9 Arten): fünf zum Herunterladen, vier baut das Studio aus zwei anderen, etwa Spielfilme aus Musik und Videos.
+- **Forschung** (26 Projekte) kostet Wissen aus dem Labor und schaltet Dateiarten, Module und Verbesserungen frei.
+- **Aufträge**: immer drei offen, für bestimmte Dateien mit bestimmten Merkmalen. Tauschen geht alle 90 Sekunden.
+- **Strom und Stellplätze** begrenzen den Ausbau. Bei zu wenig Strom läuft alles entsprechend langsamer.
+- **Umzug**: Credits, Wissen und Stufen beginnen von vorn, Aufbau und Forschung bleiben. Dafür gibt es Rechenkerne, jeder
+  bringt dauerhaft 10 % mehr Credits. Sie lassen sich außerdem für 12 Verbesserungen einsetzen.
+
+Unter **Das Spiel endet** stehen „Nie“, 30 Minuten, 1 Stunde, 1 Tag oder ein Ziel von 1 Million, 1 Milliarde oder 1 Billion
+Credits. Zu mehreren baut jede Person ihr eigenes Rechenzentrum, über **Angezeigtes Rechenzentrum** sind die der anderen zu
+sehen. Weiterlaufen bei geschlossenem Fenster, Speichern und Fortsetzen funktionieren wie beim Hardware-Klicker.
 
 ### Quizduell mit eigenen Fragen
 
@@ -522,7 +546,7 @@ lange wiederholen, bis er passt.
 
 Nicht möglich ist das, sobald ein zweiter Mensch mitspielt, nach dem Aufgeben und bei Spielen in Echtzeit
 (Flipper, Blocksturz, Bit-Battle, Schlange, Steinbrecher, Quizduell, Port-Alarm, Tipp-Rennen,
-Grenzgänger, Planetenschwarm, Hardware Defence, Hardware-Klicker, Sperrstunde, Datenputz, Vormarsch, Runenwerkstatt) sowie bei Minigolf, Farbcode knacken, Subnetz-Rennen, Blackjack und
+Grenzgänger, Planetenschwarm, Hardware Defence, Hardware-Klicker, Datenwerk, Sperrstunde, Datenputz, Vormarsch, Runenwerkstatt) sowie bei Minigolf, Farbcode knacken, Subnetz-Rennen, Blackjack und
 Geheimschrift. Kistenschieber, Wasser sortieren und Solitär haben eigene Knöpfe auf dem Spielfeld.
 
 ### Nach dem Spiel
@@ -589,6 +613,10 @@ aufbewahrt werden. Gespeicherte Spielstände vom Hardware-Tycoon sind davon nich
   Schritte pro Sekunde), der Server spielt sie nach und schreibt Daten und Kerne gut. Dort darf nur gerechnet werden, was
   überall gleich rundet, also kein `Math.sin`, `Math.pow` oder `Math.random`. Viren, Knoten und Preise: `sweep-data.ts`, Namen: `boards/sweep-names.ts`,
   Bilder: `boards/sweep-art.ts`.
+- Datenwerk: gleiches Muster wie der Hardware-Klicker, Regeln in `dataworks.ts`. `dwFlow` rechnet den Durchsatz des ganzen
+  Aufbaus aus (erst rückwärts, was jeder Eingang abnimmt, dann vorwärts, was ankommt), `dwTo` die Zeit dazwischen. Oberfläche:
+  `boards/dataworks-board.tsx`, Arbeitsfläche `dataworks-canvas.tsx`, Namen und Symbole `dataworks-names.tsx`. Spielstände
+  merken sich Listennummern: Module, Dateien, Forschung und Verbesserungen nur hinten anfügen.
 - Neue Texte für Geheimschrift: `engines/cipher-texts.ts`.
 - Rückgängig: `undo.ts` merkt sich die Stände vor jedem eigenen Zug im Spielstand (`undoLog`). Mit
   `undo: false` nimmt sich ein Spiel davon aus. Schlüssel im Spielstand dürfen keinen Unterstrich enthalten.

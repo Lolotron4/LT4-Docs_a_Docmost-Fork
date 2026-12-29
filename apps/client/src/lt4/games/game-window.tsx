@@ -13,7 +13,7 @@ import { formattedDate } from "@/lib/time.ts";
 import { errorText, useFriendsOverview } from "../friends/friends-service";
 import { AudioControl } from "./audio-control";
 import { BoardProps } from "./board-types";
-import { gameInfo } from "./catalog";
+import { gameInfo, isIdle } from "./catalog";
 import { GamePicker } from "./game-picker";
 import { GameMusicPlayer, useHasMusic } from "./game-music-player";
 import { useStateSounds } from "./game-sound";
@@ -52,6 +52,7 @@ import { BubblesBoard } from "./boards/bubbles-board";
 import { CipherBoard } from "./boards/cipher-board";
 import { PlanetsBoard } from "./boards/planets-board";
 import { ClickerBoard } from "./boards/clicker-board";
+import { DataworksBoard } from "./boards/dataworks-board";
 import { formatBig } from "./big-number";
 import { TycoonBoard } from "./boards/tycoon-board";
 import { RedPhoneBoard } from "./boards/redphone-board";
@@ -72,7 +73,7 @@ const BOARDS: Record<string, (p: BoardProps) => ReactNode> = {
   drawing: DrawingBoard, snake: SnakeBoard, bricks: BricksBoard, quizduel: QuizBoard, cables: CablesBoard,
   merge: MergeBoard, crates: CratesBoard, codebreaker: CodebreakerBoard, fivedice: DiceBoard, reversi: ReversiBoard, dots: DotsBoard,
   golf: GolfBoard, subnets: SubnetsBoard, ports: PortsBoard, typing: TypingBoard,
-  blackjack: BlackjackBoard, craters: CratersBoard, gaps: GapsBoard, water: WaterBoard, land: LandBoard, defense: DefenseBoard, bubbles: BubblesBoard, cipher: CipherBoard, planets: PlanetsBoard, clicker: ClickerBoard, tycoon: TycoonBoard, redphone: RedPhoneBoard, outbreak: OutbreakBoard, sweep: SweepBoard, march: MarchBoard, runes: RunesBoard,
+  blackjack: BlackjackBoard, craters: CratersBoard, gaps: GapsBoard, water: WaterBoard, land: LandBoard, defense: DefenseBoard, bubbles: BubblesBoard, cipher: CipherBoard, planets: PlanetsBoard, clicker: ClickerBoard, dataworks: DataworksBoard, tycoon: TycoonBoard, redphone: RedPhoneBoard, outbreak: OutbreakBoard, sweep: SweepBoard, march: MarchBoard, runes: RunesBoard,
 };
 
 /** Deutsche Kürzel der Schachfiguren (Felder sind immer klein geschrieben). */
@@ -156,7 +157,7 @@ function Content({ state, fetchedAt, onOpen, onClose, onPick }: { state: IGameSt
   const giveUp = () =>
     modals.openConfirmModal({
       title: t("Give up this game?"),
-      ...(game.game === "clicker" ? { children: <Text size="sm">{t("Your factory closes for good and counts as it stands now. To take a break, simply close the window.")}</Text> } : {}),
+      ...(isIdle(game.game) ? { children: <Text size="sm">{game.game === "dataworks" ? t("Your data center closes for good and counts as it stands now. To take a break, simply close the window.") : t("Your factory closes for good and counts as it stands now. To take a break, simply close the window.")}</Text> } : {}),
       ...(game.game === "sweep" ? { children: <Text size="sm">{t("Your drives close for good and count as they are now. To take a break, simply close the window.")}</Text> } : {}),
       labels: { confirm: t("Give up"), cancel: t("Keep playing") },
       confirmProps: { color: "red" },
@@ -164,7 +165,7 @@ function Content({ state, fetchedAt, onOpen, onClose, onPick }: { state: IGameSt
       onConfirm: () => action.mutate({ action: "leave" }),
     });
   const solo = gameInfo(game.game)?.players[0] === 1 && !gameInfo(game.game)?.bots;
-  const canGiveUp = playing && game.status === "running" && (!solo || myTurn || (game.game !== "clicker" && !!gameInfo(game.game)?.saves));
+  const canGiveUp = playing && game.status === "running" && (!solo || myTurn || (!isIdle(game.game) && !!gameInfo(game.game)?.saves));
 
   return (
     <div className={classes.layout}>
@@ -314,7 +315,7 @@ function Players({ state, nameOf }: { state: IGameState; nameOf: (s: number) => 
       <Text size="xs" fw={700} tt="uppercase" c="dimmed">{t("Players")}</Text>
       {game.seats.map((s, i) => {
         const turn = game.status === "running" && game.active.includes(i);
-        const canReplace = turn && seat !== null && i !== seat && !game.seats[seat].left && !s.bot && !s.away && !s.left && !(["clicker", "sweep"].includes(game.game) && game.options.end === "never");
+        const canReplace = turn && seat !== null && i !== seat && !game.seats[seat].left && !s.bot && !s.away && !s.left && !(["clicker", "sweep"].includes(isIdle(game.game) && game.options.end === "never");
         const winner = game.result?.winners.includes(i);
         return (
           <div key={i} className={`${classes.playerRow} ${turn ? classes.playerTurn : ""}`}>
@@ -323,7 +324,7 @@ function Players({ state, nameOf }: { state: IGameState; nameOf: (s: number) => 
               {s.bot ? <Avatar size={24} radius="xl">🤖</Avatar> : <CustomAvatar size={24} radius="xl" name={s.name ?? "?"} avatarUrl={s.avatarUrl ?? undefined} />}
               <Text size="sm" truncate style={{ flex: 1 }} td={s.left ? "line-through" : undefined} fw={i === seat ? 700 : 400}>{nameOf(i)}</Text>
               {winner && <span role="img" aria-label={t("Winner")}>🏆</span>}
-              {game.result?.scores && <Badge size="sm" variant="light" color="gray" tt="none">{game.game === "clicker" ? formatBig(game.result.scores[i], i18n.language) : game.game === "tycoon" ? money(game.result.scores[i]) : game.result.scores[i]}</Badge>}
+              {game.result?.scores && <Badge size="sm" variant="light" color="gray" tt="none">{isIdle(game.game) ? formatBig(game.result.scores[i], i18n.language) : game.game === "tycoon" ? money(game.result.scores[i]) : game.result.scores[i]}</Badge>}
             </Group>
             {(s.left || s.away) && game.status === "running" && <Text size="xs" c="dimmed">{t("The computer plays for this person.")}</Text>}
             {canReplace && (

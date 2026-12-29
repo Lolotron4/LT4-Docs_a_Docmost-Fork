@@ -5,6 +5,7 @@ import { ActionIcon, Badge, Box, Button, Group, Stack, Text, Tooltip } from "@ma
 import { IconDeviceGamepad2, IconX } from "@tabler/icons-react";
 import { useSetAtom } from "jotai";
 import { useTranslation } from "react-i18next";
+import { isIdle } from "./catalog";
 import friendsClasses from "../friends/friends.module.css";
 import { IGame, openGameAtom, useGameAction, useMyGames } from "./games-service";
 import { useGameLabel, useSeatName } from "./game-names";

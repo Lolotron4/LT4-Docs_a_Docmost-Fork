@@ -9,7 +9,7 @@ import { useTranslation } from "react-i18next";
 import { useFriendsOverview } from "../friends/friends-service";
 import { PageLinkPicker } from "../friends/page-link-picker";
 import { PresenceAvatar } from "../friends/presence-avatar";
-import { GameInfo, GAMES, OptionDef } from "./catalog";
+import { GameInfo, GAMES, isIdle, OptionDef } from "./catalog";
 import { GameTarget, openGameAtom, startGame, useCreateGame } from "./games-service";
 import { SavedGames } from "./tycoon-saves";
 import classes from "./games.module.css";
