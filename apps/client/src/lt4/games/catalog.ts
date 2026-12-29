@@ -368,6 +368,20 @@ export const GAMES: GameInfo[] = [
       { key: "sick", label: "From bite to zombie", values: [v(8, "About 8 seconds"), v(4, "About 4 seconds"), v(20, "About 20 seconds")] },
     ],
   },
+  {
+    id: "sweep", saves: true, name: "Data Sweep", icon: "💾", about: "Clear drives of viruses and upgrade your write head", players: [1, 8], bots: false,
+    search: "datenputz defrag defragmentieren defragmentierung festplatte viren bullet hell heaven roguelike incremental ballern shooter aufrüsten",
+    options: [
+      {
+        key: "end", label: "The game ends",
+        values: [
+          v("never", "Never: your drives stay"), v("d1", "At 1 clean drive (short)"), v("d3", "At 3 clean drives"), v("d5", "At 5 clean drives (long)"),
+          v("m10", "After 10 minutes of missions"), v("m30", "After 30 minutes of missions"), v("m60", "After 1 hour of missions"),
+        ],
+      },
+      { key: "level", label: "Difficulty", values: [v("medium", "Medium"), v("easy", "Easy"), v("hard", "Hard")] },
+    ],
+  },
 ];
 const byId = new Map(GAMES.map((g) => [g.id, g]));
 export const gameInfo = (id: string): GameInfo | undefined => byId.get(id);

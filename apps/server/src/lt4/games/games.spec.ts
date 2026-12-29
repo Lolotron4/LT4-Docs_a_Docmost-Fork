@@ -38,6 +38,9 @@ import { bestLevel, fitDesign, forecast, playerMakers, researchOf, withSuppliers
 import {
   acrossRoad, applyOrder, bridgeCells, canBuild, cityWalkable, copyOutbreak, GROUND, lineCells, makeCity, newOutbreak, outbreakAlive, outbreakCount, outbreakMoney, OutbreakOrder, OutbreakSetup, runOutbreak, stepOutbreak,
 } from '@docmost/editor-ext';
+import {
+  newSweepRun, newSweepSave, readSweepKey, replaySweep, stepSweep, sweepAllowed, sweepBuy, sweepCombos, SWEEP_COMBOS, SWEEP_DIRS, sweepFinish, sweepKey, SWEEP_MAX_TICKS, SWEEP_MODS, sweepNodeCost, SWEEP_NODES, SweepRun, SweepSave, sweepStats,
+} from '@docmost/editor-ext';
 import { blackjackValue } from './engines/blackjack';
 import { CIPHER_TEXTS } from './engines/cipher-texts';
 import { quizItemsOf } from './quiz-pages.service';
@@ -2430,5 +2433,118 @@ describe('Sperrstunde', () => {
     free.e.move(free.s, 0, { t: 'ready' }, seeded(1), 1000);
     free.e.move(free.s, 0, { t: 'stop' }, seeded(1), 3000);
     expect(free.e.result(free.s)).toMatchObject({ winners: [], reason: 'Simulation finished' });
+  });
+});
+
+describe('Datenputz', () => {
+  const make = (id: string, n: number, o: any) => {
+    const e = engineOf(id);
+    return { e, s: e.setup(n, cleanOptions(e, o), seeded(5), 1000) };
+  };
+  /** Fährt im Kreis und nimmt Daten mit; reicht für die ersten Sektoren */
+  const fly = (r: SweepRun, ticks = SWEEP_MAX_TICKS) => {
+    let keys = '';
+    while (!r.over && keys.length < ticks) {
+      const dir = Math.floor(r.t / 3) % SWEEP_DIRS;
+      keys += sweepKey(dir, r.t % 50 === 0);
+      stepSweep(r, dir, r.t % 50 === 0);
+    }
+    return keys;
+  };
+  const strong = (): SweepSave => ({ ...newSweepSave(), nodes: { power: 12, hp: 15, rate: 5, pulse: 1 } });
+
+  it('liest jede Eingabe wieder genau so ein und lehnt fremde Zeichen ab', () => {
+    for (let dir = -1; dir < SWEEP_DIRS; dir++) for (const pulse of [false, true]) expect(readSweepKey(sweepKey(dir, pulse), 0)).toEqual({ dir, pulse });
+    for (const x of ['/', '\u00b2', '€']) expect(readSweepKey(x, 0)).toBeNull();
+  });
+
+  it('kommt beim Nachspielen auf denselben Stand, mit jedem Modul und in jedem Laufwerk', () => {
+    for (let i = 0; i < SWEEP_MODS.length; i++) {
+      const save = { ...strong(), best: 27, mods: Object.fromEntries(SWEEP_MODS.map((m) => [m, 2])), slots: [0, 1, 2, 5].map((k) => SWEEP_MODS[(i + k) % SWEEP_MODS.length]) } as SweepSave;
+      const [a, b] = [0, 1].map(() => newSweepRun(save, 7, 'medium', i * 2 + 4, i % 4));
+      const keys = fly(a, 700);
+      expect(replaySweep(b, keys)).toBe(true);
+      const plain = ({ random, events, ...r }: SweepRun) => JSON.parse(JSON.stringify(r));
+      expect(plain(b)).toEqual(plain(a));
+      expect(JSON.stringify(plain(a))).not.toMatch(/null|NaN/);
+    }
+  });
+
+  it('macht jeden Knoten über andere erreichbar, und jede Stufe bringt etwas', () => {
+    const save = { ...newSweepSave(), bits: 1e30, cores: 1000 };
+    expect(sweepBuy(save, ['node', 'rate'])).toBe(false);
+    for (let round = 0; round < 10; round++) for (const n of SWEEP_NODES) sweepBuy(save, ['node', n.id]);
+    for (const n of SWEEP_NODES) {
+      expect(save.nodes[n.id]).toBeGreaterThan(0);
+      if (n.id !== 'slots') expect(sweepStats({ ...save, nodes: { ...save.nodes, [n.id]: 2 } })).not.toEqual(sweepStats({ ...save, nodes: { ...save.nodes, [n.id]: 1 } }));
+    }
+    expect(sweepNodeCost(save, 'slots')).toBeNull();
+    expect(sweepBuy(save, ['node', 'slots'])).toBe(false);
+    for (const m of SWEEP_MODS) expect(sweepBuy(save, ['mod', m])).toBe(true);
+    expect(save.slots).toHaveLength(4);
+    for (const c of SWEEP_COMBOS) {
+      expect(sweepBuy(save, ['slots', c.mods])).toBe(true);
+      expect(sweepCombos(save.slots)).toEqual([c.id]);
+    }
+    for (const bad of [['split', 'split'], ['x'], SWEEP_MODS.slice(0, 5)]) expect(sweepBuy(save, ['slots', bad as any])).toBe(false);
+    for (const bad of [['node', '__proto__'], ['mod', 'constructor'], ['x', 1], null, 'node']) expect(sweepBuy(save, bad as any)).toBe(false);
+  });
+
+  it('gibt Kerne nur beim ersten Mal und Prüfungen nur in sauberen Sektoren', () => {
+    const save = strong();
+    const won = (sector: number, trial = 0) => {
+      const r = newSweepRun(save, 3, 'easy', sector, trial);
+      Object.assign(r, { over: 'won', t: 100 });
+      return sweepFinish(save, r);
+    };
+    expect(sweepAllowed(save, 0, 1)).toBe(false);
+    expect(won(0)).toMatchObject({ cores: 1, news: true });
+    expect(won(0)).toMatchObject({ cores: 0, news: false });
+    expect(sweepAllowed(save, 0, 1)).toBe(true);
+    expect(sweepAllowed(save, 2, 0)).toBe(false);
+    expect(won(0, 2)).toMatchObject({ cores: 1 });
+    expect(won(0, 2)).toMatchObject({ cores: 0 });
+    expect(save).toMatchObject({ best: 1, trials: [2], runs: 4, ticks: 400 });
+    for (const k of [1, 2, 3]) won(k);
+    expect(won(4).cores).toBe(3);
+  });
+
+  it('spielt Einsätze auf dem Server nach und lehnt Unpassendes ab', () => {
+    const { e, s } = make('sweep', 2, { end: 'd1', level: 'easy' });
+    const go = (seat: number, m: any) => e.move(s, seat, JSON.parse(JSON.stringify(m)), seeded(1), 1000);
+    Object.assign(s.seats[0].save, { nodes: strong().nodes, bits: 100 });
+    const save = () => s.seats[0].save as SweepSave;
+    expect(() => go(0, { t: 'run', n: 0, sector: 1, trial: 0, keys: '0' })).toThrow();
+    expect(() => go(0, { t: 'run', n: 0, sector: 0, trial: 0, keys: '' })).toThrow();
+    for (let k = 0; k < 40 && !s.seats[0].done; k++) {
+      const { n, best: sector } = save();
+      const keys = fly(newSweepRun(save(), s.seed, s.level, sector));
+      expect(() => go(0, { t: 'run', n, sector, trial: 0, keys: keys + '0'.repeat(SWEEP_MAX_TICKS) })).toThrow();
+      go(0, { t: 'run', n, sector, trial: 0, keys });
+      expect(() => go(0, { t: 'run', n, sector, trial: 0, keys })).toThrow('another window');
+    }
+    expect(save().best).toBe(5);
+    expect(e.active(s)).toEqual([1]);
+    expect(e.view(s, 1).save.best).toBe(0);
+    expect(JSON.stringify(e.view(s, 1).seats)).not.toContain('nodes');
+    // Käufe: doppelt geschickte zählen einmal
+    s.seats[1].save.bits = 100;
+    go(1, { t: 'buy', from: 0, q: [['node', 'power']] });
+    go(1, { t: 'buy', from: 0, q: [['node', 'power'], ['node', 'hp']] });
+    expect(s.seats[1].save).toMatchObject({ n: 2, nodes: { power: 1, hp: 1 } });
+    expect(() => go(1, { t: 'buy', from: 5, q: [['node', 'power']] })).toThrow();
+    go(1, { t: 'giveup' });
+    expect(e.result(s)).toMatchObject({ winners: [0], scores: [5, 0] });
+  });
+
+  it('beendet Spiele auf Zeit genau nach der Einsatzzeit', () => {
+    const { e, s } = make('sweep', 1, { end: 'm10' });
+    s.seats[0].save.ticks = s.limit - 60;
+    const { save } = s.seats[0];
+    const keys = fly(newSweepRun(save, s.seed, s.level, 0, 0, 60));
+    expect(keys).toHaveLength(60);
+    expect(() => e.move(s, 0, { t: 'run', n: 0, sector: 0, trial: 0, keys: keys + '0' }, seeded(1), 1000)).toThrow();
+    e.move(s, 0, { t: 'run', n: 0, sector: 0, trial: 0, keys }, seeded(1), 1000);
+    expect(e.result(s)).toMatchObject({ winners: [], reason: 'Game finished' });
   });
 });
