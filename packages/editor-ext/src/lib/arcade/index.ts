@@ -26,3 +26,5 @@ export * from "./outbreak-city";
 export * from "./outbreak";
 export * from "./sweep-data";
 export * from "./sweep";
+export * from "./march-map";
+export * from "./march";

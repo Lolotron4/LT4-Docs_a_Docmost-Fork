@@ -62,6 +62,7 @@ eigenen Server, es werden keine fremden Dienste aufgerufen.
 | Rotes Telefon (USA gegen UdSSR) | 2 | ja | |
 | Sperrstunde (ab v1.40.1) | 1–6 | nein | Zombie-Apokalypse-Simulator |
 | Datenputz (ab v1.40.1) | 1–8 | nein | Defragmentier-Spiele |
+| Vormarsch (ab v1.40.1) | 1–8 | Computer-Reiche | Gebiete erobern in Echtzeit |
 
 Bei Markenspielen verwendet LT4-Docs eigene Namen, eigene Grafiken und eigene Regeltexte. Die Suche in
 der Spielauswahl findet sie auch unter dem bekannten Namen.
@@ -117,6 +118,7 @@ der Spielauswahl findet sie auch unter dem bekannten Namen.
 - **Rotes Telefon**: siehe unten.
 - **Sperrstunde**: siehe unten.
 - **Datenputz**: siehe unten.
+- **Vormarsch**: siehe unten.
 
 Minensuche, Flipper, Blocksturz, Bit-Battle, Steinbrecher, 2048, Kistenschieber, Farbcode knacken, Minigolf,
 Subnetz-Rennen, Port-Alarm, Lückenfüller, Wasser sortieren, Hardware Defence, Seifenblasen, Geheimschrift, Hardware-Klicker und Datenputz spielt jede Person für sich, wann sie möchte. Alle haben dasselbe Feld, dieselben Steine
@@ -375,6 +377,42 @@ sonst die meisten sauberen Sektoren.
 **Speichern** legt den Spielstand ab, alle 10 Einsätze geschieht das von allein. Fortsetzen geht über **Spiel spielen > Datenputz**
 oder im Freunde-Menü, auch wenn der alte Chat gelöscht ist. Die Speicherdauer des Chats zählt bei einem laufenden Spiel ab dem letzten Zug.
 
+### Vormarsch
+
+Bis zu acht Reiche breiten sich gleichzeitig in Echtzeit über eine Landkarte aus. Wähle vor dem Start deinen Platz auf der
+Karte. Wer 80 % des Landes besitzt, gewinnt sofort, sonst zählt nach 15 Minuten das meiste Land.
+
+- **Vorrücken**: Unter der Karte einstellen, wie viel Prozent der Truppen losziehen (Tasten **Q** und **E**), dann freies oder
+  fremdes Land antippen. Hügel und Gebirge kosten mehr Zeit und Truppen. Das **×** neben einem laufenden Angriff ruft die
+  Truppen zurück, ein Zehntel geht dabei verloren.
+- **Truppen** wachsen von selbst nach, am schnellsten bei etwa halb vollem Reich (Strich im Balken). Ein leeres Reich ist
+  leichte Beute.
+- **Über das Wasser** fahren Boote, höchstens drei gleichzeitig: einfach Land auf der anderen Seite antippen.
+- **Einkesseln**: Umschließt ein Reich einen Teil eines anderen ganz, fällt er an dieses.
+- **Bündnisse**: In der Rangliste auf ein Reich tippen (oder Werkzeug **Diplomatie**) und eins anbieten. Verbündete greifen sich
+  nicht an und können sich Truppen und Gold schicken. Es hält drei Minuten und lässt sich verlängern. Wer es bricht, ist
+  30 Sekunden lang leichter zu erobern.
+
+| Bauen und kaufen | Gold | Wirkung |
+| --- | --- | --- |
+| Stadt | 400 | mehr Platz für Truppen, mehr Gold |
+| Hafen | 350 | Handelsschiffe bringen Gold, nötig für Kriegsschiffe |
+| Festung | 250 | bremst Angriffe in der Umgebung |
+| Kriegsschiff | 400 | versenkt Boote, kapert Handelsschiffe. Schiff und dann das Wasser antippen, um es zu bewegen |
+| Flugabwehr | 900 | fängt Raketen in der Umgebung ab |
+| Raketenbasis | 1500 | nötig für Raketen |
+| Rakete, Großrakete | 700, 3500 | zerstört Truppen, Gebäude und Land am Ziel |
+
+Städte und andere Gebäude werden mit jedem weiteren teurer. Ein zweites Mal an dieselbe Stelle gebaut, steigen sie bis Stufe 3 auf (außer Festungen).
+
+Einstellbar sind die Karte (vier gezeichnete Arten, jedes Mal neu erzeugt, dazu Europa und die Welt), ihre Größe, die Art (jeder
+gegen jeden, alle zusammen gegen den Computer, zwei Teams), Zahl und Stärke der Computer-Reiche, Kleinstaaten, Ziel (60, 80 oder
+95 %), Zeitlimit und ob es Raketen gibt. Computer-Reiche lassen dich am Anfang in Ruhe, solange du sie nicht angreifst: fünf
+Minuten bei Leicht, drei bei Mittel, eine bei Schwer.
+
+Allein lässt sich das Spiel mit der **Leertaste** anhalten und mit 1×, 2× oder 4× beschleunigen. Schließt du das Fenster, hält es
+von selbst an. Zu mehreren läuft es ohne Pause weiter. Ziehen verschiebt die Karte, Mausrad oder zwei Finger vergrößern sie.
+
 ## Spielen
 
 ### Ohne Chat, direkt im Freunde-Menü (ab v1.40.1)
@@ -448,7 +486,7 @@ lange wiederholen, bis er passt.
 
 Nicht möglich ist das, sobald ein zweiter Mensch mitspielt, nach dem Aufgeben und bei Spielen in Echtzeit
 (Flipper, Blocksturz, Bit-Battle, Schlange, Steinbrecher, Quizduell, Port-Alarm, Tipp-Rennen,
-Grenzgänger, Planetenschwarm, Hardware Defence, Hardware-Klicker, Sperrstunde, Datenputz) sowie bei Minigolf, Farbcode knacken, Subnetz-Rennen, Blackjack und
+Grenzgänger, Planetenschwarm, Hardware Defence, Hardware-Klicker, Sperrstunde, Datenputz, Vormarsch) sowie bei Minigolf, Farbcode knacken, Subnetz-Rennen, Blackjack und
 Geheimschrift. Kistenschieber, Wasser sortieren und Solitär haben eigene Knöpfe auf dem Spielfeld.
 
 ### Nach dem Spiel
@@ -536,3 +574,8 @@ aufbewahrt werden. Gespeicherte Spielstände vom Hardware-Tycoon sind davon nich
   (`outbreak.ts`, beide in `packages/editor-ext/src/lib/arcade`) rechnen Browser und Server mit demselben Code aus. Dort sind
   darum nur Grundrechenarten und `Math.sqrt` erlaubt, kein `Math.random` und kein `Math.sin`. Kommt ein Befehl verspätet
   an, rechnet `use-outbreak.ts` ab dem letzten gemerkten Stand neu.
+- Vormarsch: Regeln, Computer-Reiche und Kämpfe stehen in `packages/editor-ext/src/lib/arcade/march.ts`, die Karten in
+  `march-map.ts` (Umrisse von Europa und der Welt in `march-shapes.ts`, aus Natural Earth, gemeinfrei). Browser und Server rechnen
+  damit dasselbe aus, es gilt dieselbe Einschränkung wie bei Sperrstunde. Der Server speichert alle 30 Sekunden den gepackten
+  Stand (`packMarch`) und danach nur die Befehle, `use-march.ts` rechnet verspätete Befehle nach. Tests: `march.spec.ts`,
+  `use-march.test.ts`.
