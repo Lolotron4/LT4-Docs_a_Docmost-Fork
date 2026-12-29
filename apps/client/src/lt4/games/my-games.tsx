@@ -16,6 +16,8 @@ const GamePicker = lazy(() => import("./game-picker").then((m) => ({ default: m.
 
 /** So viele Spiele stehen ohne Aufklappen da, damit die Freunde sichtbar bleiben. */
 const SHOWN = 4;
+/** Hier ist immer man selbst dran: kein Hinweis „Du bist dran“ */
+const ENDLESS = ["clicker", "patterns"];
 
 function Row({ game, myTurn }: { game: IGame; myTurn: boolean }) {
   const { t } = useTranslation();

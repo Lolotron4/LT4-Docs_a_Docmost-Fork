@@ -35,3 +35,5 @@ export * from "./dataworks";
 export * from "./scrap";
 export * from "./scratch-tickets";
 export * from "./scratch";
+export * from "./patterns-data";
+export * from "./patterns";

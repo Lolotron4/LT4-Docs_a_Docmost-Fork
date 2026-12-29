@@ -28,6 +28,7 @@ export interface GameConcept<T = any> {
   updatedAt: string;
 }
 const post = async <T,>(url: string, body: object) => (await api.post<T>(`/lt4-games/saves/${url}`, body)).data;
+const FACTORIES = ["clicker", "patterns"];
 const KEY = "lt4-game-saves";
 
 export function useGameSaves(game: string) {
