@@ -1,0 +1,120 @@
+/* LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code. */
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(105px, 1fr));
+  gap: 6px;
+}
+.stat {
+  padding: 5px 10px;
+  border-radius: 9px;
+  background: light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-6));
+  font-variant-numeric: tabular-nums;
+}
+.layout {
+  display: grid;
+  grid-template-columns: minmax(230px, 4fr) minmax(300px, 7fr);
+  gap: 14px;
+  align-items: start;
+}
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px 10px;
+  border: 1px solid light-dark(var(--mantine-color-gray-3), var(--mantine-color-dark-4));
+  border-radius: 10px;
+}
+.card[data-late] {
+  border-color: var(--mantine-color-red-6);
+}
+.card[data-today] {
+  border-color: var(--mantine-color-orange-6);
+}
+.card[data-locked] {
+  opacity: 0.55;
+}
+.card[data-on] {
+  border-color: var(--mantine-color-green-6);
+}
+.branches {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  align-items: start;
+}
+.branch {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
+  gap: 8px;
+}
+.finds {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 6px;
+}
+.finds > div {
+  padding: 6px 9px;
+  border-radius: 8px;
+  font-size: 13px;
+  background: light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-6));
+}
+.finds > div:not([data-on]) {
+  opacity: 0.5;
+}
+.level {
+  display: flex;
+  gap: 2px;
+}
+.level span {
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: light-dark(var(--mantine-color-gray-3), var(--mantine-color-dark-4));
+}
+.level span[data-on] {
+  background: var(--mantine-color-orange-5);
+}
+.yard {
+  position: relative;
+}
+.canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 5 / 3;
+  border-radius: 12px;
+  touch-action: none;
+  cursor: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.canvas[data-idle] {
+  cursor: pointer;
+}
+.veil {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 12px;
+  border-radius: 12px;
+  background: #0009;
+  color: #fff;
+  text-align: center;
+  pointer-events: none;
+}
+@media (max-width: 760px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 520px) {
+  .branches {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
