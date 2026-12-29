@@ -1,6 +1,6 @@
 # Mini-Games (LT4 v1.40.1)
 
-54 Spiele direkt im Freunde-Menü oder im Chat, mit Freunden, in Gruppen, allein oder gegen den Computer. Alles läuft auf dem
+55 Spiele direkt im Freunde-Menü oder im Chat, mit Freunden, in Gruppen, allein oder gegen den Computer. Alles läuft auf dem
 eigenen Server, es werden keine fremden Dienste aufgerufen.
 
 ## Spiele
@@ -61,6 +61,7 @@ eigenen Server, es werden keine fremden Dienste aufgerufen.
 | Hardware-Tycoon (Solo, Versus oder Koop) | 1–6 | bis zu 15 Konkurrenzfirmen | |
 | Rotes Telefon (USA gegen UdSSR) | 2 | ja | |
 | Sperrstunde (ab v1.40.1) | 1–6 | nein | Zombie-Apokalypse-Simulator |
+| Datenputz (ab v1.40.1) | 1–8 | nein | Defragmentier-Spiele |
 
 Bei Markenspielen verwendet LT4-Docs eigene Namen, eigene Grafiken und eigene Regeltexte. Die Suche in
 der Spielauswahl findet sie auch unter dem bekannten Namen.
@@ -115,9 +116,10 @@ der Spielauswahl findet sie auch unter dem bekannten Namen.
 - **Hardware-Tycoon**: siehe unten.
 - **Rotes Telefon**: siehe unten.
 - **Sperrstunde**: siehe unten.
+- **Datenputz**: siehe unten.
 
 Minensuche, Flipper, Blocksturz, Bit-Battle, Steinbrecher, 2048, Kistenschieber, Farbcode knacken, Minigolf,
-Subnetz-Rennen, Port-Alarm, Lückenfüller, Wasser sortieren, Hardware Defence, Seifenblasen, Geheimschrift und Hardware-Klicker spielt jede Person für sich, wann sie möchte. Alle haben dasselbe Feld, dieselben Steine
+Subnetz-Rennen, Port-Alarm, Lückenfüller, Wasser sortieren, Hardware Defence, Seifenblasen, Geheimschrift, Hardware-Klicker und Datenputz spielt jede Person für sich, wann sie möchte. Alle haben dasselbe Feld, dieselben Steine
 oder dieselben Aufgaben. Bei Schlange, Malen und Raten, Quizduell, Tipp-Rennen, Grenzgänger und Planetenschwarm sind alle
 gleichzeitig dabei: Es geht los, wenn alle auf **Ich bin bereit** geklickt haben, spätestens nach 90 Sekunden.
 
@@ -345,6 +347,30 @@ Einstellbar sind außerdem die Stadt (Fluss, Raster, Dorf, Insel oder Zufall, je
 oder 1.200 Menschen), die Schwierigkeit, die Zombie-Art und die Zeit vom Biss bis zur Verwandlung (4, 8 oder 20 Sekunden).
 Mit der **Leertaste** pausieren, 1×, 2× oder 4× stellt das Tempo ein. Bauen geht auch in der Pause.
 
+### Datenputz
+
+Ein verseuchtes Laufwerk säubern, Sektor für Sektor. Du steuerst den Schreibkopf mit der Maus, dem Finger oder W A S D, er
+schießt von selbst auf den nächsten Virus. Jeder gelöschte Virus repariert rote Cluster in seiner Nähe und lässt Daten fallen.
+Ist nichts Rotes mehr übrig, ist der Sektor sauber. Ein Einsatz dauert höchstens zweieinhalb Minuten.
+
+- **Laufwerke**: Diskette, Festplatte, SSD, Server-RAID und Großrechner mit je fünf Sektoren, im fünften wartet ein Boss. Danach
+  geht es im Cloud-Speicher ohne Ende weiter.
+- **Knoten**: 19 Verbesserungen in einem Baum für Angriff, Schutz, Sammeln und Antrieb. Bezahlt wird mit Daten 🔸. Die bleiben auch
+  nach einem verlorenen Einsatz.
+- **Module**: 10 Waffenmodule, zum Beispiel Verteiler, Funkenschlag oder Satelliten. Freischalten und verbessern kostet Kerne 💠. Die gibt es
+  für neue saubere Sektoren, Bosse und bestandene Prüfungen. Am Anfang passt ein Modul hinein, mit dem Knoten „Modulplatz“ werden es mehr.
+- **Kampfstile**: Sieben Paare von Modulen ergeben zusammen etwas Neues, zum Beispiel Bohrer und Schwerlast die Schienenkanone.
+- **Prüfungen**: In jedem sauberen Sektor gibt es Virenflut, Kugelsturm und Notbetrieb.
+- **Quarantäne** (Knoten): löscht mit Leertaste, Klick oder Knopf die Geschosse in der Nähe. **P** hält den Einsatz an. Wer das Fenster
+  schließt, beendet den Einsatz und behält die Daten.
+
+Einstellbar sind die Schwierigkeit und das Ende: nie, nach 1, 3 oder 5 Laufwerken oder nach 10, 30 oder 60 Minuten. Es zählt nur
+die Zeit in Einsätzen. Zu mehreren spielt jede Person für sich mit denselben Sektoren. Bei einem Ziel gewinnt die kürzeste Zeit,
+sonst die meisten sauberen Sektoren.
+
+**Speichern** legt den Spielstand ab, alle 10 Einsätze geschieht das von allein. Fortsetzen geht über **Spiel spielen > Datenputz**
+oder im Freunde-Menü, auch wenn der alte Chat gelöscht ist. Die Speicherdauer des Chats zählt bei einem laufenden Spiel ab dem letzten Zug.
+
 ## Spielen
 
 ### Ohne Chat, direkt im Freunde-Menü (ab v1.40.1)
@@ -418,7 +444,7 @@ lange wiederholen, bis er passt.
 
 Nicht möglich ist das, sobald ein zweiter Mensch mitspielt, nach dem Aufgeben und bei Spielen in Echtzeit
 (Flipper, Blocksturz, Bit-Battle, Schlange, Steinbrecher, Quizduell, Port-Alarm, Tipp-Rennen,
-Grenzgänger, Planetenschwarm, Hardware Defence, Hardware-Klicker, Sperrstunde) sowie bei Minigolf, Farbcode knacken, Subnetz-Rennen, Blackjack und
+Grenzgänger, Planetenschwarm, Hardware Defence, Hardware-Klicker, Sperrstunde, Datenputz) sowie bei Minigolf, Farbcode knacken, Subnetz-Rennen, Blackjack und
 Geheimschrift. Kistenschieber, Wasser sortieren und Solitär haben eigene Knöpfe auf dem Spielfeld.
 
 ### Nach dem Spiel
@@ -481,6 +507,10 @@ aufbewahrt werden. Gespeicherte Spielstände vom Hardware-Tycoon sind davon nich
 - Hardware-Klicker: Jeder Schritt trägt seine Uhrzeit, `clicker.ts` rechnet die Produktion dazwischen aus. Der Browser
   schickt Klicks und Käufe alle paar Sekunden gebündelt, der Server rechnet sie nach. Preise und Erträge: `CLICKER_DEVICES`,
   Bilder: `boards/clicker-art.tsx`, Anzeige großer Zahlen: `big-number.ts`.
+- Datenputz: Der Browser spielt einen Einsatz mit `sweep.ts` vor und schickt danach alle Eingaben (ein Zeichen je Schritt, 30
+  Schritte pro Sekunde), der Server spielt sie nach und schreibt Daten und Kerne gut. Dort darf nur gerechnet werden, was
+  überall gleich rundet, also kein `Math.sin`, `Math.pow` oder `Math.random`. Viren, Knoten und Preise: `sweep-data.ts`, Namen: `boards/sweep-names.ts`,
+  Bilder: `boards/sweep-art.ts`.
 - Neue Texte für Geheimschrift: `engines/cipher-texts.ts`.
 - Rückgängig: `undo.ts` merkt sich die Stände vor jedem eigenen Zug im Spielstand (`undoLog`). Mit
   `undo: false` nimmt sich ein Spiel davon aus. Schlüssel im Spielstand dürfen keinen Unterstrich enthalten.
