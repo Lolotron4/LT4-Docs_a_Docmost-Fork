@@ -419,6 +419,15 @@ export const GAMES: GameInfo[] = [
       { key: "rooms", label: "Length", values: [v(15, "15 rooms, three bosses"), v(10, "10 rooms, two bosses"), v(5, "5 rooms, one boss (short)"), v(0, "Endless")] },
     ],
   },
+  {
+    id: "scrap", saves: true, name: "Scrap and Debt", icon: "🧾", about: "Take old devices apart, pay your bills and get rid of the loan", players: [1, 8], bots: false,
+    search: "schrott schulden bills must be paid rechnungen bezahlen kredit schrottplatz sparschwein hammer incremental roguelite pleite",
+    options: [
+      { key: "loan", label: "Loan", values: [v("medium", "€500,000"), v("short", "€20,000 (short)"), v("long", "€20 million (long)")] },
+      { key: "level", label: "Bills", values: [v("medium", "Normal"), v("easy", "Low"), v("hard", "High")] },
+      { key: "days", label: "The game ends", values: [v(0, "When the loan is paid off"), v(15, "After 15 days (short)"), v(30, "After 30 days")] },
+    ],
+  },
 ];
 const byId = new Map(GAMES.map((g) => [g.id, g]));
 export const gameInfo = (id: string): GameInfo | undefined => byId.get(id);

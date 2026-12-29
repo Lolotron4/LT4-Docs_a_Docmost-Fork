@@ -65,6 +65,7 @@ eigenen Server, es werden keine fremden Dienste aufgerufen.
 | Datenputz (ab v1.40.1) | 1–8 | nein | Defragmentier-Spiele |
 | Vormarsch (ab v1.40.1) | 1–8 | Computer-Reiche | Gebiete erobern in Echtzeit |
 | Runenwerkstatt (ab v1.40.1) | 1–4 | nein | Zauberstäbe selbst bauen, Raum für Raum |
+| Schrott & Schulden (ab v1.40.1) | 1–8 | nein | Bills Must Be Paid |
 
 Bei Markenspielen verwendet LT4-Docs eigene Namen, eigene Grafiken und eigene Regeltexte. Die Suche in
 der Spielauswahl findet sie auch unter dem bekannten Namen.
@@ -122,9 +123,10 @@ der Spielauswahl findet sie auch unter dem bekannten Namen.
 - **Datenputz**: siehe unten.
 - **Vormarsch**: siehe unten.
 - **Runenwerkstatt**: siehe unten.
+- **Schrott & Schulden**: siehe unten.
 
 Minensuche, Flipper, Blocksturz, Bit-Battle, Steinbrecher, 2048, Kistenschieber, Farbcode knacken, Minigolf,
-Subnetz-Rennen, Port-Alarm, Lückenfüller, Wasser sortieren, Hardware Defence, Seifenblasen, Geheimschrift, Hardware-Klicker und Datenputz und Datenwerk spielt jede Person für sich, wann sie möchte. Alle haben dasselbe Feld, dieselben Steine
+Subnetz-Rennen, Port-Alarm, Lückenfüller, Wasser sortieren, Hardware Defence, Seifenblasen, Geheimschrift, Hardware-Klicker und Datenputz und Datenwerk und Schrott & Schulden spielt jede Person für sich, wann sie möchte. Alle haben dasselbe Feld, dieselben Steine
 oder dieselben Aufgaben. Bei Schlange, Malen und Raten, Quizduell, Tipp-Rennen, Grenzgänger und Planetenschwarm sind alle
 gleichzeitig dabei: Es geht los, wenn alle auf **Ich bin bereit** geklickt haben, spätestens nach 90 Sekunden.
 
@@ -473,6 +475,32 @@ einer stärkeren verschmelzen. Der Übungsplatz darunter zeigt den Zauber sofort
 Wer das Fenster mitten im Kampf schließt, beginnt den Raum von vorn und verliert 10 Leben. Zwischen den Räumen kann ein
 Lauf beliebig lange liegen bleiben.
 
+### Schrott & Schulden
+
+Du schuldest der Bank viel Geld und hast nur einen Schraubenschlüssel und einen Schrottplatz voller alter Geräte.
+
+- **Schicht**: Maustaste oder Finger über einem Gerät gedrückt halten, bis es zerlegt ist. Jeder Schlag kostet Kraft, die
+  Zeit auch ein wenig. Ist die Kraft weg, ist der Tag vorbei, spätestens nach 75 Sekunden. Mit **Zuschlagen, ohne die Taste
+  zu halten** reicht es, den Zeiger über ein Gerät zu bewegen. **P** macht Pause.
+- **Geräte** (10 Arten): Drucker, Saugroboter und Geldautomaten laufen weg, Röhrenmonitore implodieren und beschädigen ihre
+  Nachbarn, Spielautomaten zahlen aus, was sie wollen. Goldene Geräte sind achtmal so viel wert.
+- **Rechnungen** (12 Arten) kommen alle ein bis zwei Tage und werden immer teurer. Pünktlich bezahlt bringt jede Art einen
+  eigenen Bonus bis zur Pleite und Vertrauenspunkte. Danach kommt jeden Tag eine Mahnung mit 25 % Aufschlag. Nach der dritten
+  holt der Gerichtsvollzieher das Geld. Reicht es nicht, bist du pleite.
+- **Pleite**: Geld, Fertigkeiten, Werkzeug und Boni sind weg, der ganze Kredit ist wieder da. Vertrauenspunkte, die davon
+  gekauften Verbesserungen und Fundstücke bleiben. **Insolvenz anmelden** geht auch freiwillig.
+- **Fertigkeiten** (13 in den Zweigen Arm, Körper und Platz) und **Werkzeug** (5) kosten Geld, **Verbesserungen** (8) kosten
+  Vertrauenspunkte. Zwölf seltene **Fundstücke** bringen dauerhaft je 4 % mehr Geld.
+- **Ziel**: den Kredit abbezahlen. Er hat keine Frist, jedes Zehntel bringt drei Vertrauenspunkte.
+
+Einstellbar sind der Kredit (20.000 €, 500.000 € oder 20 Mio. €), die Höhe der Rechnungen und das Ende: wenn der Kredit weg
+ist oder nach 15 oder 30 Tagen. Zu mehreren hat jede Person ihren eigenen Platz und spielt, wann sie möchte. Es gewinnt, wer
+in den wenigsten Tagen schuldenfrei ist. Schafft es niemand, gewinnt, wer am meisten bezahlt hat.
+
+Der Stand liegt auf dem Server, auch mitten in einer Schicht. **Speichern** funktioniert wie beim Hardware-Klicker,
+automatisch gespeichert wird alle 5 Tage im Spiel. Die Speicherdauer des Chats zählt bei einem laufenden Spiel ab dem
+letzten Zug.
+
 ## Spielen
 
 ### Ohne Chat, direkt im Freunde-Menü (ab v1.40.1)
@@ -546,7 +574,7 @@ lange wiederholen, bis er passt.
 
 Nicht möglich ist das, sobald ein zweiter Mensch mitspielt, nach dem Aufgeben und bei Spielen in Echtzeit
 (Flipper, Blocksturz, Bit-Battle, Schlange, Steinbrecher, Quizduell, Port-Alarm, Tipp-Rennen,
-Grenzgänger, Planetenschwarm, Hardware Defence, Hardware-Klicker, Datenwerk, Sperrstunde, Datenputz, Vormarsch, Runenwerkstatt) sowie bei Minigolf, Farbcode knacken, Subnetz-Rennen, Blackjack und
+Grenzgänger, Planetenschwarm, Hardware Defence, Hardware-Klicker, Datenwerk, Sperrstunde, Datenputz, Vormarsch, Runenwerkstatt, Schrott & Schulden) sowie bei Minigolf, Farbcode knacken, Subnetz-Rennen, Blackjack und
 Geheimschrift. Kistenschieber, Wasser sortieren und Solitär haben eigene Knöpfe auf dem Spielfeld.
 
 ### Nach dem Spiel
@@ -647,3 +675,8 @@ aufbewahrt werden. Gespeicherte Spielstände vom Hardware-Tycoon sind davon nich
   in `runes-run.ts` (alle in `packages/editor-ext/src/lib/arcade`). Allein und um die Wette rechnet der Browser den Raum und schickt
   die Eingaben, der Server spielt sie nach. Gemeinsam läuft der Raum auf dem Server mit (`use-live-world.ts`). Auch hier sind nur
   Grundrechenarten und `Math.sqrt` erlaubt. Tests: `runes.spec.ts`.
+- Schrott & Schulden: Eine Schicht läuft in Schritten von 1/30 Sekunde. Gespeichert werden nur die Schläge (Schritt, Ort),
+  Browser und Server rechnen daraus mit `scrap.ts` dieselbe Schicht aus. Auch dort sind nur Grundrechenarten und `Math.sqrt`
+  erlaubt. Preise, Geräte, Werkzeuge und Rechnungen stehen oben in der Datei, Bilder in `boards/scrap-art.ts`, Texte in
+  `boards/scrap-names.ts`. Neue Fertigkeiten, Verbesserungen, Rechnungen und Fundstücke nur hinten anfügen: Spielstände
+  merken sich die Listennummern.

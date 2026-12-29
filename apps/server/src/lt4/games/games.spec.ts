@@ -42,6 +42,7 @@ import {
 import {
   newSweepRun, newSweepSave, readSweepKey, replaySweep, stepSweep, sweepAllowed, sweepBuy, sweepCombos, SWEEP_COMBOS, SWEEP_DIRS, sweepFinish, sweepKey, SWEEP_MAX_TICKS, SWEEP_MODS, sweepNodeCost, SWEEP_NODES, SweepRun, SweepSave, sweepStats,
 } from '@docmost/editor-ext';
+import { newScrapRun, newScrapWorld, playScrap, SCRAP_MAX_TICKS, SCRAP_PERKS, SCRAP_SKILLS, scrapHit, scrapStep, scrapTick } from '@docmost/editor-ext';
 import { blackjackValue } from './engines/blackjack';
 import { CIPHER_TEXTS } from './engines/cipher-texts';
 import { quizItemsOf } from './quiz-pages.service';
@@ -2727,5 +2728,135 @@ describe('Datenputz', () => {
     expect(() => e.move(s, 0, { t: 'run', n: 0, sector: 0, trial: 0, keys: keys + '0' }, seeded(1), 1000)).toThrow();
     e.move(s, 0, { t: 'run', n: 0, sector: 0, trial: 0, keys }, seeded(1), 1000);
     expect(e.result(s)).toMatchObject({ winners: [], reason: 'Game finished' });
+  });
+});
+
+describe('Schrott & Schulden', () => {
+  const make = (id: string, n: number, o: any) => {
+    const e = GAMES.find((g) => g.id === id)!;
+    return { e, s: e.setup(n, cleanOptions(e, o), seeded(1), 0) as any };
+  };
+  /** Zielt immer auf das nächste Gerät in der Reihe */
+  const shift = (r: any, seed: number, ticks = 9999) => {
+    const w = newScrapWorld(r, seed);
+    const hits: number[] = [];
+    while (!w.over && w.t < ticks) {
+      const o = w.things.find((x) => x.hp > 0);
+      if (o && w.t >= w.ready) {
+        const at = [w.t, Math.round(o.x), Math.round(o.y)];
+        if (scrapHit(w, at[1], at[2])) hits.push(...at);
+      }
+      if (!w.over) scrapTick(w);
+    }
+    return { w, hits };
+  };
+  const day = (r: any, seed: number) => {
+    const { w, hits } = shift(r, seed);
+    expect(scrapStep(r, seed, ['s'])).toBe(true);
+    expect(scrapStep(r, seed, ['h', hits])).toBe(true);
+    expect(scrapStep(r, seed, ['e', w.t])).toBe(true);
+    return w;
+  };
+
+  it('Schicht lässt sich aus den Schlägen genau nachrechnen, auch mit allen Fertigkeiten und mittendrin', () => {
+    for (let seed = 1; seed <= 4; seed++) {
+      const r = newScrapRun(seed, 500_000, 1);
+      if (seed > 2) r.skills = SCRAP_SKILLS.map((s) => Math.min(5, s.max));
+      r.tool = seed === 4 ? 3 : 0;
+      const { w, hits } = shift(r, seed);
+      const again = playScrap(JSON.parse(JSON.stringify(r)), seed, hits, w.t);
+      expect([again.earned, again.smashed, again.energy, again.t, again.things]).toEqual([w.earned, w.smashed, w.energy, w.t, w.things]);
+      expect(w.t).toBeLessThanOrEqual(SCRAP_MAX_TICKS);
+      expect(w.earned).toBeGreaterThan(0);
+      const half = shift(r, seed, 200);
+      const back = playScrap(r, seed, half.hits, half.hits[half.hits.length - 3]);
+      expect(back.t).toBe(half.hits[half.hits.length - 3]);
+    }
+  });
+
+  it('pünktlich bezahlen bringt Bonus und Punkte, sonst Mahnungen, Gerichtsvollzieher und Pleite', () => {
+    const r = newScrapRun(7, 1000, 1);
+    expect(r.bills).toHaveLength(1);
+    const [first] = r.bills;
+    expect(scrapStep(r, 7, ['p', first.id])).toBe(false);
+    r.money = 5000;
+    expect(scrapStep(r, 7, ['p', first.id])).toBe(true);
+    expect(r.boni[first.kind]).toBe(1);
+    expect(r.points).toBeGreaterThan(0);
+    expect(scrapStep(r, 7, ['l', 250])).toBe(true);
+    expect([r.loan, r.tenths]).toEqual([750, 2]);
+    r.perks[0] = 1;
+    // Drei Tage Frist, dann drei Mahnungen: mit genug Geld nur eingezogen, sonst pleite
+    const rich = structuredClone(r);
+    for (const [x, money] of [[rich, 1e6], [r, 0]] as const) {
+      const second = () => x.bills.find((b: any) => b.id === 1);
+      while (!second()) day(x, 7);
+      const { amount } = second()!;
+      while (second() && !second()!.late) day(x, 7);
+      expect(second()!.amount).toBe(Math.round(amount * 1.25));
+      const { broke } = x;
+      for (let i = 0; i < 2; i++) {
+        x.money = money ? money : -1e6;
+        day(x, 7);
+      }
+      expect(x.broke - broke).toBe(money ? 0 : 1);
+      expect(x.last).toMatchObject(money ? { broke: false } : { broke: true });
+    }
+    expect(r).toMatchObject({ loan: 1000, today: 1, tenths: 0, tools: [0] });
+    expect(r.perks[0]).toBe(1);
+  });
+
+  it('Fertigkeiten, Werkzeug und Verbesserungen wirken und lassen sich nicht erschleichen', () => {
+    const r = newScrapRun(3, 1000, 1);
+    const speed = SCRAP_SKILLS.findIndex((s) => s.id === 'speed');
+    r.money = 1e15;
+    r.points = 1e6;
+    expect(scrapStep(r, 3, ['k', speed])).toBe(false);
+    for (let round = 0; round < 25; round++) SCRAP_SKILLS.forEach((_, i) => scrapStep(r, 3, ['k', i]));
+    expect(r.skills).toEqual(SCRAP_SKILLS.map((s) => s.max));
+    for (let round = 0; round < 12; round++) SCRAP_PERKS.forEach((_, i) => scrapStep(r, 3, ['v', i]));
+    expect(r.perks).toEqual(SCRAP_PERKS.map((p) => p.max));
+    expect(scrapStep(r, 3, ['w', 4])).toBe(true);
+    expect(r.tool).toBe(4);
+    const n = r.n;
+    for (const bad of [['w', 9], ['k', -1], ['v', 0.5], ['p', 99], ['l', -5], ['l', 1e9], ['h', [1, 2, 3]], ['e', 5], ['x'], null, 5] as any[]) expect(scrapStep(r, 3, bad)).toBe(false);
+    expect(scrapStep(r, 3, ['s'])).toBe(true);
+    for (const bad of [['s'], ['k', 0], ['b'], ['h', [1, 2]], ['h', [5, 0, 0, 4, 0, 0]], ['h', [0, 1001, 0]], ['h', [0, 0.5, 0]], ['h', []], ['e', -1]] as any[]) expect(scrapStep(r, 3, bad)).toBe(false);
+    expect(r.n).toBe(n + 1);
+    expect(scrapStep(r, 3, ['e', 0])).toBe(true);
+    // Insolvenz: ab da mit den Vorteilen der Verbesserungen
+    expect(scrapStep(r, 3, ['b'])).toBe(true);
+    expect(r.skills[0]).toBe(3);
+    expect(r.loan).toBe(600);
+    // Zehntel zählen ab dem gesenkten Kredit
+    const { points } = r;
+    r.money = 1000;
+    scrapStep(r, 3, ['l', 100]);
+    expect(r.points).toBe(points + 3);
+  });
+
+  it('Server: doppelte Pakete, Ende nach Tagen, Wertung und verdeckte Schläge', () => {
+    const { e, s } = make('scrap', 2, { loan: 'short', days: 15 });
+    const go = (seat: number, ...q: any[]) => e.move(s, seat, { t: 'go', from: s.seats[seat].run.n, q }, seeded(1), 0);
+    go(0, ['s']);
+    e.move(s, 0, { t: 'go', from: 0, q: [['s'], ['h', [3, 500, 300]]] }, seeded(1), 0);
+    expect(s.seats[0].run.shift).toEqual([3, 500, 300]);
+    expect(e.view(s, 1).seats[0].run.shift).toEqual([]);
+    expect(e.view(s, 0).seats[0].run.shift).toHaveLength(3);
+    expect(() => e.move(s, 0, { t: 'go', from: 9, q: [['e', 5]] }, seeded(1), 0)).toThrow();
+    expect(() => go(0, ['p', 0])).toThrow();
+    expect(e.quiet!({ t: 'go', q: [['h', []]] })).toBe('own');
+    expect(e.quiet!({ t: 'go', q: [['h', []], ['e', 5]] })).toBe(false);
+    go(0, ['e', 60]);
+    s.seats[1].run.money = 1e6;
+    go(1, ['l', 20_000]);
+    expect(e.active(s)).toEqual([0]);
+    for (let i = 0; i < 14; i++) go(0, ['s'], ['e', 1]);
+    expect(e.result(s)).toMatchObject({ winners: [1], reason: 'Free of debt in the fewest days' });
+    expect(e.info!(s, 0)).toMatchObject({ day: 16 });
+    const alone = make('scrap', 1, { loan: 'short' });
+    alone.s.seats[0].run.money = 1e6;
+    alone.e.move(alone.s, 0, { t: 'go', from: 0, q: [['l', 20_000]] }, seeded(1), 0);
+    expect(alone.e.result(alone.s)).toMatchObject({ winners: [0], reason: 'All debts are paid' });
   });
 });
