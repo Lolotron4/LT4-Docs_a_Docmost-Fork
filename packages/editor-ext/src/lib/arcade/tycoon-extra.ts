@@ -261,3 +261,15 @@ export const TYCOON_GOALS: { id: string; icon: string; name: string; done: (f: F
 
 /** Zusätze durch Personal, die Region und die Presse, für Abrechnung und Vorschau */
 export const firmExtra = (own: TycoonOwn, d: Pick<TycoonDesign, "cat" | "focus"> & { review?: TycoonReview }, age: number, t: number) => 0.05 * staffSkill(own, 2) + regionExtra(own, d, t) + reviewExtra(d, age);
+
+// --------------------------------------------------------------- Forschung
+
+/** Pausierte Forschung: "wait" läuft von selbst weiter, sobald ein Platz frei ist, "stop" erst auf Wunsch */
+export type TycoonHold = "wait" | "stop";
+/** Laborplätze je Forschung. Jeder weitere Platz hilft etwas weniger als der erste, weil sich die Teams absprechen müssen. */
+export const researchSpeed = (places = 1): number => 1 + 0.7 * (places - 1);
+/** Verbleibende Quartale, "left" zählt die Arbeit für einen einzelnen Platz */
+export const quartersLeft = (j: { left: number; places?: number }, places = j.places): number => Math.max(1, Math.ceil(j.left / researchSpeed(places) - 1e-6));
+export const labUsed = (jobs: { hold?: TycoonHold; places?: number }[]): number => researching(jobs).reduce((n, j) => n + (j.places ?? 1), 0);
+/** Nur laufende Forschung belegt Plätze im Labor */
+export const researching = <T extends { hold?: TycoonHold }>(jobs: T[]): T[] => jobs.filter((j) => !j.hold);

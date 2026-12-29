@@ -7,7 +7,7 @@
 // Zahlen und Formeln, die auch der Browser für die Vorschau braucht: lib/arcade/tycoon.
 import {
   adCost, appeal, appealExtra, bestLevel, buildCost, busyPlaces, canPatch, dlcExtra, dlcPrice, dlcShare, partFaults, patchedDefect, TYCOON_MAX_DLCS, TYCOON_WORK, TycoonWork, updateGain, versionOf, workCost, firstSystem, fitsInto, hasSystems, TycoonPort, canOpenSource, chipFor, colorCost, ecoRate, editionExtra, fansFor, focusMatch, hasColors, hasSpecial, followHype, isComponent, isPlatform, isSoftware, lastPromo, launchCost, marketSize, moreSystems, niceMoney, openSourceFans, placesOf, platformRate, popularity, portCost, reachOf, specialCost, systemsFor,
-  rateDesign, researchOf, sellable, suggestPrice, teamOf, titlesOf,
+  rateDesign, labUsed, researching, researchRefund, researchSpeed, researchOf, TycoonHold, sellable, suggestPrice, teamOf, titlesOf,
   TYCOON_BUILDINGS, TYCOON_CAT_IDS, TYCOON_CATS, TYCOON_CLIENTS, TYCOON_COLORS, TYCOON_COMPONENTS, TYCOON_DEVICES, TYCOON_EVENTS, TYCOON_FIRM_NAMES, TYCOON_FOCUS_POINTS, TYCOON_GENRES, TYCOON_INTEREST, TYCOON_LINES,
   TYCOON_MAX_COLORS, TYCOON_MAX_PRODUCTS, TYCOON_PORT_TIME, TYCOON_PROMO_PAUSE, TYCOON_SPECIAL_PAUSE, TYCOON_SYSTEMS, TYCOON_RESEARCH, TYCOON_RIVALS, TYCOON_SEGMENTS, TYCOON_SOFTWARE, TycoonBuilding, TycoonCat, tycoonCat, TycoonDesign, emptyDesign, TycoonLine, TycoonOwn,
   firmExtra, playerMakers, regionReach, reviewOf, TYCOON_CLEAR_RATE, TYCOON_PLAN_RATE, TYCOON_PLAYERS, TYCOON_STORE_RATE, TYCOON_REGIONS, TycoonExhibit, wantsOf, poachCost, TycoonPatent, TycoonPerson, TycoonService,
@@ -91,7 +91,7 @@ export interface TycoonFirm {
   service: number;
   tech: Partial<Record<TycoonLine, number>>;
   /** joint = Firma, mit der zusammen geforscht wird */
-  jobs: { line: TycoonLine; level: number; left: number; total: number; joint?: number }[];
+  jobs: { line: TycoonLine; level: number; left: number; total: number; joint?: number; hold?: TycoonHold; places?: number; cost?: number }[];
   dev: TycoonDev[];
   products: TycoonProduct[];
   chips: TycoonComponent[];
@@ -460,12 +460,25 @@ function archive(f: TycoonFirm, p: TycoonProduct, t: number) {
 /** Was sich portieren lässt: Programme und Betriebssysteme, auch solche nur für eigene Geräte */
 const portable = (f: TycoonFirm, id: unknown) => [...f.products, ...(f.archive ?? []), ...f.chips].find((x) => x.id === id);
 function work(s: TycoonState, f: TycoonFirm) {
-  for (const j of f.jobs) if (--j.left <= 0) {
+  // Nach einer Verkleinerung des Labors geben Forschungen mit mehreren Plätzen welche ab
+  for (let j; labUsed(f.jobs) > f.lab && (j = researching(f.jobs).find((x) => (x.places ?? 1) > 1)); ) j.places!--;
+  for (const j of researching(f.jobs)) {
+    j.left = Math.max(0, Math.round((j.left - researchSpeed(j.places)) * 100) / 100);
+    if (j.left > 0) continue;
     patent(s, f, j.line, j.level);
     f.tech[j.line] = Math.max(f.tech[j.line] ?? 0, j.level);
     note(f, 1, 'Research finished: {{tech}}', { tech: TYCOON_LINES[j.line][j.level][1] });
   }
-  f.jobs = f.jobs.filter((j) => j.left > 0);
+  f.jobs = f.jobs.filter((j) => {
+    // Während der Pause zum Standardteil geworden: Weiterforschen lohnt nicht mehr
+    const late = j.left > 0 && !!j.hold && bestLevel(j.line, tycoonTime(s.q), f.tech) >= j.level;
+    if (late) note(f, 0, 'Paused research has ended, the technology is now a standard part: {{tech}}', { tech: TYCOON_LINES[j.line][j.level][1] });
+    return j.left > 0 && !late;
+  });
+  for (const j of f.jobs) if (j.hold === 'wait' && labUsed(f.jobs) < f.lab) {
+    resume(f, j.line);
+    note(f, 0, 'Research continues: {{tech}}', { tech: TYCOON_LINES[j.line][j.level][1] });
+  }
   for (const d of f.dev) {
     if (--d.left > 0) continue;
     // Bewertet wird, was am Ende herauskommt: Wer lange braucht, bringt ältere Technik
@@ -845,15 +858,53 @@ export function pay(f: TycoonFirm, n: number) {
   if (n > f.cash) fail('Not enough money');
   f.cash -= n;
 }
-function research(s: TycoonState, f: TycoonFirm, line: TycoonLine) {
+/** Laufende Forschung anhalten, der Fortschritt bleibt erhalten */
+function pause(f: TycoonFirm, line: unknown, hold: TycoonHold) {
+  const j = researching(f.jobs).find((x) => x.line === line);
+  if (!j) fail();
+  j!.hold = hold;
+}
+/** Platz im Labor schaffen: Die genannte Forschung gibt einen ihrer Plätze ab. Hat sie nur einen, pausiert sie und läuft später von selbst weiter. */
+function makeRoom(f: TycoonFirm, instead: unknown) {
+  if (instead !== undefined && labUsed(f.jobs) >= f.lab) {
+    const j = researching(f.jobs).find((x) => x.line === instead);
+    if ((j?.places ?? 1) > 1) j!.places!--;
+    else pause(f, instead, 'wait');
+  }
+  if (labUsed(f.jobs) >= f.lab) fail('All labs are busy');
+}
+function resume(f: TycoonFirm, line: unknown, instead?: unknown) {
+  const j = f.jobs.find((x) => x.line === line && x.hold);
+  if (!j) fail();
+  makeRoom(f, instead);
+  // Die früheren Plätze zurück, soweit noch frei
+  if (j!.places) j!.places = Math.min(j!.places, f.lab - labUsed(f.jobs));
+  delete j!.hold;
+}
+/** Forschung abbrechen: ein Teil des Geldes kommt zurück, der Fortschritt ist verloren */
+function abandon(s: TycoonState, f: TycoonFirm, line: unknown) {
+  const j = f.jobs.find((x) => x.line === line);
+  if (!j) fail();
+  f.cash += researchRefund(j!, tycoonTime(s.q), f.lab, ownOf(f));
+  f.jobs = f.jobs.filter((x) => x !== j);
+}
+/** Mehr Laborplätze machen eine Forschung schneller fertig */
+function setPlaces(f: TycoonFirm, line: unknown, n: unknown) {
+  const j = researching(f.jobs).find((x) => x.line === line);
+  if (!j || !Number.isInteger(n) || (n as number) < 1) fail();
+  if ((n as number) > (j!.places ?? 1) && labUsed(f.jobs) - (j!.places ?? 1) + (n as number) > f.lab) fail('All labs are busy');
+  j!.places = n as number;
+}
+function research(s: TycoonState, f: TycoonFirm, line: TycoonLine, instead?: unknown) {
   const t = tycoonTime(s.q);
   if (!TYCOON_RESEARCH.includes(line) || f.jobs.some((j) => j.line === line)) fail();
-  if (f.jobs.length >= f.lab) fail('All labs are busy');
   const level = bestLevel(line, t, f.tech) + 1;
   const r = researchOf(line, level, t, f.lab, ownOf(f));
   if (!r) fail('This technology is still too far away');
+  if (r!.cost > f.cash) fail('Not enough money');
+  makeRoom(f, instead);
   pay(f, r!.cost);
-  f.jobs.push({ line, level, left: r!.time, total: r!.time });
+  f.jobs.push({ line, level, left: r!.time, total: r!.time, cost: r!.cost });
 }
 /** Vorgänger, auch aus dem Archiv oder schon verschenkt */
 const forerunner = (f: TycoonFirm, id: unknown) => [...f.products, ...(f.archive ?? []), ...(f.open ?? [])].find((p) => p.id === id);
@@ -1113,13 +1164,14 @@ export function manage(s: TycoonState, f: TycoonFirm, rng: Rng) {
     if (kind && workCost(kind, p.cat, t, ownOf(f)) < Math.min(f.cash * 0.1, p.units * p.price)) attempt(() => upgrade(s, f, { id: p.id, kind, name: `${p.name} +${(p.dlcs?.length ?? 0) + 1}`, price: dlcPrice(t) }));
   }
   const used = new Set<TycoonLine>([...f.products, ...f.dev].flatMap((p) => tycoonParts(p.cat).map((x) => x[0])));
+  for (const j of f.jobs) if (j.hold && labUsed(f.jobs) < f.lab) attempt(() => resume(f, j.line));
   const lines = TYCOON_RESEARCH.filter((l) => used.has(l) && !f.jobs.some((j) => j.line === l))
     .map((l) => ({ l, y: TYCOON_LINES[l][bestLevel(l, t, f.tech) + 1]?.[0] ?? 9999 }))
     .filter((x) => x.y <= t + 1)
     .sort((a, b) => a.y - b.y);
   for (const { l } of lines) {
     const r = researchOf(l, bestLevel(l, t, f.tech) + 1, t, f.lab, ownOf(f));
-    if (r && f.jobs.length < f.lab && r.cost < f.cash * 0.3) attempt(() => research(s, f, l));
+    if (r && labUsed(f.jobs) < f.lab && r.cost < f.cash * 0.3) attempt(() => research(s, f, l));
   }
   const b = (['studio', 'lab', 'factory', 'service'] as const).filter((x) => f[x] < TYCOON_BUILDINGS[x].max).sort((x, y) => buildCost(x, f[x], t) - buildCost(y, f[y], t))[0];
   if (b && sum(f.profits) > 0 && buildCost(b, f[b], t) < f.cash * 0.25) attempt(() => build(s, f, b, true));
@@ -1226,8 +1278,16 @@ export const tycoon: GameEngine<TycoonState> = {
         return invite(s, f, m);
       case 'join':
         return join(s, f, m);
+      case 'pause':
+        return pause(f, m.line, 'stop');
+      case 'abandon':
+        return abandon(s, f, m.line);
+      case 'places':
+        return setPlaces(f, m.line, m.n);
+      case 'resume':
+        return resume(f, m.line, m.instead);
       case 'research':
-        research(s, f, m.line);
+        research(s, f, m.line, m.instead);
         if (s.coop) log(s, seat, 'starts research: {{tech}}', { tech: TYCOON_LINES[m.line as TycoonLine][f.jobs[f.jobs.length - 1].level][1] });
         return;
       case 'develop': {

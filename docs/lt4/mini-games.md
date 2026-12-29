@@ -245,6 +245,10 @@ gewinnt.
   Konkurrenzprodukte derselben Art gleich dabei.
 - **Forschung** bringt neue Technik früher als der Konkurrenz. Ohne Forschung kommt sie drei Jahre später als Standardteil.
   Angezeigt wird nur, was sich gerade erforschen lässt. Technik, die mehr als vier Jahre entfernt ist, bleibt ausgeblendet.
+  Laufende Forschung lässt sich **pausieren**, ihr Platz im Labor wird sofort frei und der Fortschritt bleibt erhalten. Ist das Labor voll,
+  fragt der Startknopf, welche Forschung für die neue pausieren soll. Diese läuft von selbst weiter, sobald ein Platz frei ist.
+  Eine Forschung kann **mehrere Laborplätze** bekommen und wird dadurch schneller fertig. Jeder weitere Platz bringt 70 % des ersten.
+  Beim **Abbrechen** kommt die Hälfte vom Geld für den noch offenen Teil zurück, der Fortschritt geht verloren.
 - **Testberichte**: Jedes neue Produkt bekommt eine Note von 1 bis 100 samt Begründung (Technik, Qualität, Preis,
   Schwerpunkte). Die voraussichtliche Note steht schon beim Entwerfen. Gute Noten ziehen anderthalb Jahre lang Kundschaft an.
 - **Produktion und Lager**: Geräte und Komponenten werden **nach Bedarf** gefertigt oder in einer **festen Menge** pro

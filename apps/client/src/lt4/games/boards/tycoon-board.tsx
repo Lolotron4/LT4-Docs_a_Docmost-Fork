@@ -1,13 +1,13 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 // Brett für "Hardware-Tycoon": Kopfzeile mit Datum und Geld, Firmengelände, dann Reiter.
-import { useEffect, useRef, useState } from "react";
+import { ReactNode, useEffect, useRef, useState } from "react";
 import { ActionIcon, Anchor, Badge, Button, Collapse, Group, Menu, NumberInput, Paper, Progress, SegmentedControl, Select, SimpleGrid, Stack, Table, Tabs, Text, TextInput, Tooltip } from "@mantine/core";
 import { modals } from "@mantine/modals";
 import { IconChevronDown, IconPlayerTrackNext, IconPlayerPause, IconPlayerPlay, IconX } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import {
   TYCOON_PATENT_LEAD, TycoonPatent, TycoonReview,
-  adCost, bestLevel, buildCost, busyPlaces, canPatch, dlcPrice, dlcShare, hasSystems, patchedDefect, TYCOON_MAX_DLCS, TYCOON_WORK, TycoonWork, updateGain, versionOf, workCost, canOpenSource, colorCost, emptyDesign, hasColors, hasSpecial, isPlatform, lastPromo, launchCost, openSourceFans, placesOf, popularity, portCost, reachOf, researchOf, sellable, specialCost, suggestPrice, moreSystems, teamOf, TYCOON_AHEAD, TYCOON_BUILDINGS, TYCOON_CAT_IDS, TYCOON_COLORS, TYCOON_COMPONENTS, TYCOON_DEVICES,
+  adCost, bestLevel, buildCost, busyPlaces, canPatch, dlcPrice, dlcShare, hasSystems, patchedDefect, TYCOON_MAX_DLCS, TYCOON_WORK, TycoonWork, updateGain, versionOf, workCost, canOpenSource, colorCost, emptyDesign, hasColors, hasSpecial, isPlatform, lastPromo, launchCost, openSourceFans, placesOf, popularity, portCost, reachOf, researchRefund, labUsed, quartersLeft, researching, researchOf, TycoonHold, sellable, specialCost, suggestPrice, moreSystems, teamOf, TYCOON_AHEAD, TYCOON_BUILDINGS, TYCOON_CAT_IDS, TYCOON_COLORS, TYCOON_COMPONENTS, TYCOON_DEVICES,
   TYCOON_LINES, TYCOON_MAX_COLORS, TYCOON_PORT_TIME, TYCOON_PROMO_PAUSE, TYCOON_RESEARCH, TYCOON_RIVALS, TYCOON_SOFTWARE, TYCOON_SPECIAL_PAUSE, TYCOON_SYSTEMS, TycoonBuilding, TycoonCat, TycoonChip, TycoonDesign,
   tycoonCat, tycoonPrice, TycoonProduct, unitCost, upkeep, usualDev, usualLevel, usualTech, tycoonParts, TycoonLine,
 } from "@docmost/editor-ext";
@@ -99,14 +99,14 @@ export function TycoonBoard(p: BoardProps) {
       </div>
       {!over && !myTurn && seat !== null && !me?.bust && waiting.length > 0 && <Text size="sm" c="dimmed" ta="center">{t("You are done for this round. Still planning: {{names}}", { names: waiting.map(nameOf).join(", ") })}</Text>}
       {me?.bust && !over && <Text size="sm" ta="center">{t("Your company is bankrupt. You can keep watching the others.")}</Text>}
-      {me && <Campus site={me} name={me.name} color={me.color} q={view.q} busy={{ lab: me.jobs.length > 0, studio: me.dev.length > 0 }} onOpen={() => setTab("firm")} />}
+      {me && <Campus site={me} name={me.name} color={me.color} q={view.q} busy={{ lab: labUsed(me.jobs) > 0, studio: me.dev.length > 0 }} onOpen={() => setTab("firm")} />}
 
       <Tabs value={tab} onChange={setTab} keepMounted={false}>
         <Tabs.List mb="sm">
           <Tabs.Tab value="home">📰 {t("Overview")}</Tabs.Tab>
           {me && <Tabs.Tab value="design">✏️ {t("Design")}</Tabs.Tab>}
           {me && <Tabs.Tab value="products" rightSection={me.products.length ? <Badge size="xs" variant="light">{me.products.length}</Badge> : undefined}>📦 {t("Products")}</Tabs.Tab>}
-          {me && <Tabs.Tab value="research" rightSection={playing && me.jobs.length < me.lab ? <Badge size="xs" color="orange" variant="light">{t("{{n}} free", { n: me.lab - me.jobs.length })}</Badge> : undefined}>🔬 {t("Research")}</Tabs.Tab>}
+          {me && <Tabs.Tab value="research" rightSection={playing && labUsed(me.jobs) < me.lab ? <Badge size="xs" color="orange" variant="light">{t("{{n}} free", { n: me.lab - labUsed(me.jobs) })}</Badge> : undefined}>🔬 {t("Research")}</Tabs.Tab>}
           {me && <Tabs.Tab value="firm">🏢 {t("Company")}</Tabs.Tab>}
           <Tabs.Tab value="market">📊 {t("Market")}</Tabs.Tab>
         </Tabs.List>
@@ -244,15 +244,15 @@ function Projects({ view }: { view: any }) {
     ...me.dev.map((d: any) => ({ key: d.id, icon: "✏️", name: d.name, ...d })),
     ...portsOf(me).map((x) => ({ ...x, icon: "🔁", name: `${x.name} → ${t(TYCOON_SYSTEMS[x.to].name)}` })),
     ...worksOf(me).map((w) => ({ ...w, key: `${w.id}-${w.kind}`, icon: "🛠️", name: `${w.x.name}: ${w.name ?? t(WORK_NAMES[w.kind])}` })),
-    ...me.jobs.map((j: any) => ({ key: j.line, icon: "🔬", name: t(TYCOON_LINES[j.line as TycoonLine][j.level][1]), left: j.left, total: j.total })),
+    ...me.jobs.map((j: any) => ({ key: j.line, icon: "🔬", name: t(TYCOON_LINES[j.line as TycoonLine][j.level][1]), left: j.left, total: j.total, hold: j.hold, quarters: quartersLeft(j) })),
   ];
   if (!items.length) return null;
   return (
     <Stack gap={6} mt={4}>
       {items.map((x) => (
         <div key={x.key}>
-          <Group justify="space-between" gap="xs"><Text size="xs">{x.icon} {x.name}</Text><Text size="xs" c="dimmed">{t("{{n}} quarters left", { n: x.left })}</Text></Group>
-          <Progress size="sm" value={(100 * (x.total - x.left)) / x.total} aria-label={x.name} />
+          <Group justify="space-between" gap="xs"><Text size="xs">{x.icon} {x.name}</Text><Text size="xs" c="dimmed">{x.hold ? `${t("Paused")} · ` : ""}{t("{{n}} quarters left", { n: x.quarters ?? x.left })}</Text></Group>
+          <Progress size="sm" color={x.hold ? "gray" : undefined} value={(100 * (x.total - x.left)) / x.total} aria-label={x.name} />
         </div>
       ))}
     </Stack>
@@ -888,6 +888,37 @@ function PriceField({ value, hint, low, disabled, busy, onSave }: { value: numbe
 
 // --------------------------------------------------------------- Forschung
 
+/** Startet Forschung. Ist das Labor voll, fragt der Knopf, welche andere dafür pausiert. */
+function LabButton({ me, disabled, busy, onStart, children }: { me: any; disabled: boolean; busy: boolean; onStart: (instead?: string) => void; children: ReactNode }) {
+  const { t } = useTranslation();
+  const running = researching<{ line: TycoonLine; level: number; left: number; hold?: TycoonHold; places?: number }>(me.jobs);
+  if (labUsed(me.jobs) < me.lab) return <Button size="xs" style={{ flexShrink: 0 }} disabled={disabled} loading={busy} onClick={() => onStart()}>{children}</Button>;
+  return (
+    <Menu zIndex={500} position="bottom-end" withinPortal>
+      <Menu.Target><Button size="xs" variant="light" style={{ flexShrink: 0 }} disabled={disabled} loading={busy} rightSection={<IconChevronDown size={14} />}>{children}</Button></Menu.Target>
+      <Menu.Dropdown maw={320}>
+        <Menu.Label>{t("The laboratory is full. Which research makes room or pauses for this?")}</Menu.Label>
+        {running.map((j) => <Menu.Item key={j.line} leftSection={LINE_ICONS[j.line]} onClick={() => onStart(j.line)}>{t(TYCOON_LINES[j.line][j.level][1])} · {(j.places ?? 1) > 1 ? t("gives up one of {{n}} places", { n: j.places }) : t("{{n}} quarters left", { n: quartersLeft(j) })}</Menu.Item>)}
+      </Menu.Dropdown>
+    </Menu>
+  );
+}
+/** Laborplätze einer Forschung: Mehr Plätze, schneller fertig */
+function Places({ job, free, disabled, onSet }: { job: { left: number; places?: number }; free: number; disabled: boolean; onSet: (n: number) => void }) {
+  const { t } = useTranslation();
+  const n = job.places ?? 1;
+  const now = quartersLeft(job);
+  const more = quartersLeft(job, n + 1);
+  return (
+    <Group gap={6} mt={4} wrap="nowrap">
+      <Text size="xs">{t("Laboratory places")}</Text>
+      <ActionIcon size="sm" variant="default" aria-label={t("One place less")} disabled={disabled || n <= 1} onClick={() => onSet(n - 1)}>−</ActionIcon>
+      <Text size="sm" fw={600}>{n}</Text>
+      <ActionIcon size="sm" variant="default" aria-label={t("One place more")} disabled={disabled || free < 1} onClick={() => onSet(n + 1)}>+</ActionIcon>
+      <Text size="xs" c="dimmed" style={{ minWidth: 0 }}>{free < 1 ? t("no place free") : more < now ? t("one more: {{n}} quarters", { n: more }) : t("one more would not help")}</Text>
+    </Group>
+  );
+}
 function Research({ view, playing, busy, move }: P) {
   const { t } = useTranslation();
   const money = useMoney();
@@ -895,11 +926,23 @@ function Research({ view, playing, busy, move }: P) {
   const now = view.q / 4;
   // Nur was sich jetzt erforschen lässt: Die nächste Stufe ist zeitlich nah genug, und es gibt etwas, das sie bald braucht
   const usedIn = (l: TycoonLine) => TYCOON_CAT_IDS.filter((c) => (teamOf(c) === "component" || CAT_SINCE(c) <= now + TYCOON_AHEAD) && tycoonParts(c).some((x) => x[0] === l)).map((c) => t(CAT_NAMES[c]));
-  const lines = TYCOON_RESEARCH.filter((l) => me.jobs.some((j: { line: string }) => j.line === l) || (usedIn(l).length > 0 && researchOf(l, bestLevel(l, now, me.tech) + 1, now, me.lab, me)));
+  // Angefangenes steht oben
+  const busyWith = (l: TycoonLine) => me.jobs.some((j: { line: string }) => j.line === l);
+  const lines = TYCOON_RESEARCH.filter((l) => busyWith(l) || (usedIn(l).length > 0 && researchOf(l, bestLevel(l, now, me.tech) + 1, now, me.lab, me)))
+    .sort((a, b) => Number(busyWith(b)) - Number(busyWith(a)));
+  const abandon = (job: { line: TycoonLine; level: number; left: number; total: number; joint?: number; cost?: number }) =>
+    modals.openConfirmModal({
+      title: t("Cancel research on {{tech}}?", { tech: t(TYCOON_LINES[job.line][job.level][1]) }),
+      children: <Text size="sm">{t("You get back {{money}}, half of what the open part cost. All progress is lost.", { money: money(researchRefund(job, now, me.lab, me)) })}</Text>,
+      labels: { confirm: t("Cancel research"), cancel: t("Keep researching") },
+      confirmProps: { color: "red" },
+      zIndex: 450,
+      onConfirm: () => move({ t: "abandon", line: job.line }),
+    });
   const hidden = TYCOON_RESEARCH.filter((l) => !lines.includes(l) && TYCOON_LINES[l][bestLevel(l, now, me.tech) + 1]).length;
   return (
     <Stack gap="xs">
-      <Text size="sm" c="dimmed">{t("{{n}} of {{m}} research places in use. Without your own research you get a technology three years later as a standard part.", { n: me.jobs.length, m: me.lab })}</Text>
+      <Text size="sm" c="dimmed">{t("{{n}} of {{m}} research places in use. Without your own research you get a technology three years later as a standard part.", { n: labUsed(me.jobs), m: me.lab })} {t("Pause research to make room, or give it several places to finish sooner.")}</Text>
       <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xs">
         {lines.map((l) => {
           const have = bestLevel(l, now, me.tech);
@@ -922,8 +965,20 @@ function Research({ view, playing, busy, move }: P) {
               {job ? (
                 <>
                   <Text size="sm">{t("In progress: {{tech}}", { tech: t(TYCOON_LINES[l][job.level][1]) })}</Text>
-                  <Progress size="sm" mt={6} value={(100 * (job.total - job.left)) / job.total} aria-label={t(TYCOON_LINES[l][job.level][1])} />
-                  <Text size="xs" c="dimmed" mt={2}>{t("{{n}} quarters left", { n: job.left })}</Text>
+                  <Progress size="sm" mt={6} color={job.hold ? "gray" : undefined} value={(100 * (job.total - job.left)) / job.total} aria-label={t(TYCOON_LINES[l][job.level][1])} />
+                  <Group justify="space-between" mt={4} gap="xs" wrap="nowrap">
+                    <div style={{ minWidth: 0 }}>
+                      <Text size="xs" c="dimmed">{t("{{n}} quarters left", { n: quartersLeft(job) })}</Text>
+                      {job.hold && <Text size="xs" c="orange">⏸ {job.hold === "wait" ? t("Paused, continues once a place is free") : t("Paused")}</Text>}
+                    </div>
+                    <Group gap={4} wrap="nowrap" style={{ flexShrink: 0 }}>
+                    <Tooltip label={t("Cancel research")} withArrow zIndex={450}><ActionIcon size={30} variant="subtle" color="red" aria-label={t("Cancel research")} disabled={!playing || busy} onClick={() => abandon(job)}><IconX size={16} /></ActionIcon></Tooltip>
+                    {job.hold
+                      ? <LabButton me={me} disabled={!playing} busy={busy} onStart={(instead) => move({ t: "resume", line: l, instead })}>{t("Resume")}</LabButton>
+                      : <Button size="xs" variant="default" disabled={!playing} loading={busy} onClick={() => move({ t: "pause", line: l })}>{t("Pause")}</Button>}
+                    </Group>
+                  </Group>
+                  {!job.hold && me.lab > 1 && <Places job={job} free={me.lab - labUsed(me.jobs)} disabled={!playing || busy} onSet={(n) => move({ t: "places", line: l, n })} />}
                 </>
               ) : r && (
                 <Group justify="space-between" mt={2} gap="xs" wrap="nowrap" align="flex-end">
@@ -933,7 +988,7 @@ function Research({ view, playing, busy, move }: P) {
                     {owner ? owner.f !== view.mine && <Text size="xs" c="orange">📜 {t("Patent of {{name}}", { name: view.firms[owner.f].name })}</Text> : next[0] - now - r.time / 4 >= TYCOON_PATENT_LEAD && <Text size="xs" c="teal">📜 {t("You can get the patent")}</Text>}
                   </div>
                   <Stack gap={2} align="flex-end" style={{ flexShrink: 0 }}>
-                  <Button size="xs" disabled={!playing || me.jobs.length >= me.lab || r.cost > me.cash} loading={busy} onClick={() => move({ t: "research", line: l })}>{money(r.cost)}</Button>
+                  <LabButton me={me} disabled={!playing || r.cost > me.cash} busy={busy} onStart={(instead) => move({ t: "research", line: l, instead })}>{money(r.cost)}</LabButton>
                   <JointMenu line={l} have={have} cost={r.cost} view={view} playing={playing} move={move} />
                   </Stack>
                 </Group>

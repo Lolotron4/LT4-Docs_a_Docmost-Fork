@@ -2,7 +2,7 @@
 // "Hardware-Tycoon": Regionen, Personal, Dienste, Ereignisse, Patente, Meilensteine und Museum einer Firma.
 // Zahlen und Formeln stehen in lib/arcade/tycoon-extra.
 import {
-  bestLevel, effectMoney, fansFor, hireCost, isComponent, isSoftware, niceMoney, patchedDefect, poachCost, popularity, regionCost, researchOf, reviewOf, serviceCost, serviceGoal, serviceIncome, staffSkill, TYCOON_CHOICES, TYCOON_EXHIBITS, TYCOON_GOALS,
+  bestLevel, effectMoney, fansFor, hireCost, isComponent, isSoftware, niceMoney, patchedDefect, poachCost, popularity, regionCost, labUsed, researchOf, reviewOf, serviceCost, serviceGoal, serviceIncome, staffSkill, TYCOON_CHOICES, TYCOON_EXHIBITS, TYCOON_GOALS,
   TYCOON_JOINT_RATE, TYCOON_LINES, TYCOON_MAX_STAFF, TYCOON_MIN_STAY, TYCOON_PATENT_LEAD, TYCOON_PATENT_RATE, TYCOON_PATENT_TIME, TYCOON_PEOPLE, TYCOON_REGION_RATE, TYCOON_REGIONS, TYCOON_RESEARCH, TYCOON_ROLES, TYCOON_SERVICE_COST, TYCOON_SERVICES, TycoonEffect,
   TycoonLine, tycoonParts, TycoonProduct, tycoonScale, tycoonTime, wageOf,
 } from '@docmost/editor-ext';
@@ -224,7 +224,7 @@ export function join(s: TycoonState, f: TycoonFirm, m: any) {
   const plans = team.map((a) => {
     const r = researchOf(x.line, x.level, t, a.lab, ownOf(a));
     if (!r || a.bust || a.jobs.some((j) => j.line === x.line)) fail();
-    if (a.jobs.length >= a.lab) fail('All labs are busy');
+    if (labUsed(a.jobs) >= a.lab) fail('All labs are busy');
     const cost = niceMoney(r!.cost * TYCOON_JOINT_RATE);
     if (cost > a.cash) fail('Not enough money');
     return { cost, time: r!.time };
@@ -233,7 +233,7 @@ export function join(s: TycoonState, f: TycoonFirm, m: any) {
   const time = Math.min(...plans.map((p) => p.time));
   team.forEach((a, i) => {
     pay(a, plans[i].cost);
-    a.jobs.push({ line: x.line, level: x.level, left: time, total: time, joint: s.firms.indexOf(team[1 - i]) });
+    a.jobs.push({ line: x.line, level: x.level, left: time, total: time, cost: plans[i].cost, joint: s.firms.indexOf(team[1 - i]) });
   });
   note(team[1], 1, '{{firm}} joins your research: {{tech}}', { firm: f.name, tech: TYCOON_LINES[x.line][x.level][1] });
 }

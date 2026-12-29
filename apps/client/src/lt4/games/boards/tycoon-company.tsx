@@ -5,7 +5,7 @@ import { Badge, Button, Group, Menu, NumberInput, SegmentedControl, SimpleGrid, 
 import { modals } from "@mantine/modals";
 import { useTranslation } from "react-i18next";
 import {
-  effectMoney, hireCost, niceMoney, regionCost, regionReach, regionShare, researchOf, serviceCost, serviceGoal, serviceIncome, TYCOON_CAT_IDS, TYCOON_CHOICES, TYCOON_GOALS, TYCOON_JOINT_RATE, TYCOON_LINES, TYCOON_MAX_STAFF, TYCOON_MIN_STAY, TYCOON_PLAN_RATE,
+  effectMoney, hireCost, niceMoney, regionCost, regionReach, regionShare, labUsed, researchOf, serviceCost, serviceGoal, serviceIncome, TYCOON_CAT_IDS, TYCOON_CHOICES, TYCOON_GOALS, TYCOON_JOINT_RATE, TYCOON_LINES, TYCOON_MAX_STAFF, TYCOON_MIN_STAY, TYCOON_PLAN_RATE,
   TYCOON_REGION_RATE, TYCOON_REGIONS, TYCOON_REVIEW, TYCOON_ROLES, TYCOON_SERVICE_COST, TYCOON_SERVICE_PRICES, TYCOON_SERVICES, TycoonCat, TycoonEffect, TycoonExhibit, TycoonLine, TycoonPatent, TycoonPerson, TycoonProduct, TycoonReview, TycoonService, unitCost, wageOf,
 } from "@docmost/editor-ext";
 import { useCount, useMoney } from "../use-money";
@@ -307,7 +307,7 @@ export function Invites({ view, playing, busy, move }: Act) {
     return (
       <Group key={`${x.from}-${x.line}`} className={classes.card} justify="space-between">
         <Text size="sm" style={{ flex: "1 1 220px" }}>🤝 {t("{{firm}} would like to research this together with you: {{tech}}. Your share: {{money}}.", { firm: view.firms[x.from].name, tech: t(TYCOON_LINES[x.line][x.level][1]), money: money(cost) })}</Text>
-        <Group gap={6}><Button size="xs" variant="default" disabled={!playing} onClick={() => answer(false)}>{t("Decline")}</Button><Button size="xs" disabled={!playing || !r || cost > me.cash || me.jobs.length >= me.lab} loading={busy} onClick={() => answer(true)}>{t("Take part")}</Button></Group>
+        <Group gap={6}><Button size="xs" variant="default" disabled={!playing} onClick={() => answer(false)}>{t("Decline")}</Button><Button size="xs" disabled={!playing || !r || cost > me.cash || labUsed(me.jobs) >= me.lab} loading={busy} onClick={() => answer(true)}>{t("Take part")}</Button></Group>
       </Group>
     );
   });
