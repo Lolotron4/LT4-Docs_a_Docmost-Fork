@@ -10190,5 +10190,21 @@
   "Everything makes 1.5 times as many chips": "Alles stellt 1,5-mal so viele Chips her",
   "2 % more chips for each step of smaller structures": "2 % mehr Chips für jeden Schritt kleinerer Strukturen",
   "1 % more chips for every 20 devices": "1 % mehr Chips für je 20 Geräte",
-  "All devices cost another 10 % less": "Alle Geräte kosten weitere 10 % weniger"
+  "All devices cost another 10 % less": "Alle Geräte kosten weitere 10 % weniger",
+  "Pause research to make room, or give it several places to finish sooner.": "Pausierte Forschung macht Platz und behält ihren Fortschritt. Mit mehreren Plätzen wird eine Forschung schneller fertig.",
+  "Paused, continues once a place is free": "Pausiert, geht weiter, sobald ein Platz frei ist",
+  "The laboratory is full. Which research makes room or pauses for this?": "Das Labor ist voll. Welche Forschung macht dafür Platz oder pausiert?",
+  "Research continues: {{tech}}": "Forschung geht weiter: {{tech}}",
+  "Paused research has ended, the technology is now a standard part: {{tech}}": "Pausierte Forschung beendet, die Technik ist inzwischen Standard: {{tech}}",
+  "Laboratory places": "Laborplätze",
+  "One place less": "Einen Platz weniger",
+  "One place more": "Einen Platz mehr",
+  "no place free": "kein Platz frei",
+  "one more: {{n}} quarters": "mit einem mehr: {{n}} Quartale",
+  "one more would not help": "einer mehr hilft nicht",
+  "gives up one of {{n}} places": "gibt einen von {{n}} Plätzen ab",
+  "Cancel research": "Forschung abbrechen",
+  "Cancel research on {{tech}}?": "Forschung an {{tech}} abbrechen?",
+  "You get back {{money}}, half of what the open part cost. All progress is lost.": "Du bekommst {{money}} zurück, die Hälfte der Kosten für den noch offenen Teil. Der Fortschritt geht verloren.",
+  "Keep researching": "Weiter forschen"
 }

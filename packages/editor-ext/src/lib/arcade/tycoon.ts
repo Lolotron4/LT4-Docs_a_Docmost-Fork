@@ -4,7 +4,7 @@
 import {
   Curve, TYCOON_BOUGHT, TYCOON_BUILDINGS, TYCOON_CAT_IDS, TYCOON_CATS, TYCOON_EVENTS, TYCOON_FITS, TYCOON_GENRES, TYCOON_LINES, TYCOON_PLATFORMS, TYCOON_RIVALS, TYCOON_SCALE, TYCOON_SEGMENTS, TYCOON_SOFTWARE, TYCOON_SYSTEMS, TycoonBuilding, TycoonCat, TycoonCategory, TycoonLine,
 } from "./tycoon-data";
-import { firmExtra, levelEffect, regionReach, sizeFactor, staffSkill, TycoonPerson, TycoonReview } from "./tycoon-extra";
+import { firmExtra, levelEffect, regionReach, sizeFactor, staffSkill, TYCOON_JOINT_RATE, TycoonPerson, TycoonReview } from "./tycoon-extra";
 
 export * from "./tycoon-data";
 export * from "./tycoon-extra";
@@ -245,6 +245,11 @@ export function researchOf(line: TycoonLine, level: number, t: number, lab: numb
     cost: niceMoney(14_000 * tycoonScale(t) * (1 + 0.45 * ahead) * Math.max(0.4, 1 - 0.2 * late) * sizeFactor(own, t) * (1 - 0.07 * staffSkill(own, 3))),
     time: Math.max(1, Math.round((3 + ahead * 1.2 - Math.min(1, late)) * (1.1 - 0.1 * Math.min(8, levelEffect(lab))))),
   };
+}
+/** Was der Abbruch einer Forschung zurückbringt: die Hälfte vom Geld für den noch offenen Teil. Ältere Spielstände kennen die Kosten nicht, dort zählt der heutige Preis. */
+export function researchRefund(j: { line: TycoonLine; level: number; left: number; total: number; joint?: number; cost?: number }, t: number, lab: number, own: TycoonOwn): number {
+  const cost = j.cost ?? (researchOf(j.line, j.level, t, lab, own)?.cost ?? 0) * (j.joint === undefined ? 1 : TYCOON_JOINT_RATE);
+  return Math.round(0.5 * cost * Math.min(1, j.left / j.total));
 }
 /** Üblicher Technikstand einer Geräteart als Jahr */
 export const usualTech = (cat: TycoonCat, t: number) => tycoonParts(cat).reduce((a, [l, w]) => a + w * TYCOON_LINES[l][usualLevel(l, t)][0], 0);

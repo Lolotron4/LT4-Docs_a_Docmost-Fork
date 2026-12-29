@@ -2125,6 +2125,98 @@ describe('Hardware-Tycoon', () => {
     expect(f.services).toEqual([]);
   });
 
+  it('pausiert Forschung für andere Forschung', () => {
+    const { s, go } = start(1, { step: 1 });
+    const f = s.firms[0];
+    f.cash = 1e9;
+    f.lab = 1;
+    const job = (l: string) => f.jobs.find((j: any) => j.line === l);
+    go(0, { t: 'research', line: 'ram' });
+    job('ram').left = 5;
+    expect(() => go(0, { t: 'research', line: 'storage' })).toThrow();
+    // Ohne Geld bleibt alles, wie es war
+    f.cash = 0;
+    expect(() => go(0, { t: 'research', line: 'storage', instead: 'ram' })).toThrow();
+    expect(job('ram').hold).toBeUndefined();
+    f.cash = 1e9;
+    go(0, { t: 'research', line: 'storage', instead: 'ram' });
+    expect(job('ram').hold).toBe('wait');
+    job('storage').left = 2;
+    go(0, { t: 'ready' });
+    expect([job('ram').left, job('storage').left]).toEqual([5, 1]);
+    // Ist der Platz wieder frei, geht es ohne neue Kosten weiter
+    go(0, { t: 'ready' });
+    expect(job('storage')).toBeUndefined();
+    expect(job('ram')).toMatchObject({ left: 5 });
+    expect(job('ram').hold).toBeUndefined();
+    go(0, { t: 'ready' });
+    expect(job('ram').left).toBe(4);
+    // Von Hand pausiert: wartet auf "Fortsetzen"
+    go(0, { t: 'pause', line: 'ram' });
+    expect(() => go(0, { t: 'pause', line: 'ram' })).toThrow();
+    go(0, { t: 'ready' });
+    expect(job('ram')).toMatchObject({ left: 4, hold: 'stop' });
+    go(0, { t: 'research', line: 'storage' });
+    expect(() => go(0, { t: 'resume', line: 'ram' })).toThrow();
+    go(0, { t: 'resume', line: 'ram', instead: 'storage' });
+    expect([job('ram').hold, job('storage').hold]).toEqual([undefined, 'wait']);
+    // Inzwischen Standardteil: die pausierte Forschung entfällt
+    f.tech.storage = job('storage').level;
+    go(0, { t: 'ready' });
+    expect(job('storage')).toBeUndefined();
+  });
+
+  it('beschleunigt Forschung mit mehreren Laborplätzen', () => {
+    const { s, go } = start(1, { step: 1 });
+    const f = s.firms[0];
+    f.cash = 1e9;
+    f.lab = 3;
+    const job = (l: string) => f.jobs.find((j: any) => j.line === l);
+    go(0, { t: 'research', line: 'ram' });
+    job('ram').left = 10;
+    for (const n of [0, 4, 1.5, '2']) expect(() => go(0, { t: 'places', line: 'ram', n })).toThrow();
+    go(0, { t: 'places', line: 'ram', n: 3 });
+    go(0, { t: 'ready' });
+    expect(job('ram').left).toBeCloseTo(7.6);
+    // Volles Labor: Wer mehrere Plätze hat, gibt einen ab, statt zu pausieren
+    expect(() => go(0, { t: 'research', line: 'storage' })).toThrow();
+    go(0, { t: 'research', line: 'storage', instead: 'ram' });
+    expect(job('ram')).toMatchObject({ places: 2 });
+    expect(job('ram').hold).toBeUndefined();
+    // Nach der Pause kommen nur die noch freien Plätze zurück
+    go(0, { t: 'pause', line: 'ram' });
+    go(0, { t: 'places', line: 'storage', n: 2 });
+    go(0, { t: 'resume', line: 'ram' });
+    expect(job('ram').places).toBe(1);
+    // Kleineres Labor
+    f.lab = 2;
+    job('storage').left = 9;
+    go(0, { t: 'ready' });
+    expect([job('ram').places, job('storage').places]).toEqual([1, 1]);
+  });
+
+  it('bricht Forschung ab und zahlt einen Teil zurück', () => {
+    const { s, go } = start(1, { step: 1 });
+    const f = s.firms[0];
+    const cash = f.cash;
+    go(0, { t: 'research', line: 'ram' });
+    const { cost } = f.jobs[0];
+    expect(f.cash).toBe(cash - cost);
+    Object.assign(f.jobs[0], { left: 2, total: 4 });
+    go(0, { t: 'pause', line: 'ram' });
+    go(0, { t: 'abandon', line: 'ram' });
+    expect(f.jobs).toEqual([]);
+    expect(f.cash).toBe(cash - cost + Math.round(cost / 4));
+    expect(() => go(0, { t: 'abandon', line: 'ram' })).toThrow();
+    // Ältere Spielstände ohne gemerkte Kosten
+    go(0, { t: 'research', line: 'ram' });
+    delete f.jobs[0].cost;
+    const before = f.cash;
+    go(0, { t: 'abandon', line: 'ram' });
+    expect(f.cash).toBeGreaterThan(before);
+    expect(f.cash).toBeLessThan(cash);
+  });
+
   it('forscht gemeinsam und vergibt Patente', () => {
     const { s, go } = start(2, { mode: 'versus', step: 1 });
     const [a, b] = s.firms;
