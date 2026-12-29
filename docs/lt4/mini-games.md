@@ -1,6 +1,6 @@
 # Mini-Games (LT4 v1.40.1)
 
-55 Spiele direkt im Freunde-Menü oder im Chat, mit Freunden, in Gruppen, allein oder gegen den Computer. Alles läuft auf dem
+61 Spiele direkt im Freunde-Menü oder im Chat, mit Freunden, in Gruppen, allein oder gegen den Computer. Alles läuft auf dem
 eigenen Server, es werden keine fremden Dienste aufgerufen.
 
 ## Spiele
@@ -128,7 +128,7 @@ der Spielauswahl findet sie auch unter dem bekannten Namen.
 - **Schrott & Schulden**: siehe unten.
 
 Minensuche, Flipper, Blocksturz, Bit-Battle, Steinbrecher, 2048, Kistenschieber, Farbcode knacken, Minigolf,
-Subnetz-Rennen, Port-Alarm, Lückenfüller, Wasser sortieren, Hardware Defence, Seifenblasen, Geheimschrift, Hardware-Klicker und Datenputz und Datenwerk und Schrott & Schulden und Rubbelkiosk spielt jede Person für sich, wann sie möchte. Alle haben dasselbe Feld, dieselben Steine
+Subnetz-Rennen, Port-Alarm, Lückenfüller, Wasser sortieren, Hardware Defence, Seifenblasen, Geheimschrift, Hardware-Klicker, Datenputz, Datenwerk, Schrott & Schulden und Rubbelkiosk spielt jede Person für sich, wann sie möchte. Alle haben dasselbe Feld, dieselben Steine
 oder dieselben Aufgaben. Bei Schlange, Malen und Raten, Quizduell, Tipp-Rennen, Grenzgänger und Planetenschwarm sind alle
 gleichzeitig dabei: Es geht los, wenn alle auf **Ich bin bereit** geklickt haben, spätestens nach 90 Sekunden.
 

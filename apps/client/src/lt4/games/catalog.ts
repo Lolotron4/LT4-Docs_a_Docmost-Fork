@@ -329,7 +329,7 @@ export const GAMES: GameInfo[] = [
     ],
   },
   {
-    id: "dataworks", saves: true, name: "Data Works", icon: "🗄️", about: "Connect modules with cables and grow a data center that keeps running on its own", players: [1, 8], bots: false,
+    id: "dataworks", saves: true, idle: true, name: "Data Works", icon: "🗄️", about: "Connect modules with cables and grow a data center that keeps running on its own", players: [1, 8], bots: false,
     search: "datenwerk upload labs idle incremental knoten kabel dateien download server rechenzentrum automatisierung",
     options: [
       {
@@ -397,7 +397,7 @@ export const GAMES: GameInfo[] = [
     ],
   },
   {
-    id: "sweep", saves: true, name: "Data Sweep", icon: "💾", about: "Clear drives of viruses and upgrade your write head", players: [1, 8], bots: false,
+    id: "sweep", saves: true, idle: true, name: "Data Sweep", icon: "💾", about: "Clear drives of viruses and upgrade your write head", players: [1, 8], bots: false,
     search: "datenputz defrag defragmentieren defragmentierung festplatte viren bullet hell heaven roguelike incremental ballern shooter aufrüsten",
     options: [
       {
@@ -444,7 +444,7 @@ export const GAMES: GameInfo[] = [
     ],
   },
   {
-    id: "patterns", name: "Pattern Works", icon: "🧩", about: "Build a factory with belts and machines that makes mosaic tiles", players: [1, 6], bots: false, saves: true,
+    id: "patterns", saves: true, idle: true, name: "Pattern Works", icon: "🧩", about: "Build a factory with belts and machines that makes mosaic tiles", players: [1, 6], bots: false,
     search: "musterwerk shapez formen fabrik factory factorio automatisierung automation fließband förderband belts muster mosaik fliesen",
     options: [
       { key: "mode", label: "With several people", values: [v("own", "Everyone builds their own factory"), v("coop", "Together: one factory for all")] },
@@ -455,7 +455,7 @@ export const GAMES: GameInfo[] = [
 const byId = new Map(GAMES.map((g) => [g.id, g]));
 export const gameInfo = (id: string): GameInfo | undefined => byId.get(id);
 /** Läuft von allein weiter und hat keine Züge, auf die andere warten */
-export const isIdle = (id: string) => id === "clicker" || id === "dataworks";
+export const isIdle = (id: string) => !!gameInfo(id)?.idle;
 
 /** Spielfarben der Plätze 0–7, gut unterscheidbar; dazu steht überall die Platznummer oder der Name. */
 export const SEAT_COLORS = ["#e03131", "#1971c2", "#2f9e44", "#f08c00", "#9c36b5", "#0c8599", "#e64980", "#5c4033"];

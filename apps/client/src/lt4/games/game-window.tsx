@@ -79,8 +79,16 @@ const BOARDS: Record<string, (p: BoardProps) => ReactNode> = {
   blackjack: BlackjackBoard, craters: CratersBoard, gaps: GapsBoard, water: WaterBoard, land: LandBoard, defense: DefenseBoard, bubbles: BubblesBoard, cipher: CipherBoard, planets: PlanetsBoard, clicker: ClickerBoard, dataworks: DataworksBoard, tycoon: TycoonBoard, redphone: RedPhoneBoard, outbreak: OutbreakBoard, sweep: SweepBoard, march: MarchBoard, runes: RunesBoard, scrap: ScrapBoard, scratch: ScratchBoard, patterns: PatternsBoard,
 };
 
-/** Eigene Fabrik, die auf Wunsch ohne Ende läuft */
-const FACTORIES = ["clicker", "patterns"];
+/** Punkte als große Zahl mit Kürzel */
+const BIG_SCORES = ["clicker", "dataworks", "scratch"];
+/** Rückfrage beim Aufgeben: diese Spiele laufen sonst einfach weiter */
+const CLOSE_TEXT: Record<string, string> = {
+  clicker: "Your factory closes for good and counts as it stands now. To take a break, simply close the window.",
+  patterns: "Your factory closes for good and counts as it stands now. To take a break, simply close the window.",
+  dataworks: "Your data center closes for good and counts as it stands now. To take a break, simply close the window.",
+  scratch: "Your kiosk closes for good and counts as it stands now. To take a break, simply close the window.",
+  sweep: "Your drives close for good and count as they are now. To take a break, simply close the window.",
+};
 
 /** Deutsche Kürzel der Schachfiguren (Felder sind immer klein geschrieben). */
 const germanMove = (move: string) => move.replace(/[QRBN]/g, (c) => ({ Q: "D", R: "T", B: "L", N: "S" })[c]!);
@@ -160,18 +168,18 @@ function Content({ state, fetchedAt, onOpen, onClose, onPick }: { state: IGameSt
   const rules = RULES[game.game]?.[german ? "de" : "en"] ?? [];
   const optionText = useOptionText()(game.game, game.game === "clicker" && game.status !== "open" ? { ...game.options, guard: undefined } : game.options);
 
+  const closeText = game.game === "patterns" && game.options.mode === "coop" ? undefined : CLOSE_TEXT[game.game];
   const giveUp = () =>
     modals.openConfirmModal({
       title: t("Give up this game?"),
-      ...(isIdle(game.game) ? { children: <Text size="sm">{game.game === "dataworks" ? t("Your data center closes for good and counts as it stands now. To take a break, simply close the window.") : t("Your factory closes for good and counts as it stands now. To take a break, simply close the window.")}</Text> } : {}),
-      ...(game.game === "sweep" ? { children: <Text size="sm">{t("Your drives close for good and count as they are now. To take a break, simply close the window.")}</Text> } : {}),
+      ...(closeText ? { children: <Text size="sm">{t(closeText)}</Text> } : {}),
       labels: { confirm: t("Give up"), cancel: t("Keep playing") },
       confirmProps: { color: "red" },
       zIndex: 450,
       onConfirm: () => action.mutate({ action: "leave" }),
     });
   const solo = gameInfo(game.game)?.players[0] === 1 && !gameInfo(game.game)?.bots;
-  const canGiveUp = playing && game.status === "running" && (!solo || myTurn || (!isIdle(!["clicker", "scrap"].includes(!FACTORIES.includes(game.game) && !!gameInfo(game.game)?.saves));
+  const canGiveUp = playing && game.status === "running" && (!solo || myTurn || (!["clicker", "dataworks", "scratch", "patterns", "scrap"].includes(game.game) && !!gameInfo(game.game)?.saves));
 
   return (
     <div className={classes.layout}>
@@ -321,7 +329,7 @@ function Players({ state, nameOf }: { state: IGameState; nameOf: (s: number) => 
       <Text size="xs" fw={700} tt="uppercase" c="dimmed">{t("Players")}</Text>
       {game.seats.map((s, i) => {
         const turn = game.status === "running" && game.active.includes(i);
-        const canReplace = turn && seat !== null && i !== seat && !game.seats[seat].left && !s.bot && !s.away && !s.left && !(["clicker", "sweep"].includes(isIdle(FACTORIES.includes(game.game) && (game.options.end === "never" || game.options.mode === "coop"));
+        const canReplace = turn && seat !== null && i !== seat && !game.seats[seat].left && !s.bot && !s.away && !s.left && !(isIdle(game.game) && (game.options.end === "never" || (game.game === "patterns" && game.options.mode === "coop")));
         const winner = game.result?.winners.includes(i);
         return (
           <div key={i} className={`${classes.playerRow} ${turn ? classes.playerTurn : ""}`}>
@@ -330,7 +338,7 @@ function Players({ state, nameOf }: { state: IGameState; nameOf: (s: number) => 
               {s.bot ? <Avatar size={24} radius="xl">🤖</Avatar> : <CustomAvatar size={24} radius="xl" name={s.name ?? "?"} avatarUrl={s.avatarUrl ?? undefined} />}
               <Text size="sm" truncate style={{ flex: 1 }} td={s.left ? "line-through" : undefined} fw={i === seat ? 700 : 400}>{nameOf(i)}</Text>
               {winner && <span role="img" aria-label={t("Winner")}>🏆</span>}
-              {game.result?.scores && <Badge size="sm" variant="light" color="gray" tt="none">{isIdle(game.game) ? formatBig(game.result.scores[i], i18n.language) : ["tycoon", "scrap"].includes(game.game) ? money(game.result.scores[i]) : game.result.scores[i]}</Badge>}
+              {game.result?.scores && <Badge size="sm" variant="light" color="gray" tt="none">{BIG_SCORES.includes(game.game) ? formatBig(game.result.scores[i], i18n.language) : ["tycoon", "scrap"].includes(game.game) ? money(game.result.scores[i]) : game.result.scores[i]}</Badge>}
             </Group>
             {(s.left || s.away) && game.status === "running" && <Text size="xs" c="dimmed">{t("The computer plays for this person.")}</Text>}
             {canReplace && (
