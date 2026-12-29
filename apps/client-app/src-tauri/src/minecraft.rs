@@ -203,10 +203,8 @@ mod tests {
 
     #[test]
     fn closed_port_is_refused() {
-        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-        let port = l.local_addr().unwrap().port();
-        drop(l);
-        assert_eq!(ping_java("127.0.0.1", port).err().unwrap(), "refused");
+        // Fester Port: einen eben freigegebenen könnte der falsche Server eines anderen Tests bekommen
+        assert_eq!(ping_java("127.0.0.1", 1).err().unwrap(), "refused");
     }
 }
 
