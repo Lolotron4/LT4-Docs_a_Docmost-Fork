@@ -33,3 +33,5 @@ export * from "./runes";
 export * from "./runes-run";
 export * from "./dataworks";
 export * from "./scrap";
+export * from "./scratch-tickets";
+export * from "./scratch";

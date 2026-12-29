@@ -7,6 +7,7 @@ import { useSetAtom } from "jotai";
 import { useTranslation } from "react-i18next";
 import { isIdle } from "./catalog";
 import friendsClasses from "../friends/friends.module.css";
+import { gameInfo } from "./catalog";
 import { IGame, openGameAtom, useGameAction, useMyGames } from "./games-service";
 import { useGameLabel, useSeatName } from "./game-names";
 
