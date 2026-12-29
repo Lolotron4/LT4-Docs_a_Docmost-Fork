@@ -23,6 +23,8 @@ const counts = (w: MarchWorld) => w.pl.map((_, s) => w.owner.reduce((n, o) => n 
 const conquer = (w: MarchWorld, keep: (c: number) => boolean) => {
   w.map.ground.forEach((g, c) => (w.owner[c] = g ? (keep(c) ? 2 : 1) : 0));
   counts(w).forEach((n, s) => (w.pl[s].land = n));
+  // Sonst wäre das Spiel mit so viel Land sofort gewonnen
+  w.set.goal = 101;
 };
 
 describe('Vormarsch', () => {

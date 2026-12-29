@@ -127,7 +127,8 @@ function drawnMap(seed: number, kind: MarchKind, w: number, h: number): Uint8Arr
       const far = Math.sqrt(dx * dx + dy * dy);
       // Am Kartenrand ist immer Meer
       const rim = Math.min(x, y, w - 1 - x, h - 1 - y);
-      let v = shape[i] - Math.max(0, 8 - rim) * 0.07;
+      const edge = Math.max(0, 16 - rim) / 16;
+      let v = shape[i] - edge * edge * 0.55;
       if (kind === "continent") v -= far * far * 0.28;
       if (kind === "inland") v += far < 0.5 ? (far - 0.5) * 1.1 : (0.5 - far) * 0.25;
       if (kind === "strait") {

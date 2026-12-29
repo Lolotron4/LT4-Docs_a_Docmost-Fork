@@ -368,6 +368,21 @@ export const GAMES: GameInfo[] = [
       { key: "sick", label: "From bite to zombie", values: [v(8, "About 8 seconds"), v(4, "About 4 seconds"), v(20, "About 20 seconds")] },
     ],
   },
+  {
+    id: "march", name: "On the March", icon: "🚩", about: "Spread your realm across the map in real time, with alliances, ships and rockets", players: [1, 8], bots: false,
+    search: "vormarsch openfront open front openfront.io territorial.io gebiete erobern eroberung reiche landkarte europa welt echtzeit strategie bündnis allianz krieg",
+    options: [
+      { key: "map", label: "Map", values: [v("random", "Random (newly drawn)"), v("continent", "One continent"), v("islands", "Islands"), v("inland", "Land around an inland sea"), v("strait", "Two continents and a strait"), v("europe", "Europe"), v("world", "The world")] },
+      { key: "size", label: "Size of the map", values: [v("medium", "Medium"), v("small", "Small"), v("large", "Large")], when: (o) => o.map !== "europe" && o.map !== "world" },
+      { key: "mode", label: "Mode", values: [v("ffa", "Everyone against everyone"), v("coop", "All players together against the computer"), v("teams", "Two teams")] },
+      { key: "computers", label: "Computer realms (up to 8 realms in total)", values: [v(5), v(3), v(7), v(1), v(0, "None (alone at least 1)")] },
+      { key: "level", label: "Strength of the computer", values: [v("medium", "Medium"), v("easy", "Easy"), v("hard", "Hard")] },
+      { key: "tribes", label: "Minor states (weak neighbors to conquer)", values: [v("some", "Some"), v("none", "None"), v("many", "Many")] },
+      { key: "goal", label: "Land needed to win", values: [v(80, "80 %"), v(60, "60 % (shorter)"), v(95, "95 % (longer)")] },
+      { key: "minutes", label: "Time limit", values: [v(15, "15 minutes"), v(10, "10 minutes"), v(20, "20 minutes"), v(30, "30 minutes")] },
+      { key: "rockets", label: "Rockets", values: YES_NO("With rockets", "Without rockets") },
+    ],
+  },
 ];
 const byId = new Map(GAMES.map((g) => [g.id, g]));
 export const gameInfo = (id: string): GameInfo | undefined => byId.get(id);

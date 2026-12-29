@@ -104,7 +104,7 @@ export const GAME_MOOD: Record<string, string> = {
   ludo: "jolly", barricade: "jolly", colors: "jolly", stages: "jolly", elevens: "jolly", connect4: "jolly", tictactoe: "jolly", categories: "jolly", drawing: "jolly", golf: "jolly", quizduel: "jolly", merge: "jolly", gaps: "jolly",
   pinball: "arcade", blocks: "arcade", snake: "arcade", bricks: "arcade", land: "arcade", typing: "arcade",
   bitbattle: "tech", subnets: "tech", ports: "tech", cables: "tech", defense: "tech", clicker: "tech", tycoon: "tech",
-  planets: "space", conquest: "quest", battleship: "quest", craters: "quest",
+  planets: "space", conquest: "quest", battleship: "quest", craters: "quest", march: "quest",
   water: "dream", bubbles: "dream",
   redphone: "mystery", hangman: "mystery", codebreaker: "mystery", cipher: "mystery", mines: "mystery", crates: "mystery", outbreak: "mystery",
 };

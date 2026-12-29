@@ -828,8 +828,12 @@ function shots(w: MarchWorld) {
 
 // ------------------------------------------------------------------ Computer
 const THINK: Record<string, number> = { easy: 5, medium: 3, hard: 2 };
-const EAGER: Record<string, number> = { easy: 0.72, medium: 0.55, hard: 0.45 };
-const GROW: Record<string, number> = { easy: 0.75, medium: 1, hard: 1.2 };
+const EAGER: Record<string, number> = { easy: 0.8, medium: 0.65, hard: 0.5 };
+const GROW: Record<string, number> = { easy: 0.62, medium: 0.85, hard: 1.1 };
+/** So lange lassen Computer-Reiche Menschen in Ruhe, solange die sie nicht selbst angreifen */
+const CALM: Record<string, number> = { easy: 3000, medium: 1800, hard: 600 };
+/** So viel schwerer wiegt danach die Stärke eines Menschen bei der Wahl des Ziels */
+const WARY: Record<string, number> = { easy: 1.6, medium: 1.25, hard: 1 };
 /** Längen der Grenzen: Reich * (Zahl + 1) + Nachbar + 1; Nachbar 0 = freies Land */
 function borders(w: MarchWorld): Int32Array {
   const { map: m, owner } = w;
@@ -898,7 +902,9 @@ function think(w: MarchWorld, s: number, wall: Int32Array) {
   let strong = -1;
   for (let o = 0; o < pl.length; o++) {
     if (o === s || pl[o].dead || !touch(o) || marchAllied(w, s, o)) continue;
-    const rate = (pl[o].troops / (me.troops + 1)) * (w.t < pl[o].traitor ? 0.6 : 1) * (0.85 + rnd(w, 30) / 100);
+    const human = o < set.humans && !pl[o].auto;
+    if (human && w.t < CALM[set.level] && !w.fronts.some((f) => f.s === o && f.to === s)) continue;
+    const rate = (pl[o].troops / (me.troops + 1)) * (human ? WARY[set.level] : 1) * (w.t < pl[o].traitor ? 0.6 : 1) * (0.85 + rnd(w, 30) / 100);
     if (rate < worst) [foe, worst] = [o, rate];
     if (o < marchNations(w) && (strong < 0 || pl[o].troops > pl[strong].troops)) strong = o;
   }
@@ -915,7 +921,7 @@ function think(w: MarchWorld, s: number, wall: Int32Array) {
     for (let i = 0; i < 14 && m.coast.length; i++) {
       const c = m.coast[rnd(w, m.coast.length)];
       const o = w.owner[c] - 1;
-      if (o === s || marchAllied(w, s, o)) continue;
+      if (o === s || marchAllied(w, s, o) || (w.t < CALM[set.level] && o >= 0 && o < set.humans && !pl[o].auto)) continue;
       const v = (o < 0 ? 0 : crowd(pl[o]) + 8) + Math.sqrt(marchDist(m, c, me.home)) / 8;
       if (v < least) [goal, least] = [c, v];
     }
