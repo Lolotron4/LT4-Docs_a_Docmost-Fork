@@ -1,6 +1,6 @@
 # Mini-Games (LT4 v1.40.1)
 
-61 Spiele direkt im Freunde-Menü oder im Chat, mit Freunden, in Gruppen, allein oder gegen den Computer. Alles läuft auf dem
+62 Spiele direkt im Freunde-Menü oder im Chat, mit Freunden, in Gruppen, allein oder gegen den Computer. Alles läuft auf dem
 eigenen Server, es werden keine fremden Dienste aufgerufen.
 
 ## Spiele
@@ -68,6 +68,7 @@ eigenen Server, es werden keine fremden Dienste aufgerufen.
 | Schrott & Schulden (ab v1.40.1) | 1–8 | nein | Bills Must Be Paid |
 | Rubbelkiosk (ab v1.40.1, nur Spielwährung) | 1–8 | nein | Rubbellos-Spiele, Scritchy Scratchy |
 | Musterwerk (ab v1.40.1) | 1–6 | nein | Fabrik-Spiele mit Fließbändern |
+| Strippenzieher (ab v1.40.1) | 1–6 | nein | Kabel-Entwirr-Spiele in der Ich-Perspektive (3D) |
 
 Bei Markenspielen verwendet LT4-Docs eigene Namen, eigene Grafiken und eigene Regeltexte. Die Suche in
 der Spielauswahl findet sie auch unter dem bekannten Namen.
@@ -569,6 +570,36 @@ Die Halle in der Mitte der Karte wünscht sich ein Mosaikmuster aus 3 × 3 Stein
   dazu kommt alle 10 Minuten Spielzeit ein automatischer Stand.
 - Höchstens 3.000 Gebäude pro Fabrik.
 
+### Strippenzieher
+
+Das Internet ist ausgefallen, und mitten in der Halle liegt ein Haufen Kabel. Man läuft in 3D aus der Ich-Perspektive
+durch die Halle, zieht ein Kabel heraus und steckt beide Enden dort ein, wo sie hingehören.
+
+- **Adressen**: Jeder Stecker hat eine, zum Beispiel A2-7 = Schrank A2, Anschluss 7. Sie stehen beim Anvisieren im Bild
+  und unten bei den Kabeln in der Hand. Sind beide Enden drin, verlegt sich das Kabel von selbst an der Decke.
+- **Haufen**: Je mehr Kabel darüberliegen, desto länger dauert das Herausziehen (gedrückt halten).
+- **Bedienung**: WASD oder Pfeiltasten und Maus, linke Maustaste oder E zum Ziehen, Einstecken und Reparieren, Q legt ein
+  Kabel ab, B öffnet den Laden, Esc gibt die Maus frei, Enter führt aus einer fertigen Halle in die nächste. Auf dem
+  Handy läuft der linke Daumen, der rechte sieht sich um, dazu zwei Knöpfe. Es gibt ein Vollbild.
+
+| Halle | Kabel | Schränke |
+| --- | --- | --- |
+| Opas Garage | 20 | 4 |
+| Schulkeller | 45 | 6 |
+| Rathaus | 90 | 12 |
+| Rechenzentrum | 176 | 16 |
+| Internetknoten | 312 | 24 |
+
+- **Laden**: Handschuhe (schneller ziehen), Gürtel (bis acht Kabel), Schuhe, Scanner (Wegweiser, dann Markierung am
+  Anschluss), Magnet (nimmt Kabel zu denselben Schränken mit), Vertrag (mehr Geld), langer Arm.
+- **Dienste**: Alle 20 % einer Halle geht ein Dienst wieder ans Netz, bringt eine Prämie und macht es heller.
+- **Störungen**: Ab der zweiten Halle fällt nach je 15 Kabeln ein Schrank aus. Davorstellen und gedrückt halten.
+- **Zu mehreren**: zusammen in einer Halle mit gemeinsamer Kasse, die anderen sind als Figuren zu sehen. Oder um die Wette,
+  jede Person in ihrer eigenen, gleich aufgebauten Halle; dann gewinnt die kürzeste Spielzeit.
+- **Länge**: eine, zwei, drei oder alle fünf Hallen. Es gibt kein Zeitlimit und kein Verlieren.
+- Speichern unter einem Namen geht jederzeit, dazu kommt alle 25 Kabel ein automatischer Stand.
+- Die 3D-Ansicht braucht WebGL. Bei „Bewegung reduzieren“ im Betriebssystem wackelt und blinkt nichts.
+
 ## Spielen
 
 ### Ohne Chat, direkt im Freunde-Menü (ab v1.40.1)
@@ -655,7 +686,7 @@ lange wiederholen, bis er passt.
 
 Nicht möglich ist das, sobald ein zweiter Mensch mitspielt, nach dem Aufgeben und bei Spielen in Echtzeit
 (Flipper, Blocksturz, Bit-Battle, Schlange, Steinbrecher, Quizduell, Port-Alarm, Tipp-Rennen,
-Grenzgänger, Planetenschwarm, Hardware Defence, Hardware-Klicker, Rubbelkiosk, Datenwerk, Sperrstunde, Datenputz, Vormarsch, Runenwerkstatt, Schrott & Schulden, Musterwerk) sowie bei Minigolf, Farbcode knacken, Subnetz-Rennen, Blackjack und
+Grenzgänger, Planetenschwarm, Hardware Defence, Hardware-Klicker, Rubbelkiosk, Datenwerk, Sperrstunde, Datenputz, Vormarsch, Runenwerkstatt, Schrott & Schulden, Musterwerk, Strippenzieher) sowie bei Minigolf, Farbcode knacken, Subnetz-Rennen, Blackjack und
 Geheimschrift. Kistenschieber, Wasser sortieren und Solitär haben eigene Knöpfe auf dem Spielfeld.
 
 ### Nach dem Spiel
@@ -750,6 +781,10 @@ aufbewahrt werden. Gespeicherte Spielstände vom Hardware-Tycoon sind davon nich
 - Rotes Telefon: Regionen, Preise, Chancen und die Prüfung der Befehle stehen in `packages/editor-ext/src/lib/arcade/redphone.ts`
   (für Server und Anzeige), Ablauf, Schlagzeilen und Computer in `engines/redphone.ts`, Namen und Texte in
   `boards/redphone-texts.ts`. Die Umrisse in `boards/redphone-map.ts` stammen aus Natural Earth (gemeinfrei). Tests: `redphone.spec.ts`.
+- Strippenzieher: Hallen und Kabel entstehen aus dem Startwert (`heap.ts`), gespeichert wird je Kabel eine Ziffer. Der
+  Browser führt Schritte mit Uhrzeit sofort aus und schickt sie gebündelt, der Server prüft Reihenfolge, Wege und Dauer.
+  Schritte, denen jemand anderes zuvorkam, zählen nur mit. Standorte gehen alle paar Sekunden mit. Die 3D-Ansicht
+  (`boards/heap-scene.ts`, three.js) lädt erst mit dem Spiel; alle Formen und Bilder entstehen im Code.
 - Musterwerk: zehn Rechenschritte pro Sekunde, nur ganze Zahlen (`patterns.ts`, `patterns-data.ts`). Der Browser rechnet
   voraus und schickt Befehle mit Schrittnummer, der Server rechnet nach, höchstens so weit, wie Zeit vergangen ist, und
   schickt seinen Stand zurück. Der Spielstand ist eine gepackte Zeichenkette in `lt4_chat_games`, keine Migration.

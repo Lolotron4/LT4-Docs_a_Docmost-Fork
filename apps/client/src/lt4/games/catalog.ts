@@ -453,6 +453,14 @@ export const GAMES: GameInfo[] = [
       { key: "end", label: "The game ends", values: [v("never", "Never: your factory stays"), v("o9", "After 9 orders"), v("o24", "After all 24 fixed orders (long)"), v("m30", "After 30 minutes of playing time"), v("m60", "After 1 hour of playing time")] },
     ],
   },
+  {
+    id: "heap", saves: true, idle: true, name: "Wire Puller", icon: "🔌", about: "Walk through a 3D hall, untangle a huge heap of cables and bring the internet back", players: [1, 6], bots: false,
+    search: "strippenzieher untangle the internet kabel kabelsalat entwirren netzwerk rechenzentrum datacenter 3d ego perspektive first person koop",
+    options: [
+      { key: "mode", label: "With several people", values: [v("coop", "Together in one hall"), v("own", "Race: everyone has their own hall")] },
+      { key: "halls", label: "Length", values: [v(5, "All five halls (long)"), v(1, "Only the garage (short)"), v(2, "Two halls"), v(3, "Three halls")] },
+    ],
+  },
 ];
 const byId = new Map(GAMES.map((g) => [g.id, g]));
 export const gameInfo = (id: string): GameInfo | undefined => byId.get(id);
