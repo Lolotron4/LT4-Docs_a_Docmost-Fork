@@ -7,7 +7,7 @@ import {
   QuadraticBezierCurve3, Quaternion, RepeatWrapping, Scene, SpotLight, Sprite, SpriteMaterial, SRGBColorSpace, TubeGeometry, Vector3, WebGLRenderer,
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { CA_DX, CA_DY, CA_HZ, CA_KINDS, CA_STAFF, caAt, CaDev, CaInfo, caIsRack, caKind, caPlace, caTrouble, CaWorld, caZone } from "@docmost/editor-ext";
+import { CA_DX, CA_DY, CA_HZ, CA_KINDS, CA_STAFF, caAt, CaDev, CaInfo, caIsRack, caKind, caPlace, caPlugged, caTrouble, CaWorld, caZone } from "@docmost/editor-ext";
 
 export interface Hit {
   dev?: CaDev;
@@ -439,7 +439,7 @@ export class ColdScene {
         if (!code) return box(0, y, 0.36, 0.76, step * 0.86, 0.02, new Color("#101418"));
         const bad = code < 0;
         const [type, gen] = [Math.floor(Math.abs(code) / 10) - 1, Math.abs(code) % 10];
-        const body = new Color(["#5b6672", "#4b545e", "#59616b", "#707070"][type]).lerp(new Color("#e8edf2"), gen * 0.07).lerp(new Color("#8d7d66"), dust * 0.5);
+        const body = new Color(["#5b6672", "#4b545e", "#59616b", "#707070", "#707070"][type]).lerp(new Color("#e8edf2"), gen * 0.07).lerp(new Color("#8d7d66"), dust * 0.5);
         const face = 0.425;
         box(0, y, 0.02, 0.76, step * 0.88, 0.8, body);
         if (type === 1) {
@@ -450,9 +450,10 @@ export class ColdScene {
             cyl(fx - 0.06, y, face + 0.008, r * 0.35, 0.02, MODULE_COLORS[1]);
           }
         } else if (type === 2) for (let k = 0; k < 9; k++) box(-0.3 + k * 0.062, y, face, 0.035, step * 0.6, 0.02, k % 2 ? "#2b3138" : MODULE_COLORS[2]);
-        else if (type === 3) {
-          cyl(-0.2, y, face, Math.min(0.09, step * 0.34), 0.02, "#171b1f");
-          box(0.06, y, face, 0.22, step * 0.3, 0.03, MODULE_COLORS[3]);
+        else if (type >= 3) {
+          cyl(-0.26, y, face, Math.min(0.09, step * 0.34), 0.02, "#171b1f");
+          // Je Stromanschluss eine Buchse
+          for (const fx of type === 3 ? [0.02] : [-0.05, 0.13]) box(fx, y, face, type === 3 ? 0.22 : 0.14, step * 0.3, 0.03, MODULE_COLORS[3]);
         } else {
           for (let k = 0; k < 4; k++) box(-0.27 + k * 0.15, y, face, 0.12, step * 0.56, 0.015, "#2b3138");
           box(-0.045, y - step * 0.36, face, 0.6, step * 0.08, 0.02, MODULE_COLORS[0]);
@@ -581,10 +582,12 @@ export class ColdScene {
   private lightCables(w: CaWorld) {
     if (!this.cables) return;
     const colors = this.cables.geometry.attributes.color as BufferAttribute;
+    const plugged = new Set(caPlugged(w));
     let at = 0;
-    w.s.cab.forEach(([type, a], i) => {
+    w.s.cab.forEach((cable, i) => {
+      const [type, a] = cable;
       const x = w.info.get(a);
-      const lit = !!(type === 1 ? x?.net : x?.on);
+      const lit = plugged.has(cable) && !!(type === 1 ? x?.net : x?.on);
       if (lit !== this.cableLit[i]) {
         this.cableLit[i] = lit;
         color.set(CABLE_COLORS[type]);

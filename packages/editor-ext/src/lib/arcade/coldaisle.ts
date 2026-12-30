@@ -196,8 +196,10 @@ function say(s: CaSave, text: string, value: string | number = "") {
 }
 
 // ------------------------------------------------------------------ Verkabelung
+/** Stromanschlüsse eines Racks: je Netzteil einer, Doppelnetzteil zwei; ein defektes behält seine Buchse */
+export const caPlugs = (d: Pick<CaDev, "m">) => (d.m ?? []).reduce((n, m) => n + [0, 0, 0, 0, 1, 2][Math.floor(Math.abs(m) / 10)], 0);
 export const caPorts = (s: Pick<CaSave, "feed" | "line">, d: CaDev, type: number, out: boolean) =>
-  out && d.k === CA_FEED && type === 0 ? CA_FEED_PORTS(s.feed) : out && d.k === CA_ROUTER && type === 1 ? CA_ROUTER_PORTS(s.line) : caKind(d)[out ? "out" : "in"][type];
+  out && d.k === CA_FEED && type === 0 ? CA_FEED_PORTS(s.feed) : out && d.k === CA_ROUTER && type === 1 ? CA_ROUTER_PORTS(s.line) : !out && type === 0 && d.m ? caPlugs(d) : caKind(d)[out ? "out" : "in"][type];
 export const caUsed = (s: Pick<CaSave, "cab">, id: number, type: number, out: boolean) => s.cab.reduce((n, c) => n + (c[0] === type && c[out ? 1 : 2] === id ? 1 : 0), 0);
 export const caLength = (a: Pick<CaDev, "x" | "y">, b: Pick<CaDev, "x" | "y">) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y) + 1;
 /** Hängt b (auch über Umwege) schon hinter a? */
@@ -219,6 +221,7 @@ export function caLink(w: CaWorld, type: number, a: number, b: number, free = fa
   const { s } = w;
   const [x, y] = [w.byId.get(a), w.byId.get(b)];
   if (!x || !y || x === y) return "Choose two different devices.";
+  if (type === 0 && [x, y].some((d) => d.m && !caPlugs(d))) return "This rack has no power supply unit yet, so there is no socket for the cable.";
   const fits = (p: CaDev, q: CaDev) => caPorts(s, p, type, true) > 0 && caPorts(s, q, type, false) > 0;
   const [from, to] = fits(x, y) ? [x, y] : [y, x];
   if (!fits(from, to)) return "This cable does not fit between these two devices.";
@@ -227,7 +230,7 @@ export function caLink(w: CaWorld, type: number, a: number, b: number, free = fa
   if (caKind(from).id.endsWith("generator") && to.k !== CA_FEED) return "Connect the generator to the mains connection.";
   if (s.cab.some((c) => c[0] === type && c[1] === from.i && c[2] === to.i)) return "These two are already connected.";
   if (caUsed(s, from.i, type, true) >= caPorts(s, from, type, true)) return "No free outlet left on this device.";
-  if (caUsed(s, to.i, type, false) >= caPorts(s, to, type, false)) return "The input of this device is already in use.";
+  if (caUsed(s, to.i, type, false) >= caPorts(s, to, type, false)) return to.m && type === 0 ? "All sockets are taken. Another power supply unit or a dual one adds more." : "The input of this device is already in use.";
   if (caLength(from, to) > CA_REACH) return "This cable would be too long.";
   if (reaches(s, type, to.i, from.i)) return "That would be a loop.";
   const price = caLength(from, to) * CA_CABLES[type].price * 100;
@@ -314,9 +317,9 @@ function fix(w: CaWorld, d: CaDev) {
   if (d.m) d.m = d.m.map(Math.abs);
 }
 /** Kabeltrupp: nächstes passendes Gerät mit freiem Anschluss und Reserve */
-function wire(w: CaWorld, d: CaDev) {
+function wire(w: CaWorld, d: CaDev, types = [0, 1, 2]) {
   const { s } = w;
-  for (const type of [0, 1, 2]) {
+  for (const type of types) {
     if (!caPorts(s, d, type, false) || caUsed(s, d.i, type, false) || d.k === CA_FEED) continue;
     const own = caKind(d);
     const list = s.dev
@@ -422,8 +425,11 @@ export function caApply(w: CaWorld, c: CaCommand) {
     if ((x && caModule(x).level > s.lvl) || old === x || (price > 0 && s.cash < price)) return;
     s.cash -= price;
     caTrade(s, [[old, x]], true);
+    const plugs = caPlugs(d);
     d.m[b] = x;
-    return flow(w);
+    if (plugs === caPlugs(d)) return flow(w);
+    if (s.crew) wire(w, d, [0]);
+    return again();
   }
   if (type === "g") {
     // [Kennung, Anzahl] aus dem Lager verkaufen
@@ -545,6 +551,17 @@ export function caZone(k: CaKind, x: number, y: number, d: number): [number, num
   for (let n = 1; n <= len; n++) for (let q = -side; q <= side; q++) out.push([x + CA_DX[d] * n - CA_DY[d] * q, y + CA_DY[d] * n + CA_DX[d] * q]);
   return out;
 }
+/** Kabel, die wirklich stecken: Ohne Netzteil hängt ein Stromkabel lose am Rack, bis wieder eine Buchse da ist */
+export function caPlugged(w: CaWorld): CaCable[] {
+  const used = new Map<number, number>();
+  return w.s.cab.filter(([type, , to]) => {
+    const d = w.byId.get(to)!;
+    if (type !== 0 || !d.m) return true;
+    const n = (used.get(to) ?? 0) + 1;
+    used.set(to, n);
+    return n <= caPlugs(d);
+  });
+}
 /** Was sich nur beim Umbauen ändert */
 function planOf(w: CaWorld): Plan {
   const { s } = w;
@@ -554,7 +571,7 @@ function planOf(w: CaWorld): Plan {
   const netFrom = new Map<number, number>();
   const netKids = new Map<number, number[]>();
   const add = (m: Map<number, number[]>, at: number, v: number) => m.set(at, [...(m.get(at) ?? []), v]);
-  for (const [type, from, to] of s.cab) {
+  for (const [type, from, to] of caPlugged(w)) {
     if (type === 0) {
       add(feeds, to, from);
       add(kids, from, to);
@@ -630,7 +647,7 @@ function flow(w: CaWorld) {
     else if (d.k === CA_ROUTER) x.on = true;
     else if (caKind(d).secs) x.on = !d.o && (input !== undefined || (d.b ?? 0) > 0);
     else x.on = !d.o && input !== undefined;
-    if (d.k !== CA_ROUTER && !x.on) x.why.push(d.o && !id.endsWith("generator") && !d.m ? "Fuse tripped" : "No power");
+    if (d.k !== CA_ROUTER && !x.on) x.why.push(d.m && !caPlugs(d) ? "No power supply unit" : d.o && !id.endsWith("generator") && !d.m ? "Fuse tripped" : "No power");
   }
   for (const d of s.dev) info(d).net = false;
   for (const d of plan.netOrder) {
@@ -660,8 +677,8 @@ function flow(w: CaWorld) {
     if (d.o) x.why.push("Emergency shutdown, too hot");
     if (!cpu && !gpu) x.why.push("No processor or graphics module");
     else if (!ram) x.why.push("No memory");
-    else if (!psu) x.why.push("No power supply unit");
-    else if (psu < watt) x.why.push("Power supply units too weak");
+    else if (!psu && caPlugs(d)) x.why.push("No power supply unit");
+    else if (psu && psu < watt) x.why.push("Power supply units too weak");
     const ready = x.on && !d.o && psu > 0 && psu >= watt && cpu + gpu > 0 && ram > 0;
     if (ready && !x.net) x.why.push("No network");
     if (ready && ram < cpu + gpu) x.why.push("Memory slows it down");
@@ -972,7 +989,9 @@ export const CA_AI_COUNT = CA_AI_TYPES.length;
 
 /** Verteilt eine Bestückung so auf die Plätze, dass passende Module stecken bleiben */
 export function caFit(m: number[], mix: number[]): number[] {
-  const rest = [...mix];
+  // Doppelnetzteile bleiben Doppelnetzteile
+  let duals = m.filter((c) => Math.floor(Math.abs(c) / 10) === 5).length;
+  const rest = mix.map((c) => (Math.floor(c / 10) === 4 && duals-- > 0 ? c + 10 : c));
   const out = m.map((c) => {
     const i = c > 0 ? rest.indexOf(c) : -1;
     return i < 0 ? null : rest.splice(i, 1)[0];

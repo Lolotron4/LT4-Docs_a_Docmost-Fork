@@ -243,6 +243,36 @@ describe('Kaltgang', () => {
     expect(caFit([31, 12, -11, 0, 11, 41], [11, 11, 11, 31, 41, 0])).toEqual([31, 11, 11, 0, 11, 41]);
   });
 
+  it('Stromanschlüsse am Rack kommen von den Netzteilen, das Doppelnetzteil hat zwei', () => {
+    const w = garage();
+    Object.assign(w.s, { lvl: 3 });
+    act(w, 'b', kind('pdu'), 7, 4, 0);
+    const pdu = w.s.next - 1;
+    act(w, 'c', 0, 1, pdu);
+    act(w, 'b', kind('rack'), 5, 2, 1);
+    const id = w.s.next - 1;
+    expect(caLink(w, 0, pdu, id)).toMatch(/no power supply unit/);
+    [11, 31, 41].forEach((m, i) => act(w, 'm', id, i, m));
+    act(w, 'c', 0, 4, id);
+    expect(info(w, id).on).toBe(true);
+    expect(caLink(w, 0, pdu, id)).toMatch(/All sockets are taken/);
+    // Doppelnetzteil: zweites Kabel übernimmt, wenn der erste Verteiler ausfällt
+    act(w, 'm', id, 2, 51);
+    act(w, 'c', 0, pdu, id);
+    w.byId.get(4)!.o = 1;
+    act(w, 's', id, 0);
+    expect(info(w, id).on).toBe(true);
+    // Nur noch ein Anschluss: Das zweite Kabel hängt lose, bleibt aber liegen
+    act(w, 'm', id, 2, 41);
+    expect(info(w, id).on).toBe(false);
+    act(w, 'm', id, 3, 41);
+    expect(info(w, id).on).toBe(true);
+    [2, 3].forEach((slot) => act(w, 'm', id, slot, 0));
+    expect(info(w, id).why).toEqual(['No power supply unit']);
+    expect(w.s.cab.filter((c) => c[0] === 0 && c[2] === id)).toHaveLength(2);
+    expect(caFit([51, 11, 0], [12, 32, 42])).toEqual([12, 32, 52]);
+  });
+
   it('Umsetzen kappt zu lange Kabel, Abbau gibt nur einen Teil zurück', () => {
     const w = garage();
     Object.assign(w.s, { lvl: 9, place: 3 });
@@ -262,6 +292,11 @@ describe('Kaltgang', () => {
     act(w, 'u', 2);
     act(w, 'b', kind('rack'), 4, 2, 1, 3);
     expect(info(w, 7)).toMatchObject({ on: true, net: true, run: true });
+    // Leeres Rack: Strom kommt erst mit dem Netzteil
+    act(w, 'b', kind('rack'), 5, 2, 1);
+    expect(info(w, 8)).toMatchObject({ on: false, net: true });
+    act(w, 'm', 8, 0, 41);
+    expect(info(w, 8).on).toBe(true);
   });
 
   it('rechnet aus gespeichertem Stand genau gleich weiter', () => {
@@ -285,15 +320,15 @@ describe('Kaltgang', () => {
   });
 
   it('nimmt nur wohlgeformte Befehle an', () => {
-    for (const c of [['b', 0, 2, 3, 3, 0], ['b', 0, 2, 3, 3, 0, 5], ['m', 1, 3, 0, 0], ['m', 1, 3, 0, 45], ['w', 1, 3, 0, 9], ['g', 1, 11, 5], ['u', 1, 4], ['y', 9]]) expect(caValid(c)).toBe(true);
-    for (const c of [['b', 0, 99, 3, 3, 0], ['b', 0, 2, -1, 3, 0], ['m', 1, 3, 0, 16], ['m', 1, 3, 0, 51], ['w', 1, 3, 0, 10], ['w', 1, 3, 0], ['g', 1, 16, 1], ['g', 1, 11, 0], ['u', 1, 5], ['l', 0, -5, 1], ['l', 0, 1.5, 1], ['y'], ['?', 0], ['a', 0, '1'], null, 'b', ['constructor', 0, 1]]) expect(caValid(c)).toBe(false);
+    for (const c of [['b', 0, 2, 3, 3, 0], ['b', 0, 2, 3, 3, 0, 5], ['m', 1, 3, 0, 0], ['m', 1, 3, 0, 45], ['m', 1, 3, 0, 55], ['w', 1, 3, 0, 9], ['g', 1, 11, 5], ['u', 1, 4], ['y', 9]]) expect(caValid(c)).toBe(true);
+    for (const c of [['b', 0, 99, 3, 3, 0], ['b', 0, 2, -1, 3, 0], ['m', 1, 3, 0, 16], ['m', 1, 3, 0, 56], ['m', 1, 3, 0, 61], ['w', 1, 3, 0, 10], ['w', 1, 3, 0], ['g', 1, 16, 1], ['g', 1, 11, 0], ['u', 1, 5], ['l', 0, -5, 1], ['l', 0, 1.5, 1], ['y'], ['?', 0], ['a', 0, '1'], null, 'b', ['constructor', 0, 1]]) expect(caValid(c)).toBe(false);
   });
 
   it('kein Befehl mit gültiger Form bringt die Rechnung durcheinander', () => {
     const r = seeded(11);
     const w = garage();
     Object.assign(w.s, { lvl: 8, place: 2, cash: 50_000_000 });
-    const mods = [0, 11, 21, 31, 41, 13, 23, 33, 43];
+    const mods = [0, 11, 21, 31, 41, 13, 23, 33, 43, 51, 53];
     const args: Record<string, () => number[]> = {
       b: () => [r.int(CA_KINDS.length), r.int(18), r.int(13), r.int(4)], v: () => [r.int(60), r.int(20), r.int(14), r.int(4)], d: () => [r.int(60)], c: () => [r.int(3), r.int(60), r.int(60)],
       x: () => [r.int(3), r.int(60), r.int(60)], m: () => [r.int(60), r.int(10), mods[r.int(mods.length)]], w: () => [r.int(60), r.int(10), r.int(10)], g: () => [mods[1 + r.int(8)], 1 + r.int(3)], s: () => [r.int(60), r.int(3)], r: () => [r.int(60)], k: () => [r.int(60)], a: () => [r.int(90)],

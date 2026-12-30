@@ -36,6 +36,7 @@ const kind = (id: string, group: CaKind["group"], level: number, price: number, 
 export const CA_KINDS: CaKind[] = [
   kind("feed", "fixed", 1, 0, 0, 0, [1, 0, 0], [0, 0, 0]),
   kind("router", "fixed", 1, 0, 0, 0, [0, 0, 0], [0, 0, 0]),
+  // Stromeingänge eines Racks hängen von seinen Netzteilen ab (caPlugs)
   kind("rack", "rack", 1, 600, 0, 0, [2, 1, 1], [0, 0, 0], { slots: 6 }),
   kind("bigrack", "rack", 5, 4_000, 0, 0, [2, 1, 1], [0, 0, 0], { slots: 10 }),
   kind("cooler", "cool", 1, 800, 300, 3_500, [1, 0, 0], [0, 0, 0], { zone: [6, 3] }),
@@ -61,15 +62,18 @@ export const CA_MODULES = [
   { id: "gpu", units: [10, 28, 80, 220, 600], watt: [300, 550, 1_000, 1_800, 3_200], price: [900, 2_300, 5_800, 14_000, 34_000] },
   { id: "ram", units: [30, 75, 190, 500, 1_350], watt: [40, 60, 90, 140, 220], price: [250, 600, 1_400, 3_400, 8_500] },
   { id: "psu", units: [800, 1_600, 3_200, 7_000, 14_000], watt: [0, 0, 0, 0, 0], price: [200, 450, 1_000, 2_300, 5_500] },
+  // Doppelnetzteil: gleiche Leistung, aber zwei Stromanschlüsse
+  { id: "psu2", units: [800, 1_600, 3_200, 7_000, 14_000], watt: [0, 0, 0, 0, 0], price: [350, 800, 1_800, 4_100, 9_800] },
 ] as const;
 export const CA_GEN_LEVEL = [1, 3, 5, 7, 9];
 export const CA_GPU_LEVEL = 2;
+export const CA_DUAL_LEVEL = 3;
 export const caModule = (code: number) => {
   const m = CA_MODULES[Math.floor(code / 10) - 1];
   const g = (code % 10) - 1;
-  return { id: m.id, gen: g + 1, units: m.units[g], watt: m.watt[g], price: m.price[g], level: m.id === "gpu" ? Math.max(CA_GPU_LEVEL, CA_GEN_LEVEL[g]) : CA_GEN_LEVEL[g] };
+  return { id: m.id, gen: g + 1, units: m.units[g], watt: m.watt[g], price: m.price[g], level: Math.max(m.id === "gpu" ? CA_GPU_LEVEL : m.id === "psu2" ? CA_DUAL_LEVEL : 1, CA_GEN_LEVEL[g]) };
 };
-export const caModuleOk = (code: unknown) => Number.isInteger(code) && (code as number) > 10 && (code as number) < 46 && (code as number) % 10 >= 1 && (code as number) % 10 <= 5;
+export const caModuleOk = (code: unknown) => Number.isInteger(code) && (code as number) > 10 && (code as number) < 56 && (code as number) % 10 >= 1 && (code as number) % 10 <= 5;
 
 /** Wofür ein Rack rechnet */
 export const CA_USES = [{ id: "host", level: 1 }, { id: "mine", level: 2 }, { id: "ai", level: 4 }] as const;

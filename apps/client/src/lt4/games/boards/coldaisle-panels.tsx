@@ -5,8 +5,8 @@ import { ActionIcon, Badge, Button, CloseButton, Group, Progress, SegmentedContr
 import { IconArrowDown, IconArrowUp, IconGripVertical, IconMinus, IconPlus } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import {
-  CA_AI_GEN_MAX, CA_AI_MODEL, CA_AI_SIZES, CA_AI_TYPES, CA_CLIENTS, CA_CREW, CA_DAY, CA_DEPOTS, CA_FEEDS, CA_GEN_LEVEL, CA_HZ, CA_KINDS, CA_LEVELS, CA_LINES, CA_LOANS, CA_PLACES, CA_STAFF, CA_USES, caCoins, CaDev, caDrop, caFit, caFixPrice, CaInfo,
-  caJobLimit, caKind, caMix, caModule, CaOffer, caPorts, CaSave, caScrap, caStored, CaTrade, caTrade, caTraining, caTrouble, caUpgrade, caUsed, caWage, CaWorld, caWorth,
+  CA_AI_GEN_MAX, CA_AI_MODEL, CA_AI_SIZES, CA_AI_TYPES, CA_CLIENTS, CA_CREW, CA_DAY, CA_DEPOTS, CA_DUAL_LEVEL, CA_FEEDS, CA_GEN_LEVEL, CA_HZ, CA_KINDS, CA_LEVELS, CA_LINES, CA_LOANS, CA_PLACES, CA_STAFF, CA_USES, caCoins, CaDev, caDrop, caFit, caFixPrice, CaInfo,
+  caJobLimit, caKind, caMix, caModule, CaOffer, caPlugs, caPorts, CaSave, caScrap, caStored, CaTrade, caTrade, caTraining, caTrouble, caUpgrade, caUsed, caWage, CaWorld, caWorth,
 } from "@docmost/editor-ext";
 import { formatClock } from "../parts";
 import { playSound } from "../game-sound";
@@ -14,7 +14,7 @@ import { useCount, useMoney } from "../use-money";
 import { AI_TYPES, BALANCE, CABLES, CLIENT_KINDS, DEVICES, MODULES, PLACES, SIZES, STAFF, USES } from "./coldaisle-names";
 import classes from "./coldaisle.module.css";
 
-const MODULE_TONES = ["#4c8dff", "#46c46b", "#c77dff", "#ff9f43"];
+const MODULE_TONES = ["#4c8dff", "#46c46b", "#c77dff", "#ff9f43", "#ffd43b"];
 /** Meldet, was mit ausgebauten Modulen passiert ist */
 export type Tell = (r: Pick<CaTrade, "kept" | "sold">) => void;
 export type Act = (...commands: [string, ...number[]][]) => void;
@@ -43,6 +43,7 @@ export function DevicePanel({ w, act, can, d, tell, slot, setSlot, onClose, onCo
   const price = caFixPrice(d);
   const generator = k.id.endsWith("generator");
   const cables = s.cab.filter((c) => c[1] === d.i || c[2] === d.i);
+  const loose = d.m ? caUsed(s, d.i, 0, false) - caPlugs(d) : 0;
   const cap = k.id === "feed" ? CA_FEEDS[s.feed].cap : k.group === "power" ? k.cap : 0;
   return (
     <div className={classes.device} data-device={k.id} onPointerDown={(e) => e.stopPropagation()}>
@@ -71,9 +72,11 @@ export function DevicePanel({ w, act, can, d, tell, slot, setSlot, onClose, onCo
       {CABLES.map(([cable], type) => {
         const ins = caPorts(s, d, type, false);
         const outs = caPorts(s, d, type, true);
-        if (!ins && !outs) return null;
-        return <Text key={cable} size="xs" c="dimmed">{t(cable)}: {[ins > 0 && t("input {{n}} of {{m}}", { n: caUsed(s, d.i, type, false), m: ins }), outs > 0 && t("outputs {{n}} of {{m}}", { n: caUsed(s, d.i, type, true), m: outs })].filter(Boolean).join(", ")}</Text>;
+        if (!ins && !outs && (type || !d.m)) return null;
+        return <Text key={cable} size="xs" c="dimmed">{t(cable)}: {[(ins > 0 || !!d.m) && t("input {{n}} of {{m}}", { n: caUsed(s, d.i, type, false), m: ins }), outs > 0 && t("outputs {{n}} of {{m}}", { n: caUsed(s, d.i, type, true), m: outs })].filter(Boolean).join(", ")}</Text>;
       })}
+      {d.m && loose <= 0 && <Text size="11px" c="dimmed">{t("Each power supply unit has one socket, a dual one has two. More than one cable means a reserve.")}</Text>}
+      {loose > 0 && <Text size="xs" c="orange">{t("Loose power cables: {{n}}. They need a socket on another power supply unit.", { n: loose })}</Text>}
       {can && cables.length > 0 && (
         <Group gap={4} mt={4}>
           {cables.slice(0, 16).map((c) => {
@@ -152,7 +155,7 @@ function RackPart({ w, act, can, d, x, tell, slot, setSlot }: PanelProps & { d: 
       />
       <Group gap={10}>
         <Text size="xs" c={d.T! > 3500 ? "red" : undefined}>🌡️ <b>{count(Math.round(d.T! / 10) / 10)} °C</b></Text>
-        <Text size="xs">⚡ {kw(watt, count)} / {kw(sum(4), count)}</Text>
+        <Text size="xs">⚡ {kw(watt, count)} / {kw(sum(4) + sum(5), count)}</Text>
         <Text size="xs" c={need > sum(3) ? "orange" : undefined}>{t("Memory")} {count(sum(3))} / {count(need)}</Text>
         <Text size="xs">🧮 {count(d.s === 0 ? x.cpu + x.gpu : x.gpu)}</Text>
       </Group>
@@ -179,7 +182,7 @@ function RackPart({ w, act, can, d, x, tell, slot, setSlot }: PanelProps & { d: 
                 start.current = null;
               }}
             >
-              {mod ? <>{can && <i data-grip><IconGripVertical size={14} /></i>}<b>{t(MODULES[type])} {mod.gen}</b><span>{c < 0 ? t("defective") : type === 3 ? kw(mod.units, count) : count(mod.units)}</span></> : <span>{t("Empty slot")}</span>}
+              {mod ? <>{can && <i data-grip><IconGripVertical size={14} /></i>}<b>{t(MODULES[type])} {mod.gen}</b><span>{c < 0 ? t("defective") : type >= 3 ? kw(mod.units, count) : count(mod.units)}</span></> : <span>{t("Empty slot")}</span>}
             </button>
           );
         })}
@@ -198,7 +201,7 @@ function RackPart({ w, act, can, d, x, tell, slot, setSlot }: PanelProps & { d: 
                   const free = m.findIndex((c, j) => j > slot && !c);
                   setSlot(free >= 0 ? free : null);
                 }}>
-                  <Stack gap={0} align="flex-start"><Text size="xs" fw={600}><span className={classes.dot} style={{ background: MODULE_TONES[i], display: "inline-block", marginRight: 4 }} />{t(name)}</Text><Text size="10px" c="dimmed">{i === 3 ? kw(mod.units, count) : `${count(mod.units)} · ${count(mod.watt)} W`} · {have(code) ? `📦 ${have(code)}` : cents(mod.price * 100)}</Text></Stack>
+                  <Stack gap={0} align="flex-start"><Text size="xs" fw={600}><span className={classes.dot} style={{ background: MODULE_TONES[i], display: "inline-block", marginRight: 4 }} />{t(name)}</Text><Text size="10px" c="dimmed">{i >= 3 ? `${kw(mod.units, count)} · 🔌 ${i - 2}` : `${count(mod.units)} · ${count(mod.watt)} W`} · {have(code) ? `📦 ${have(code)}` : cents(mod.price * 100)}</Text></Stack>
                 </Button>
               );
             })}
@@ -382,7 +385,7 @@ function unlocks(level: number): string[] {
   const gen = CA_GEN_LEVEL.indexOf(level);
   return [
     ...CA_KINDS.filter((k) => k.level === level && k.group !== "fixed").map((k) => DEVICES[k.id][0]),
-    ...(gen > 0 ? [`Gen ${gen + 1}`] : []), ...(level === 2 ? ["Graphics"] : []), ...CA_USES.flatMap((u, i) => (u.level === level ? [USES[i][0]] : [])), ...CA_STAFF.flatMap((x, i) => (x.level === level ? [STAFF[i][0]] : [])),
+    ...(gen > 0 ? [`Gen ${gen + 1}`] : []), ...(level === 2 ? ["Graphics"] : []), ...(level === CA_DUAL_LEVEL ? ["Dual power supply"] : []), ...CA_USES.flatMap((u, i) => (u.level === level ? [USES[i][0]] : [])), ...CA_STAFF.flatMap((x, i) => (x.level === level ? [STAFF[i][0]] : [])),
     ...CA_PLACES.flatMap((x, i) => (x.level === level ? [PLACES[i]] : [])), ...(CA_CREW.level === level ? ["Cable crew"] : []), ...(level > 1 && CA_DEPOTS.some((x) => x.level === level) ? ["Larger storage room"] : []),
   ];
 }
