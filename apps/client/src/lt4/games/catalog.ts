@@ -25,6 +25,8 @@ export interface GameInfo {
   saves?: boolean;
   /** Läuft auch bei geschlossenem Fenster weiter und jede Person für sich: kein „Du bist dran“, keine Bedenkzeit */
   idle?: boolean;
+  /** Vollbild, das wirklich mehr zeigt: "wide" braucht die ganze Breite, bei "tall" bleibt neben dem Brett Platz */
+  full?: "wide" | "tall";
   options?: OptionDef[];
 }
 const v = (value: string | number | boolean, label = String(value)) => ({ value, label });
@@ -449,6 +451,15 @@ export const GAMES: GameInfo[] = [
     options: [
       { key: "mode", label: "With several people", values: [v("own", "Everyone builds their own factory"), v("coop", "Together: one factory for all")] },
       { key: "end", label: "The game ends", values: [v("never", "Never: your factory stays"), v("o9", "After 9 orders"), v("o24", "After all 24 fixed orders (long)"), v("m30", "After 30 minutes of playing time"), v("m60", "After 1 hour of playing time")] },
+    ],
+  },
+  {
+    id: "firewall", full: "wide", name: "Hacker Defense", icon: "🧑‍💻", about: "Write firewall rules and stop attacks day by day (LF9)", players: [1, 6], bots: true,
+    search: "hacker abwehr firewall regeln angriffe netzwerk sicherheit security cyber dmz acl paketfilter lf5 lf9 lernfeld 9 administrator",
+    options: [
+      { key: "days", label: "Length", values: [v(10, "10 days"), v(6, "6 days (short)"), v(15, "15 days (long)")] },
+      { key: "level", label: "Difficulty", values: [v("medium", "Medium"), v("easy", "Easy"), v("hard", "Hard")] },
+      { key: "mode", label: "With several people", values: [v("same", "Same attacks for everyone"), v("raid", "Also send each other attacks")] },
     ],
   },
 ];

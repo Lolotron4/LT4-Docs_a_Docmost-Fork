@@ -1,0 +1,373 @@
+/* LT4-Fork: Mini-Game "Hacker-Abwehr". Netzzentrale, in hellem und dunklem Design gleich dunkel. */
+.room {
+  --ink: #0c1024;
+  --panel: #151b38;
+  --line: #333f72;
+  --soft: #aab4dc;
+  --good: #57e3c4;
+  --bad: #ff7a90;
+  --warn: #ffc66b;
+  container-type: inline-size;
+  background: var(--ink);
+  color: #eef1ff;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px;
+  scroll-margin-top: 70px;
+}
+.room :focus-visible {
+  outline: 2px solid var(--warn);
+  outline-offset: 1px;
+}
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+}
+@container (min-width: 1150px) {
+  .cols {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  }
+}
+/* Beim Planen rückt der Netzplan zur Seite, damit die Regeln schneller zu sehen sind */
+@container (min-width: 640px) and (max-width: 1149px) {
+  .brief {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    align-items: start;
+  }
+  .brief .whole {
+    grid-column: 1 / -1;
+  }
+}
+.seats {
+  color: var(--mantine-color-text);
+}
+.top {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.box {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px 10px;
+  background: var(--panel);
+  min-width: 0;
+  line-height: 1.4;
+}
+.big {
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+.small {
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--soft);
+}
+.good {
+  color: var(--good);
+}
+.bad {
+  color: var(--bad);
+}
+.warn {
+  color: var(--warn);
+}
+.bar {
+  height: 6px;
+  border-radius: 3px;
+  background: #2a3463;
+  overflow: hidden;
+  margin-top: 5px;
+}
+.bar i {
+  display: block;
+  height: 100%;
+  background: var(--good);
+  transition: width 0.4s;
+}
+.bar[data-low] i {
+  background: var(--bad);
+}
+.map {
+  display: block;
+  width: 100%;
+  max-width: calc((var(--game-h, 100dvh) - 330px) * 2.3);
+  min-width: min(100%, 300px);
+  margin: 0 auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: radial-gradient(circle at 40% 50%, #1b2450, #0a0d1f 75%);
+}
+.map text {
+  fill: #eef1ff;
+  text-anchor: middle;
+  font-weight: 600;
+}
+.wire {
+  stroke: #3d4b88;
+  stroke-width: 2;
+  fill: none;
+}
+.zone {
+  fill: #ffffff08;
+  stroke: #4a5796;
+  stroke-dasharray: 5 4;
+}
+.packet {
+  animation: fly 1s linear both;
+}
+.packet[data-stopped] {
+  animation-name: stopped;
+}
+@keyframes fly {
+  0% {
+    transform: translate(var(--x0), var(--y0));
+  }
+  48% {
+    transform: translate(var(--x1), var(--y1));
+  }
+  90% {
+    transform: translate(var(--x2), var(--y2));
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--x2), var(--y2));
+    opacity: 0;
+  }
+}
+@keyframes stopped {
+  0% {
+    transform: translate(var(--x0), var(--y0));
+  }
+  48% {
+    transform: translate(var(--x1), var(--y1));
+    opacity: 1;
+  }
+  75% {
+    transform: translate(var(--x1), var(--y1)) scale(2.2);
+    opacity: 0;
+  }
+  100% {
+    transform: translate(var(--x1), var(--y1)) scale(2.2);
+    opacity: 0;
+  }
+}
+.mark {
+  opacity: 0;
+  animation: mark 0.9s ease-out 0.45s both;
+  font-size: 17px;
+}
+.mark[data-late] {
+  animation-delay: 0.85s;
+}
+@keyframes mark {
+  0% {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  25%,
+  60% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-14px);
+  }
+}
+.list {
+  display: grid;
+  gap: 5px;
+  margin-top: 6px;
+}
+.item {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  gap: 6px;
+  align-items: start;
+  font-size: 13px;
+  line-height: 1.35;
+}
+.rule {
+  display: grid;
+  grid-template-columns: 20px 108px minmax(0, 1fr) 14px minmax(0, 1fr) minmax(0, 0.9fr) auto;
+  gap: 5px;
+  align-items: start;
+  padding: 5px 0;
+  border-top: 1px solid #28325f;
+}
+.rule > span {
+  line-height: 30px;
+  font-size: 13px;
+  text-align: center;
+}
+.rule select,
+.rule input {
+  width: 100%;
+  height: 30px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: #0c1230;
+  color: #eef1ff;
+  font-size: 13px;
+  padding: 0 5px;
+  text-overflow: ellipsis;
+}
+.rule input {
+  margin-top: 4px;
+  font-family: var(--mantine-font-family-monospace);
+  font-size: 12px;
+}
+.rule input[aria-invalid="true"] {
+  border-color: var(--bad);
+}
+.rule select[data-allow] {
+  border-color: var(--good);
+  color: var(--good);
+}
+.rule select[data-deny] {
+  border-color: var(--bad);
+  color: var(--bad);
+}
+.rule option {
+  color: #eef1ff;
+}
+.tools {
+  display: flex;
+  gap: 3px;
+}
+.tool {
+  all: unset;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 30px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  cursor: pointer;
+}
+.tool:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+.link {
+  all: unset;
+  cursor: pointer;
+  font-size: 12px;
+  color: #9fc0ff;
+  text-decoration: underline;
+  white-space: nowrap;
+}
+.shop {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 6px;
+  margin-top: 6px;
+}
+.offer {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 7px 9px;
+  background: #1a2247;
+}
+.offer:hover:not(:disabled) {
+  border-color: var(--soft);
+}
+.offer:disabled {
+  cursor: default;
+  background: transparent;
+}
+.offer[aria-pressed="true"] {
+  border-color: var(--warn);
+  background: #3a2d14;
+}
+.offer .small {
+  display: block;
+}
+.log {
+  display: grid;
+  gap: 2px;
+  max-height: 300px;
+  overflow: auto;
+  font-size: 12.5px;
+  line-height: 1.4;
+  margin-top: 6px;
+}
+.row {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  gap: 6px;
+  padding: 3px 6px;
+  border-radius: 6px;
+  background: #ffffff08;
+}
+.row[data-o="hit"] {
+  background: #5a1c35;
+}
+.row[data-o="lost"],
+.row[data-o="down"] {
+  background: #4a3614;
+}
+.mono {
+  font-family: var(--mantine-font-family-monospace);
+  font-size: 12px;
+}
+.dock {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  margin: 10px -10px -10px;
+  padding: 8px 10px;
+  background: var(--ink);
+  border-top: 1px solid var(--line);
+  border-radius: 0 0 12px 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+@container (max-width: 620px) {
+  .top {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .rule {
+    grid-template-columns: 20px minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .rule > .arrow {
+    display: none;
+  }
+  .rule > .second {
+    grid-column: 2;
+  }
+  .rule > .tools {
+    grid-column: 3;
+    justify-content: flex-end;
+  }
+}
+/* Vollbild: Karte und Protokoll passen zusammen auf den Bildschirm */
+[data-game-full] .log {
+  max-height: max(300px, calc(var(--game-h) - 520px));
+}
+@media (prefers-reduced-motion: reduce) {
+  .packet,
+  .mark {
+    animation: none;
+    opacity: 0;
+  }
+}

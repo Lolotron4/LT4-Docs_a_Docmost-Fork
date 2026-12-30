@@ -63,6 +63,7 @@ import { RunesBoard } from "./boards/runes-board";
 import { ScrapBoard } from "./boards/scrap-board";
 import { ScratchBoard } from "./boards/scratch-board";
 import { PatternsBoard } from "./boards/patterns-board";
+import { FirewallBoard } from "./boards/firewall-board";
 import { useMoney } from "./use-money";
 import classes from "./games.module.css";
 
@@ -76,7 +77,7 @@ const BOARDS: Record<string, (p: BoardProps) => ReactNode> = {
   drawing: DrawingBoard, snake: SnakeBoard, bricks: BricksBoard, quizduel: QuizBoard, cables: CablesBoard,
   merge: MergeBoard, crates: CratesBoard, codebreaker: CodebreakerBoard, fivedice: DiceBoard, reversi: ReversiBoard, dots: DotsBoard,
   golf: GolfBoard, subnets: SubnetsBoard, ports: PortsBoard, typing: TypingBoard,
-  blackjack: BlackjackBoard, craters: CratersBoard, gaps: GapsBoard, water: WaterBoard, land: LandBoard, defense: DefenseBoard, bubbles: BubblesBoard, cipher: CipherBoard, planets: PlanetsBoard, clicker: ClickerBoard, dataworks: DataworksBoard, tycoon: TycoonBoard, redphone: RedPhoneBoard, outbreak: OutbreakBoard, sweep: SweepBoard, march: MarchBoard, runes: RunesBoard, scrap: ScrapBoard, scratch: ScratchBoard, patterns: PatternsBoard,
+  blackjack: BlackjackBoard, craters: CratersBoard, gaps: GapsBoard, water: WaterBoard, land: LandBoard, defense: DefenseBoard, bubbles: BubblesBoard, cipher: CipherBoard, planets: PlanetsBoard, clicker: ClickerBoard, dataworks: DataworksBoard, tycoon: TycoonBoard, redphone: RedPhoneBoard, outbreak: OutbreakBoard, sweep: SweepBoard, march: MarchBoard, runes: RunesBoard, scrap: ScrapBoard, scratch: ScratchBoard, patterns: PatternsBoard, firewall: FirewallBoard,
 };
 
 /** Punkte als große Zahl mit Kürzel */

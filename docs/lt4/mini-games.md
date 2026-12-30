@@ -1,6 +1,6 @@
 # Mini-Games (LT4 v1.40.1)
 
-61 Spiele direkt im Freunde-Menü oder im Chat, mit Freunden, in Gruppen, allein oder gegen den Computer. Alles läuft auf dem
+62 Spiele direkt im Freunde-Menü oder im Chat, mit Freunden, in Gruppen, allein oder gegen den Computer. Alles läuft auf dem
 eigenen Server, es werden keine fremden Dienste aufgerufen.
 
 ## Spiele
@@ -68,6 +68,7 @@ eigenen Server, es werden keine fremden Dienste aufgerufen.
 | Schrott & Schulden (ab v1.40.1) | 1–8 | nein | Bills Must Be Paid |
 | Rubbelkiosk (ab v1.40.1, nur Spielwährung) | 1–8 | nein | Rubbellos-Spiele, Scritchy Scratchy |
 | Musterwerk (ab v1.40.1) | 1–6 | nein | Fabrik-Spiele mit Fließbändern |
+| Hacker-Abwehr (ab v1.40.1) | 1–6 | ja | Firewall-Regeln schreiben (LF5, LF9) |
 
 Bei Markenspielen verwendet LT4-Docs eigene Namen, eigene Grafiken und eigene Regeltexte. Die Suche in
 der Spielauswahl findet sie auch unter dem bekannten Namen.
@@ -126,6 +127,7 @@ der Spielauswahl findet sie auch unter dem bekannten Namen.
 - **Vormarsch**: siehe unten.
 - **Runenwerkstatt**: siehe unten.
 - **Schrott & Schulden**: siehe unten.
+- **Hacker-Abwehr**: siehe unten.
 
 Minensuche, Flipper, Blocksturz, Bit-Battle, Steinbrecher, 2048, Kistenschieber, Farbcode knacken, Minigolf,
 Subnetz-Rennen, Port-Alarm, Lückenfüller, Wasser sortieren, Hardware Defence, Seifenblasen, Geheimschrift, Hardware-Klicker, Datenputz, Datenwerk, Schrott & Schulden und Rubbelkiosk spielt jede Person für sich, wann sie möchte. Alle haben dasselbe Feld, dieselben Steine
@@ -569,6 +571,39 @@ Die Halle in der Mitte der Karte wünscht sich ein Mosaikmuster aus 3 × 3 Stein
   dazu kommt alle 10 Minuten Spielzeit ein automatischer Stand.
 - Höchstens 3.000 Gebäude pro Fabrik.
 
+### Hacker-Abwehr
+
+Du verwaltest die Firewall einer kleinen Firma mit DMZ (Webserver, Mailserver, VPN-Zugang), internen Servern (Datenbank,
+Dateiserver), Büro und Gäste-WLAN. Jede Verbindung muss an der Firewall vorbei. Am ersten Tag ist noch alles offen.
+
+1. **Aufträge lesen**: Sie nennen die Verbindungen, die funktionieren müssen. Das Zeichen davor zeigt sofort, ob deine Regeln sie
+   durchlassen. Alle paar Tage kommen neue dazu. Webagentur und Steuerbüro brauchen ihren Zugang nur zwei Tage lang, danach
+   wird er missbraucht, wenn die Regel noch da ist.
+2. **Regeln schreiben**: zulassen oder blockieren, Quelle, Ziel, Dienst. Es gilt die erste passende Regel von oben, ohne
+   passende wird blockiert. Quelle und Ziel sind ein Netz, ein Server oder eine eigene Adresse mit Maske (`203.0.113.64/26`).
+3. **Tag starten**: Der Netzplan zeigt jede Verbindung, das Protokoll nennt Adressen, Dienst und die Regel, die gegriffen hat.
+
+| | Punkte | sonst |
+| --- | --- | --- |
+| gewollte Verbindung kommt durch | 3 bis 9 | 1 bis 3 Tsd. € |
+| gewollte Verbindung blockiert | | −1 bis −3 Vertrauen |
+| Angriff aufgehalten | 4 | |
+| Angriff kommt durch | | Schaden am Gerät, Vertrauen sinkt um ein Fünftel davon |
+| perfekter Tag | 20 | 5 Tsd. €, +4 Vertrauen |
+
+- **Angreifernetze**: Bis zu drei Netze greifen immer wieder an. Auf Leicht oder mit Aufklärung Stufe 2 steht ihre Maske
+  dabei, sonst findest du sie aus den Adressen. Kundschaft und Dienstleister sitzen zum Teil im selben /24.
+- **Ausbau**: mehr Plätze für Regeln (5 bis 13), Technik gegen einzelne Angriffsarten, Angriffserkennung, Sicherungen und
+  Aufklärung. Präparierte Webanfragen und gefälschte E-Mails sehen aus wie gewollte Verbindungen, dagegen hilft nur Technik.
+- **Ende**: Ohne Vertrauen wirst du entlassen. Allein gewinnst du, wenn du den letzten Tag überstehst. Jeder fünfte und der
+  letzte Tag bringt einen Großangriff.
+- **Zu mehreren**: Alle bekommen dieselben Verbindungen und planen gleichzeitig, die meisten Punkte gewinnen. Mit „Sich
+  zusätzlich Angriffe schicken“ kauft man ab Tag 2 einen Angriff für die nächste Person.
+- **Einstellungen**: 6, 10 oder 15 Tage, drei Schwierigkeiten, mit oder ohne Sabotage. Auf Leicht legt ein Knopf die passende
+  Regel zu einem Auftrag an.
+- Angefangene Regeln merkt sich der Server beim Bearbeiten. Es wird nichts ins echte Netz geschickt, alle Adressen stammen aus
+  Bereichen für Dokumentation und Tests.
+
 ## Spielen
 
 ### Ohne Chat, direkt im Freunde-Menü (ab v1.40.1)
@@ -642,7 +677,7 @@ lange wiederholen, bis er passt.
 
 Nicht möglich ist das, sobald ein zweiter Mensch mitspielt, nach dem Aufgeben und bei Spielen in Echtzeit
 (Flipper, Blocksturz, Bit-Battle, Schlange, Steinbrecher, Quizduell, Port-Alarm, Tipp-Rennen,
-Grenzgänger, Planetenschwarm, Hardware Defence, Hardware-Klicker, Rubbelkiosk, Datenwerk, Sperrstunde, Datenputz, Vormarsch, Runenwerkstatt, Schrott & Schulden, Musterwerk) sowie bei Minigolf, Farbcode knacken, Subnetz-Rennen, Blackjack und
+Grenzgänger, Planetenschwarm, Hardware Defence, Hardware-Klicker, Rubbelkiosk, Datenwerk, Sperrstunde, Datenputz, Vormarsch, Runenwerkstatt, Schrott & Schulden, Musterwerk) sowie bei Hacker-Abwehr, Minigolf, Farbcode knacken, Subnetz-Rennen, Blackjack und
 Geheimschrift. Kistenschieber, Wasser sortieren und Solitär haben eigene Knöpfe auf dem Spielfeld.
 
 ### Nach dem Spiel
@@ -734,6 +769,9 @@ aufbewahrt werden. Gespeicherte Spielstände vom Hardware-Tycoon sind davon nich
 - Rotes Telefon: Regionen, Preise, Chancen und die Prüfung der Befehle stehen in `packages/editor-ext/src/lib/arcade/redphone.ts`
   (für Server und Anzeige), Ablauf, Schlagzeilen und Computer in `engines/redphone.ts`, Namen und Texte in
   `boards/redphone-texts.ts`. Die Umrisse in `boards/redphone-map.ts` stammen aus Natural Earth (gemeinfrei). Tests: `redphone.spec.ts`.
+- Hacker-Abwehr: Netz, Regelprüfung, Aufträge, Angriffe und Preise stehen in `packages/editor-ext/src/lib/arcade/firewall.ts` (für
+  Server und Anzeige), Ablauf und Computer in `engines/firewall.ts`, Texte in `boards/firewall-texts.ts`. Die Verbindungen eines
+  Tages würfelt der Server erst beim Auswerten. Tests: `firewall.spec.ts`.
 - Musterwerk: zehn Rechenschritte pro Sekunde, nur ganze Zahlen (`patterns.ts`, `patterns-data.ts`). Der Browser rechnet
   voraus und schickt Befehle mit Schrittnummer, der Server rechnet nach, höchstens so weit, wie Zeit vergangen ist, und
   schickt seinen Stand zurück. Der Spielstand ist eine gepackte Zeichenkette in `lt4_chat_games`, keine Migration.
