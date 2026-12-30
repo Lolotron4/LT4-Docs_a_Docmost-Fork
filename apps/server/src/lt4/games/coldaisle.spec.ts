@@ -1,0 +1,312 @@
+// LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
+import {
+  CA_DAY, CA_HZ, CA_KINDS, CA_LEVELS, caApply, CaCommand, caDay, caKindIndex, caLink, caLoad, caMix, caRun, caSave, caSell, caValid, CaWorld, newCaSave,
+} from '@docmost/editor-ext';
+import { cleanOptions, engineOf } from './registry';
+import { range, Rng } from './types';
+
+const kind = caKindIndex;
+const seeded = (seed: number): Rng => {
+  let a = seed;
+  return { int: (n) => Math.floor((((a = (Math.imul(a, 1103515245) + 12345) >>> 0) / 4294967296) * n)) };
+};
+const run = (w: CaWorld, steps: number) => caRun(w, [], w.s.t + steps);
+const act = (w: CaWorld, type: string, ...args: number[]) => caApply(w, [type, w.s.t, ...args] as CaCommand);
+/** Garage mit einem Rack, das Strom, Netz und kalte Luft hat; 3 = Rack, 4 = Verteiler, 5 = Switch, 6 = Klimaanlage */
+function garage(cooled = true, seed = 7) {
+  const w = caLoad(newCaSave(seed));
+  w.s.cash = 50_000_000;
+  // Ohne Zufall: kein Stromausfall
+  w.s.nextDark = 1e9;
+  w.s.offers.forEach((o) => (o.i += 900));
+  w.s.next = 3;
+  act(w, 'b', kind('rack'), 3, 2, 1);
+  act(w, 'b', kind('pdu'), 0, 2, 0);
+  act(w, 'b', kind('switch'), 0, 3, 0);
+  if (cooled) act(w, 'b', kind('cooler'), 1, 3, 0);
+  caMix(6, 1, 1).forEach((m, i) => act(w, 'm', 3, i, m));
+  for (const [t, a, b] of [[0, 1, 4], [0, 4, 3], [0, 4, 5], [1, 2, 5], [1, 5, 3], ...(cooled ? [[0, 4, 6]] : [])]) act(w, 'c', t, a, b);
+  return w;
+}
+const info = (w: CaWorld, id = 3) => w.info.get(id)!;
+const start = (n: number, o: object = {}) => {
+  const e = engineOf('coldaisle');
+  const s = e.setup(n, cleanOptions(e, o), seeded(3), 0);
+  return { e, s, go: (seat: number, m: object, now: number) => e.move(s, seat, m, seeded(1), now) };
+};
+
+describe('Kaltgang', () => {
+  it('ein Rack läuft erst mit Modulen, Strom und Netz', () => {
+    const w = garage();
+    expect(info(w)).toMatchObject({ on: true, net: true, run: true });
+    expect(w.sum.cpu).toBeGreaterThanOrEqual(30);
+    act(w, 'x', 1, 5, 3);
+    expect(info(w).run).toBe(false);
+    expect(info(w).why).toContain('No network');
+    act(w, 'c', 1, 3, 5);
+    expect(info(w).run).toBe(true);
+    act(w, 'x', 0, 1, 4);
+    expect(info(w).why).toContain('No power');
+    expect(info(w, 5).on).toBe(false);
+  });
+
+  it('Kühlung hält das Rack kalt, ohne sie wird es heiß und langsamer', () => {
+    const [cold, hot] = [garage(), garage(false)];
+    run(cold, 200);
+    run(hot, 400);
+    expect(cold.byId.get(3)!.T).toBeLessThan(2600);
+    expect(hot.byId.get(3)!.T).toBeGreaterThan(4500);
+    expect(info(hot).cpu).toBeLessThan(info(cold).cpu);
+    hot.byId.get(3)!.T = 6300;
+    run(hot, 2);
+    expect(info(hot).why).toContain('Emergency shutdown, too hot');
+  });
+
+  it('nennt den Grund, wenn ein Kabel nicht passt', () => {
+    const w = garage();
+    expect(caLink(w, 0, 3, 3)).toBe('Choose two different devices.');
+    expect(caLink(w, 1, 1, 3)).toBe('This cable does not fit between these two devices.');
+    expect(caLink(w, 0, 4, 3)).toBe('These two are already connected.');
+    act(w, 'b', kind('pdu'), 5, 5, 0);
+    act(w, 'c', 0, 4, 7);
+    expect(caLink(w, 0, 7, 4)).toBe('The input of this device is already in use.');
+    act(w, 'x', 0, 1, 4);
+    expect(caLink(w, 0, 7, 4)).toBe('That would be a loop.');
+    w.s.cash = 0;
+    act(w, 'b', kind('rack'), 6, 5, 0);
+    expect(w.s.dev).toHaveLength(7);
+    expect(caLink(w, 0, 1, 4)).toBe('Not enough money.');
+  });
+
+  it('eine überlastete Sicherung springt heraus und lässt sich zurücksetzen', () => {
+    const w = garage();
+    Object.assign(w.s, { lvl: 9, feed: 3 });
+    range(6).forEach((i) => act(w, 'm', 3, i, i < 3 ? 25 : i === 3 ? 35 : 45));
+    expect(info(w, 4).load).toBeGreaterThan(6000);
+    run(w, 4 * CA_HZ);
+    expect(w.byId.get(4)!.o).toBe(1);
+    expect(info(w).run).toBe(false);
+    act(w, 'm', 3, 0, 0);
+    act(w, 'm', 3, 1, 0);
+    act(w, 'r', 4);
+    run(w, 2 * CA_HZ);
+    expect(w.byId.get(4)!.o).toBe(0);
+  });
+
+  it('bei Stromausfall überbrückt der Akku, dann hilft der Generator', () => {
+    const w = garage();
+    w.s.lvl = 4;
+    act(w, 'b', kind('ups'), 6, 0, 1);
+    act(w, 'b', kind('generator'), 7, 0, 1);
+    act(w, 'x', 0, 4, 3);
+    act(w, 'c', 0, 4, 7);
+    act(w, 'c', 0, 7, 3);
+    act(w, 'c', 0, 8, 1);
+    expect(info(w).on).toBe(true);
+    w.s.dark = w.s.t + 60 * CA_HZ;
+    run(w, 5 * CA_HZ);
+    expect(info(w, 4).on).toBe(false);
+    expect(info(w).on).toBe(true);
+    act(w, 'r', 8);
+    expect(info(w, 4).on).toBe(true);
+    run(w, 56 * CA_HZ);
+    expect(w.sum.mains).toBe(true);
+    expect(w.byId.get(8)!.o).toBe(0);
+  });
+
+  it('erfüllte Aufträge bringen Geld und Ansehen, geplatzte kosten Ansehen', () => {
+    const w = garage();
+    const o = { ...w.s.offers[0], cpu: 10, gpu: 0, sla: 250 };
+    w.s.offers = [o, { ...o, i: 800, cpu: 9999 }];
+    w.s.rep = 5;
+    act(w, 'a', o.i);
+    expect(w.s.jobs).toHaveLength(1);
+    // Störungen aus, damit nur der Auftrag zählt
+    range(o.time + 5).forEach(() => {
+      run(w, 1);
+      w.s.dev.forEach((d) => ((d.f = d.o = 0), (d.m = d.m?.map(Math.abs))));
+    });
+    expect([w.s.won, w.s.lost]).toEqual([1, 0]);
+    expect(w.s.rep).toBe(5 + o.rep);
+    expect(w.s.earned).toBeGreaterThan((o.pay * o.time * 0.95) / CA_DAY);
+    act(w, 'b', kind('rack'), 6, 5, 0);
+    w.s.offers = [{ ...o, i: 800, cpu: 9999 }];
+    act(w, 'a', 800);
+    run(w, o.time + CA_DAY + 5);
+    expect(w.s.lost).toBe(1);
+  });
+
+  it('Mining, KI und Verkauf erst ab der nötigen Stufe', () => {
+    const w = garage();
+    act(w, 's', 3, 1);
+    act(w, 'm', 3, 0, 21);
+    act(w, 't', 0, 0);
+    expect([w.byId.get(3)!.s, w.byId.get(3)!.m![0], w.s.ai.project]).toEqual([0, 11, null]);
+    w.s.lvl = 4;
+    caMix(6, 2, 1).forEach((m, i) => act(w, 'm', 3, i, m));
+    act(w, 's', 3, 1);
+    run(w, 100);
+    expect(w.s.coin.held).toBeGreaterThan(0);
+    const before = w.s.cash;
+    act(w, 'y');
+    expect(w.s.cash).toBeGreaterThan(before);
+    act(w, 's', 3, 2);
+    act(w, 't', 0, 0);
+    run(w, 10);
+    expect(w.s.ai.project!.done).toBeGreaterThan(0);
+    w.s.ai.project!.done = w.s.ai.project!.need;
+    run(w, 1);
+    expect(w.s.ai.products).toHaveLength(1);
+    const earned = w.s.earned;
+    run(w, 50);
+    expect(w.s.earned).toBeGreaterThan(earned);
+  });
+
+  it('Personal repariert, reinigt und setzt zurück', () => {
+    const w = garage();
+    w.s.lvl = 3;
+    [0, 1, 2].forEach((r) => act(w, 'h', r, 1));
+    act(w, 'h', 2, 1);
+    act(w, 'h', 2, 1);
+    expect(w.s.staff.filter((p) => p.r === 2)).toHaveLength(2);
+    w.byId.get(6)!.f = 1;
+    w.byId.get(5)!.f = 1;
+    w.byId.get(3)!.u = 800;
+    run(w, 120);
+    expect([w.byId.get(6)!.f, w.byId.get(5)!.f]).toEqual([0, 0]);
+    expect(w.byId.get(3)!.u).toBeLessThan(100);
+  });
+
+  it('Umsetzen kappt zu lange Kabel, Abbau gibt nur einen Teil zurück', () => {
+    const w = garage();
+    Object.assign(w.s, { lvl: 9, place: 3 });
+    act(w, 'v', 3, 25, 17, 0);
+    expect(w.s.cab.some((c) => c[1] === 3 || c[2] === 3)).toBe(false);
+    const [cash, back] = [w.s.cash, caSell(w.byId.get(3)!)];
+    act(w, 'd', 3);
+    expect(w.s.cash - cash).toBe(back);
+    expect(back).toBeLessThan((600 + 4 * 900) * 100);
+    act(w, 'd', 1);
+    expect(w.byId.has(1)).toBe(true);
+  });
+
+  it('der Kabeltrupp schließt neue Geräte an', () => {
+    const w = garage();
+    w.s.lvl = 4;
+    act(w, 'u', 2);
+    act(w, 'b', kind('rack'), 4, 2, 1, 3);
+    expect(info(w, 7)).toMatchObject({ on: true, net: true, run: true });
+  });
+
+  it('rechnet aus gespeichertem Stand genau gleich weiter', () => {
+    const [a, b] = [garage(), garage()];
+    a.s.nextDark = b.s.nextDark = 700;
+    for (const w of [a, b]) {
+      Object.assign(w.s, { lvl: 5, place: 1 });
+      act(w, 'h', 0, 1);
+      act(w, 'h', 1, 1);
+      act(w, 'h', 3, 1);
+    }
+    run(a, 3000);
+    let c = b;
+    for (const n of range(30)) {
+      run(c, 100);
+      if (n % 3 === 0) c = caLoad(caSave(c));
+    }
+    expect(caSave(c)).toEqual(caSave(a));
+    // Die Datenbank wandelt Schlüssel mit Unterstrich um
+    expect(JSON.stringify(caSave(a))).not.toMatch(/"[^"]*_[^"]*":/);
+  });
+
+  it('nimmt nur wohlgeformte Befehle an', () => {
+    for (const c of [['b', 0, 2, 3, 3, 0], ['b', 0, 2, 3, 3, 0, 5], ['m', 1, 3, 0, 0], ['m', 1, 3, 0, 45], ['y', 9]]) expect(caValid(c)).toBe(true);
+    for (const c of [['b', 0, 99, 3, 3, 0], ['b', 0, 2, -1, 3, 0], ['m', 1, 3, 0, 16], ['m', 1, 3, 0, 51], ['l', 0, -5, 1], ['l', 0, 1.5, 1], ['y'], ['?', 0], ['a', 0, '1'], null, 'b', ['constructor', 0, 1]]) expect(caValid(c)).toBe(false);
+  });
+
+  it('kein Befehl mit gültiger Form bringt die Rechnung durcheinander', () => {
+    const r = seeded(11);
+    const w = garage();
+    Object.assign(w.s, { lvl: 8, place: 2, cash: 50_000_000 });
+    const mods = [0, 11, 21, 31, 41, 13, 23, 33, 43];
+    const args: Record<string, () => number[]> = {
+      b: () => [r.int(CA_KINDS.length), r.int(18), r.int(13), r.int(4)], v: () => [r.int(60), r.int(20), r.int(14), r.int(4)], d: () => [r.int(60)], c: () => [r.int(3), r.int(60), r.int(60)],
+      x: () => [r.int(3), r.int(60), r.int(60)], m: () => [r.int(60), r.int(10), mods[r.int(mods.length)]], s: () => [r.int(60), r.int(3)], r: () => [r.int(60)], k: () => [r.int(60)], a: () => [r.int(90)],
+      q: () => [r.int(90)], y: () => [], z: () => [r.int(2)], t: () => [r.int(7), r.int(3)], u: () => [r.int(4)], h: () => [r.int(4), r.int(2)], l: () => [1 + r.int(9000), r.int(2)],
+    };
+    const names = Object.keys(args).flatMap((n) => Array(n === 'b' || n === 'c' || n === 'm' ? 5 : 1).fill(n) as string[]);
+    for (let i = 0; i < 2500; i++) {
+      const name = names[r.int(names.length)];
+      const c = [name, w.s.t, ...args[name]()];
+      expect(caValid(c)).toBe(true);
+      caRun(w, [c as CaCommand], w.s.t + r.int(4));
+    }
+    expect([w.s.cash, w.s.earned, w.s.rep, w.sum.load].every(Number.isFinite)).toBe(true);
+    expect(new Set(w.s.dev.map((d) => `${d.x},${d.y}`)).size).toBe(w.s.dev.length);
+    expect(w.s.cab.every((c) => w.byId.has(c[1]) && w.byId.has(c[2]))).toBe(true);
+    expect(caSave(caLoad(caSave(w)))).toEqual(caSave(w));
+  });
+});
+
+describe('Kaltgang: Partie', () => {
+  it('der Server rechnet höchstens so weit, wie Zeit vergangen ist', () => {
+    const { s, go } = start(1);
+    go(0, { t: 'go', from: 0, to: 99999, q: [] }, 10_000);
+    expect(s.worlds[0].w.t).toBeLessThanOrEqual(12 * CA_HZ);
+    expect(s.worlds[0].w.t).toBeGreaterThanOrEqual(10 * CA_HZ);
+    // Fenster lange zu: nichts läuft nach
+    go(0, { t: 'go', from: 0, to: 9e6, q: [] }, 3_600_000);
+    expect(s.worlds[0].w.t).toBeLessThan(80 * CA_HZ);
+  });
+
+  it('doppelt geschickte Befehle zählen einmal, ungültige gar nicht', () => {
+    const { s, go } = start(1);
+    const q = [['b', 0, kind('rack'), 3, 2, 1]];
+    go(0, { t: 'go', from: 0, to: 5, q }, 1000);
+    go(0, { t: 'go', from: 0, to: 8, q: [...q, ['b', 6, kind('pdu'), 0, 2, 0]] }, 2000);
+    expect(s.worlds[0].w.dev).toHaveLength(4);
+    for (const m of [{ t: 'go', from: 5, to: 9, q: [] }, { t: 'go', from: 2, to: 9, q: [['b']] }, { t: 'go', from: 2, to: 9, q: 'x' }, { t: 'other' }, null]) expect(() => go(0, m as object, 3000)).toThrow();
+  });
+
+  it('gemeinsam bauen alle im selben Raum, sonst jede Person im eigenen', () => {
+    const a = start(2, { mode: 'coop' });
+    a.go(0, { t: 'go', from: 0, to: 5, q: [['b', 0, kind('rack'), 3, 2, 1]], pos: [300, 200, 0] }, 1000);
+    a.go(1, { t: 'go', from: 0, to: 8, q: [['b', 6, kind('pdu'), 0, 2, 0]] }, 2000);
+    expect(a.s.worlds).toHaveLength(1);
+    expect(a.s.worlds[0].w.dev).toHaveLength(4);
+    expect(a.e.view(a.s, 1).seats[0].pos).toEqual([300, 200, 0]);
+    const b = start(2, { mode: 'own' });
+    b.go(0, { t: 'go', from: 0, to: 5, q: [['b', 0, kind('rack'), 3, 2, 1]], pos: [1, 2, 3] }, 1000);
+    expect(b.s.worlds.map((x: { w: { dev: unknown[] } }) => x.w.dev.length)).toEqual([3, 2]);
+    expect(b.e.view(b.s, 1).own.dev).toHaveLength(2);
+    expect(b.e.view(b.s, 1).seats[0].pos).toBeNull();
+  });
+
+  it('endet mit dem Ziel oder nach der Zeit', () => {
+    const a = start(2, { mode: 'own', end: 'e5' });
+    a.s.worlds[0].w.earned = 10_000_000;
+    a.go(0, { t: 'go', from: 0, to: 5, q: [] }, 1000);
+    expect(a.e.active(a.s)).toEqual([1]);
+    a.go(1, { t: 'giveup' }, 2000);
+    expect(a.e.result(a.s)).toMatchObject({ winners: [0], scores: [100_000, 0] });
+    const b = start(2, { mode: 'own', end: 'm30' });
+    b.s.worlds.forEach((x: { w: { t: number; earned: number } }, i: number) => Object.assign(x.w, { t: 30 * 60 * CA_HZ - 2, earned: i * 1000 }));
+    [0, 1].forEach((i) => b.go(i, { t: 'go', from: 0, to: 99999, q: [] }, 1000));
+    expect(b.e.result(b.s)).toMatchObject({ winners: [1] });
+    const c = start(3, { mode: 'coop', end: 'e5' });
+    c.s.worlds[0].w.earned = 10_000_000;
+    c.go(2, { t: 'go', from: 0, to: 5, q: [] }, 1000);
+    expect(c.e.result(c.s)).toMatchObject({ winners: [0, 1, 2], reason: 'Goal reached together' });
+  });
+
+  it('ein großes Rechenzentrum bleibt schnell und der Stand klein', () => {
+    const w = garage();
+    Object.assign(w.s, { lvl: CA_LEVELS.length, place: 3, feed: 5, line: 5, crew: 1, cash: 1e12 });
+    for (const y of [5, 8, 11, 14]) for (const x of range(20)) act(w, 'b', x % 5 === 0 ? kind('busbar') : kind('bigrack'), x + 3, y, 1);
+    for (const d of w.s.dev) if (d.m) caMix(d.m.length, 1, 5).forEach((m, i) => act(w, 'm', d.i, i, m));
+    const from = Date.now();
+    run(w, 60 * CA_HZ);
+    expect(Date.now() - from).toBeLessThan(1500);
+    expect(JSON.stringify(caSave(w)).length).toBeLessThan(40_000);
+    expect(caDay(w.s)).toBe(1);
+  });
+});

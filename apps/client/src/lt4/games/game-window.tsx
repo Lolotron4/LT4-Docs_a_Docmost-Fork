@@ -63,6 +63,7 @@ import { RunesBoard } from "./boards/runes-board";
 import { ScrapBoard } from "./boards/scrap-board";
 import { ScratchBoard } from "./boards/scratch-board";
 import { PatternsBoard } from "./boards/patterns-board";
+import { ColdAisleBoard } from "./boards/coldaisle-board";
 import { useMoney } from "./use-money";
 import classes from "./games.module.css";
 
@@ -76,7 +77,7 @@ const BOARDS: Record<string, (p: BoardProps) => ReactNode> = {
   drawing: DrawingBoard, snake: SnakeBoard, bricks: BricksBoard, quizduel: QuizBoard, cables: CablesBoard,
   merge: MergeBoard, crates: CratesBoard, codebreaker: CodebreakerBoard, fivedice: DiceBoard, reversi: ReversiBoard, dots: DotsBoard,
   golf: GolfBoard, subnets: SubnetsBoard, ports: PortsBoard, typing: TypingBoard,
-  blackjack: BlackjackBoard, craters: CratersBoard, gaps: GapsBoard, water: WaterBoard, land: LandBoard, defense: DefenseBoard, bubbles: BubblesBoard, cipher: CipherBoard, planets: PlanetsBoard, clicker: ClickerBoard, dataworks: DataworksBoard, tycoon: TycoonBoard, redphone: RedPhoneBoard, outbreak: OutbreakBoard, sweep: SweepBoard, march: MarchBoard, runes: RunesBoard, scrap: ScrapBoard, scratch: ScratchBoard, patterns: PatternsBoard,
+  blackjack: BlackjackBoard, craters: CratersBoard, gaps: GapsBoard, water: WaterBoard, land: LandBoard, defense: DefenseBoard, bubbles: BubblesBoard, cipher: CipherBoard, planets: PlanetsBoard, clicker: ClickerBoard, dataworks: DataworksBoard, tycoon: TycoonBoard, redphone: RedPhoneBoard, outbreak: OutbreakBoard, sweep: SweepBoard, march: MarchBoard, runes: RunesBoard, scrap: ScrapBoard, scratch: ScratchBoard, patterns: PatternsBoard, coldaisle: ColdAisleBoard,
 };
 
 /** Punkte als große Zahl mit Kürzel */
@@ -85,6 +86,7 @@ const BIG_SCORES = ["clicker", "dataworks", "scratch"];
 const CLOSE_TEXT: Record<string, string> = {
   clicker: "Your factory closes for good and counts as it stands now. To take a break, simply close the window.",
   patterns: "Your factory closes for good and counts as it stands now. To take a break, simply close the window.",
+  coldaisle: "Your data center closes for good and counts as it stands now. To take a break, simply close the window.",
   dataworks: "Your data center closes for good and counts as it stands now. To take a break, simply close the window.",
   scratch: "Your kiosk closes for good and counts as it stands now. To take a break, simply close the window.",
   sweep: "Your drives close for good and count as they are now. To take a break, simply close the window.",
@@ -168,7 +170,7 @@ function Content({ state, fetchedAt, onOpen, onClose, onPick }: { state: IGameSt
   const rules = RULES[game.game]?.[german ? "de" : "en"] ?? [];
   const optionText = useOptionText()(game.game, game.game === "clicker" && game.status !== "open" ? { ...game.options, guard: undefined } : game.options);
 
-  const closeText = game.game === "patterns" && game.options.mode === "coop" ? undefined : CLOSE_TEXT[game.game];
+  const closeText = ["patterns", "coldaisle"].includes(game.game) && game.options.mode === "coop" ? undefined : CLOSE_TEXT[game.game];
   const giveUp = () =>
     modals.openConfirmModal({
       title: t("Give up this game?"),
@@ -179,7 +181,7 @@ function Content({ state, fetchedAt, onOpen, onClose, onPick }: { state: IGameSt
       onConfirm: () => action.mutate({ action: "leave" }),
     });
   const solo = gameInfo(game.game)?.players[0] === 1 && !gameInfo(game.game)?.bots;
-  const canGiveUp = playing && game.status === "running" && (!solo || myTurn || (!["clicker", "dataworks", "scratch", "patterns", "scrap"].includes(game.game) && !!gameInfo(game.game)?.saves));
+  const canGiveUp = playing && game.status === "running" && (!solo || myTurn || (!["clicker", "dataworks", "scratch", "patterns", "scrap", "coldaisle"].includes(game.game) && !!gameInfo(game.game)?.saves));
 
   return (
     <div className={classes.layout}>
@@ -329,7 +331,7 @@ function Players({ state, nameOf }: { state: IGameState; nameOf: (s: number) => 
       <Text size="xs" fw={700} tt="uppercase" c="dimmed">{t("Players")}</Text>
       {game.seats.map((s, i) => {
         const turn = game.status === "running" && game.active.includes(i);
-        const canReplace = turn && seat !== null && i !== seat && !game.seats[seat].left && !s.bot && !s.away && !s.left && !(isIdle(game.game) && (game.options.end === "never" || (game.game === "patterns" && game.options.mode === "coop")));
+        const canReplace = turn && seat !== null && i !== seat && !game.seats[seat].left && !s.bot && !s.away && !s.left && !(isIdle(game.game) && (game.options.end === "never" || (["patterns", "coldaisle"].includes(game.game) && game.options.mode === "coop")));
         const winner = game.result?.winners.includes(i);
         return (
           <div key={i} className={`${classes.playerRow} ${turn ? classes.playerTurn : ""}`}>

@@ -1,6 +1,6 @@
 # Mini-Games (LT4 v1.40.1)
 
-61 Spiele direkt im Freunde-Menü oder im Chat, mit Freunden, in Gruppen, allein oder gegen den Computer. Alles läuft auf dem
+62 Spiele direkt im Freunde-Menü oder im Chat, mit Freunden, in Gruppen, allein oder gegen den Computer. Alles läuft auf dem
 eigenen Server, es werden keine fremden Dienste aufgerufen.
 
 ## Spiele
@@ -68,6 +68,7 @@ eigenen Server, es werden keine fremden Dienste aufgerufen.
 | Schrott & Schulden (ab v1.40.1) | 1–8 | nein | Bills Must Be Paid |
 | Rubbelkiosk (ab v1.40.1, nur Spielwährung) | 1–8 | nein | Rubbellos-Spiele, Scritchy Scratchy |
 | Musterwerk (ab v1.40.1) | 1–6 | nein | Fabrik-Spiele mit Fließbändern |
+| Kaltgang (ab v1.40.1) | 1–6 | nein | Rechenzentrum-Tycoons in 3D |
 
 Bei Markenspielen verwendet LT4-Docs eigene Namen, eigene Grafiken und eigene Regeltexte. Die Suche in
 der Spielauswahl findet sie auch unter dem bekannten Namen.
@@ -126,6 +127,7 @@ der Spielauswahl findet sie auch unter dem bekannten Namen.
 - **Vormarsch**: siehe unten.
 - **Runenwerkstatt**: siehe unten.
 - **Schrott & Schulden**: siehe unten.
+- **Kaltgang**: siehe unten.
 
 Minensuche, Flipper, Blocksturz, Bit-Battle, Steinbrecher, 2048, Kistenschieber, Farbcode knacken, Minigolf,
 Subnetz-Rennen, Port-Alarm, Lückenfüller, Wasser sortieren, Hardware Defence, Seifenblasen, Geheimschrift, Hardware-Klicker, Datenputz, Datenwerk, Schrott & Schulden und Rubbelkiosk spielt jede Person für sich, wann sie möchte. Alle haben dasselbe Feld, dieselben Steine
@@ -569,6 +571,34 @@ Die Halle in der Mitte der Karte wünscht sich ein Mosaikmuster aus 3 × 3 Stein
   dazu kommt alle 10 Minuten Spielzeit ein automatischer Stand.
 - Höchstens 3.000 Gebäude pro Fabrik.
 
+### Kaltgang
+
+Ein Rechenzentrum in 3D, angefangen in einer leeren Garage. In der Übersicht von oben baust du, im Rundgang läufst du selbst
+zwischen den Racks umher. Der Unterschied zu Datenwerk: Dort fließen Dateien durch Module auf einer Fläche, hier geht es um
+den Raum mit Strom, Kabeln, Luft und Kundschaft.
+
+1. **Rack** aufstellen und mit Prozessoren, Grafikmodulen, Speicher und Netzteilen bestücken (6 oder 10 Plätze, fünf
+   Generationen). Ein Knopf füllt es passend.
+2. **Strom**: Hausanschluss > Verteiler > Geräte. Zieht zu viel Last durch einen Verteiler, springt nach drei Sekunden die Sicherung.
+3. **Netzwerk**: Router > Switch > Racks. Die Internetleitung begrenzt, wie viel Leistung sich verkaufen lässt.
+4. **Kühlung**: Racks saugen vorn kalte Luft an und blasen sie hinten heiß aus. Klimaanlagen kühlen einen Gang vor sich,
+   ab Stufe 7 kühlen Schläuche bis zu acht Racks direkt. Über 35 °C wird ein Rack langsamer, ab 50 °C gehen Module
+   kaputt, über 62 °C schaltet es ab. Die Taste L zeigt Luft und Wärme.
+
+- **Einnahmen**: Aufträge (Leistung mieten, mit erlaubtem Ausfall), ab Stufe 2 Frostcoin schürfen und zum guten Kurs
+  verkaufen, ab Stufe 4 KI-Produkte trainieren und betreiben.
+- **Ansehen** aus erfüllten Aufträgen und fertigem Training schaltet in zehn Stufen Geräte, Personal und Standorte frei:
+  Garage, Werkstatt, Halle, Rechenzentrum.
+- **Störungen**: defekte Module, Staub, aufgehängte Switches und ab Stufe 3 Stromausfälle. Dagegen helfen Akkus,
+  Notstromgeneratoren (von Hand starten) und Personal, das durch den Raum läuft und repariert.
+- **Bedienung**: 1, 2, 3 = Kabelarten, M verschieben, X verkaufen, R drehen, V Übersicht oder Rundgang. Im Rundgang W A S D
+  und Maus, E öffnen, F beheben oder reinigen. Auf dem Handy mit Steuerkreis und Wischen. Oben rechts im Bild geht es auf die ganze Seite.
+- **Zu mehreren**: gemeinsam in einem Rechenzentrum, dann siehst du die anderen beim Rundgang, oder jede Person in ihrem eigenen.
+- **Ende**: nie, bei 100.000 €, 1 Mio. € oder 100 Mio. € Verdienst (kürzeste Spielzeit gewinnt) oder nach 30 bzw. 60 Minuten Spielzeit.
+- Ein Spieltag dauert 90 Sekunden. Alles läuft nur, solange das Spiel offen ist. Speichern unter einem Namen geht jederzeit,
+  dazu kommt alle 10 Minuten Spielzeit ein automatischer Stand.
+- Braucht einen Browser mit WebGL. Die 3D-Bibliothek lädt erst beim Öffnen des Spiels.
+
 ## Spielen
 
 ### Ohne Chat, direkt im Freunde-Menü (ab v1.40.1)
@@ -642,7 +672,7 @@ lange wiederholen, bis er passt.
 
 Nicht möglich ist das, sobald ein zweiter Mensch mitspielt, nach dem Aufgeben und bei Spielen in Echtzeit
 (Flipper, Blocksturz, Bit-Battle, Schlange, Steinbrecher, Quizduell, Port-Alarm, Tipp-Rennen,
-Grenzgänger, Planetenschwarm, Hardware Defence, Hardware-Klicker, Rubbelkiosk, Datenwerk, Sperrstunde, Datenputz, Vormarsch, Runenwerkstatt, Schrott & Schulden, Musterwerk) sowie bei Minigolf, Farbcode knacken, Subnetz-Rennen, Blackjack und
+Grenzgänger, Planetenschwarm, Hardware Defence, Hardware-Klicker, Rubbelkiosk, Datenwerk, Sperrstunde, Datenputz, Vormarsch, Runenwerkstatt, Schrott & Schulden, Musterwerk, Kaltgang) sowie bei Minigolf, Farbcode knacken, Subnetz-Rennen, Blackjack und
 Geheimschrift. Kistenschieber, Wasser sortieren und Solitär haben eigene Knöpfe auf dem Spielfeld.
 
 ### Nach dem Spiel
@@ -737,6 +767,10 @@ aufbewahrt werden. Gespeicherte Spielstände vom Hardware-Tycoon sind davon nich
 - Musterwerk: zehn Rechenschritte pro Sekunde, nur ganze Zahlen (`patterns.ts`, `patterns-data.ts`). Der Browser rechnet
   voraus und schickt Befehle mit Schrittnummer, der Server rechnet nach, höchstens so weit, wie Zeit vergangen ist, und
   schickt seinen Stand zurück. Der Spielstand ist eine gepackte Zeichenkette in `lt4_chat_games`, keine Migration.
+- Kaltgang: fünf Rechenschritte pro Sekunde (`coldaisle.ts`, Geräte und Preise in `coldaisle-data.ts`), Befehle und Nachrechnen
+  wie bei Musterwerk. Spielstände merken sich Listennummern, Neues darum hinten anfügen. Das 3D-Bild steht in
+  `boards/coldaisle-scene.ts` (three.js, wie beim Redstone-Simulator nachgeladen), alle Formen sind dort aus Quadern und Zylindern
+  gebaut. Bei „gemeinsam“ verschickt der Zug nebenbei, wo die Figur steht. Tests: `coldaisle.spec.ts`.
 - Sperrstunde: Der Server speichert nur Startzahl, Uhr und die Liste der Befehle. Stadt (`outbreak-city.ts`) und Simulation
   (`outbreak.ts`, beide in `packages/editor-ext/src/lib/arcade`) rechnen Browser und Server mit demselben Code aus. Dort sind
   darum nur Grundrechenarten und `Math.sqrt` erlaubt, kein `Math.random` und kein `Math.sin`. Kommt ein Befehl verspätet
