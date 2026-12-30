@@ -116,7 +116,7 @@ export function StarwatchBoard(p: BoardProps) {
       {run.over ? (
         <Paper withBorder p="lg" radius="md">
           <Stack align="center" gap={4}>
-            <Text size="xl" fw={800} ta="center">{run.won ? t("The station is safe!") : t("The swarm was stronger this time")}</Text>
+            {(run.won || game.status === "running") && <Text size="xl" fw={800} ta="center">{run.won ? t("The station is safe!") : t("The swarm was stronger this time")}</Text>}
             <Text ta="center">{t("{{n}} levels, {{k}} enemies, {{p}} points", { n: run.depth, k: run.kills, p: run.score })}</Text>
             {coop && <Group gap={6} justify="center" mt={4}>{run.heroes.map((h: StarHero, i: number) => <Badge key={i} variant="light">{t("{{name}} shot down {{n}}", { name: nameOf(i), n: h.kills })}</Badge>)}</Group>}
             {game.status === "running" && versus && <Text size="sm" c="dimmed" ta="center">{t("The others are still playing. The result comes when everyone is done.")}</Text>}

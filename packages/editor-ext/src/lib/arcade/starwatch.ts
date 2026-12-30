@@ -374,8 +374,8 @@ function moveShip(w: StarWorld, o: number, fresh: boolean) {
     s.novas--;
     w.bads = [];
     w.ev.push(["nova", s.x, STAR_SHIP_Y]);
-    const dmg = r2(34 * foeHp(w) * (1 + 0.25 * (s.up.nova ?? 0)));
-    for (const f of [...w.foes]) if (f.hp > 0 && f.y > -10) strike(w, f, dmg, o, f.x, f.y);
+    const dmg = r2(11 * foeHp(w) * (1 + 0.25 * (s.up.nova ?? 0)));
+    for (const f of [...w.foes]) if (f.hp > 0 && f.y > -10) strike(w, f, STAR_FOES[f.k].boss ? dmg * 5 : dmg, o, f.x, f.y);
   }
   s.wait = r2(s.wait - (w.tick < s.rapid ? 1.8 : 1));
   if (s.wait > 0 || !k.fire || w.clear) return;

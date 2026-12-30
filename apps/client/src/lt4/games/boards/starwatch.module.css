@@ -1,5 +1,6 @@
 /* LT4-Fork: Sternenwacht. --game-h setzt das Vollbild, sonst gilt die Höhe des Fensters */
 .stage { position: relative; width: 100%; max-width: calc((var(--game-h, 100dvh) - 250px) * 1.125); min-width: min(100%, 300px); margin: 0 auto; }
+@media (pointer: fine) { [data-game-full] .stage { max-width: calc((var(--game-h) - 190px) * 1.125); } }
 .field { display: block; width: 100%; aspect-ratio: 9 / 8; border-radius: 12px; touch-action: none; user-select: none; -webkit-user-select: none; background: #0b1026; }
 .cover { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 12px; background: #000a; }
 .keys { flex: 1; text-align: center; }
