@@ -50,6 +50,9 @@ import {
 import {
   newPwSave, PW, PW_GROUND, PW_HALL, PW_KINDS, PW_ORDERS, PW_PAINT, PW_SIZE, pwApply, pwGround, pwHall, PwKind, pwLoad, pwMirror, pwMix, pwOrder, pwPattern, pwPress, pwRotate, pwRun, pwSave, pwSaw, PwCommand, PwWorld,
 } from '@docmost/editor-ext';
+import {
+  hpAddress, hpCarry, hpCleared, hpCost, hpDone, hpHall, HP_HALLS, hpInHeap, hpOver, hpPort, hpPullMs, HP_RACK, hpReach, hpSpeed, hpStep, HpStep, hpTangle, HP_UPGRADES, HpWorld, newHpWorld,
+} from '@docmost/editor-ext';
 import { blackjackValue } from './engines/blackjack';
 import { CIPHER_TEXTS } from './engines/cipher-texts';
 import { quizItemsOf } from './quiz-pages.service';
@@ -3286,5 +3289,184 @@ describe('Musterwerk', () => {
     pwRun(w, [], 600);
     expect(Date.now() - from).toBeLessThan(1500);
     expect(pwSave(w).b.length).toBeLessThan(60_000);
+  });
+});
+
+describe('Strippenzieher', () => {
+  const make = (n: number, o: any) => {
+    const e = engineOf('heap');
+    return { e, s: e.setup(n, cleanOptions(e, o), seeded(1), 1_000_000) as any };
+  };
+  /** Geübte Person: läuft, zieht, steckt ein, kauft das Günstigste. Liefert die Uhrzeit nach dem nächsten Kabel */
+  const work = (w: HpWorld, seat: number, t: number, exec: (s: HpStep) => unknown): number => {
+    const h = hpHall(w.seed, w.hall);
+    const p = w.players[seat];
+    const walk = (x: number, z: number) => (Math.max(0, Math.hypot(p.x - x, p.z - z) - hpReach(w)) / hpSpeed(w)) * 1000 * 1.3;
+    if (hpCleared(w)) return exec(['n', t, w.hall, 0]), t + 3000;
+    if (w.broken >= 0) {
+      const r = h.racks[w.broken];
+      t += Math.round(walk(r.x, r.z)) + 1500;
+      return exec(['r', t, w.hall, w.broken]), t;
+    }
+    const buy = HP_UPGRADES.map((u, i) => [w.up[i] < u.max ? hpCost(i, w.up[i]) : Infinity, i]).sort((a, b) => a[0] - b[0])[0];
+    if (buy[0] <= w.coins) exec(['u', t, w.hall, buy[1] * 10 + w.up[buy[1]] + 1]);
+    for (let k = 0; k < 8 && p.hold.length < hpCarry(w); k++) {
+      const free = h.cables.map((_, i) => i).filter((i) => hpInHeap(w, i)).sort((a, b) => hpTangle(w, a) - hpTangle(w, b));
+      if (!free.length) break;
+      t += Math.round(walk(h.cables[free[0]].x, h.cables[free[0]].z) + hpPullMs(w, free[0])) + 700;
+      exec(['g', t, w.hall, free[0]]);
+    }
+    for (const i of [...p.hold]) for (const b of [0, 1]) {
+      if (Number(w.c[i]) & (b + 1) || h.cables[i].ends[b] >> 5 === w.broken) continue;
+      const [x, , z] = hpPort(h, h.cables[i].ends[b]);
+      t += Math.round(walk(x, z)) + 1300;
+      exec(['p', t, w.hall, i * 2 + b]);
+    }
+    return t;
+  };
+
+  it('jede Halle geht auf: jeder Anschluss genau einmal, kein Kabel im Kreis, alles erreichbar', () => {
+    for (let seed = 0; seed < 25; seed++) HP_HALLS.forEach(({ cables }, i) => {
+      const h = hpHall(seed * 7919, i);
+      const ends = h.cables.flatMap((c) => c.ends);
+      expect(h.cables.length).toBe(cables);
+      expect(new Set(ends).size).toBe(h.racks.length * h.ports);
+      expect(h.cables.every((c) => c.ends[0] >> 5 !== c.ends[1] >> 5)).toBe(true);
+      expect(ends.every((a) => (a & 31) < h.ports)).toBe(true);
+      for (const a of ends) {
+        const [x, y, z] = hpPort(h, a);
+        expect(Math.abs(x)).toBeLessThan(h.hx - 0.5);
+        expect(Math.abs(z)).toBeLessThan(h.hz - 0.5);
+        expect(y).toBeGreaterThan(0.2);
+        expect(y).toBeLessThan(HP_RACK.h);
+      }
+      // Gänge sind breit genug und nichts steht im Haufen
+      for (const r of h.racks) expect(Math.abs(r.x)).toBeGreaterThan(h.radius + 2);
+    });
+    expect(hpAddress(hpHall(1, 4), 5 * 32 + 3)).toBe('A6-4');
+  });
+
+  it('prüft Reihenfolge, Hände, Wege und Zeiten', () => {
+    const w = newHpWorld(3, 5, 2);
+    const h = hpHall(3, 0);
+    const T = 1_000_000;
+    const top = h.cables.length - 1;
+    expect(hpTangle(w, top)).toBe(0);
+    expect(hpStep(w, 0, ['p', T, 0, top * 2])).toBeNull();
+    expect(hpStep(w, 0, ['g', T, 0, top])).toBe('grab');
+    // schon vergeben, Hand voll, falsche Halle
+    expect(hpStep(w, 1, ['g', T, 0, top])).toBeNull();
+    expect(hpStep(w, 0, ['g', T + 9000, 0, 0])).toBeNull();
+    expect(hpStep(w, 1, ['g', T, 1, 0])).toBeNull();
+    expect(hpStep(w, 1, ['p', T, 0, top * 2])).toBeNull();
+    expect(hpStep(w, 0, ['p', T + 9000, 0, top * 2])).toBe('plug');
+    expect(hpStep(w, 0, ['p', T + 19000, 0, top * 2])).toBeNull();
+    // fallen lassen löst auch den ersten Stecker
+    expect(hpStep(w, 0, ['d', T + 19000, 0, top])).toBe('drop');
+    expect(w.c[top]).toBe('0');
+    expect(hpStep(w, 0, ['g', T + 29000, 0, top])).toBe('grab');
+    expect(hpStep(w, 0, ['p', T + 39000, 0, top * 2 + 1])).toBe('plug');
+    expect(hpStep(w, 0, ['p', T + 49000, 0, top * 2])).toBe('done');
+    expect([hpDone(w), w.total, w.coins > 0, w.players[0].hold.length]).toEqual([1, 1, true, 0]);
+    expect(hpStep(w, 0, ['n', T + 50000, 0, 0])).toBeNull();
+    // Ziehen dauert, auch wenn man schon daneben steht
+    const other = h.cables.findIndex((c, i) => hpInHeap(w, i));
+    expect(hpStep(w, 0, ['g', T + 49001, 0, other])).toBeNull();
+    // Durch die größte Halle kommt niemand in einer Zehntelsekunde
+    const big = { ...newHpWorld(3, 5, 1), hall: 4, c: '0'.repeat(312) };
+    const far = hpHall(3, 4).cables.findIndex((c) => Math.abs(hpPort(hpHall(3, 4), c.ends[0])[0] - hpPort(hpHall(3, 4), c.ends[1])[0]) > 14);
+    big.players[0].hold = [far];
+    expect(hpStep(big, 0, ['p', T, 4, far * 2])).toBe('plug');
+    expect(hpStep(big, 0, ['p', T + 100, 4, far * 2 + 1])).toBeNull();
+    expect(hpStep(big, 0, ['p', T + 6000, 4, far * 2 + 1])).toBe('done');
+  });
+
+  it('Magnet nimmt nur Passendes und nie zu viel, ausgefallene Schränke müssen repariert werden', () => {
+    const w = newHpWorld(5, 5, 1);
+    w.up = [0, 2, 0, 0, 3, 0, 0];
+    const h = hpHall(5, 0);
+    hpStep(w, 0, ['g', 1_000_000, 0, 19]);
+    expect(w.players[0].hold.length).toBeLessThanOrEqual(3);
+    const racks = h.cables[19].ends.map((e) => e >> 5);
+    for (const i of w.players[0].hold) expect(h.cables[i].ends.some((e) => racks.includes(e >> 5))).toBe(true);
+    w.broken = racks[0];
+    expect(hpStep(w, 0, ['p', 1_020_000, 0, 38])).toBeNull();
+    expect(hpStep(w, 0, ['r', 1_020_000, 0, racks[0]])).toBe('fix');
+    expect(hpStep(w, 0, ['p', 1_040_000, 0, 38])).toBe('plug');
+  });
+
+  it('ist in vernünftiger Zeit zu schaffen, alle Ausbauten lohnen sich', () => {
+    const w = newHpWorld(11, 5, 1);
+    let t = 1_000_000;
+    const ends: number[] = [];
+    let steps = 0;
+    while (!hpOver(w)) {
+      const hall = w.hall;
+      t = work(w, 0, t, (s) => {
+        if (!hpStep(w, 0, s)) throw new Error(`refused ${s}`);
+      });
+      if (hpCleared(w) && ends.length === hall) ends.push(Math.round((t - 1_000_000) / 60_000));
+      if (++steps > 5000) throw new Error('stuck');
+    }
+    if (process.env.HEAP_LOG) console.log(ends, w.up, w.coins);
+    expect(w.total).toBe(643);
+    expect(w.up).toEqual(HP_UPGRADES.map((u) => u.max));
+    expect(ends[0]).toBeLessThan(8);
+    expect(ends[4]).toBeGreaterThan(40);
+    expect(ends[4]).toBeLessThan(150);
+  });
+
+  it('gemeinsam: gleiche Halle, doppelte Pakete und Wettläufe schaden nicht, Aufgeben legt Kabel zurück', () => {
+    const { e, s } = make(2, { mode: 'coop', halls: 1 });
+    const now = 2_000_000;
+    const go = (seat: number, from: number, q: HpStep[], at = now, more = {}) => e.move(s, seat, { t: 'go', from, q, ...more }, seeded(1), at);
+    go(0, 0, [['g', now, 0, 19]]);
+    go(0, 0, [['g', now, 0, 19]]);
+    expect(s.seats[0].n).toBe(1);
+    // zu spät: wird gezählt, ändert aber nichts
+    go(1, 0, [['g', now, 0, 19]]);
+    expect([s.seats[1].n, s.worlds[0].players[1].hold]).toEqual([1, []]);
+    // aus der Zukunft
+    go(1, 1, [['g', now + 60_000, 0, 3]]);
+    expect(s.worlds[0].players[1].hold).toEqual([]);
+    expect(() => go(1, 9, [])).toThrow();
+    expect(() => go(1, 2, [['x', 1, 1, 1] as any])).toThrow();
+    expect(() => go(1, 2, [], now, { hall: 0, pos: [NaN, 0, 0] })).toThrow();
+    go(1, 2, [], now, { hall: 0, pos: [999, 1.234, 2] });
+    expect(s.worlds[0].players[1].pos).toEqual([expect.any(Number), 1.23, 2]);
+    expect(s.worlds[0].players[1].pos[0]).toBeLessThan(20);
+    expect(e.view(s, 1).own.players[0].hold).toEqual([19]);
+    expect(e.view(s, null).own).toBeNull();
+    e.move(s, 0, { t: 'giveup' }, seeded(1), now);
+    expect(s.worlds[0].players[0].hold).toEqual([]);
+    expect(e.result(s)).toBeNull();
+    // Die andere Person macht allein fertig
+    let t = now;
+    while (!e.result(s)) t = work(s.worlds[0], 1, t, (q) => go(1, s.seats[1].n, [q], t + 600_000));
+    expect(s.worlds[0].total).toBe(20);
+    expect(e.result(s)).toMatchObject({ winners: [1], scores: [20, 20] });
+  });
+
+  it('um die Wette: die kürzeste Spielzeit gewinnt, sonst die meisten Kabel; Spielstände gehen durch JSON', () => {
+    const { e, s: first } = make(2, { mode: 'own', halls: 1 });
+    let s = first;
+    const play = (seat: number, slow: number, max = 99) => {
+      let t = 3_000_000;
+      for (let k = 0; k < max && !s.seats[seat].done; k++) {
+        t = work(s.worlds[seat], 0, t, (q) => e.move(s, seat, { t: 'go', from: s.seats[seat].n, q: [q] }, seeded(1), q[1])) + slow;
+        s = JSON.parse(JSON.stringify(s));
+      }
+    };
+    play(0, 4000);
+    expect(e.active(s)).toEqual([1]);
+    expect(e.info!(s, 0)).toEqual({ cables: 20 });
+    play(1, 0);
+    expect(e.result(s)).toMatchObject({ winners: [1], scores: [20, 20] });
+    ({ s } = make(2, { mode: 'own', halls: 5 }));
+    play(1, 0, 3);
+    e.reseat!(s, [false, true]);
+    expect(e.active(s)).toEqual([1]);
+    e.move(s, 1, { t: 'giveup' }, seeded(1), 1);
+    expect(e.result(s)).toMatchObject({ winners: [1] });
   });
 });
