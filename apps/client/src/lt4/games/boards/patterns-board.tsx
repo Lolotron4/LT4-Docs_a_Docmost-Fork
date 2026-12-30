@@ -9,6 +9,7 @@ import {
 } from "@docmost/editor-ext";
 import { formatBig } from "../big-number";
 import { BoardProps } from "../board-types";
+import { gameHeight, isFull } from "../full-screen";
 import { playSound } from "../game-sound";
 import { formatClock, SeatChips } from "../parts";
 import { SaveButton } from "../tycoon-saves";
@@ -234,7 +235,7 @@ function Factory({ view, game, seat, myTurn, busy, move }: BoardProps) {
     const c = el.getContext("2d")!;
     const measure = () => {
       const width = el.parentElement!.clientWidth;
-      const height = Math.round(Math.max(300, Math.min(620, window.innerHeight - 500)));
+      const height = Math.round(Math.max(300, Math.min(isFull(el) ? Infinity : 620, gameHeight(el) - 500)));
       const old = box.current;
       if (width === old.width && height === old.height) return;
       box.current = { width, height };

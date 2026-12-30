@@ -25,6 +25,8 @@ export interface GameInfo {
   saves?: boolean;
   /** Läuft auch bei geschlossenem Fenster weiter und jede Person für sich: kein „Du bist dran“, keine Bedenkzeit */
   idle?: boolean;
+  /** Vollbild, das wirklich mehr zeigt: "wide" braucht die ganze Breite, bei "tall" bleibt neben dem Brett Platz */
+  full?: "wide" | "tall";
   options?: OptionDef[];
 }
 const v = (value: string | number | boolean, label = String(value)) => ({ value, label });
@@ -35,16 +37,16 @@ const LEVELS = [v("easy", "Easy"), v("medium", "Medium"), v("hard", "Hard")];
 const ROUNDS: OptionDef = { key: "rounds", label: "Rounds", values: [v(1), v(3), v(5)] };
 
 export const GAMES: GameInfo[] = [
-  { id: "chess", name: "Chess", icon: "♞", about: "Checkmate the king", players: [2, 2], bots: true, search: "schach chess" },
-  { id: "checkers", name: "Checkers", icon: "⛂", about: "Jump over all enemy pieces", players: [2, 2], bots: true, search: "dame checkers draughts" },
-  { id: "mill", name: "Nine Men's Morris", icon: "⊞", about: "Three in a row takes a piece", players: [2, 2], bots: true, search: "mühle muehle mill morris" },
-  { id: "backgammon", name: "Backgammon", icon: "🎲", about: "Race your checkers home", players: [2, 2], bots: true, search: "backgammon", options: [DICE] },
+  { id: "chess", full: "tall", name: "Chess", icon: "♞", about: "Checkmate the king", players: [2, 2], bots: true, search: "schach chess" },
+  { id: "checkers", full: "tall", name: "Checkers", icon: "⛂", about: "Jump over all enemy pieces", players: [2, 2], bots: true, search: "dame checkers draughts" },
+  { id: "mill", full: "tall", name: "Nine Men's Morris", icon: "⊞", about: "Three in a row takes a piece", players: [2, 2], bots: true, search: "mühle muehle mill morris" },
+  { id: "backgammon", full: "wide", name: "Backgammon", icon: "🎲", about: "Race your checkers home", players: [2, 2], bots: true, search: "backgammon", options: [DICE] },
   {
-    id: "barricade", name: "Summit Storm", icon: "⛰️", about: "Climb the summit past the barriers", players: [2, 4], bots: true, search: "malefiz barricade sperrstein gipfelsturm",
+    id: "barricade", full: "wide", name: "Summit Storm", icon: "⛰️", about: "Climb the summit past the barriers", players: [2, 4], bots: true, search: "malefiz barricade sperrstein gipfelsturm",
     options: [{ key: "pawns", label: "Pawns needed on the summit", values: [v(1, "1 pawn"), v(2, "2 pawns"), v(3, "3 pawns"), v(5, "All 5 pawns (long)")] }, DICE],
   },
   {
-    id: "conquest", name: "World Realm", icon: "🗺️", about: "Conquer territories with armies", players: [2, 6], bots: true, search: "risiko risk weltenreich",
+    id: "conquest", full: "wide", name: "World Realm", icon: "🗺️", about: "Conquer territories with armies", players: [2, 6], bots: true, search: "risiko risk weltenreich",
     options: [
       {
         key: "map", label: "World map",
@@ -57,50 +59,50 @@ export const GAMES: GameInfo[] = [
       DICE,
     ],
   },
-  { id: "pool", name: "Pool billiards", icon: "🎱", about: "8-ball with real physics", players: [2, 2], bots: true, search: "pool billard billiard 8-ball" },
-  { id: "connect4", name: "Four in a Row", icon: "🔴", about: "Drop discs, connect four", players: [2, 2], bots: true, search: "vier gewinnt connect four" },
+  { id: "pool", full: "wide", name: "Pool billiards", icon: "🎱", about: "8-ball with real physics", players: [2, 2], bots: true, search: "pool billard billiard 8-ball" },
+  { id: "connect4", full: "tall", name: "Four in a Row", icon: "🔴", about: "Drop discs, connect four", players: [2, 2], bots: true, search: "vier gewinnt connect four" },
   {
-    id: "ludo", name: "Ludo", icon: "🏠", about: "Bring all four pawns home", players: [2, 8], bots: true, search: "mensch ärgere dich nicht aergere ludo rausgeworfen",
+    id: "ludo", full: "tall", name: "Ludo", icon: "🏠", about: "Bring all four pawns home", players: [2, 8], bots: true, search: "mensch ärgere dich nicht aergere ludo rausgeworfen",
     options: [{ key: "board", label: "Board size", values: [v("auto", "Fits the number of players"), v(4, "4 colors"), v(6, "6 colors"), v(8, "8 colors")] }, DICE],
   },
   {
-    id: "battleship", name: "Battleships", icon: "🚢", about: "Find and sink the hidden fleet", players: [2, 2], bots: true, search: "schiffe versenken battleship",
+    id: "battleship", full: "wide", name: "Battleships", icon: "🚢", about: "Find and sink the hidden fleet", players: [2, 2], bots: true, search: "schiffe versenken battleship",
     options: [
       { key: "fleet", label: "Fleet", values: [v("normal", "5 ships"), v("large", "10 ships")] },
       { key: "again", label: "After a hit", values: YES_NO("Shoot again", "The other side's turn") },
     ],
   },
   {
-    id: "pairs", name: "Find the Pairs", icon: "🃏", about: "Turn over cards and remember them", players: [1, 8], bots: true, search: "memory paare finden",
+    id: "pairs", full: "wide", name: "Find the Pairs", icon: "🃏", about: "Turn over cards and remember them", players: [1, 8], bots: true, search: "memory paare finden",
     options: [{ key: "pairs", label: "Pairs", values: [v(18), v(12), v(24), v(32)] }],
   },
   {
-    id: "poker", name: "Poker", icon: "♠️", about: "Texas Hold'em with play chips", players: [2, 8], bots: true, search: "poker texas holdem",
+    id: "poker", full: "wide", name: "Poker", icon: "♠️", about: "Texas Hold'em with play chips", players: [2, 8], bots: true, search: "poker texas holdem",
     options: [
       { key: "chips", label: "Starting chips", values: [v(1000), v(500), v(2000)] },
       { key: "hands", label: "Hands", values: [v(15), v(10), v(25), v(0, "Until one person has all chips")] },
     ],
   },
   {
-    id: "colors", name: "Colorful Crazy Eights", icon: "🌀", about: "Match color or number, get rid of your cards", players: [2, 8], bots: true, search: "uno mau mau mau-mau farbwirbel letzte karte",
+    id: "colors", full: "wide", name: "Colorful Crazy Eights", icon: "🌀", about: "Match color or number, get rid of your cards", players: [2, 8], bots: true, search: "uno mau mau mau-mau farbwirbel letzte karte",
     options: [ROUNDS, { key: "stack", label: "Penalty cards", values: YES_NO("Can be passed on", "Draw right away") }],
   },
   {
-    id: "stacks", name: "Empty Stack!", icon: "📚", about: "Empty your stockpile first", players: [2, 6], bots: true, search: "skip-bo skipbo stapellauf stapel leer",
+    id: "stacks", full: "wide", name: "Empty Stack!", icon: "📚", about: "Empty your stockpile first", players: [2, 6], bots: true, search: "skip-bo skipbo stapellauf stapel leer",
     options: [
       { key: "size", label: "Stockpile", values: [v(10), v(15), v(20), v(30)] },
       { key: "piles", label: "Shared piles", values: [v("up", "4 piles from 1 to 12"), v("mixed", "2 piles from 1 to 12, 2 from 12 to 1"), v("down", "4 piles from 12 to 1")] },
     ],
   },
   {
-    id: "stages", name: "Ten Stages", icon: "🏁", about: "Complete stage after stage with sets and runs", players: [2, 6], bots: true, search: "phase 10 zehn etappen",
+    id: "stages", full: "wide", name: "Ten Stages", icon: "🏁", about: "Complete stage after stage with sets and runs", players: [2, 6], bots: true, search: "phase 10 zehn etappen",
     options: [{ key: "stages", label: "Length", values: [v(5, "5 stages (short)"), v(10, "10 stages")] }],
   },
   {
-    id: "solitaire", name: "Solitaire", icon: "♣️", about: "Alone or as a race with the same cards", players: [1, 8], bots: false, search: "solitär solitaer klondike patience",
+    id: "solitaire", full: "tall", name: "Solitaire", icon: "♣️", about: "Alone or as a race with the same cards", players: [1, 8], bots: false, search: "solitär solitaer klondike patience",
     options: [{ key: "draw", label: "Cards per draw", values: [v(1, "1 card"), v(3, "3 cards")] }],
   },
-  { id: "elevens", name: "Row of Elevens", icon: "1️⃣", about: "Build rows starting from the 11", players: [2, 6], bots: true, search: "elfer raus elferreihe" },
+  { id: "elevens", full: "wide", name: "Row of Elevens", icon: "1️⃣", about: "Build rows starting from the 11", players: [2, 6], bots: true, search: "elfer raus elferreihe" },
   {
     id: "categories", name: "City Country River", icon: "✍️", about: "Find words with one letter against the clock", players: [2, 8], bots: false, search: "stadt land fluss",
     options: [
@@ -118,7 +120,7 @@ export const GAMES: GameInfo[] = [
     ],
   },
   {
-    id: "sudoku", name: "Sudoku", icon: "🔢", about: "Alone, as a race or together", players: [1, 8], bots: false, search: "sudoku sudoko",
+    id: "sudoku", full: "tall", name: "Sudoku", icon: "🔢", about: "Alone, as a race or together", players: [1, 8], bots: false, search: "sudoku sudoko",
     options: [
       { key: "size", label: "Board size", values: [v(9, "9 × 9"), v(4, "4 × 4 (for beginners)"), v(6, "6 × 6"), v(12, "12 × 12"), v(16, "16 × 16")] },
       { key: "level", label: "Difficulty", values: LEVELS },
@@ -128,11 +130,11 @@ export const GAMES: GameInfo[] = [
   },
   { id: "tictactoe", name: "Tic-Tac-Toe", icon: "⭕", about: "Three in a row on nine fields", players: [2, 2], bots: true, search: "tictactoe tic tac toe drei gewinnt xo", options: [ROUNDS] },
   {
-    id: "estate", name: "Sea of Houses", icon: "🏘️", about: "Buy plots, build houses and collect rent", players: [2, 6], bots: true, search: "monopoly häusermeer haeusermeer immobilien straßen",
+    id: "estate", full: "tall", name: "Sea of Houses", icon: "🏘️", about: "Buy plots, build houses and collect rent", players: [2, 6], bots: true, search: "monopoly häusermeer haeusermeer immobilien straßen",
     options: [{ key: "rounds", label: "Length", values: [v(30, "30 rounds"), v(15, "15 rounds (short)"), v(50, "50 rounds"), v(0, "Until all others are bankrupt (at most 150 rounds)")] }, DICE],
   },
   {
-    id: "mines", name: "Mine Search", icon: "💣", about: "Uncover all fields without hitting a mine", players: [1, 8], bots: false, search: "minesweeper minensuche minen",
+    id: "mines", full: "wide", name: "Mine Search", icon: "💣", about: "Uncover all fields without hitting a mine", players: [1, 8], bots: false, search: "minesweeper minensuche minen",
     options: [
       { key: "size", label: "Board size", values: [v("small", "9 × 9, 10 mines"), v("medium", "16 × 14, 36 mines"), v("large", "24 × 16, 75 mines")] },
       { key: "mode", label: "Game mode", values: [v("race", "Race: same field for everyone"), v("coop", "Together on one board")] },
@@ -140,18 +142,18 @@ export const GAMES: GameInfo[] = [
     ],
   },
   {
-    id: "pinball", name: "Pinball", icon: "🕹️", about: "Keep the ball in play and collect points", players: [1, 8], bots: false, search: "flipper pinball",
+    id: "pinball", full: "tall", name: "Pinball", icon: "🕹️", about: "Keep the ball in play and collect points", players: [1, 8], bots: false, search: "flipper pinball",
     options: [
       { key: "table", label: "Pinball table", values: [v("space", "Outer space"), v("jungle", "Jungle temple"), v("neon", "Neon city"), v("volcano", "Volcano"), v("ocean", "Deep sea"), v("polar", "Polar station")] },
       { key: "balls", label: "Balls per person", values: [v(3), v(5), v(1)] },
     ],
   },
   {
-    id: "blocks", name: "Block Rush", icon: "🧱", about: "Stack falling blocks into full rows", players: [1, 8], bots: false, search: "tetris blocksturz bloecke blöcke",
+    id: "blocks", full: "tall", name: "Block Rush", icon: "🧱", about: "Stack falling blocks into full rows", players: [1, 8], bots: false, search: "tetris blocksturz bloecke blöcke",
     options: [{ key: "minutes", label: "Playing time", values: [v(0, "Until the field is full"), v(3, "3 minutes"), v(5, "5 minutes")] }],
   },
   {
-    id: "drawing", name: "Draw and Guess", icon: "🎨", about: "One person draws, the others guess the word", players: [2, 8], bots: false, search: "malen und raten montagsmaler skribbl pictionary zeichnen",
+    id: "drawing", full: "wide", name: "Draw and Guess", icon: "🎨", about: "One person draws, the others guess the word", players: [2, 8], bots: false, search: "malen und raten montagsmaler skribbl pictionary zeichnen",
     options: [
       { key: "words", label: "Words to draw", values: [v("mixed", "Mixed"), v("it", "IT and technology")] },
       { key: "rounds", label: "Pictures per person", values: [v(2), v(1), v(3)] },
@@ -160,7 +162,7 @@ export const GAMES: GameInfo[] = [
     ],
   },
   {
-    id: "snake", name: "Snake", icon: "🐍", about: "Eat, grow and do not crash, all on one field", players: [1, 8], bots: false, search: "schlange snake slither tron",
+    id: "snake", full: "wide", name: "Snake", icon: "🐍", about: "Eat, grow and do not crash, all on one field", players: [1, 8], bots: false, search: "schlange snake slither tron",
     options: [
       { key: "computers", label: "Computer snakes", values: [v(0, "None"), v(1), v(2), v(3)] },
       { key: "field", label: "Obstacles", values: [v("empty", "None"), v("stones", "Stones"), v("rooms", "Four rooms"), v("maze", "Hedges")] },
@@ -170,7 +172,7 @@ export const GAMES: GameInfo[] = [
     ],
   },
   {
-    id: "bricks", name: "Brick Breaker", icon: "🏓", about: "Smash all bricks with ball and paddle, ten levels", players: [1, 8], bots: false, search: "steinbrecher breakout arkanoid brick breaker",
+    id: "bricks", full: "tall", name: "Brick Breaker", icon: "🏓", about: "Smash all bricks with ball and paddle, ten levels", players: [1, 8], bots: false, search: "steinbrecher breakout arkanoid brick breaker",
     options: [
       { key: "lives", label: "Lives", values: [v(3), v(5), v(1)] },
       { key: "speed", label: "Speed", values: [v("normal", "Medium"), v("slow", "Slow"), v("fast", "Fast")] },
@@ -190,21 +192,21 @@ export const GAMES: GameInfo[] = [
     ],
   },
   {
-    id: "cables", name: "Cable Clutter", icon: "🔌", about: "Turn cables until all devices reach the router", players: [1, 8], bots: false, search: "kabelsalat netwalk rohre pipes netzwerk lf5",
+    id: "cables", full: "tall", name: "Cable Clutter", icon: "🔌", about: "Turn cables until all devices reach the router", players: [1, 8], bots: false, search: "kabelsalat netwalk rohre pipes netzwerk lf5",
     options: [
       { key: "size", label: "Board size", values: [v("medium", "7 × 7"), v("small", "5 × 5"), v("large", "9 × 9"), v("huge", "11 × 11")] },
       { key: "mode", label: "Game mode", values: [v("race", "Race: same puzzle for everyone"), v("coop", "Together on one board")] },
     ],
   },
   {
-    id: "merge", name: "2048", icon: "🔟", about: "Merge equal numbers until nothing moves", players: [1, 8], bots: false, search: "2048 zahlen schieben threes",
+    id: "merge", full: "tall", name: "2048", icon: "🔟", about: "Merge equal numbers until nothing moves", players: [1, 8], bots: false, search: "2048 zahlen schieben threes",
     options: [
       { key: "size", label: "Board size", values: [v(4, "4 × 4"), v(5, "5 × 5 (easier)"), v(3, "3 × 3 (hard)")] },
       { key: "goal", label: "The game ends", values: [v(0, "When nothing moves any more"), v(11, "At 2048"), v(10, "At 1024"), v(9, "At 512 (short)")] },
     ],
   },
   {
-    id: "crates", name: "Crate Pusher", icon: "📦", about: "Push all crates onto the targets", players: [1, 8], bots: false, search: "kistenschieber sokoban lager",
+    id: "crates", full: "tall", name: "Crate Pusher", icon: "📦", about: "Push all crates onto the targets", players: [1, 8], bots: false, search: "kistenschieber sokoban lager",
     options: [{ key: "pack", label: "Difficulty", values: LEVELS }, { key: "count", label: "Number of levels", values: [v(3), v(1), v(5)] }],
   },
   {
@@ -218,15 +220,15 @@ export const GAMES: GameInfo[] = [
   },
   { id: "fivedice", name: "Five Dice", icon: "🎲", about: "Roll three times and fill 13 fields", players: [1, 8], bots: true, search: "kniffel kniffeln yahtzee fünf würfel fuenf wuerfel pasch", options: [DICE] },
   {
-    id: "reversi", name: "Reversi", icon: "⚫", about: "Enclose pieces and turn them over", players: [2, 2], bots: true, search: "reversi othello",
+    id: "reversi", full: "tall", name: "Reversi", icon: "⚫", about: "Enclose pieces and turn them over", players: [2, 2], bots: true, search: "reversi othello",
     options: [{ key: "level", label: "Strength of the computer", values: [v("medium", "Medium"), v("easy", "Easy"), v("hard", "Hard")] }],
   },
   {
-    id: "dots", name: "Dots and Boxes", icon: "🔲", about: "Draw lines and close boxes", players: [2, 6], bots: true, search: "käsekästchen kaesekaestchen dots boxes",
+    id: "dots", full: "tall", name: "Dots and Boxes", icon: "🔲", about: "Draw lines and close boxes", players: [2, 6], bots: true, search: "käsekästchen kaesekaestchen dots boxes",
     options: [{ key: "size", label: "Board size", values: [v(5, "5 × 5"), v(4, "4 × 4"), v(7, "7 × 7")] }],
   },
   {
-    id: "golf", name: "Minigolf", icon: "⛳", about: "Nine holes with sand, water and moving gates", players: [1, 8], bots: false, search: "minigolf golf",
+    id: "golf", full: "wide", name: "Minigolf", icon: "⛳", about: "Nine holes with sand, water and moving gates", players: [1, 8], bots: false, search: "minigolf golf",
     options: [{ key: "holes", label: "Holes", values: [v(9), v(3, "3 (short)"), v(6)] }],
   },
   {
@@ -257,7 +259,7 @@ export const GAMES: GameInfo[] = [
     options: [{ key: "chips", label: "Starting chips", values: [v(500), v(200), v(1000)] }, { key: "hands", label: "Hands", values: [v(10), v(5), v(20)] }],
   },
   {
-    id: "craters", name: "Crater Clash", icon: "💥", about: "Aim over the hills and blast craters into the ground", players: [2, 6], bots: true, search: "worms shellshock live kraterschlacht artillerie panzer gorillas scorched earth",
+    id: "craters", full: "wide", name: "Crater Clash", icon: "💥", about: "Aim over the hills and blast craters into the ground", players: [2, 6], bots: true, search: "worms shellshock live kraterschlacht artillerie panzer gorillas scorched earth",
     options: [
       { key: "land", label: "Terrain", values: [v("hills", "Hills"), v("mountains", "Mountains"), v("flat", "Flat")] },
       { key: "wind", label: "Wind", values: [v("normal", "Medium"), v("none", "No wind"), v("strong", "Strong")] },
@@ -265,7 +267,7 @@ export const GAMES: GameInfo[] = [
     ],
   },
   {
-    id: "gaps", name: "Gap Filler", icon: "🟧", about: "Place shapes and clear full rows and columns", players: [1, 8], bots: false, search: "block buster blockbuster block blast woodoku lückenfüller lueckenfueller blockpuzzle",
+    id: "gaps", full: "tall", name: "Gap Filler", icon: "🟧", about: "Place shapes and clear full rows and columns", players: [1, 8], bots: false, search: "block buster blockbuster block blast woodoku lückenfüller lueckenfueller blockpuzzle",
     options: [{ key: "limit", label: "The game ends", values: [v(0, "When no shape fits any more"), v(30, "After 30 shapes (short)"), v(60, "After 60 shapes")] }],
   },
   {
@@ -273,7 +275,7 @@ export const GAMES: GameInfo[] = [
     options: [{ key: "level", label: "Difficulty", values: [v("easy", "Easy: 5 colors"), v("medium", "Medium: 8 colors"), v("hard", "Hard: 11 colors")] }, { key: "count", label: "Number of levels", values: [v(3), v(1), v(5)] }],
   },
   {
-    id: "land", name: "Border Runner", icon: "🚩", about: "Walk around land and make it yours", players: [1, 8], bots: false, search: "land.io landio paper.io splix grenzgänger grenzgaenger gebiet erobern",
+    id: "land", full: "wide", name: "Border Runner", icon: "🚩", about: "Walk around land and make it yours", players: [1, 8], bots: false, search: "land.io landio paper.io splix grenzgänger grenzgaenger gebiet erobern",
     options: [
       { key: "computers", label: "Computer players", values: [v(3), v(0, "None"), v(1), v(2), v(5)] },
       { key: "minutes", label: "Playing time", values: [v(2, "2 minutes"), v(1, "1 minute"), v(3, "3 minutes"), v(5, "5 minutes")] },
@@ -282,7 +284,7 @@ export const GAMES: GameInfo[] = [
     ],
   },
   {
-    id: "defense", name: "Hardware Defence", icon: "🛡️", about: "Protect the server from bugs, worms and trojans", players: [1, 8], bots: false, search: "hardware defence defense tower defence turm verteidigung td",
+    id: "defense", full: "wide", name: "Hardware Defence", icon: "🛡️", about: "Protect the server from bugs, worms and trojans", players: [1, 8], bots: false, search: "hardware defence defense tower defence turm verteidigung td",
     options: [
       { key: "map", label: "Circuit board", values: [v("board", "Mainboard"), v("rack", "Server rack (long track)"), v("spiral", "Spiral")] },
       { key: "level", label: "Difficulty", values: [v("medium", "Medium"), v("easy", "Easy"), v("hard", "Hard")] },
@@ -290,7 +292,7 @@ export const GAMES: GameInfo[] = [
     ],
   },
   {
-    id: "bubbles", name: "Soap Bubbles", icon: "🫧", about: "Shoot bubbles, three of a color pop", players: [1, 8], bots: false, search: "bubble shooter puzzle bobble seifenblasen kugeln",
+    id: "bubbles", full: "tall", name: "Soap Bubbles", icon: "🫧", about: "Shoot bubbles, three of a color pop", players: [1, 8], bots: false, search: "bubble shooter puzzle bobble seifenblasen kugeln",
     options: [
       { key: "level", label: "Difficulty", values: [v("medium", "Medium: 5 colors"), v("easy", "Easy: 4 colors"), v("hard", "Hard: 6 colors")] },
       { key: "fields", label: "Fields to clear", values: [v(2), v(1), v(4)] },
@@ -307,7 +309,7 @@ export const GAMES: GameInfo[] = [
     ],
   },
   {
-    id: "planets", name: "Planet Swarm", icon: "🪐", about: "Send ships and conquer planets, all at the same time", players: [1, 6], bots: false, search: "galcon 2 planetenschwarm weltraum planeten erobern schiffe",
+    id: "planets", full: "wide", name: "Planet Swarm", icon: "🪐", about: "Send ships and conquer planets, all at the same time", players: [1, 6], bots: false, search: "galcon 2 planetenschwarm weltraum planeten erobern schiffe",
     options: [
       { key: "computers", label: "Computer players (alone at least one)", values: [v(1), v(0, "None"), v(2), v(3)] },
       { key: "level", label: "Strength of the computer", values: [v("medium", "Medium"), v("easy", "Easy"), v("hard", "Hard")] },
@@ -316,7 +318,7 @@ export const GAMES: GameInfo[] = [
     ],
   },
   {
-    id: "clicker", saves: true, idle: true, name: "Hardware Clicker", icon: "🖱️", about: "Make chips by clicking and grow a chip factory", players: [1, 8], bots: false, search: "hardware klicker clicker cookie idle incremental chips fabrik",
+    id: "clicker", full: "wide", saves: true, idle: true, name: "Hardware Clicker", icon: "🖱️", about: "Make chips by clicking and grow a chip factory", players: [1, 8], bots: false, search: "hardware klicker clicker cookie idle incremental chips fabrik",
     options: [
       {
         key: "end", label: "The game ends",
@@ -329,7 +331,7 @@ export const GAMES: GameInfo[] = [
     ],
   },
   {
-    id: "dataworks", saves: true, idle: true, name: "Data Works", icon: "🗄️", about: "Connect modules with cables and grow a data center that keeps running on its own", players: [1, 8], bots: false,
+    id: "dataworks", full: "wide", saves: true, idle: true, name: "Data Works", icon: "🗄️", about: "Connect modules with cables and grow a data center that keeps running on its own", players: [1, 8], bots: false,
     search: "datenwerk upload labs idle incremental knoten kabel dateien download server rechenzentrum automatisierung",
     options: [
       {
@@ -342,7 +344,7 @@ export const GAMES: GameInfo[] = [
     ],
   },
   {
-    id: "scratch", saves: true, idle: true, name: "Scratch Kiosk", icon: "🎟️", about: "Scratch tickets, collect bottle caps and expand your kiosk", players: [1, 8], bots: false,
+    id: "scratch", full: "wide", saves: true, idle: true, name: "Scratch Kiosk", icon: "🎟️", about: "Scratch tickets, collect bottle caps and expand your kiosk", players: [1, 8], bots: false,
     search: "rubbelkiosk rubbellos rubbellose rubbeln lose scratchcard scratch card scritchy scratchy idle incremental clicker klicker kronkorken",
     options: [
       {
@@ -355,7 +357,7 @@ export const GAMES: GameInfo[] = [
     ],
   },
   {
-    id: "tycoon", name: "Hardware Tycoon", icon: "🏭", about: "Build your own hardware company from 1975 to 2028", players: [1, 6], bots: false, saves: true,
+    id: "tycoon", full: "wide", name: "Hardware Tycoon", icon: "🏭", about: "Build your own hardware company from 1975 to 2028", players: [1, 6], bots: false, saves: true,
     search: "hardware tycoon firma computer konsole wirtschaft simulation wirtschaftssimulation management game dev",
     options: [
       { key: "mode", label: "With several people", values: [v("versus", "Versus: everyone has their own company"), v("coop", "Together: one company for all")] },
@@ -366,7 +368,7 @@ export const GAMES: GameInfo[] = [
     ],
   },
   {
-    id: "redphone", name: "Red Telephone", icon: "☎️", about: "USA against USSR: win the Cold War without a hot one", players: [2, 2], bots: true,
+    id: "redphone", full: "wide", name: "Red Telephone", icon: "☎️", about: "USA against USSR: win the Cold War without a hot one", players: [2, 2], bots: true,
     search: "rotes telefon wargames war games kalter krieg cold war usa udssr ussr sowjetunion strategie atomkrieg defcon",
     options: [
       { key: "mode", label: "Game mode", values: [v("cold", "Cold War from 1949 to 1989"), v("hot", "Red alert: four waves (short)")] },
@@ -385,7 +387,7 @@ export const GAMES: GameInfo[] = [
     ],
   },
   {
-    id: "outbreak", name: "Curfew", icon: "🧟", about: "Zombie apocalypse simulator: save the people of a city", players: [1, 6], bots: false,
+    id: "outbreak", full: "wide", name: "Curfew", icon: "🧟", about: "Zombie apocalypse simulator: save the people of a city", players: [1, 6], bots: false,
     search: "sperrstunde zombie zombies apokalypse apocalypse simulator zombies aren't real stadt verteidigen seuche ausbruch outbreak horde evakuieren tower defence",
     options: [
       { key: "mode", label: "Mode", values: [v("coop", "Defend together (or alone)"), v("versus", "Compete: everyone saves the same city on their own"), v("horde", "One against all: you lead the zombies"), v("free", "Free simulation: everything for free, no goal")] },
@@ -397,7 +399,7 @@ export const GAMES: GameInfo[] = [
     ],
   },
   {
-    id: "sweep", saves: true, idle: true, name: "Data Sweep", icon: "💾", about: "Clear drives of viruses and upgrade your write head", players: [1, 8], bots: false,
+    id: "sweep", full: "wide", saves: true, idle: true, name: "Data Sweep", icon: "💾", about: "Clear drives of viruses and upgrade your write head", players: [1, 8], bots: false,
     search: "datenputz defrag defragmentieren defragmentierung festplatte viren bullet hell heaven roguelike incremental ballern shooter aufrüsten",
     options: [
       {
@@ -411,7 +413,7 @@ export const GAMES: GameInfo[] = [
     ],
   },
   {
-    id: "march", name: "On the March", icon: "🚩", about: "Spread your realm across the map in real time, with alliances, ships and rockets", players: [1, 8], bots: false,
+    id: "march", full: "wide", name: "On the March", icon: "🚩", about: "Spread your realm across the map in real time, with alliances, ships and rockets", players: [1, 8], bots: false,
     search: "vormarsch openfront open front openfront.io territorial.io gebiete erobern eroberung reiche landkarte europa welt echtzeit strategie bündnis allianz krieg",
     options: [
       { key: "map", label: "Map", values: [v("random", "Random (newly drawn)"), v("continent", "One continent"), v("islands", "Islands"), v("inland", "Land around an inland sea"), v("strait", "Two continents and a strait"), v("europe", "Europe"), v("world", "The world")] },
@@ -426,7 +428,7 @@ export const GAMES: GameInfo[] = [
     ],
   },
   {
-    id: "runes", name: "Rune Workshop", icon: "🪄", about: "Build your own spells from runes and fight your way room by room", players: [1, 4], bots: false,
+    id: "runes", full: "wide", name: "Rune Workshop", icon: "🪄", about: "Build your own spells from runes and fight your way room by room", players: [1, 4], bots: false,
     search: "runenwerkstatt zauberhandwerk magicraft zauber zauberstab magie magic wand spell craft runen roguelike dungeon noita boss",
     options: [
       { key: "mode", label: "Mode", values: [v("coop", "Together through the same rooms (or alone)"), v("versus", "Compete: everyone on their own, same rooms and rewards")] },
@@ -435,7 +437,7 @@ export const GAMES: GameInfo[] = [
     ],
   },
   {
-    id: "scrap", saves: true, name: "Scrap and Debt", icon: "🧾", about: "Take old devices apart, pay your bills and get rid of the loan", players: [1, 8], bots: false,
+    id: "scrap", full: "wide", saves: true, name: "Scrap and Debt", icon: "🧾", about: "Take old devices apart, pay your bills and get rid of the loan", players: [1, 8], bots: false,
     search: "schrott schulden bills must be paid rechnungen bezahlen kredit schrottplatz sparschwein hammer incremental roguelite pleite",
     options: [
       { key: "loan", label: "Loan", values: [v("medium", "€500,000"), v("short", "€20,000 (short)"), v("long", "€20 million (long)")] },
@@ -444,7 +446,7 @@ export const GAMES: GameInfo[] = [
     ],
   },
   {
-    id: "patterns", saves: true, idle: true, name: "Pattern Works", icon: "🧩", about: "Build a factory with belts and machines that makes mosaic tiles", players: [1, 6], bots: false,
+    id: "patterns", full: "wide", saves: true, idle: true, name: "Pattern Works", icon: "🧩", about: "Build a factory with belts and machines that makes mosaic tiles", players: [1, 6], bots: false,
     search: "musterwerk shapez formen fabrik factory factorio automatisierung automation fließband förderband belts muster mosaik fliesen",
     options: [
       { key: "mode", label: "With several people", values: [v("own", "Everyone builds their own factory"), v("coop", "Together: one factory for all")] },

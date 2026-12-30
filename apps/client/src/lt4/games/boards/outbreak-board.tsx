@@ -10,6 +10,7 @@ import {
   outbreakMoney, OutbreakWorld, outbreakEnd, StrikeKind,
 } from "@docmost/editor-ext";
 import { BoardProps } from "../board-types";
+import { gameHeight } from "../full-screen";
 import { playSound, SoundName } from "../game-sound";
 import { formatClock, SeatDot, useNow } from "../parts";
 import { isTyping } from "../use-directions";
@@ -109,7 +110,7 @@ function CityBoard({ view, game, seat, myTurn, busy, move, nameOf, clockOffset }
     const c = el.getContext("2d")!;
     const measure = () => {
       const width = el.parentElement!.clientWidth;
-      const height = Math.round(Math.max(280, Math.min(window.innerHeight - 395, (width * size.h) / size.w)));
+      const height = Math.round(Math.max(280, Math.min(gameHeight(el) - 395, (width * size.h) / size.w)));
       if (width === box.current.width && height === box.current.height) return;
       const whole = !look.current.z || look.current.z <= fit() * 1.02;
       box.current = { width, height };

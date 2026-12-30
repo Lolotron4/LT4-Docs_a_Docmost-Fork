@@ -118,3 +118,10 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Vollbild: Der Platz bleibt ganz sichtbar */
+[data-game-full] .yard {
+  width: 100%;
+  max-width: calc((var(--game-h) - 200px) * 5 / 3);
+  margin-inline: auto;
+}

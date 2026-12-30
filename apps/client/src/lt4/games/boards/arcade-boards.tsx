@@ -1,7 +1,7 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 // Spiele in Echtzeit: "Blocksturz", "Bit-Battle" und die Minensuche. Der Browser rechnet mit denselben Regeln
 // vor wie der Server (@docmost/editor-ext, lib/arcade) und schickt ihm nur die Eingaben.
-import { ReactNode, useCallback, useEffect, useReducer, useRef, useState } from "react";
+import { CSSProperties, ReactNode, useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { ActionIcon, Badge, Button, Group, Progress, Stack, Switch, Text, TextInput } from "@mantine/core";
 import { IconArrowDown, IconArrowLeft, IconArrowRight, IconCheck, IconChevronsDown, IconRotateClockwise } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
@@ -418,7 +418,7 @@ export function MinesBoard({ view, game, seat, myTurn, move, nameOf, clockOffset
         <Switch size="sm" checked={flagging} onChange={(e) => setFlagging(e.currentTarget.checked)} label={`🚩 ${t("Set flags")}`} disabled={!myTurn} />
       </Group>
       <div style={{ overflowX: "auto" }}>
-        <div className={classes.mines} style={{ gridTemplateColumns: `repeat(${view.w}, minmax(${view.w > 16 ? 25 : 18}px, 1fr))`, maxWidth: view.w * 38 }} role="grid" aria-label={t("Mine Search")}>
+        <div className={classes.mines} style={{ gridTemplateColumns: `repeat(${view.w}, minmax(${view.w > 16 ? 25 : 18}px, 1fr))`, "--w": view.w, "--h": view.h } as CSSProperties} role="grid" aria-label={t("Mine Search")}>
           {shown.map((v, i) => {
             const bomb = v === 9 || view.answer?.includes(i);
             return (

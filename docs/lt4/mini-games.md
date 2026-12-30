@@ -620,6 +620,19 @@ Für Computer würfelt weiter die App. Hat jemand gerade keinen Würfel da, hilf
 
 Die App prüft nur, ob die Zahlen möglich sind. Dass richtig abgelesen wird, ist Vertrauenssache.
 
+### Vollbild
+
+Ab v1.40.1 schaltet der Knopf mit den vier Pfeilen oben im Spielfenster ins Vollbild. Das Spielfeld wächst dann mit dem
+Bildschirm. Zurück geht es mit demselben Knopf oder mit **Esc**, das Spiel bleibt dabei offen.
+
+- Der Knopf links daneben blendet Mitspielende, Rückgängig, Aufgeben und Spielregeln ein oder aus. Bei breiten Spielen
+  sind sie zuerst ausgeblendet, bei quadratischen und hohen Feldern wie Schach oder Blocksturz ist daneben Platz.
+- **Noch einmal spielen** bleibt im Vollbild.
+- Den Knopf gibt es bei den 48 Spielen, die von mehr Platz etwas haben. Ohne Vollbild bleiben Stadt Land Fluss,
+  Galgenmännchen, Tic-Tac-Toe, Bit-Battle, Quizduell, Farbcode knacken, Fünf Würfel, Subnetz-Rennen, Port-Alarm,
+  Tipp-Rennen, Blackjack, Wasser sortieren und Geheimschrift.
+- Safari auf dem iPhone erlaubt Webseiten kein echtes Vollbild. Dort füllt das Spiel nur das Browserfenster.
+
 ### Musik und Soundeffekte
 
 Jedes Spiel hat ein eigenes Musikstück und Soundeffekte, zum Beispiel für Züge, Würfel, Karten, Treffer, den Countdown
@@ -696,6 +709,9 @@ aufbewahrt werden. Gespeicherte Spielstände vom Hardware-Tycoon sind davon nich
   (Bereitschaft, Runden, eine Sekunde Nachsicht für späte Eingaben), die Regeln stehen in `land.ts` und `planets.ts`.
 - Hardware Defence: Der Browser spielt eine Welle vor und schickt sie als Paket, der Server rechnet sie mit `defense.ts` nach.
 - Die Bilder für Hardware Defence zeichnet `boards/defense-art.ts` selbst, auch die auf den Knöpfen.
+- Vollbild: `full` in `catalog.ts` (`wide` oder `tall`) schaltet den Knopf frei. Höhen von Brettern rechnen mit
+  `var(--game-h, 100dvh)` statt `100dvh`, feste Obergrenzen hebt `[data-game-full]` bzw. `.full` auf (`games.module.css`).
+  Zeichenflächen fester Größe nehmen `boardPixels()` aus `full-screen.ts`, damit sie auch groß scharf sind.
 - Musik: `music-tunes.ts` komponiert jedes Stück aus einer Stimmung (`GAME_MOOD`, `MOODS`) und der Kennung des Spiels,
   `music-player.ts` spielt es mit Web Audio. Es gibt keine Tondateien. Ein neues Spiel braucht einen Eintrag in `GAME_MOOD`.
 - Soundeffekte: `game-sound.ts` erzeugt alle Klänge mit Web Audio (`SOUNDS`, `playSound`). `useStateSounds` leitet Klänge

@@ -5,6 +5,7 @@ import { Button, Group, SegmentedControl, Stack, Text } from "@mantine/core";
 import { useTranslation } from "react-i18next";
 import { copyPlanets, PLANETS_H, PLANETS_W, PLANET_SHARES, PLANET_TICK, planetAlive, PlanetOrder, planetsOver, planetTicks, planetTotals, PlanetWorld, runPlanets } from "@docmost/editor-ext";
 import { BoardProps } from "../board-types";
+import { boardPixels } from "../full-screen";
 import { SEAT_COLORS } from "../catalog";
 import { PauseBar, ReadyScreen, SeatDot } from "../parts";
 import { isTyping } from "../use-directions";
@@ -171,7 +172,7 @@ function Space(p: BoardProps & { name: (i: number) => string }) {
   useEffect(() => {
     (document.activeElement as HTMLElement | null)?.blur?.();
     const el = canvas.current!;
-    const px = Math.min(2, window.devicePixelRatio || 1);
+    const px = boardPixels(PLANETS_H);
     el.width = PLANETS_W * px;
     el.height = PLANETS_H * px;
     const c = el.getContext("2d")!;

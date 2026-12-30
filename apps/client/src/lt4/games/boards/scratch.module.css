@@ -258,7 +258,7 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  max-height: max(320px, calc(100dvh - 300px));
+  max-height: max(320px, calc(var(--game-h, 100dvh) - 300px));
   min-height: 460px;
   overflow-y: auto;
   padding-right: 4px;
@@ -323,5 +323,12 @@
   }
   .won {
     animation-timing-function: step-end;
+  }
+}
+
+/* Vollbild: Der Kiosk füllt die Höhe */
+@media (min-width: 1001px) {
+  [data-game-full] .kiosk {
+    min-height: calc(var(--game-h) - 180px);
   }
 }

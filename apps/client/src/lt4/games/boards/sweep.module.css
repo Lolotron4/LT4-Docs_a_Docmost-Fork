@@ -1,6 +1,6 @@
 /* LT4-Fork: Datenputz */
 .bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; padding: 8px 12px; border-radius: var(--mantine-radius-md); background: light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-6)); }
-.stage { position: relative; width: 100%; max-width: min(860px, calc((100dvh - 300px) * 1.6)); min-width: min(100%, 300px); margin: 0 auto; border-radius: 12px; overflow: hidden; background: #0c1018; }
+.stage { position: relative; width: 100%; max-width: min(860px, calc((var(--game-h, 100dvh) - 300px) * 1.6)); min-width: min(100%, 300px); margin: 0 auto; border-radius: 12px; overflow: hidden; background: #0c1018; }
 .stage canvas { display: block; width: 100%; aspect-ratio: 640 / 400; touch-action: none; cursor: crosshair; }
 .over { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 8px; background: #05070db0; }
 .over > div { max-width: 400px; max-height: 100%; overflow: auto; padding: 14px 18px; border-radius: 12px; text-align: center; background: var(--mantine-color-body); }
@@ -43,3 +43,7 @@
 /* Handy: keine Hinweise auf Tasten, Integrität in einer Zeile */
 @media (hover: none) { .keys { display: none; } }
 @media (max-width: 480px) { .meters { grid-template-columns: 1fr 1fr; } .meters > :last-child { grid-column: 1 / -1; } }
+
+[data-game-full] .stage { max-width: calc((var(--game-h) - 300px) * 1.6); }
+[data-game-full] .meters { max-width: 1100px; }
+[data-game-full] .map { max-width: max(560px, calc((var(--game-h) - 340px) * 1.49)); margin: 0 auto; }

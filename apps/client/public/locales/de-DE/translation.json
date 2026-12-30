@@ -11321,5 +11321,7 @@
   "Pattern factory, order {{n}}": "Musterwerk, Auftrag {{n}}",
   "You can continue the saved factory from the friends menu or in any chat: Play a game. It stays even if the chat is deleted. While you play, it is also saved automatically every 10 minutes.": "Die gespeicherte Fabrik geht im Freunde-Menü oder in jedem Chat weiter: Spiel spielen. Sie bleibt auch, wenn der Chat gelöscht wird. Beim Spielen wird außerdem alle 10 Minuten automatisch gespeichert.",
   "Pattern that passes": "Muster, das durchkommt",
-  "Pattern": "Muster"
+  "Pattern": "Muster",
+  "Show players and rules": "Spielende und Regeln anzeigen",
+  "Hide players and rules": "Spielende und Regeln ausblenden"
 }

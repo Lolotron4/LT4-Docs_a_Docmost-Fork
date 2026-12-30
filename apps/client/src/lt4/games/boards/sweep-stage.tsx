@@ -9,6 +9,7 @@ import {
   newSweepRun, stepSweep, sweepBossSector, sweepDrive, SWEEP_DRIVES, SweepEvent, SWEEP_H, SWEEP_HZ, sweepKey, sweepReward, SweepReward, SweepRun, SweepSave, SWEEP_W,
 } from "@docmost/editor-ext";
 import { formatBig } from "../big-number";
+import { boardPixels } from "../full-screen";
 import { playSound } from "../game-sound";
 import { isTyping } from "../use-directions";
 import { directionTo, fileMap, Flash, Fresh, paintDisk, paintRot, paintRun, Spark, sparkColor } from "./sweep-art";
@@ -72,7 +73,7 @@ export function SweepStage({ save, seed, level, sector, trial, limit, waiting, o
   useEffect(() => {
     const el = canvas.current!;
     const c = el.getContext("2d")!;
-    const px = Math.min(2, (window.devicePixelRatio || 1) * 1.35);
+    const px = boardPixels(SWEEP_H, (window.devicePixelRatio || 1) * 1.35);
     el.width = SWEEP_W * px;
     el.height = SWEEP_H * px;
     const files = fileMap(seed + sector);

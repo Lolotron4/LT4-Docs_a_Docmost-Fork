@@ -8,6 +8,7 @@ import {
   copyBricks, PADDLE_Y, paddleWidth, readBricksInput, stepBricks,
 } from "@docmost/editor-ext";
 import { BoardProps } from "../board-types";
+import { boardPixels } from "../full-screen";
 import { SeatChips } from "../parts";
 import { playSound } from "../game-sound";
 import classes from "../games.module.css";
@@ -78,7 +79,7 @@ function Play({ view, busy, move }: BoardProps) {
   useEffect(() => {
     const el = canvas.current!;
     const c = el.getContext("2d")!;
-    const px = Math.min(2.5, (window.devicePixelRatio || 1) * 1.5);
+    const px = boardPixels(BRICKS_H, (window.devicePixelRatio || 1) * 1.5, 2.5);
     el.width = BRICKS_W * px;
     el.height = BRICKS_H * px;
     let id = 0;

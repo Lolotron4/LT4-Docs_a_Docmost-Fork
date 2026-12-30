@@ -6,6 +6,7 @@ import { Button, Group, Stack, Text } from "@mantine/core";
 import { useTranslation } from "react-i18next";
 import { BUBBLE_MISSES, bubblePath, BUBBLE_R, BubbleResult, BUBBLE_ROW_H, BUBBLES_PX, BUBBLES_PY, BUBBLES_ROWS, BubblesRun, BUBBLE_START, BubbleStep, bubbleStep, bubbleXY } from "@docmost/editor-ext";
 import { BoardProps } from "../board-types";
+import { boardPixels } from "../full-screen";
 import { useQueue } from "../use-queue";
 import { isTyping } from "../use-directions";
 import { SeatChips } from "../parts";
@@ -37,7 +38,7 @@ function bubble(c: C, x: number, y: number, color: number, r = BUBBLE_R - 0.5, a
   c.globalAlpha = 1;
 }
 const size = (c: HTMLCanvasElement) => {
-  const px = Math.min(2, window.devicePixelRatio || 1);
+  const px = boardPixels(BUBBLES_PY);
   if (c.width !== Math.round(BUBBLES_PX * px)) {
     c.width = Math.round(BUBBLES_PX * px);
     c.height = Math.round(BUBBLES_PY * px);

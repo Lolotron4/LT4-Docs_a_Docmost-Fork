@@ -166,7 +166,7 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  max-height: max(320px, calc(100dvh - 330px));
+  max-height: max(320px, calc(var(--game-h, 100dvh) - 330px));
   min-height: 420px;
   overflow-y: auto;
   padding-right: 4px;
@@ -247,5 +247,17 @@
   }
   .chip:active {
     transform: none;
+  }
+}
+
+/* Vollbild: Das Feld füllt die Höhe, der Prozessor wächst mit */
+@media (min-width: 1001px) {
+  [data-game-full] .field {
+    min-height: calc(var(--game-h) - 180px);
+    justify-content: center;
+  }
+  [data-game-full] .chip {
+    width: min(62%, calc(var(--game-h) - 560px));
+    min-width: 160px;
   }
 }
