@@ -1,8 +1,9 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 // Brett für "Kaltgang": 3D-Bild mit Übersicht und Rundgang, Werkzeuge, Reiter. three.js lädt erst beim Öffnen des Spiels.
 import { useEffect, useRef, useState } from "react";
-import { ActionIcon, Center, Group, Loader, SegmentedControl, Stack, Tabs, Text, Tooltip } from "@mantine/core";
+import { ActionIcon, Center, Group, Loader, SegmentedControl, Slider, Stack, Tabs, Text, Tooltip } from "@mantine/core";
 import { IconArrowsMaximize, IconArrowsMinimize, IconHome, IconMinus, IconPlus, IconRotate, IconRotateClockwise, IconWind } from "@tabler/icons-react";
+import { useLocalStorage } from "@mantine/hooks";
 import { useTranslation } from "react-i18next";
 import {
   CA_CABLES, CA_DAY, CA_FEEDS, CA_HZ, CA_LEVELS, caBuildable, caCanBuild, caCopyPrice, CaDev, caIsRack, caKind, caLink, caOver, caPlace, caTrouble, CaWorld,
@@ -100,6 +101,7 @@ function Center3d({ view, game, seat, myTurn, busy, move, nameOf }: BoardProps) 
   const [knob, setKnob] = useState<[number, number]>([0, 0]);
   const [touch, setTouch] = useState(() => typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches);
   const noLock = useRef(false);
+  const [mouse, setMouse] = useLocalStorage({ key: "lt4-coldaisle-mouse", defaultValue: 5, getInitialValueInEffect: false });
   const nextNews = useRef(1);
   const w = sim.world();
   const { s } = w;
@@ -117,6 +119,13 @@ function Center3d({ view, game, seat, myTurn, busy, move, nameOf }: BoardProps) 
     refresh((n) => n + 1);
   };
   const locked = () => !!canvas.current && document.pointerLockElement === canvas.current;
+  /** Maus fangen: ohne die Beschleunigung des Betriebssystems, wo der Browser das kann */
+  const grab = () => {
+    const el = canvas.current;
+    if (noLock.current || touch || !el || locked()) return;
+    const ask = async (options?: object) => (el.requestPointerLock as (o?: object) => Promise<void> | undefined)?.call(el, options);
+    ask({ unadjustedMovement: true }).catch((e) => (e?.name === "NotSupportedError" ? ask().catch(() => {}) : undefined));
+  };
   const show = (d: CaDev | null, at: number | null = null) => {
     setOpen(d?.i ?? null);
     setSlot(d?.m ? at : null);
@@ -130,7 +139,10 @@ function Center3d({ view, game, seat, myTurn, busy, move, nameOf }: BoardProps) 
   };
   const toggleWalk = () => {
     setWalk(!walk);
-    if (!walk) scene.current?.enter();
+    if (!walk) {
+      scene.current?.enter();
+      grab();
+    }
     if (walk && locked()) document.exitPointerLock();
     // Ohne Umweg über den Rand: Tasten sollen sofort gehen
     canvas.current?.focus({ preventScroll: true });
@@ -240,8 +252,8 @@ function Center3d({ view, game, seat, myTurn, busy, move, nameOf }: BoardProps) 
     const x = sim.world().info.get(d.i);
     return [t(DEVICES[caKind(d).id][0]), d.m && `${Math.round(d.T! / 100)} °C`, ...(x?.why ?? []).map((r) => t(r)), (caTrouble(d) > 0 || (d.m && d.u! > 300)) && `${live.current.touch ? "" : "F: "}${t(caTrouble(d) ? "Fix" : "Clean")}`].filter(Boolean).join(" · ");
   };
-  const live = useRef({ frame, walk, say, t, label, touch });
-  live.current = { frame, walk, say, t, label, touch };
+  const live = useRef({ frame, walk, say, t, label, touch, mouse });
+  live.current = { frame, walk, say, t, label, touch, mouse };
 
   useEffect(() => {
     let gone = false;
@@ -269,9 +281,7 @@ function Center3d({ view, game, seat, myTurn, busy, move, nameOf }: BoardProps) 
         if (me.walk) {
           const down = keysDown.current;
           const has = (...k: string[]) => (k.some((x) => down.has(x)) ? 1 : 0);
-          stage!.walk(has("w", "arrowup") - has("s", "arrowdown") - stick.current[1], has("d") - has("a") + stick.current[0], dt, down.has("shift"));
-          const spin = has("arrowleft") - has("arrowright");
-          if (spin) stage!.look(-spin * dt * 2, 0);
+          stage!.walk(has("w", "arrowup") - has("s", "arrowdown") - stick.current[1], has("d") - has("a") + stick.current[0], has("arrowleft") - has("arrowright"), dt, down.has("shift"));
         }
         const at: [number, number] | null = me.walk && (document.pointerLockElement === el || me.touch || !pointer.current) ? [0, 0] : pointer.current;
         hover.current = at ? stage!.pick(...at, me.walk ? ARM : 99) : {};
@@ -282,11 +292,12 @@ function Center3d({ view, game, seat, myTurn, busy, move, nameOf }: BoardProps) 
           playSound(tone === "bad" ? (/outage/.test(text) ? "crash" : "hurt") : tone === "good" ? "good" : "coin");
           seen = n;
         }
-        if (now - hudAt < 250) return;
-        hudAt = now;
-        setStuck(waiting);
         const d = me.walk ? hover.current.dev : undefined;
         setAim(d ? me.label(d) : null);
+        // Im Rundgang seltener: Jede Aktualisierung der Zahlen kostet ein Bild
+        if (now - hudAt < (me.walk ? 600 : 250)) return;
+        hudAt = now;
+        setStuck(waiting);
         refresh((n) => n + 1);
       };
       id = requestAnimationFrame(loop);
@@ -295,13 +306,22 @@ function Center3d({ view, game, seat, myTurn, busy, move, nameOf }: BoardProps) 
     const el = canvas.current!;
     const wheel = (e: WheelEvent) => {
       e.preventDefault();
-      zoom(e.deltaY < 0 ? 0.9 : 1 / 0.9);
+      if (!live.current.walk) zoom(e.deltaY < 0 ? 0.9 : 1 / 0.9);
     };
     el.addEventListener("wheel", wheel, { passive: false });
-    const mouse = (e: MouseEvent) => document.pointerLockElement === el && scene.current?.look(e.movementX * 0.0022, e.movementY * 0.0022);
+    const mouse = (e: MouseEvent) => {
+      // Manche Browser melden beim Fangen der Maus einen einzelnen Riesensprung
+      if (document.pointerLockElement !== el || Math.abs(e.movementX) > 500 || Math.abs(e.movementY) > 500) return;
+      const k = live.current.mouse * 0.00045;
+      scene.current?.look(e.movementX * k, e.movementY * k);
+    };
     document.addEventListener("mousemove", mouse);
-    const refuse = () => (noLock.current = true);
+    // Direkt nach Esc lehnt der Browser kurz ab. Erst wenn es nie klappt, bleibt es beim Ziehen
+    let refused = 0;
+    const refuse = () => (noLock.current = ++refused > 2);
+    const caught = () => document.pointerLockElement === el && (refused = -1e9);
     document.addEventListener("pointerlockerror", refuse);
+    document.addEventListener("pointerlockchange", caught);
     return () => {
       gone = true;
       cancelAnimationFrame(id);
@@ -309,6 +329,7 @@ function Center3d({ view, game, seat, myTurn, busy, move, nameOf }: BoardProps) 
       el.removeEventListener("wheel", wheel);
       document.removeEventListener("mousemove", mouse);
       document.removeEventListener("pointerlockerror", refuse);
+      document.removeEventListener("pointerlockchange", caught);
       if (document.pointerLockElement === el) document.exitPointerLock();
       stage?.dispose();
       scene.current = null;
@@ -344,6 +365,12 @@ function Center3d({ view, game, seat, myTurn, busy, move, nameOf }: BoardProps) 
     setTouch(e.pointerType === "touch");
     if (locked()) return;
     canvas.current!.focus({ preventScroll: true });
+    // Rundgang: Der Klick fängt die Maus sofort, erst der nächste handelt
+    if (walk && e.pointerType === "mouse" && !noLock.current) {
+      grabbed.current = true;
+      show(null);
+      return grab();
+    }
     e.currentTarget.setPointerCapture(e.pointerId);
     fingers.current.set(e.pointerId, [e.clientX, e.clientY]);
     pinch.current = null;
@@ -383,7 +410,9 @@ function Center3d({ view, game, seat, myTurn, busy, move, nameOf }: BoardProps) 
       v.tilt = Math.max(0.25, Math.min(1.5, v.tilt + dy * 0.006));
     }
   };
+  const grabbed = useRef(false);
   const up = (e: React.PointerEvent) => {
+    if (grabbed.current) return void (grabbed.current = false);
     if (locked()) {
       if (e.button === 0) use(hover.current);
       else if (e.button === 2) choose(HAND);
@@ -405,12 +434,6 @@ function Center3d({ view, game, seat, myTurn, busy, move, nameOf }: BoardProps) 
       return;
     }
     if (d.button === 2) return tool.t === "hand" ? undefined : choose(HAND);
-    if (walk && e.pointerType === "mouse" && !noLock.current) {
-      const ask = canvas.current!.requestPointerLock?.() as unknown;
-      if (ask instanceof Promise) ask.catch(() => (noLock.current = true));
-      show(null);
-      return;
-    }
     // Der erste Klick hat das Gerät schon als Anfang gemerkt
     if (d.dev !== undefined && tool.t === "cable" && tool.from === d.dev && !cableAgain.current) return void (cableAgain.current = true);
     cableAgain.current = false;
@@ -522,7 +545,7 @@ function Center3d({ view, game, seat, myTurn, busy, move, nameOf }: BoardProps) 
         )}
         {chosen && (
           <DevicePanel
-            key={chosen.i} w={w} act={act} can={can} d={chosen} slot={slot} setSlot={setSlot} onClose={() => show(null)}
+            key={chosen.i} w={w} act={act} can={can} d={chosen} slot={slot} setSlot={setSlot} onClose={() => { show(null); if (walk) grab(); }}
             onCopy={() => { setRot(chosen.d); choose({ t: "build", k: chosen.k, copy: chosen.i }); }} onMove={() => { setRot(chosen.d); choose({ t: "move", id: chosen.i }); }}
           />
         )}
@@ -561,6 +584,12 @@ function Center3d({ view, game, seat, myTurn, busy, move, nameOf }: BoardProps) 
           </>
         )}
         <Text size="xs" c="dimmed" ta="center">{t(hint)}</Text>
+        {walk && !touch && (
+          <Group gap="xs" justify="center">
+            <Text size="xs" id="coldaisle-mouse">{t("Mouse speed")}</Text>
+            <Slider w={160} size="sm" min={1} max={12} value={mouse} onChange={setMouse} label={null} thumbProps={{ "aria-labelledby": "coldaisle-mouse" }} />
+          </Group>
+        )}
       </div>
 
       <div className={classes.panel}>

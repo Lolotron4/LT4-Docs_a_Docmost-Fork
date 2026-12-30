@@ -36,6 +36,9 @@ export interface FrameState {
   people: { seat: number; name: string; color: string; pos: number[] }[];
 }
 const WALL = 3;
+/** Rundgang: Halbmesser der eigenen Figur; halbe Bildbreite als Tangens (etwa 92 Grad) */
+const BODY = 0.23;
+const WIDE = 1.04;
 const H: Record<string, number> = { feed: 1.7, router: 1.25, rack: 2, bigrack: 2.3, cooler: 1.95, bigcooler: 2.3, chiller: 2.1, pdu: 1.15, bigpdu: 1.6, busbar: 2.1, switch: 1.2, bigswitch: 1.75, ups: 1.2, bigups: 1.9, generator: 1.3, biggenerator: 1.9 };
 export const USE_COLORS = ["#4dabf7", "#ffa94d", "#b197fc"];
 export const CABLE_COLORS = ["#f5b82e", "#3b8ef0", "#35d6c8"];
@@ -199,6 +202,12 @@ export class ColdScene {
   view = { x: 4, z: 3, far: 11, turn: 0.55, tilt: 0.95 };
   /** Rundgang: Standort und Blick */
   me = { x: 6.5, z: 5, yaw: 0.9, pitch: -0.12 };
+  /** Tempo in Metern pro Sekunde, Drehung über die Pfeiltasten, Schrittfolge */
+  private speed = { x: 0, z: 0 };
+  private spin = 0;
+  private stride = 0;
+  private sway = 0;
+  private calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
   private renderer: WebGLRenderer;
   private scene = new Scene();
   private boxes = new BoxGeometry(1, 1, 1);
@@ -212,6 +221,8 @@ export class ColdScene {
   private walkOnly = new Group();
   private ceiling: MeshBasicMaterial[] = [];
   private cables: Mesh | null = null;
+  private cableSize: number[] = [];
+  private cableLit: boolean[] = [];
   private cableMat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.55 });
   private wire: Mesh | null = null;
   private wireKey = "";
@@ -556,16 +567,33 @@ export class ColdScene {
       const d = w.byId.get(id)!;
       return { x: d.x, y: d.y, h: H[caKind(d).id] - 0.02 };
     };
-    const list = w.s.cab.map(([type, a, b], i) => {
-      const x = w.info.get(a);
-      const alive = type === 1 ? x?.net : x?.on;
-      return this.tint(this.path(at(a), at(b), type, i % 5), new Color(CABLE_COLORS[type]).lerp(new Color("#4a4f55"), alive ? 0 : 0.75));
-    });
+    const list = w.s.cab.map(([type, a, b], i) => this.tint(this.path(at(a), at(b), type, i % 5), new Color(CABLE_COLORS[type])));
+    this.cableSize = list.map((g) => g.attributes.position.count);
+    this.cableLit = list.map(() => true);
     if (!list.length) return;
     this.cables = new Mesh(mergeGeometries(list), this.cableMat);
     list.forEach((g) => g.dispose());
     this.cables.frustumCulled = false;
     this.scene.add(this.cables);
+  }
+
+  /** Ausgefallene Kabel grau. Nur umfärben: Neu bauen dauert in großen Räumen mehrere Bilder lang, das ruckelt beim Laufen */
+  private lightCables(w: CaWorld) {
+    if (!this.cables) return;
+    const colors = this.cables.geometry.attributes.color as BufferAttribute;
+    let at = 0;
+    w.s.cab.forEach(([type, a], i) => {
+      const x = w.info.get(a);
+      const lit = !!(type === 1 ? x?.net : x?.on);
+      if (lit !== this.cableLit[i]) {
+        this.cableLit[i] = lit;
+        color.set(CABLE_COLORS[type]);
+        if (!lit) color.lerp(new Color("#4a4f55"), 0.75);
+        for (let k = at; k < at + this.cableSize[i]; k++) color.toArray(colors.array, k * 3);
+        colors.needsUpdate = true;
+      }
+      at += this.cableSize[i];
+    });
   }
 
   // ---------------------------------------------------------------- Personen
@@ -681,32 +709,57 @@ export class ColdScene {
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
   }
-  private blocked(x: number, z: number) {
+  /** Schiebt einen Kreis (Schultern) aus Wänden und Geräten heraus. So gleitet man an Kanten und um Ecken, statt hängen zu bleiben */
+  private free(x: number, z: number): [number, number] {
     const p = caPlace(this.world!.s);
-    if (x < 0.25 || z < 0.25 || x > p.w - 0.25 || z > p.h - 0.25) return true;
-    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
-      const d = caAt(this.world!, Math.floor(x) + dx, Math.floor(z) + dy);
-      if (d && Math.abs(x - d.x - 0.5) < 0.63 && Math.abs(z - d.y - 0.5) < 0.63) return true;
+    // Zweimal: Aus dem einen Gerät geschoben, kann man im nächsten stehen
+    for (let n = 0; n < 2; n++) {
+      const [cx, cz] = [Math.floor(x), Math.floor(z)];
+      for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
+        const d = caAt(this.world!, cx + dx, cz + dz);
+        if (!d) continue;
+        const [ox, oz] = [x - Math.max(d.x, Math.min(d.x + 1, x)), z - Math.max(d.y, Math.min(d.y + 1, z))];
+        const far = Math.hypot(ox, oz);
+        // Wer von einem Gerät überbaut wurde (Abstand 0), darf hinaus
+        if (!far || far >= BODY) continue;
+        x += (ox / far) * (BODY - far);
+        z += (oz / far) * (BODY - far);
+      }
     }
-    return false;
+    return [Math.max(BODY, Math.min(p.w - BODY, x)), Math.max(BODY, Math.min(p.h - BODY, z))];
   }
-  /** Schritt im Rundgang: vor/zurück, seitlich (je -1 bis 1) */
-  walk(forward: number, side: number, dt: number, fast: boolean) {
-    if (!this.world || (!forward && !side)) return;
-    const k = ((fast ? 5 : 2.8) * dt) / Math.max(1, Math.hypot(forward, side));
+  private blocked(x: number, z: number) {
+    const [fx, fz] = this.free(x, z);
+    return !!caAt(this.world!, Math.floor(x), Math.floor(z)) || Math.hypot(fx - x, fz - z) > 0.01;
+  }
+  /** Ein Bild im Rundgang: vor/zurück, seitlich, drehen (je -1 bis 1). Auch im Stand aufrufen, damit der Schritt ausläuft */
+  walk(forward: number, side: number, turn: number, dt: number, fast: boolean) {
+    if (!this.world) return;
+    this.spin += (turn * 2.2 - this.spin) * (1 - Math.exp(-dt * 12));
+    this.me.yaw += this.spin * dt;
+    const top = (fast ? 5.2 : 3.1) / Math.max(1, Math.hypot(forward, side));
     const [sin, cos] = [Math.sin(this.me.yaw), Math.cos(this.me.yaw)];
-    const dx = (-sin * forward + cos * side) * k;
-    const dz = (-cos * forward - sin * side) * k;
-    // Wer von einem Gerät überbaut wurde, darf hinaus
-    const stuck = this.blocked(this.me.x, this.me.z);
-    if (stuck || !this.blocked(this.me.x + dx, this.me.z)) this.me.x += dx;
-    if (stuck || !this.blocked(this.me.x, this.me.z + dz)) this.me.z += dz;
-    const p = caPlace(this.world.s);
-    this.me.x = Math.max(0.25, Math.min(p.w - 0.25, this.me.x));
-    this.me.z = Math.max(0.25, Math.min(p.h - 0.25, this.me.z));
+    // Anlaufen und Abbremsen dauern gut eine Zehntelsekunde
+    const ease = 1 - Math.exp(-dt * (forward || side ? 11 : 14));
+    const go = this.speed;
+    go.x += ((-sin * forward + cos * side) * top - go.x) * ease;
+    go.z += ((-cos * forward - sin * side) * top - go.z) * ease;
+    if (!forward && !side && Math.hypot(go.x, go.z) < 0.02) go.x = go.z = 0;
+    const from = { ...this.me };
+    const parts = Math.max(1, Math.ceil((Math.hypot(go.x, go.z) * dt) / 0.1));
+    for (let i = 0; i < parts; i++) [this.me.x, this.me.z] = this.free(this.me.x + (go.x * dt) / parts, this.me.z + (go.z * dt) / parts);
+    const [dx, dz] = [this.me.x - from.x, this.me.z - from.z];
+    // An der Wand bleibt nur das Tempo, mit dem es wirklich weitergeht
+    if (dt > 0 && Math.hypot(dx, dz) < Math.hypot(go.x, go.z) * dt * 0.98) Object.assign(go, { x: dx / dt, z: dz / dt });
+    // Kaum merkliches Auf und Ab, ein Schritt je 80 cm
+    const way = Math.hypot(dx, dz);
+    this.stride += way / 0.8;
+    this.sway += ((this.calm ? 0 : Math.min(1, way / Math.max(dt, 0.001) / 3)) * 0.014 - this.sway) * (1 - Math.exp(-dt * 8));
   }
   /** Freier Platz, der dem jetzigen am nächsten liegt: beim Umschalten auf den Rundgang kann dort ein Gerät stehen */
   enter() {
+    Object.assign(this.speed, { x: 0, z: 0 });
+    this.spin = this.sway = 0;
     if (!this.world || !this.blocked(this.me.x, this.me.z)) return;
     const p = caPlace(this.world.s);
     let best = Infinity;
@@ -723,13 +776,14 @@ export class ColdScene {
     this.me.pitch = Math.max(-1.4, Math.min(1.3, this.me.pitch - dy));
   }
   private place(walk: boolean) {
-    const fov = walk ? 62 : 32;
+    // Im breiten Bild weniger Höhe, sonst zieht der Rand in die Länge und das Umsehen wirkt zu schnell
+    const fov = walk ? Math.min(62, (Math.atan(WIDE / this.camera.aspect) * 360) / Math.PI) : 32;
     if (this.camera.fov !== fov) {
       this.camera.fov = fov;
       this.camera.updateProjectionMatrix();
     }
     if (walk) {
-      this.camera.position.set(this.me.x, 1.6, this.me.z);
+      this.camera.position.set(this.me.x, 1.6 + Math.sin(this.stride * 2 * Math.PI) * this.sway, this.me.z);
       this.camera.rotation.set(this.me.pitch, this.me.yaw, 0);
       return;
     }
@@ -834,11 +888,12 @@ export class ColdScene {
       this.keyDev = keyDev;
       this.buildDevices(w);
     }
-    const keyCab = `${w.s.cab.map((c) => `${c}${w.info.get(c[1])?.on}${w.info.get(c[1])?.net}`).join("|")}/${w.s.dev.map((d) => `${d.x},${d.y}`).join("|")}`;
+    const keyCab = `${w.s.cab.join("|")}/${w.s.dev.map((d) => `${d.x},${d.y}`).join("|")}`;
     if (keyCab !== this.keyCab) {
       this.keyCab = keyCab;
       this.buildCables(w);
     }
+    this.lightCables(w);
     // Lämpchen blinken zehnmal pro Sekunde weiter
     if (this.time > this.blinkAt) {
       this.blinkAt = this.time + 0.1;
