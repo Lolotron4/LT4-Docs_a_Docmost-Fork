@@ -745,7 +745,7 @@ zwischen den Racks umher. Der Unterschied zu Datenwerk: Dort fließen Dateien du
 den Raum mit Strom, Kabeln, Luft und Kundschaft.
 
 1. **Rack** aufstellen und mit Prozessoren, Grafikmodulen, Speicher und Netzteilen bestücken (6 oder 10 Plätze, fünf
-   Generationen). Ein Knopf füllt es passend.
+   Generationen). Ein Knopf füllt es passend. Module lassen sich im Rack ziehen, belegte Plätze tauschen (Tastatur: Alt + Pfeil).
 2. **Strom**: Hausanschluss > Verteiler > Geräte. Zieht zu viel Last durch einen Verteiler, springt nach drei Sekunden die Sicherung.
 3. **Netzwerk**: Router > Switch > Racks. Die Internetleitung begrenzt, wie viel Leistung sich verkaufen lässt.
 4. **Kühlung**: Racks saugen vorn kalte Luft an und blasen sie hinten heiß aus. Klimaanlagen kühlen einen Gang vor sich,

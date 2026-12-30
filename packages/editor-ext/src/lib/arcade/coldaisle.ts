@@ -373,6 +373,12 @@ export function caApply(w: CaWorld, c: CaCommand) {
     d.m[b] = x;
     return flow(w);
   }
+  if (type === "w") {
+    // Zwei Plätze im Rack tauschen, ein leerer Platz zählt mit
+    if (!d?.m || b === x || Math.max(b, x) >= d.m.length) return;
+    [d.m[b], d.m[x]] = [d.m[x], d.m[b]];
+    return flow(w);
+  }
   if (type === "s") {
     if (!d?.m || CA_USES[b].level > s.lvl) return;
     d.s = b;
@@ -448,12 +454,13 @@ const ID = 1_000_000;
 export function caValid(c: unknown): c is CaCommand {
   if (!Array.isArray(c) || typeof c[0] !== "string" || !int(c[1], 2 ** 40)) return false;
   const [type, , a, b, x, y, z] = c;
-  const size = { b: [6, 7], v: [6], d: [3], c: [5], x: [5], m: [5], s: [4], r: [3], k: [3], a: [3], q: [3], y: [2], z: [3], t: [4], u: [3], h: [4], l: [4] }[type as string];
+  const size = { b: [6, 7], v: [6], d: [3], c: [5], x: [5], m: [5], w: [5], s: [4], r: [3], k: [3], a: [3], q: [3], y: [2], z: [3], t: [4], u: [3], h: [4], l: [4] }[type as string];
   if (!Array.isArray(size) || !size.includes(c.length)) return false;
   if (type === "b") return int(a, CA_KINDS.length) && int(b, 100) && int(x, 100) && int(y, 4) && (z === undefined || int(z, ID));
   if (type === "v") return int(a, ID) && int(b, 100) && int(x, 100) && int(y, 4);
   if (type === "c" || type === "x") return int(a, 3) && int(b, ID) && int(x, ID);
   if (type === "m") return int(a, ID) && int(b, 10) && (x === 0 || caModuleOk(x));
+  if (type === "w") return int(a, ID) && int(b, 10) && int(x, 10);
   if (type === "s") return int(a, ID) && int(b, CA_USES.length);
   if (type === "y") return true;
   if (type === "z") return int(a, 2);

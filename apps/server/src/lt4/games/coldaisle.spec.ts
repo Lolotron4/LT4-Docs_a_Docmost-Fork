@@ -177,6 +177,24 @@ describe('Kaltgang', () => {
     expect(w.byId.get(3)!.u).toBeLessThan(100);
   });
 
+  it('Module lassen sich im Rack verschieben und tauschen, ohne dass sich Geld oder Leistung ändern', () => {
+    const w = garage();
+    const rack = w.byId.get(3)!;
+    act(w, 'm', 3, 5, 0);
+    rack.m = [11, 31, -41, 41, 12, 0];
+    act(w, 'w', 3, 0, 5);
+    const [cash, before] = [w.s.cash, info(w).watt];
+    act(w, 'w', 3, 2, 1);
+    expect(rack.m).toEqual([0, -41, 31, 41, 12, 11]);
+    expect(w.s.cash).toBe(cash);
+    expect(info(w).watt).toBe(before);
+    // Platz gibt es nicht, kein Rack, gleicher Platz
+    act(w, 'w', 3, 0, 9);
+    act(w, 'w', 4, 0, 1);
+    act(w, 'w', 3, 1, 1);
+    expect(rack.m).toEqual([0, -41, 31, 41, 12, 11]);
+  });
+
   it('Umsetzen kappt zu lange Kabel, Abbau gibt nur einen Teil zurück', () => {
     const w = garage();
     Object.assign(w.s, { lvl: 9, place: 3 });
@@ -219,8 +237,8 @@ describe('Kaltgang', () => {
   });
 
   it('nimmt nur wohlgeformte Befehle an', () => {
-    for (const c of [['b', 0, 2, 3, 3, 0], ['b', 0, 2, 3, 3, 0, 5], ['m', 1, 3, 0, 0], ['m', 1, 3, 0, 45], ['y', 9]]) expect(caValid(c)).toBe(true);
-    for (const c of [['b', 0, 99, 3, 3, 0], ['b', 0, 2, -1, 3, 0], ['m', 1, 3, 0, 16], ['m', 1, 3, 0, 51], ['l', 0, -5, 1], ['l', 0, 1.5, 1], ['y'], ['?', 0], ['a', 0, '1'], null, 'b', ['constructor', 0, 1]]) expect(caValid(c)).toBe(false);
+    for (const c of [['b', 0, 2, 3, 3, 0], ['b', 0, 2, 3, 3, 0, 5], ['m', 1, 3, 0, 0], ['m', 1, 3, 0, 45], ['w', 1, 3, 0, 9], ['y', 9]]) expect(caValid(c)).toBe(true);
+    for (const c of [['b', 0, 99, 3, 3, 0], ['b', 0, 2, -1, 3, 0], ['m', 1, 3, 0, 16], ['m', 1, 3, 0, 51], ['w', 1, 3, 0, 10], ['w', 1, 3, 0], ['l', 0, -5, 1], ['l', 0, 1.5, 1], ['y'], ['?', 0], ['a', 0, '1'], null, 'b', ['constructor', 0, 1]]) expect(caValid(c)).toBe(false);
   });
 
   it('kein Befehl mit gültiger Form bringt die Rechnung durcheinander', () => {
@@ -230,7 +248,7 @@ describe('Kaltgang', () => {
     const mods = [0, 11, 21, 31, 41, 13, 23, 33, 43];
     const args: Record<string, () => number[]> = {
       b: () => [r.int(CA_KINDS.length), r.int(18), r.int(13), r.int(4)], v: () => [r.int(60), r.int(20), r.int(14), r.int(4)], d: () => [r.int(60)], c: () => [r.int(3), r.int(60), r.int(60)],
-      x: () => [r.int(3), r.int(60), r.int(60)], m: () => [r.int(60), r.int(10), mods[r.int(mods.length)]], s: () => [r.int(60), r.int(3)], r: () => [r.int(60)], k: () => [r.int(60)], a: () => [r.int(90)],
+      x: () => [r.int(3), r.int(60), r.int(60)], m: () => [r.int(60), r.int(10), mods[r.int(mods.length)]], w: () => [r.int(60), r.int(10), r.int(10)], s: () => [r.int(60), r.int(3)], r: () => [r.int(60)], k: () => [r.int(60)], a: () => [r.int(90)],
       q: () => [r.int(90)], y: () => [], z: () => [r.int(2)], t: () => [r.int(7), r.int(3)], u: () => [r.int(4)], h: () => [r.int(4), r.int(2)], l: () => [1 + r.int(9000), r.int(2)],
     };
     const names = Object.keys(args).flatMap((n) => Array(n === 'b' || n === 'c' || n === 'm' ? 5 : 1).fill(n) as string[]);

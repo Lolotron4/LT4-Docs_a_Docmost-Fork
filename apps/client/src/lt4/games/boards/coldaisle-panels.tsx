@@ -1,14 +1,15 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 // Kaltgang: Fenster für ein Gerät und die Reiter unter dem Bild (Aufträge, Frostcoin, KI, Firma, Bilanz).
-import { CSSProperties, useState } from "react";
+import { CSSProperties, PointerEvent, useRef, useState } from "react";
 import { ActionIcon, Badge, Button, CloseButton, Group, Progress, SegmentedControl, Select, Stack, Switch, Text } from "@mantine/core";
-import { IconMinus, IconPlus } from "@tabler/icons-react";
+import { IconArrowDown, IconArrowUp, IconGripVertical, IconMinus, IconPlus } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import {
   CA_AI_GEN_MAX, CA_AI_MODEL, CA_AI_SIZES, CA_AI_TYPES, CA_CLIENTS, CA_CREW, CA_DAY, CA_FEEDS, CA_GEN_LEVEL, CA_HZ, CA_KINDS, CA_LEVELS, CA_LINES, CA_LOANS, CA_PLACES, CA_STAFF, CA_USES, caCoins, CaDev, caFixPrice, CaInfo,
   caJobLimit, caKind, caMix, caModule, CaOffer, caPorts, CaSave, caSell, caTraining, caTrouble, caUpgrade, caUsed, caWage, CaWorld, caWorth,
 } from "@docmost/editor-ext";
 import { formatClock } from "../parts";
+import { playSound } from "../game-sound";
 import { useCount, useMoney } from "../use-money";
 import { AI_TYPES, BALANCE, CABLES, CLIENT_KINDS, DEVICES, MODULES, PLACES, SIZES, STAFF, USES } from "./coldaisle-names";
 import classes from "./coldaisle.module.css";
@@ -110,6 +111,34 @@ function RackPart({ w, act, can, d, x, slot, setSlot }: PanelProps & { d: CaDev;
   const cost = (type: 1 | 2) => caMix(m.length, type, gen).reduce((n, c, i) => n + (m[i] === c || !c ? 0 : caModule(c).price * 100) - (m[i] !== c && m[i] ? caModule(Math.abs(m[i])).price * (m[i] > 0 ? 60 : 20) : 0), 0);
   const old = slot !== null ? m[slot] : 0;
   const back = old ? caModule(Math.abs(old)).price * (old > 0 ? 60 : 20) : 0;
+  // Verschieben: mit der Maus an der ganzen Zeile, mit dem Finger am Griff (sonst scrollt das Fenster)
+  const [drag, setDrag] = useState<{ from: number; to: number; y: number } | null>(null);
+  const start = useRef<{ from: number; y: number; moved: boolean } | null>(null);
+  const swap = (from: number, to: number) => {
+    if (from === to || to < 0 || to >= m.length) return;
+    act(["w", d.i, from, to]);
+    if (slot !== null) setSlot(slot === from ? to : slot === to ? from : slot);
+    playSound("place");
+  };
+  const grabSlot = (e: PointerEvent<HTMLButtonElement>, from: number) => {
+    start.current = null;
+    if (!can || !m[from] || e.button || (e.pointerType !== "mouse" && !(e.target as Element).closest("[data-grip]"))) return;
+    start.current = { from, y: e.clientY, moved: false };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+  const dragSlot = (e: PointerEvent<HTMLButtonElement>) => {
+    const at = start.current;
+    if (!at || !e.currentTarget.hasPointerCapture(e.pointerId) || (!at.moved && Math.abs(e.clientY - at.y) < 5)) return;
+    at.moved = true;
+    // Die gezogene Zeile ist verschoben, darum zählen Lage und Höhe der Liste
+    const box = e.currentTarget.parentElement!.getBoundingClientRect();
+    const to = Math.max(0, Math.min(m.length - 1, Math.floor(((e.clientY - box.top - 6) / (box.height - 12)) * m.length)));
+    setDrag({ from: at.from, to, y: e.clientY - at.y });
+  };
+  const dropSlot = () => {
+    if (drag) swap(drag.from, drag.to);
+    setDrag(null);
+  };
   return (
     <Stack gap={6}>
       <SegmentedControl
@@ -127,8 +156,25 @@ function RackPart({ w, act, can, d, x, slot, setSlot }: PanelProps & { d: CaDev;
           const type = Math.floor(Math.abs(c) / 10) - 1;
           const mod = c ? caModule(Math.abs(c)) : null;
           return (
-            <button key={i} type="button" data-slot={i} data-empty={!c || undefined} data-bad={c < 0 || undefined} aria-pressed={slot === i} disabled={!can} style={{ "--tone": MODULE_TONES[type] } as CSSProperties} onClick={() => setSlot(slot === i ? null : i)}>
-              {mod ? <><b>{t(MODULES[type])} {mod.gen}</b><span>{c < 0 ? t("defective") : type === 3 ? kw(mod.units, count) : count(mod.units)}</span></> : <span>{t("Empty slot")}</span>}
+            <button
+              key={i} type="button" data-slot={i} data-drag={drag?.from === i || undefined} data-target={(drag && drag.to === i && drag.from !== i) || undefined}
+              onPointerDown={(e) => grabSlot(e, i)} onPointerMove={dragSlot} onPointerUp={dropSlot} onPointerCancel={() => setDrag(null)}
+              onKeyDown={(e) => {
+                const step = e.altKey && m[i] ? { ArrowUp: -1, ArrowDown: 1 }[e.key] : undefined;
+                if (!step) return;
+                e.preventDefault();
+                e.stopPropagation();
+                swap(i, i + step);
+                (e.currentTarget.parentElement!.children[i + step] as HTMLElement | undefined)?.focus();
+              }}
+              data-empty={!c || undefined} data-bad={c < 0 || undefined} aria-pressed={slot === i} disabled={!can} style={{ "--tone": MODULE_TONES[type], transform: drag?.from === i ? `translateY(${drag.y}px)` : undefined } as CSSProperties}
+              onClick={() => {
+                // Loslassen nach dem Ziehen ist kein Antippen
+                if (!start.current?.moved) setSlot(slot === i ? null : i);
+                start.current = null;
+              }}
+            >
+              {mod ? <>{can && <i data-grip><IconGripVertical size={14} /></i>}<b>{t(MODULES[type])} {mod.gen}</b><span>{c < 0 ? t("defective") : type === 3 ? kw(mod.units, count) : count(mod.units)}</span></> : <span>{t("Empty slot")}</span>}
             </button>
           );
         })}
@@ -151,7 +197,13 @@ function RackPart({ w, act, can, d, x, slot, setSlot }: PanelProps & { d: CaDev;
               );
             })}
           </div>
-          {old !== 0 && <Button size="compact-xs" variant="light" color="red" onClick={() => act(["m", d.i, slot, 0])}>{t("Remove")} · {cents(back)}</Button>}
+          {old !== 0 && (
+            <Group gap={6} wrap="nowrap">
+              <ActionIcon variant="default" size="sm" disabled={slot === 0} onClick={() => swap(slot, slot - 1)} aria-label={t("Move up")} title={t("Move up")}><IconArrowUp size={14} /></ActionIcon>
+              <ActionIcon variant="default" size="sm" disabled={slot === m.length - 1} onClick={() => swap(slot, slot + 1)} aria-label={t("Move down")} title={t("Move down")}><IconArrowDown size={14} /></ActionIcon>
+              <Button style={{ flex: 1 }} size="compact-xs" variant="light" color="red" onClick={() => act(["m", d.i, slot, 0])}>{t("Remove")} · {cents(back)}</Button>
+            </Group>
+          )}
         </>
       )}
       {can && slot === null && (
@@ -164,7 +216,7 @@ function RackPart({ w, act, can, d, x, slot, setSlot }: PanelProps & { d: CaDev;
               </Button>
             ))}
           </Group>
-          <Text size="11px" c="dimmed">{t(USES[d.s!][2])} {t("Tap a slot to choose a single module.")}</Text>
+          <Text size="11px" c="dimmed">{t(USES[d.s!][2])} {t("Tap a slot to choose a single module.")} {m.some(Boolean) && t("Drag a module to move it, a taken slot swaps.")}</Text>
         </>
       )}
       <Group gap={6} wrap="nowrap">
