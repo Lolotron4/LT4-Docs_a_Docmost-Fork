@@ -232,7 +232,7 @@ export const GAMES: GameInfo[] = [
     options: [{ key: "holes", label: "Holes", values: [v(9), v(3, "3 (short)"), v(6)] }],
   },
   {
-    id: "subnets", name: "Subnet Race", icon: "🌐", about: "Calculate subnets faster than the others (LF5)", players: [1, 8], bots: false, search: "subnetz rennen subnetting ipv4 netzadresse broadcast lf5 lernfeld 5",
+    id: "subnets", name: "Subnet Race", icon: "🌐", about: "Calculate subnets faster than the others", players: [1, 8], bots: false, search: "subnetz rennen subnetting ipv4 netzadresse broadcast lf5 lernfeld 5",
     options: [
       { key: "level", label: "Difficulty", values: [v("easy", "Easy: /24 to /28"), v("medium", "Medium: up to /30 and host ranges"), v("hard", "Hard: large networks and splitting")] },
       { key: "count", label: "Tasks", values: [v(5), v(3), v(10)] },
@@ -379,7 +379,7 @@ export const GAMES: GameInfo[] = [
     ],
   },
   {
-    id: "bitbattle", name: "Bit Battle", icon: "💡", about: "Binary numbers and IPv4 against the clock (LF5)", players: [1, 8], bots: false, search: "binary game cisco binär binaer ipv4 lf5 lernfeld 5 subnetz bitbattle",
+    id: "bitbattle", name: "Bit Battle", icon: "💡", about: "Binary numbers and IPv4 against the clock", players: [1, 8], bots: false, search: "binary game cisco binär binaer ipv4 lf5 lernfeld 5 subnetz bitbattle",
     options: [
       { key: "mode", label: "Tasks", values: [v("ipv4", "IPv4: masks, networks and binary numbers"), v("binary", "Only binary numbers")] },
       { key: "level", label: "Difficulty", values: LEVELS },
@@ -493,7 +493,7 @@ export const GAMES: GameInfo[] = [
     ],
   },
   {
-    id: "firewall", full: "wide", name: "Hacker Defense", icon: "🧑‍💻", about: "Write firewall rules and stop attacks day by day (LF9)", players: [1, 6], bots: true,
+    id: "firewall", full: "wide", name: "Hacker Defense", icon: "🧑‍💻", about: "Write firewall rules and stop attacks day by day", players: [1, 6], bots: true,
     search: "hacker abwehr firewall regeln angriffe netzwerk sicherheit security cyber dmz acl paketfilter lf5 lf9 lernfeld 9 administrator",
     options: [
       { key: "days", label: "Length", values: [v(10, "10 days"), v(6, "6 days (short)"), v(15, "15 days (long)")] },

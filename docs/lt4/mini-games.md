@@ -32,7 +32,7 @@ eigenen Server, es werden keine fremden Dienste aufgerufen.
 | Minensuche (allein, Wettrennen oder gemeinsam) | 1–8 | nein | Minesweeper |
 | Flipper | 1–8 | nein | Pinball |
 | Blocksturz | 1–8 | nein | Tetris |
-| Bit-Battle (Binärzahlen und IPv4, Lernfeld 5) | 1–8 | nein | Cisco Binary Game |
+| Bit-Battle (Binärzahlen und IPv4) | 1–8 | nein | Cisco Binary Game |
 | Malen und Raten | 2–8 | nein | Montagsmaler |
 | Schlange (alle auf einem Feld) | 1–8 | bis zu 3 Computer-Schlangen | Snake |
 | Steinbrecher (zehn Stufen, Extras) | 1–8 | nein | Breakout |
@@ -45,7 +45,7 @@ eigenen Server, es werden keine fremden Dienste aufgerufen.
 | Reversi | 2 | ja | Othello |
 | Käsekästchen | 2–6 | ja | |
 | Minigolf (neun Bahnen) | 1–8 | nein | |
-| Subnetz-Rennen (Lernfeld 5) | 1–8 | nein | |
+| Subnetz-Rennen | 1–8 | nein | |
 | Port-Alarm (Ports und Dienste) | 1–8 | nein | |
 | Tipp-Rennen | 1–8 | nein | |
 | Blackjack (nur Spielchips) | 1–6 | ja | 17 und 4 |
@@ -74,8 +74,8 @@ eigenen Server, es werden keine fremden Dienste aufgerufen.
 | Strippenzieher (ab v1.40.1) | 1–6 | nein | Kabel-Entwirr-Spiele in der Ich-Perspektive (3D) |
 | Altgeld (ab v1.40.1, in 3D) | 1–6 | nein | One Million Coins, SHRED A BILLION |
 | Kaltgang (ab v1.40.1) | 1–6 | nein | Rechenzentrum-Tycoons in 3D |
-| Hacker-Abwehr (ab v1.40.1) | 1–6 | ja | Firewall-Regeln schreiben (LF5, LF9) |
-| Paketpost (ab v1.40.1, Lernfelder 3, 5 und 9) | 1–8 | nein | |
+| Hacker-Abwehr (ab v1.40.1) | 1–6 | ja | Firewall-Regeln schreiben |
+| Paketpost (ab v1.40.1) | 1–8 | nein | |
 | Karten-Wesen (ab v1.40.1) | 2 | ja | Hearthstone, Sammelkarten-Duelle |
 
 Bei Markenspielen verwendet LT4-Docs eigene Namen, eigene Grafiken und eigene Regeltexte. Die Suche in
