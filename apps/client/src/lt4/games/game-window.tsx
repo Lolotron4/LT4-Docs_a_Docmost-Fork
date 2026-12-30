@@ -63,6 +63,7 @@ import { RunesBoard } from "./boards/runes-board";
 import { ScrapBoard } from "./boards/scrap-board";
 import { ScratchBoard } from "./boards/scratch-board";
 import { PatternsBoard } from "./boards/patterns-board";
+import { DuelBoard } from "./boards/duel-board";
 import { useMoney } from "./use-money";
 import classes from "./games.module.css";
 
@@ -76,7 +77,7 @@ const BOARDS: Record<string, (p: BoardProps) => ReactNode> = {
   drawing: DrawingBoard, snake: SnakeBoard, bricks: BricksBoard, quizduel: QuizBoard, cables: CablesBoard,
   merge: MergeBoard, crates: CratesBoard, codebreaker: CodebreakerBoard, fivedice: DiceBoard, reversi: ReversiBoard, dots: DotsBoard,
   golf: GolfBoard, subnets: SubnetsBoard, ports: PortsBoard, typing: TypingBoard,
-  blackjack: BlackjackBoard, craters: CratersBoard, gaps: GapsBoard, water: WaterBoard, land: LandBoard, defense: DefenseBoard, bubbles: BubblesBoard, cipher: CipherBoard, planets: PlanetsBoard, clicker: ClickerBoard, dataworks: DataworksBoard, tycoon: TycoonBoard, redphone: RedPhoneBoard, outbreak: OutbreakBoard, sweep: SweepBoard, march: MarchBoard, runes: RunesBoard, scrap: ScrapBoard, scratch: ScratchBoard, patterns: PatternsBoard,
+  blackjack: BlackjackBoard, craters: CratersBoard, gaps: GapsBoard, water: WaterBoard, land: LandBoard, defense: DefenseBoard, bubbles: BubblesBoard, cipher: CipherBoard, planets: PlanetsBoard, clicker: ClickerBoard, dataworks: DataworksBoard, tycoon: TycoonBoard, redphone: RedPhoneBoard, outbreak: OutbreakBoard, sweep: SweepBoard, march: MarchBoard, runes: RunesBoard, scrap: ScrapBoard, scratch: ScratchBoard, patterns: PatternsBoard, duel: DuelBoard,
 };
 
 /** Punkte als große Zahl mit Kürzel */
@@ -219,7 +220,7 @@ function Content({ state, fetchedAt, onOpen, onClose, onPick }: { state: IGameSt
                   {[...view.log].reverse().map((e: { s: number | null; k: string; v?: Record<string, string | number> }, i: number) => (
                     <Text key={view.log.length - i} size="xs">
                       {e.s !== null && <b>{nameOf(e.s)}: </b>}
-                      {t(e.k, { ...e.v, ...(e.v?.tech ? { tech: t(String(e.v.tech)) } : {}), ...(german && game.game === "chess" && e.v?.move ? { move: germanMove(String(e.v.move)) } : {}), ...(e.v?.other === undefined ? {} : { other: nameOf(Number(e.v.other)) }) })}
+                      {t(e.k, { ...e.v, ...(e.v?.tech ? { tech: t(String(e.v.tech)) } : {}), ...(e.v?.goal ? { goal: t(String(e.v.goal)) } : {}), ...(german && game.game === "chess" && e.v?.move ? { move: germanMove(String(e.v.move)) } : {}), ...(e.v?.other === undefined ? {} : { other: nameOf(Number(e.v.other)) }) })}
                     </Text>
                   ))}
                 </Stack>

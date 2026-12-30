@@ -25,6 +25,8 @@ export interface GameInfo {
   saves?: boolean;
   /** Läuft auch bei geschlossenem Fenster weiter und jede Person für sich: kein „Du bist dran“, keine Bedenkzeit */
   idle?: boolean;
+  /** Vollbild, das wirklich mehr zeigt: "wide" braucht die ganze Breite, bei "tall" bleibt neben dem Brett Platz */
+  full?: "wide" | "tall";
   options?: OptionDef[];
 }
 const v = (value: string | number | boolean, label = String(value)) => ({ value, label });
@@ -449,6 +451,16 @@ export const GAMES: GameInfo[] = [
     options: [
       { key: "mode", label: "With several people", values: [v("own", "Everyone builds their own factory"), v("coop", "Together: one factory for all")] },
       { key: "end", label: "The game ends", values: [v("never", "Never: your factory stays"), v("o9", "After 9 orders"), v("o24", "After all 24 fixed orders (long)"), v("m30", "After 30 minutes of playing time"), v("m60", "After 1 hour of playing time")] },
+    ],
+  },
+  {
+    id: "duel", full: "wide", name: "Card Creatures", icon: "🐉", about: "Play creatures and spells and defeat the leader of the other side", players: [2, 2], bots: true,
+    search: "karten-wesen kartenwesen hearthstone sammelkarten kartenduell duell magic yugioh pokemon tcg ccg trading card game deck deckbau wesen zauber",
+    options: [
+      { key: "decks", label: "Decks", values: [v("ready", "Ready-made or your own"), v("draft", "Draft: put it together card by card")] },
+      { key: "life", label: "Life of the leaders", values: [v(25), v(15, "15 (short)")] },
+      { key: "limit", label: "Time per turn", values: [v(0, "No limit"), v(60, "1 minute"), v(90, "90 seconds"), v(120, "2 minutes")] },
+      { key: "level", label: "Strength of the computer", values: [v("medium", "Medium"), v("easy", "Easy"), v("hard", "Hard")] },
     ],
   },
 ];

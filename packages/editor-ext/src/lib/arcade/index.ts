@@ -37,3 +37,5 @@ export * from "./scratch-tickets";
 export * from "./scratch";
 export * from "./patterns-data";
 export * from "./patterns";
+export * from "./duel-cards";
+export * from "./duel";
