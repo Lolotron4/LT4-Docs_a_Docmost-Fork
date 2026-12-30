@@ -50,6 +50,7 @@ import {
 import {
   newPwSave, PW, PW_GROUND, PW_HALL, PW_KINDS, PW_ORDERS, PW_PAINT, PW_SIZE, pwApply, pwGround, pwHall, PwKind, pwLoad, pwMirror, pwMix, pwOrder, pwPattern, pwPress, pwRotate, pwRun, pwSave, pwSaw, PwCommand, PwWorld,
 } from '@docmost/editor-ext';
+import { DashAction, dashBuy, DASH_COSTS, dashFinish, DashGear, dashKey, DashRun, dashSeed, newDashRun, newDashSave, replayDash, stepDash } from '@docmost/editor-ext';
 import { blackjackValue } from './engines/blackjack';
 import { CIPHER_TEXTS } from './engines/cipher-texts';
 import { quizItemsOf } from './quiz-pages.service';
@@ -3286,5 +3287,142 @@ describe('Musterwerk', () => {
     pwRun(w, [], 600);
     expect(Date.now() - from).toBeLessThan(1500);
     expect(pwSave(w).b.length).toBeLessThan(60_000);
+  });
+});
+
+describe('Neonläufer', () => {
+  const make = (n: number, o: any) => {
+    const e = engineOf('dash');
+    return { e, s: e.setup(n, cleanOptions(e, o), seeded(5), 1000) };
+  };
+  const none: DashGear = { up: {}, shields: 0, set: 0 };
+  const PLANS: (DashAction | null)[][] = [
+    [null], ['left'], ['right'], ['jump'], ['roll'], ['left', 'left'], ['right', 'right'], ['left', 'jump'], ['right', 'jump'], ['left', 'roll'], ['right', 'roll'],
+    ['left', 'left', 'jump'], ['right', 'right', 'jump'], ['left', 'left', 'roll'], ['right', 'right', 'roll'], ['jump', 'roll'],
+  ];
+  /** Probiert ein paar Zugfolgen durch und nimmt die, mit der es am längsten gut geht */
+  const think = (r: DashRun): DashAction | null => {
+    let top = -1;
+    let first: DashAction | null = null;
+    for (const plan of PLANS) for (const wait of plan.length > 1 ? [8, 18, 32, 45] : [1]) {
+      const c: DashRun = structuredClone({ ...r, coins: [], events: [] });
+      let k = 0;
+      for (; !c.over && k < 110; k++) stepDash(c, k % wait === 0 ? (plan[k / wait] ?? null) : null);
+      const v = (c.over ? k - (plan[0] ? 14 : 0) : 200) - plan.filter(Boolean).length - (c.chase && !r.chase ? 60 : 0);
+      if (v > top) {
+        top = v;
+        first = plan[0];
+      }
+    }
+    return first;
+  };
+  /** Läuft bis zum Ende oder so viele Meter; ohne Denken einfach geradeaus */
+  const run = (r: DashRun, meters = 1e9, clever = false) => {
+    let keys = '';
+    let noted = 0;
+    while (!r.over && r.dist < meters) {
+      const a = clever && r.t % 6 === 0 ? think(r) : null;
+      stepDash(r, a);
+      if (!a) continue;
+      keys += dashKey(r.t - noted, a);
+      noted = r.t;
+    }
+    return r.t > noted ? keys + dashKey(r.t - noted, null) : keys;
+  };
+
+  it('baut Strecken, die auf jeder Stufe zu schaffen sind, und rechnet sie gleich nach', () => {
+    for (const [level, seed] of [['easy', 3], ['medium', 11], ['hard', 8]] as const) {
+      const r = newDashRun(none, seed, level);
+      const keys = run(r, 1200, true);
+      expect(r.over).toBe('');
+      expect(r.stats.coins).toBeGreaterThan(40);
+      const again = newDashRun(none, seed, level);
+      expect(replayDash(again, keys)).toBe(true);
+      expect({ ...again, events: [] }).toEqual({ ...r, events: [] });
+      expect(replayDash(newDashRun(none, seed, level), keys + dashKey(5, null))).toBe(true);
+    }
+  }, 60_000);
+
+  const bare = (objects: any[], gear = none) => Object.assign(newDashRun(gear, 1, 'medium'), { objects: objects.map((o, id) => ({ id, len: 0.5, lane: 1, ...o })), coins: [], items: [], next: 1e9 }) as DashRun;
+  const go = (r: DashRun, at: number, a: DashAction | null, until: number) => {
+    let used = false;
+    while (!r.over && r.dist < until) {
+      const now = !used && r.dist >= at;
+      stepDash(r, now ? a : null);
+      used ||= now;
+    }
+    return r;
+  };
+  it('unterscheidet springen, rutschen, ausweichen und Dächer', () => {
+    expect(go(bare([{ k: 'low', z: 20 }]), 0, null, 30).over).toBe('crash');
+    expect(go(bare([{ k: 'low', z: 20 }]), 17.5, 'jump', 30).over).toBe('');
+    expect(go(bare([{ k: 'high', z: 20 }]), 17.5, 'jump', 30).over).toBe('crash');
+    expect(go(bare([{ k: 'high', z: 20 }]), 17.5, 'roll', 30).over).toBe('');
+    expect(go(bare([{ k: 'wall', z: 20 }]), 17.5, 'jump', 30).over).toBe('crash');
+    expect(go(bare([{ k: 'wall', z: 20 }]), 15, 'left', 30).over).toBe('');
+    const ramp = go(bare([{ k: 'ramp', z: 20, len: 17 }]), 0, null, 33);
+    expect(ramp).toMatchObject({ over: '', y: 2.4, onRoof: true });
+    expect(go(ramp, 0, null, 50).y).toBe(0);
+    // Ein Entgegenkommender ist früher da
+    expect(go(bare([{ k: 'mover', z: 60, len: 12 }]), 0, null, 99).dist).toBeCloseTo(60, 0);
+  });
+  it('lässt einmal anstoßen, beim zweiten Mal ist Schluss', () => {
+    const truck = { k: 'truck', z: 10, len: 60, lane: 0 };
+    const r = go(bare([truck]), 20, 'left', 25);
+    expect(r).toMatchObject({ over: '', lane: 1 });
+    expect(r.chase).toBeGreaterThan(0);
+    expect(go(r, 0, 'left', 40).over).toBe('caught');
+  });
+  it('rettet mit Schutzfeld und fliegt mit dem Raketenrucksack darüber', () => {
+    const wall = [{ k: 'wall', z: 40 }, { k: 'wall', z: 41, lane: 2 }];
+    const r = go(bare(wall, { ...none, shields: 1 }), 30, 'shield', 60);
+    expect(r).toMatchObject({ over: '', used: 1, shields: 0 });
+    expect(go(bare([{ k: 'wall', z: 40 }], { ...none, up: { start: 6 } }), 0, null, 60).over).toBe('');
+    // Gesammelt wird jede Münze nur einmal
+    const c = bare([]);
+    c.coins = [{ id: 1, lane: 1, z: 10, y: 0 }, { id: 2, lane: 0, z: 10, y: 0 }];
+    c.items = [{ id: 3, k: 'magnet', lane: 1, z: 15, y: 0 }];
+    expect(go(c, 0, null, 30).stats).toMatchObject({ coins: 1, power: 1 });
+  });
+
+  it('kauft nur, was geht', () => {
+    const save = { ...newDashSave(), coins: 100_000 };
+    for (const bad of [['up', '__proto__'], ['skin', 'x'], ['wear', 'gold'], ['skin', 'volt'], ['x'], null, 'up']) expect(dashBuy(save, bad as any)).toBe(false);
+    for (let i = 0; i < DASH_COSTS.length; i++) expect(dashBuy(save, ['up', 'jet'])).toBe(true);
+    expect(dashBuy(save, ['up', 'jet'])).toBe(false);
+    expect(dashBuy(save, ['skin', 'gold'])).toBe(true);
+    expect(save).toMatchObject({ skin: 'gold', n: 7, coins: 100_000 - DASH_COSTS.reduce((a, b) => a + b, 0) - 18_000 });
+    save.coins = 0;
+    expect(dashBuy(save, ['shield'])).toBe(false);
+  });
+  it('zählt Aufgaben und erhöht danach den Punktefaktor', () => {
+    const save = newDashSave();
+    const r = newDashRun(none, 1, 'easy');
+    r.dist = 700;
+    Object.assign(r.stats, { coins: 150, jumps: 10 });
+    expect(dashFinish(save, r).up).toBe(false);
+    expect(save).toMatchObject({ done: [150, 10, 600], set: 0 });
+    r.dist = 5;
+    r.stats.jumps = 20;
+    expect(dashFinish(save, r).up).toBe(true);
+    expect(save).toMatchObject({ done: [0, 0, 0], set: 1, runs: 2, coins: 300 });
+    expect(newDashRun(save, 1, 'easy').multi).toBe(2);
+  });
+
+  it('spielt Läufe auf dem Server nach, zeigt Geister und wertet den besten Lauf', () => {
+    const { e, s } = make(2, { end: 'r1' });
+    const post = (seat: number, m: any) => e.move(s, seat, JSON.parse(JSON.stringify(m)), seeded(1), 1000);
+    const keys = run(newDashRun(none, dashSeed(s.seed, 0), s.level), 300, true);
+    for (const bad of ['', 'ab', '000', keys + dashKey(4000, null).repeat(40), 5]) expect(() => post(0, { t: 'run', n: 0, keys: bad })).toThrow();
+    expect(() => post(0, { t: 'run', n: 3, keys })).toThrow('another window');
+    post(0, { t: 'run', n: 0, keys });
+    expect(s.seats[0]).toMatchObject({ done: true, save: { runs: 1 } });
+    expect(s.seats[0].save.far).toBe(300);
+    expect(e.view(s, 1).ghosts).toMatchObject([{ seat: 0, run: 0, keys }]);
+    expect(e.view(s, 0).ghosts).toEqual([]);
+    expect(JSON.stringify(e.view(s, 1).seats)).not.toContain('coins');
+    post(1, { t: 'run', n: 0, keys: run(newDashRun(none, dashSeed(s.seed, 0), s.level)) });
+    expect(s.ghosts).toEqual([]);
+    expect(e.result(s)).toMatchObject({ winners: [0], reason: 'The best run wins' });
   });
 });
