@@ -1,5 +1,5 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
-// Namen für "Ewige Fehde" (Übersetzungsschlüssel).
+// Namen für "Ewige Feinde" (Übersetzungsschlüssel).
 export const AGES = ["Stone Age", "Antiquity", "Middle Ages", "Age of Gunpowder", "Modern Age", "Future"];
 /** je Zeitalter: Nahkampf, Fernkampf, Speere, Schwere (und der Koloss) */
 export const UNIT_NAMES = [

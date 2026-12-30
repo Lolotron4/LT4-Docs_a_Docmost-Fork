@@ -23,7 +23,7 @@ const put = (w: FeudWorld, d: number, role: number, p: number, age = 0) => {
   return u;
 };
 
-describe('Ewige Fehde', () => {
+describe('Ewige Feinde', () => {
   it('rechnet aus Kopien, aus JSON und in kleinen Schritten genau gleich', () => {
     const a = duel({ sides: [0, 1, 0, 1], humans: 1, level: 'hard' });
     const orders: FeudOrder[] = [{ k: 3, s: 0, c: 'train', r: 0 }, { k: 40, s: 0, c: 'tower', i: 0, b: 0 }, { k: 420, s: 0, c: 'special' }, { k: 700, s: 0, c: 'train', r: 3 }];

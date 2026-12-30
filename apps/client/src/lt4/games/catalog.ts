@@ -531,8 +531,8 @@ export const GAMES: GameInfo[] = [
     ],
   },
   {
-    id: "feud", full: "wide", name: "Eternal Feud", icon: "🏰", about: "Two fortresses fight their way from the club to the laser: train troops, build towers, advance through six ages", players: [1, 4], bots: false,
-    search: "ewige fehde age of war flash zeitalter epochen krieg steinzeit mittelalter zukunft festung basis verteidigung einheiten türme strategie echtzeit base defense",
+    id: "feud", full: "wide", name: "Eternal Enemies", icon: "🏰", about: "Two fortresses fight their way from the club to the laser: train troops, build towers, advance through six ages", players: [1, 4], bots: false,
+    search: "ewige feinde fehde age of war flash zeitalter epochen krieg steinzeit mittelalter zukunft festung basis verteidigung einheiten türme strategie echtzeit base defense",
     options: [
       { key: "mode", label: "With several people", values: [v("versus", "Against each other (the computer fills up the smaller side)"), v("coop", "Together against the computer")] },
       { key: "level", label: "Strength of the computer", values: [v("medium", "Medium"), v("easy", "Easy"), v("hard", "Hard")] },
