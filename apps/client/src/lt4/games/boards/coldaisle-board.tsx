@@ -1,11 +1,12 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 // Brett für "Kaltgang": 3D-Bild mit Übersicht und Rundgang, Werkzeuge, Reiter. three.js lädt erst beim Öffnen des Spiels.
 import { useEffect, useRef, useState } from "react";
-import { ActionIcon, Center, Group, Loader, SegmentedControl, Stack, Tabs, Text, Tooltip } from "@mantine/core";
-import { IconArrowsMaximize, IconArrowsMinimize, IconHome, IconMinus, IconPlus, IconRotate, IconRotateClockwise, IconWind } from "@tabler/icons-react";
+import { ActionIcon, Button, Center, Group, Loader, SegmentedControl, Slider, Stack, Tabs, Text, Tooltip } from "@mantine/core";
+import { IconArrowsMaximize, IconArrowsMinimize, IconHome, IconMinus, IconPlayerPause, IconPlayerPlay, IconPlus, IconRotate, IconRotateClockwise, IconWind } from "@tabler/icons-react";
+import { useLocalStorage } from "@mantine/hooks";
 import { useTranslation } from "react-i18next";
 import {
-  CA_CABLES, CA_DAY, CA_FEEDS, CA_HZ, CA_LEVELS, caBuildable, caCanBuild, caCopyPrice, CaDev, caIsRack, caKind, caLink, caOver, caPlace, caTrouble, CaWorld,
+  CA_CABLES, CA_DAY, CA_FEEDS, CA_HZ, CA_LEVELS, caBuildable, caCanBuild, caCopyPrice, CaDev, caDrop, caIsRack, caKind, caLink, caOver, caPlace, caScrap, caTrouble, CaWorld,
 } from "@docmost/editor-ext";
 import { BoardProps } from "../board-types";
 import { SEAT_COLORS } from "../catalog";
@@ -15,8 +16,8 @@ import { SaveButton } from "../tycoon-saves";
 import { useColdaisle } from "../use-coldaisle";
 import { isTyping } from "../use-directions";
 import { useCount } from "../use-money";
-import { CABLES, DEVICES, GROUPS } from "./coldaisle-names";
-import { AiPanel, BalancePanel, CoinPanel, CompanyPanel, DevicePanel, incomePerDay, JobsPanel, useCents } from "./coldaisle-panels";
+import { CABLES, DEVICES, GROUPS, MODULES } from "./coldaisle-names";
+import { AiPanel, BalancePanel, CoinPanel, CompanyPanel, DevicePanel, incomePerDay, JobsPanel, Tell, useCents } from "./coldaisle-panels";
 import type { ColdScene, FrameState, Hit } from "./coldaisle-scene";
 import classes from "./coldaisle.module.css";
 
@@ -36,7 +37,7 @@ function guide(w: CaWorld): [number, string] | null {
   const on = (list: CaDev[]) => list.some((d) => w.info.get(d.i)!.on);
   const steps: [boolean, string][] = [
     [racks.length > 0, "Choose the rack below and place it in the room. The blue field in front of it must stay free, that is where it draws in air."],
-    [racks.some((d) => d.m!.some(Boolean)), "Tap the rack and fill it with processors. It also needs memory and a power supply unit."],
+    [racks.some((d) => d.m!.some(Boolean)), "Tap the rack and fill it with processors. It also needs memory, a power supply unit and a rack switch."],
     [has("pdu").length > 0, "Place a power distributor, best at the wall."],
     [on(has("pdu")), "Choose the power cable, tap the mains connection (gray cabinet) and then the distributor."],
     [on(racks), "Now lay a power cable from the distributor to the rack."],
@@ -77,7 +78,11 @@ function Center3d({ view, game, seat, myTurn, busy, move, nameOf }: BoardProps) 
     const s = scene.current;
     return s && live.current.walk ? [Math.round(s.me.x * 100), Math.round(s.me.z * 100), Math.round((s.me.yaw % (2 * Math.PI)) * 100)] : null;
   };
-  const sim = useColdaisle({ own: view.own, n: view.seats[seat!].n, busy, active, coop: view.coop, others: game.seats.length > 1, pose, send: move });
+  // Pause nur, wenn sonst niemand mehr mitspielt
+  const alone = view.seats.every((x: { done: boolean }, i: number) => i === seat || x.done);
+  const [halt, setHalt] = useState(false);
+  const paused = halt && alone && active;
+  const sim = useColdaisle({ own: view.own, n: view.seats[seat!].n, busy, active, coop: view.coop, others: game.seats.length > 1, paused, pose, send: move });
   const [, refresh] = useState(0);
   const [stuck, setStuck] = useState(false);
   const [tool, setTool] = useState<Tool>(HAND);
@@ -100,6 +105,7 @@ function Center3d({ view, game, seat, myTurn, busy, move, nameOf }: BoardProps) 
   const [knob, setKnob] = useState<[number, number]>([0, 0]);
   const [touch, setTouch] = useState(() => typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches);
   const noLock = useRef(false);
+  const [mouse, setMouse] = useLocalStorage({ key: "lt4-coldaisle-mouse", defaultValue: 5, getInitialValueInEffect: false });
   const nextNews = useRef(1);
   const w = sim.world();
   const { s } = w;
@@ -116,7 +122,20 @@ function Center3d({ view, game, seat, myTurn, busy, move, nameOf }: BoardProps) 
     sim.act(...commands);
     refresh((n) => n + 1);
   };
+  /** Ausgebaute Module verschwinden nicht stumm: verkauft oder im Lager */
+  const tell: Tell = ({ kept, sold }) => {
+    const names = (list: number[]) => [...new Set(list.map(Math.abs))].map((c) => `${list.filter((x) => Math.abs(x) === c).length} × ${t(MODULES[Math.floor(c / 10) - 1])} ${c % 10}`).join(", ");
+    if (kept.length) say(`📦 ${t("Into storage: {{names}}", { names: names(kept) })}`);
+    if (sold.length) say(`💰 ${t("Sold: {{names}} for {{price}}", { names: names(sold), price: cents(sold.reduce((n, c) => n + caScrap(c), 0)) })}`);
+  };
   const locked = () => !!canvas.current && document.pointerLockElement === canvas.current;
+  /** Maus fangen: ohne die Beschleunigung des Betriebssystems, wo der Browser das kann */
+  const grab = () => {
+    const el = canvas.current;
+    if (noLock.current || touch || !el || locked()) return;
+    const ask = async (options?: object) => (el.requestPointerLock as (o?: object) => Promise<void> | undefined)?.call(el, options);
+    ask({ unadjustedMovement: true }).catch((e) => (e?.name === "NotSupportedError" ? ask().catch(() => {}) : undefined));
+  };
   const show = (d: CaDev | null, at: number | null = null) => {
     setOpen(d?.i ?? null);
     setSlot(d?.m ? at : null);
@@ -130,10 +149,18 @@ function Center3d({ view, game, seat, myTurn, busy, move, nameOf }: BoardProps) 
   };
   const toggleWalk = () => {
     setWalk(!walk);
-    if (!walk) scene.current?.enter();
+    if (!walk) {
+      scene.current?.enter();
+      grab();
+    }
     if (walk && locked()) document.exitPointerLock();
     // Ohne Umweg über den Rand: Tasten sollen sofort gehen
     canvas.current?.focus({ preventScroll: true });
+    playSound("tick");
+  };
+  const togglePause = () => {
+    if (!alone || !can) return;
+    setHalt(!paused);
     playSound("tick");
   };
   const turn = () => {
@@ -165,6 +192,7 @@ function Center3d({ view, game, seat, myTurn, busy, move, nameOf }: BoardProps) 
     if (tool.t === "remove") {
       if (!dev) return;
       if (caKind(dev).group === "fixed") return say(t("This belongs to the building. You can only move it."));
+      tell(caDrop(world.s, dev));
       act(["d", dev.i]);
       return playSound("take");
     }
@@ -191,7 +219,7 @@ function Center3d({ view, game, seat, myTurn, busy, move, nameOf }: BoardProps) 
       return setTool({ t: "move", id: null });
     }
     if (!cell) return;
-    const price = caCopyPrice(tool.k, tool.copy ? world.byId.get(tool.copy) : undefined);
+    const price = caCopyPrice(world.s, tool.k, tool.copy ? world.byId.get(tool.copy) : undefined);
     if (!caCanBuild(world, ...cell)) return dev ? show(dev) : playSound("error");
     if (world.s.cash < price) {
       playSound("error");
@@ -219,7 +247,7 @@ function Center3d({ view, game, seat, myTurn, busy, move, nameOf }: BoardProps) 
     const at = hover.current;
     const cell = at.cell;
     let ghost: FrameState["ghost"] = null;
-    if (can && cell && tool.t === "build") ghost = { k: tool.k, x: cell[0], y: cell[1], d: rot, ok: caCanBuild(world, ...cell) && world.s.cash >= caCopyPrice(tool.k, tool.copy ? world.byId.get(tool.copy) : undefined) };
+    if (can && cell && tool.t === "build") ghost = { k: tool.k, x: cell[0], y: cell[1], d: rot, ok: caCanBuild(world, ...cell) && world.s.cash >= caCopyPrice(world.s, tool.k, tool.copy ? world.byId.get(tool.copy) : undefined) };
     const moving = tool.t === "move" && tool.id !== null ? world.byId.get(tool.id) : undefined;
     if (can && cell && moving) ghost = { k: moving.k, x: cell[0], y: cell[1], d: rot, ok: caCanBuild(world, ...cell, moving) };
     let marks: number[] = [];
@@ -240,8 +268,8 @@ function Center3d({ view, game, seat, myTurn, busy, move, nameOf }: BoardProps) 
     const x = sim.world().info.get(d.i);
     return [t(DEVICES[caKind(d).id][0]), d.m && `${Math.round(d.T! / 100)} °C`, ...(x?.why ?? []).map((r) => t(r)), (caTrouble(d) > 0 || (d.m && d.u! > 300)) && `${live.current.touch ? "" : "F: "}${t(caTrouble(d) ? "Fix" : "Clean")}`].filter(Boolean).join(" · ");
   };
-  const live = useRef({ frame, walk, say, t, label, touch });
-  live.current = { frame, walk, say, t, label, touch };
+  const live = useRef({ frame, walk, say, t, label, touch, mouse, paused });
+  live.current = { frame, walk, say, t, label, touch, mouse, paused };
 
   useEffect(() => {
     let gone = false;
@@ -269,24 +297,24 @@ function Center3d({ view, game, seat, myTurn, busy, move, nameOf }: BoardProps) 
         if (me.walk) {
           const down = keysDown.current;
           const has = (...k: string[]) => (k.some((x) => down.has(x)) ? 1 : 0);
-          stage!.walk(has("w", "arrowup") - has("s", "arrowdown") - stick.current[1], has("d") - has("a") + stick.current[0], dt, down.has("shift"));
-          const spin = has("arrowleft") - has("arrowright");
-          if (spin) stage!.look(-spin * dt * 2, 0);
+          stage!.walk(has("w", "arrowup") - has("s", "arrowdown") - stick.current[1], has("d") - has("a") + stick.current[0], has("arrowleft") - has("arrowright"), dt, down.has("shift"));
         }
         const at: [number, number] | null = me.walk && (document.pointerLockElement === el || me.touch || !pointer.current) ? [0, 0] : pointer.current;
         hover.current = at ? stage!.pick(...at, me.walk ? ARM : 99) : {};
-        stage!.draw(me.frame(dt, part));
+        // In der Pause stehen auch Lüfter und Lämpchen still
+        stage!.draw(me.frame(me.paused ? 0 : dt, part));
         for (const [n, text, value] of world.s.news) if (n > seen) {
           const tone = GOOD.test(text) ? "good" : BAD.test(text) ? "bad" : undefined;
           me.say(me.t(text, { n: value }), tone);
           playSound(tone === "bad" ? (/outage/.test(text) ? "crash" : "hurt") : tone === "good" ? "good" : "coin");
           seen = n;
         }
-        if (now - hudAt < 250) return;
-        hudAt = now;
-        setStuck(waiting);
         const d = me.walk ? hover.current.dev : undefined;
         setAim(d ? me.label(d) : null);
+        // Im Rundgang seltener: Jede Aktualisierung der Zahlen kostet ein Bild
+        if (now - hudAt < (me.walk ? 600 : 250)) return;
+        hudAt = now;
+        setStuck(waiting);
         refresh((n) => n + 1);
       };
       id = requestAnimationFrame(loop);
@@ -295,13 +323,22 @@ function Center3d({ view, game, seat, myTurn, busy, move, nameOf }: BoardProps) 
     const el = canvas.current!;
     const wheel = (e: WheelEvent) => {
       e.preventDefault();
-      zoom(e.deltaY < 0 ? 0.9 : 1 / 0.9);
+      if (!live.current.walk) zoom(e.deltaY < 0 ? 0.9 : 1 / 0.9);
     };
     el.addEventListener("wheel", wheel, { passive: false });
-    const mouse = (e: MouseEvent) => document.pointerLockElement === el && scene.current?.look(e.movementX * 0.0022, e.movementY * 0.0022);
+    const mouse = (e: MouseEvent) => {
+      // Manche Browser melden beim Fangen der Maus einen einzelnen Riesensprung
+      if (document.pointerLockElement !== el || Math.abs(e.movementX) > 500 || Math.abs(e.movementY) > 500) return;
+      const k = live.current.mouse * 0.00045;
+      scene.current?.look(e.movementX * k, e.movementY * k);
+    };
     document.addEventListener("mousemove", mouse);
-    const refuse = () => (noLock.current = true);
+    // Direkt nach Esc lehnt der Browser kurz ab. Erst wenn es nie klappt, bleibt es beim Ziehen
+    let refused = 0;
+    const refuse = () => (noLock.current = ++refused > 2);
+    const caught = () => document.pointerLockElement === el && (refused = -1e9);
     document.addEventListener("pointerlockerror", refuse);
+    document.addEventListener("pointerlockchange", caught);
     return () => {
       gone = true;
       cancelAnimationFrame(id);
@@ -309,6 +346,7 @@ function Center3d({ view, game, seat, myTurn, busy, move, nameOf }: BoardProps) 
       el.removeEventListener("wheel", wheel);
       document.removeEventListener("mousemove", mouse);
       document.removeEventListener("pointerlockerror", refuse);
+      document.removeEventListener("pointerlockchange", caught);
       if (document.pointerLockElement === el) document.exitPointerLock();
       stage?.dispose();
       scene.current = null;
@@ -344,6 +382,12 @@ function Center3d({ view, game, seat, myTurn, busy, move, nameOf }: BoardProps) 
     setTouch(e.pointerType === "touch");
     if (locked()) return;
     canvas.current!.focus({ preventScroll: true });
+    // Rundgang: Der Klick fängt die Maus sofort, erst der nächste handelt
+    if (walk && e.pointerType === "mouse" && !noLock.current) {
+      grabbed.current = true;
+      show(null);
+      return grab();
+    }
     e.currentTarget.setPointerCapture(e.pointerId);
     fingers.current.set(e.pointerId, [e.clientX, e.clientY]);
     pinch.current = null;
@@ -383,7 +427,9 @@ function Center3d({ view, game, seat, myTurn, busy, move, nameOf }: BoardProps) 
       v.tilt = Math.max(0.25, Math.min(1.5, v.tilt + dy * 0.006));
     }
   };
+  const grabbed = useRef(false);
   const up = (e: React.PointerEvent) => {
+    if (grabbed.current) return void (grabbed.current = false);
     if (locked()) {
       if (e.button === 0) use(hover.current);
       else if (e.button === 2) choose(HAND);
@@ -405,12 +451,6 @@ function Center3d({ view, game, seat, myTurn, busy, move, nameOf }: BoardProps) 
       return;
     }
     if (d.button === 2) return tool.t === "hand" ? undefined : choose(HAND);
-    if (walk && e.pointerType === "mouse" && !noLock.current) {
-      const ask = canvas.current!.requestPointerLock?.() as unknown;
-      if (ask instanceof Promise) ask.catch(() => (noLock.current = true));
-      show(null);
-      return;
-    }
     // Der erste Klick hat das Gerät schon als Anfang gemerkt
     if (d.dev !== undefined && tool.t === "cable" && tool.from === d.dev && !cableAgain.current) return void (cableAgain.current = true);
     cableAgain.current = false;
@@ -429,7 +469,7 @@ function Center3d({ view, game, seat, myTurn, busy, move, nameOf }: BoardProps) 
       return e.preventDefault();
     }
     const go: Record<string, () => void> = {
-      v: toggleWalk, h: () => choose(HAND), x: () => choose({ t: "remove" }), m: () => choose({ t: "move", id: null }), l: () => setAir((a) => !a),
+      v: toggleWalk, h: () => choose(HAND), x: () => choose({ t: "remove" }), m: () => choose({ t: "move", id: null }), l: () => setAir((a) => !a), p: togglePause,
       r: () => (chosen && tool.t === "hand" ? act(["v", chosen.i, chosen.x, chosen.y, (chosen.d + 1) % 4]) : turn()), e: () => walk && use(hover.current), f: () => fixAt(walk || !chosen ? hover.current.dev : chosen),
       "1": () => choose({ t: "cable", type: 0, from: null }), "2": () => choose({ t: "cable", type: 1, from: null }), "3": () => choose({ t: "cable", type: 2, from: null }),
       arrowleft: () => pan(60, 0), arrowright: () => pan(-60, 0), arrowup: () => pan(0, 60), arrowdown: () => pan(0, -60), q: () => spin(-0.4), "+": () => zoom(0.85), "-": () => zoom(1.18),
@@ -480,6 +520,9 @@ function Center3d({ view, game, seat, myTurn, busy, move, nameOf }: BoardProps) 
         {s.goal > 0 && <Fact label={t("Goal")} value={`${cents(s.earned)} / ${cents(s.goal)}`} />}
         {active && (
           <Group ml="auto" gap={6}>
+            {alone && can && (
+              <Button size="xs" variant={paused ? "filled" : "default"} color={paused ? "orange" : undefined} leftSection={paused ? <IconPlayerPlay size={16} /> : <IconPlayerPause size={16} />} title={`${t(paused ? "Resume" : "Pause")} (P)`} data-pause={paused} onClick={(e) => { e.currentTarget.blur(); togglePause(); }}>{t(paused ? "Resume" : "Pause")}</Button>
+            )}
             <SaveButton
               id={game.id} game="coldaisle" suggestion={t("Data center, day {{n}}", { n: Math.floor(s.t / CA_DAY) + 1 })} onOpen={sim.sync}
               hint={t("You can continue the saved data center from the friends menu or in any chat: Play a game. It stays even if the chat is deleted. While you play, it is also saved automatically every 10 minutes.")}
@@ -522,11 +565,12 @@ function Center3d({ view, game, seat, myTurn, busy, move, nameOf }: BoardProps) 
         )}
         {chosen && (
           <DevicePanel
-            key={chosen.i} w={w} act={act} can={can} d={chosen} slot={slot} setSlot={setSlot} onClose={() => show(null)}
+            key={chosen.i} w={w} act={act} can={can} d={chosen} tell={tell} slot={slot} setSlot={setSlot} onClose={() => { show(null); if (walk) grab(); }}
             onCopy={() => { setRot(chosen.d); choose({ t: "build", k: chosen.k, copy: chosen.i }); }} onMove={() => { setRot(chosen.d); choose({ t: "move", id: chosen.i }); }}
           />
         )}
         <div className={classes.news} aria-live="polite">
+          {paused && <span data-pause>⏸ {t("Paused. You can keep building and look around.")}</span>}
           {stuck && <span data-bad>⏳ {t("No connection to the server. The data center is waiting.")}</span>}
           {news.map((n) => <span key={n.id} data-good={n.tone === "good" || undefined} data-bad={n.tone === "bad" || undefined}>{n.text}</span>)}
         </div>
@@ -556,11 +600,17 @@ function Center3d({ view, game, seat, myTurn, busy, move, nameOf }: BoardProps) 
                   <span><Pick id={k.id} on={tool.t === "build" && tool.k === index && !tool.copy} icon={DEVICES[k.id][1]} name={t(DEVICES[k.id][0])} sub={free ? `${cents(k.price * 100)}${k.cap && k.group !== "rack" ? ` · ${count(k.cap / 1000)} kW` : ""}` : `🔒 ${t("from level {{n}}", { n: k.level })}`} off={!free} act={() => choose({ t: "build", k: index })} /></span>
                 </Tooltip>
               ))}
-              {tool.t === "build" && tool.copy && <Pick on icon="📋" name={t("Copy with modules")} sub={cents(caCopyPrice(tool.k, w.byId.get(tool.copy)))} act={() => {}} />}
+              {tool.t === "build" && tool.copy && <Pick on icon="📋" name={t("Copy with modules")} sub={cents(caCopyPrice(s, tool.k, w.byId.get(tool.copy)))} act={() => {}} />}
             </div>
           </>
         )}
         <Text size="xs" c="dimmed" ta="center">{t(hint)}</Text>
+        {walk && !touch && (
+          <Group gap="xs" justify="center">
+            <Text size="xs" id="coldaisle-mouse">{t("Mouse speed")}</Text>
+            <Slider w={160} size="sm" min={1} max={12} value={mouse} onChange={setMouse} label={null} thumbProps={{ "aria-labelledby": "coldaisle-mouse" }} />
+          </Group>
+        )}
       </div>
 
       <div className={classes.panel}>

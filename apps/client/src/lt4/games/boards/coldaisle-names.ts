@@ -13,14 +13,14 @@ export const DEVICES: Record<string, [string, string, string]> = {
   busbar: ["Busbar", "🔌", "14 outlets, also for other distributors."],
   switch: ["Network switch", "🔀", "8 ports. Needs power and a network cable from the router."],
   bigswitch: ["Large switch", "🔀", "24 ports. Needs power and a network cable."],
-  ups: ["Battery backup", "🔋", "Goes between distributor and device and bridges a power outage of up to 75 seconds at full load."],
+  ups: ["Battery backup", "🔋", "Goes between mains connection and distributor, then it covers everything behind that distributor. Or in front of a single device. Bridges a power outage for 75 seconds at full load, longer at less."],
   bigups: ["Large battery backup", "🔋", "Bridges a power outage for whole rows of racks."],
   generator: ["Emergency generator", "⛽", "Connect it to the mains connection and start it during a power outage. Diesel costs four times as much."],
   biggenerator: ["Large generator", "⛽", "Supplies a whole hall during a power outage."],
 };
 export const GROUPS: [string, string][] = [["rack", "Racks"], ["power", "Electricity"], ["net", "Network"], ["cool", "Cooling"]];
 export const CABLES: [string, string][] = [["Power cable", "1"], ["Network cable", "2"], ["Coolant hose", "3"]];
-export const MODULES = ["Processor", "Graphics", "Memory", "Power supply"];
+export const MODULES = ["Processor", "Graphics", "Memory", "Power supply", "Dual power supply", "Rack switch"];
 export const USES: [string, string, string][] = [
   ["Hosting", "🌐", "Processors and graphics modules work for your contracts."],
   ["Frostcoin", "🪙", "Graphics modules mine Frostcoin. You sell them when the rate is good."],

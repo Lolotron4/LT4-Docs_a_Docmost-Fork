@@ -1,19 +1,22 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 // Kaltgang: Fenster für ein Gerät und die Reiter unter dem Bild (Aufträge, Frostcoin, KI, Firma, Bilanz).
-import { CSSProperties, useState } from "react";
+import { CSSProperties, PointerEvent, useRef, useState } from "react";
 import { ActionIcon, Badge, Button, CloseButton, Group, Progress, SegmentedControl, Select, Stack, Switch, Text } from "@mantine/core";
-import { IconMinus, IconPlus } from "@tabler/icons-react";
+import { IconArrowDown, IconArrowUp, IconGripVertical, IconMinus, IconPlus, IconPower } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import {
-  CA_AI_GEN_MAX, CA_AI_MODEL, CA_AI_SIZES, CA_AI_TYPES, CA_CLIENTS, CA_CREW, CA_DAY, CA_FEEDS, CA_GEN_LEVEL, CA_HZ, CA_KINDS, CA_LEVELS, CA_LINES, CA_LOANS, CA_PLACES, CA_STAFF, CA_USES, caCoins, CaDev, caFixPrice, CaInfo,
-  caJobLimit, caKind, caMix, caModule, CaOffer, caPorts, CaSave, caSell, caTraining, caTrouble, caUpgrade, caUsed, caWage, CaWorld, caWorth,
+  CA_AI_GEN_MAX, CA_AI_MODEL, CA_AI_SIZES, CA_AI_TYPES, CA_CLIENTS, CA_CREW, CA_DAY, CA_DEPOTS, CA_DUAL_LEVEL, CA_FEEDS, CA_GEN_LEVEL, CA_HZ, CA_KINDS, CA_LEVELS, CA_LINES, CA_LOANS, CA_PLACES, CA_STAFF, CA_USES, CA_WHOLE, caBigger, caCoins, CaDev, caDrop, caFit, caFixPrice, CaInfo,
+  caJobLimit, caKind, caMix, caModule, CaOffer, caOff, caPlugs, caPorts, CaSave, caScrap, caSockets, caStored, CaTrade, caTrade, caTraining, caTrouble, caUpgrade, caUsed, caWage, CaWorld, caWorth,
 } from "@docmost/editor-ext";
 import { formatClock } from "../parts";
+import { playSound } from "../game-sound";
 import { useCount, useMoney } from "../use-money";
 import { AI_TYPES, BALANCE, CABLES, CLIENT_KINDS, DEVICES, MODULES, PLACES, SIZES, STAFF, USES } from "./coldaisle-names";
 import classes from "./coldaisle.module.css";
 
-const MODULE_TONES = ["#4c8dff", "#46c46b", "#c77dff", "#ff9f43"];
+const MODULE_TONES = ["#4c8dff", "#46c46b", "#c77dff", "#ff9f43", "#ffd43b", "#22b8cf"];
+/** Meldet, was mit ausgebauten Modulen passiert ist */
+export type Tell = (r: Pick<CaTrade, "kept" | "sold">) => void;
 export type Act = (...commands: [string, ...number[]][]) => void;
 interface PanelProps {
   w: CaWorld;
@@ -28,7 +31,7 @@ const kw = (watt: number, n: (x: number) => string) => `${n(Math.round(watt / 10
 const clock = (steps: number) => formatClock((Math.max(0, steps) / CA_HZ) * 1000);
 
 // ------------------------------------------------------------------ Gerät
-export function DevicePanel({ w, act, can, d, slot, setSlot, onClose, onCopy, onMove }: PanelProps & { d: CaDev; slot: number | null; setSlot: (n: number | null) => void; onClose: () => void; onCopy: () => void; onMove: () => void }) {
+export function DevicePanel({ w, act, can, d, tell, slot, setSlot, onClose, onCopy, onMove }: PanelProps & { d: CaDev; tell: Tell; slot: number | null; setSlot: (n: number | null) => void; onClose: () => void; onCopy: () => void; onMove: () => void }) {
   const { t } = useTranslation();
   const cents = useCents();
   const count = useCount();
@@ -38,8 +41,12 @@ export function DevicePanel({ w, act, can, d, slot, setSlot, onClose, onCopy, on
   const [name, icon, hint] = DEVICES[k.id];
   const trouble = caTrouble(d);
   const price = caFixPrice(d);
+  const up = caBigger(d);
+  const bigger = up && CA_KINDS[up.k];
   const generator = k.id.endsWith("generator");
   const cables = s.cab.filter((c) => c[1] === d.i || c[2] === d.i);
+  const looseNet = d.m ? caUsed(s, d.i, 1, false) - caSockets(d) : 0;
+  const loose = d.m ? caUsed(s, d.i, 0, false) - caPlugs(d) : 0;
   const cap = k.id === "feed" ? CA_FEEDS[s.feed].cap : k.group === "power" ? k.cap : 0;
   return (
     <div className={classes.device} data-device={k.id} onPointerDown={(e) => e.stopPropagation()}>
@@ -54,6 +61,7 @@ export function DevicePanel({ w, act, can, d, slot, setSlot, onClose, onCopy, on
           {trouble === 2 ? t(k.group === "net" ? "Restart" : d.m ? "Switch on again" : "Reset the fuse") : `${t("Repair")} · ${cents(price)}`}
         </Button>
       )}
+      {d.m && <Switch size="sm" mb={6} data-power label={t(d.p ? "Rack is switched off" : "Rack is switched on")} checked={!d.p} disabled={!can} onChange={(e) => act(["n", d.i, CA_WHOLE, e.currentTarget.checked ? 1 : 0])} />}
       {can && generator && <Button fullWidth size="xs" mb={6} color={d.o ? "gray" : "green"} onClick={() => act(["r", d.i])}>{t(d.o ? "Switch off" : "Start the generator")}</Button>}
       {cap > 0 && (
         <>
@@ -63,35 +71,48 @@ export function DevicePanel({ w, act, can, d, slot, setSlot, onClose, onCopy, on
       )}
       {k.group === "cool" && <Text size="xs" mb={6}>{t("Takes away {{n}} of at most {{m}}", { n: kw(Math.min(x.cool, k.cap), count), m: kw(k.cap, count) })}{x.cool > k.cap && <Text span c="red" size="xs"> · {t("overloaded")}</Text>}</Text>}
       {k.secs && <Text size="xs" mb={6}>{t("Battery")}: {Math.round((d.b! / (k.cap * k.secs * CA_HZ)) * 100)} %</Text>}
-      {d.m && <RackPart {...{ w, act, can, d, x, slot, setSlot }} />}
+      {d.m && <RackPart {...{ w, act, can, d, x, tell, slot, setSlot }} />}
       <Text size="xs" fw={600} mt={6}>{t("Cables")}</Text>
       {CABLES.map(([cable], type) => {
         const ins = caPorts(s, d, type, false);
         const outs = caPorts(s, d, type, true);
-        if (!ins && !outs) return null;
-        return <Text key={cable} size="xs" c="dimmed">{t(cable)}: {[ins > 0 && t("input {{n}} of {{m}}", { n: caUsed(s, d.i, type, false), m: ins }), outs > 0 && t("outputs {{n}} of {{m}}", { n: caUsed(s, d.i, type, true), m: outs })].filter(Boolean).join(", ")}</Text>;
+        if (!ins && !outs && (type > 1 || !d.m)) return null;
+        return <Text key={cable} size="xs" c="dimmed">{t(cable)}: {[(ins > 0 || !!d.m) && t("input {{n}} of {{m}}", { n: caUsed(s, d.i, type, false), m: ins }), outs > 0 && t("outputs {{n}} of {{m}}", { n: caUsed(s, d.i, type, true), m: outs })].filter(Boolean).join(", ")}</Text>;
       })}
+      {d.m && loose <= 0 && <Text size="11px" c="dimmed">{t("Each power supply unit has one socket, a dual one has two. More than one cable means a reserve.")}</Text>}
+      {loose > 0 && <Text size="xs" c="orange">{t("Loose power cables: {{n}}. They need a socket on another power supply unit.", { n: loose })}</Text>}
+      {d.m && !d.g && <Text size="11px" c="dimmed">{t("Every module except power supplies needs a network cable. A rack switch needs only one for several modules.")}</Text>}
+      {d.g && <Text size="11px" c="dimmed">{t("This older rack still gets by with one network cable for everything.")}</Text>}
+      {looseNet > 0 && <Text size="xs" c="orange">{t("Loose network cables: {{n}}. There are no free sockets for them.", { n: looseNet })}</Text>}
       {can && cables.length > 0 && (
         <Group gap={4} mt={4}>
-          {cables.slice(0, 16).map((c) => {
+          {cables.slice(0, 24).map((c, i) => {
             const other = w.byId.get(c[1] === d.i ? c[2] : c[1])!;
-            return <Button key={c.join()} size="compact-xs" variant="light" color={["yellow", "blue", "teal"][c[0]]} title={t("Unplug")} onClick={() => act(["x", ...c])}>✕ {t(DEVICES[caKind(other).id][0])}</Button>;
+            return <Button key={`${c.join()}-${i}`} size="compact-xs" variant="light" color={["yellow", "blue", "teal"][c[0]]} title={t("Unplug")} onClick={() => act(["x", ...c])}>✕ {t(DEVICES[caKind(other).id][0])}</Button>;
           })}
         </Group>
+      )}
+      {can && up && bigger && (
+        <Button fullWidth size="xs" h={42} mt={10} variant="light" data-upgrade={bigger.id} disabled={bigger.level > s.lvl || up.price > Math.max(0, s.cash)} onClick={() => { act(["e", d.i]); playSound("powerup"); }}>
+          <Stack gap={0} align="center">
+            <Text size="xs" fw={600}>⬆️ {t("Upgrade to: {{name}}", { name: t(DEVICES[bigger.id][0]) })}</Text>
+            <Text size="10px">{bigger.level > s.lvl ? `🔒 ${t("from level {{n}}", { n: bigger.level })}` : [cents(up.price), bigger.cap > 0 && kw(bigger.cap, count), bigger.slots && t("{{n}} slots", { n: bigger.slots })].filter(Boolean).join(" · ")}</Text>
+          </Stack>
+        </Button>
       )}
       {can && (
         <Group gap={6} mt={10}>
           <Button size="compact-xs" variant="default" onClick={onMove}>{t("Move")}</Button>
           <Button size="compact-xs" variant="default" onClick={() => act(["v", d.i, d.x, d.y, (d.d + 1) % 4])}>{t("Turn")}</Button>
           {d.m && <Button size="compact-xs" variant="default" onClick={onCopy}>{t("Copy")}</Button>}
-          {k.group !== "fixed" && <Button size="compact-xs" variant="light" color="red" onClick={() => { act(["d", d.i]); onClose(); }}>{t("Sell")} · {cents(caSell(d))}</Button>}
+          {k.group !== "fixed" && <Button size="compact-xs" variant="light" color="red" onClick={() => { tell(caDrop(s, d)); act(["d", d.i]); onClose(); }}>{t("Sell")} · {cents(caDrop(s, d).back)}</Button>}
         </Group>
       )}
     </div>
   );
 }
 
-function RackPart({ w, act, can, d, x, slot, setSlot }: PanelProps & { d: CaDev; x: CaInfo; slot: number | null; setSlot: (n: number | null) => void }) {
+function RackPart({ w, act, can, d, x, tell, slot, setSlot }: PanelProps & { d: CaDev; x: CaInfo; tell: Tell; slot: number | null; setSlot: (n: number | null) => void }) {
   const { t } = useTranslation();
   const cents = useCents();
   const count = useCount();
@@ -99,17 +120,49 @@ function RackPart({ w, act, can, d, x, slot, setSlot }: PanelProps & { d: CaDev;
   const gens = CA_GEN_LEVEL.filter((l) => l <= s.lvl).length;
   const [gen, setGen] = useState(gens);
   const m = d.m!;
-  const sum = (type: number) => m.reduce((n, c) => n + (Math.floor(c / 10) === type ? caModule(c).units : 0), 0);
+  const live = m.map((c, i) => (caOff(d, i) ? 0 : c));
+  const sum = (type: number) => live.reduce((n, c) => n + (Math.floor(c / 10) === type ? caModule(c).units : 0), 0);
   const need = sum(1) + sum(2);
-  const watt = m.reduce((n, c) => n + (c > 0 ? caModule(c).watt : 0), 0);
+  const watt = live.reduce((n, c) => n + (c > 0 ? caModule(c).watt : 0), 0);
+  const mix = (type: 1 | 2) => caFit(m, caMix(m.length, type, gen, !d.g));
+  const trade = (type: 1 | 2) => caTrade(s, mix(type).map((c, i) => [m[i], c]));
   const fill = (type: 1 | 2) => {
-    const plan = caMix(m.length, type, gen);
+    const plan = mix(type);
+    tell(trade(type));
     act(...plan.map((c, i): [string, ...number[]] => ["m", d.i, i, c]).filter((c) => m[c[2]] !== c[3]));
     setSlot(null);
   };
-  const cost = (type: 1 | 2) => caMix(m.length, type, gen).reduce((n, c, i) => n + (m[i] === c || !c ? 0 : caModule(c).price * 100) - (m[i] !== c && m[i] ? caModule(Math.abs(m[i])).price * (m[i] > 0 ? 60 : 20) : 0), 0);
   const old = slot !== null ? m[slot] : 0;
-  const back = old ? caModule(Math.abs(old)).price * (old > 0 ? 60 : 20) : 0;
+  const drop = caTrade(s, [[old, 0]]);
+  const have = (code: number) => s.stock?.find((e) => e[0] === code)?.[1] ?? 0;
+  // Verschieben: mit der Maus an der ganzen Zeile, mit dem Finger am Griff (sonst scrollt das Fenster)
+  const [drag, setDrag] = useState<{ from: number; to: number; y: number } | null>(null);
+  const start = useRef<{ from: number; y: number; moved: boolean } | null>(null);
+  const swap = (from: number, to: number) => {
+    if (from === to || to < 0 || to >= m.length) return;
+    act(["w", d.i, from, to]);
+    if (slot !== null) setSlot(slot === from ? to : slot === to ? from : slot);
+    playSound("place");
+  };
+  const grabSlot = (e: PointerEvent<HTMLButtonElement>, from: number) => {
+    start.current = null;
+    if (!can || !m[from] || e.button || (e.pointerType !== "mouse" && !(e.target as Element).closest("[data-grip]"))) return;
+    start.current = { from, y: e.clientY, moved: false };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+  const dragSlot = (e: PointerEvent<HTMLButtonElement>) => {
+    const at = start.current;
+    if (!at || !e.currentTarget.hasPointerCapture(e.pointerId) || (!at.moved && Math.abs(e.clientY - at.y) < 5)) return;
+    at.moved = true;
+    // Die gezogene Zeile ist verschoben, darum zählen Lage und Höhe der Liste
+    const box = e.currentTarget.parentElement!.getBoundingClientRect();
+    const to = Math.max(0, Math.min(m.length - 1, Math.floor(((e.clientY - box.top - 6) / (box.height - 12)) * m.length)));
+    setDrag({ from: at.from, to, y: e.clientY - at.y });
+  };
+  const dropSlot = () => {
+    if (drag) swap(drag.from, drag.to);
+    setDrag(null);
+  };
   return (
     <Stack gap={6}>
       <SegmentedControl
@@ -118,17 +171,38 @@ function RackPart({ w, act, can, d, x, slot, setSlot }: PanelProps & { d: CaDev;
       />
       <Group gap={10}>
         <Text size="xs" c={d.T! > 3500 ? "red" : undefined}>🌡️ <b>{count(Math.round(d.T! / 10) / 10)} °C</b></Text>
-        <Text size="xs">⚡ {kw(watt, count)} / {kw(sum(4), count)}</Text>
+        <Text size="xs">⚡ {kw(watt, count)} / {kw(sum(4) + sum(5), count)}</Text>
         <Text size="xs" c={need > sum(3) ? "orange" : undefined}>{t("Memory")} {count(sum(3))} / {count(need)}</Text>
+        {!d.g && x.mods > 0 && <Text size="xs" c={x.lan < x.mods ? "orange" : undefined}>📡 {x.lan} / {x.mods}</Text>}
         <Text size="xs">🧮 {count(d.s === 0 ? x.cpu + x.gpu : x.gpu)}</Text>
       </Group>
       <div className={classes.slots}>
         {m.map((c, i) => {
           const type = Math.floor(Math.abs(c) / 10) - 1;
           const mod = c ? caModule(Math.abs(c)) : null;
+          // Netz bekommen die Module von oben nach unten
+          const off = caOff(d, i);
+          const cut = !!live[i] && type < 3 && live.slice(0, i + 1).filter((v) => v && Math.abs(v) < 40).length > x.lan;
           return (
-            <button key={i} type="button" data-slot={i} data-empty={!c || undefined} data-bad={c < 0 || undefined} aria-pressed={slot === i} disabled={!can} style={{ "--tone": MODULE_TONES[type] } as CSSProperties} onClick={() => setSlot(slot === i ? null : i)}>
-              {mod ? <><b>{t(MODULES[type])} {mod.gen}</b><span>{c < 0 ? t("defective") : type === 3 ? kw(mod.units, count) : count(mod.units)}</span></> : <span>{t("Empty slot")}</span>}
+            <button
+              key={i} type="button" data-slot={i} data-drag={drag?.from === i || undefined} data-target={(drag && drag.to === i && drag.from !== i) || undefined}
+              onPointerDown={(e) => grabSlot(e, i)} onPointerMove={dragSlot} onPointerUp={dropSlot} onPointerCancel={() => setDrag(null)}
+              onKeyDown={(e) => {
+                const step = e.altKey && m[i] ? { ArrowUp: -1, ArrowDown: 1 }[e.key] : undefined;
+                if (!step) return;
+                e.preventDefault();
+                e.stopPropagation();
+                swap(i, i + step);
+                (e.currentTarget.parentElement!.children[i + step] as HTMLElement | undefined)?.focus();
+              }}
+              data-empty={!c || undefined} data-bad={c < 0 || undefined} data-off={off || undefined} aria-pressed={slot === i} disabled={!can} style={{ "--tone": MODULE_TONES[type], transform: drag?.from === i ? `translateY(${drag.y}px)` : undefined } as CSSProperties}
+              onClick={() => {
+                // Loslassen nach dem Ziehen ist kein Antippen
+                if (!start.current?.moved) setSlot(slot === i ? null : i);
+                start.current = null;
+              }}
+            >
+              {mod ? <>{can && <i data-grip><IconGripVertical size={14} /></i>}<b>{t(MODULES[type])} {mod.gen}</b><span>{cut && c > 0 && <em title={t("No network")}>📡✕ </em>}{c < 0 ? t("defective") : off ? t("switched off") : type === 5 ? t("{{n}} network sockets", { n: mod.units }) : type >= 3 ? kw(mod.units, count) : count(mod.units)}</span></> : <span>{t("Empty slot")}</span>}
             </button>
           );
         })}
@@ -141,17 +215,26 @@ function RackPart({ w, act, can, d, x, slot, setSlot }: PanelProps & { d: CaDev;
               const code = (i + 1) * 10 + gen;
               const mod = caModule(code);
               return (
-                <Button key={name} size="xs" variant="default" h={42} px={6} data-module={code} disabled={mod.level > s.lvl || s.cash + back < mod.price * 100 || old === code} onClick={() => {
+                <Button key={name} size="xs" variant="default" h={42} px={6} data-module={code} disabled={mod.level > s.lvl || old === code || caTrade(s, [[old, code]]).price > Math.max(0, s.cash)} onClick={() => {
+                  if (old) tell(caTrade(s, [[old, code]]));
                   act(["m", d.i, slot, code]);
                   const free = m.findIndex((c, j) => j > slot && !c);
                   setSlot(free >= 0 ? free : null);
                 }}>
-                  <Stack gap={0} align="flex-start"><Text size="xs" fw={600}><span className={classes.dot} style={{ background: MODULE_TONES[i], display: "inline-block", marginRight: 4 }} />{t(name)}</Text><Text size="10px" c="dimmed">{i === 3 ? kw(mod.units, count) : `${count(mod.units)} · ${count(mod.watt)} W`} · {cents(mod.price * 100)}</Text></Stack>
+                  <Stack gap={0} align="flex-start"><Text size="xs" fw={600}><span className={classes.dot} style={{ background: MODULE_TONES[i], display: "inline-block", marginRight: 4 }} />{t(name)}</Text><Text size="10px" c="dimmed">{i === 5 ? `${t("{{n}} network sockets", { n: mod.units })}` : i >= 3 ? `${kw(mod.units, count)} · 🔌 ${i - 2}` : `${count(mod.units)} · ${count(mod.watt)} W`} · {have(code) ? `📦 ${have(code)}` : cents(mod.price * 100)}</Text></Stack>
                 </Button>
               );
             })}
           </div>
-          {old !== 0 && <Button size="compact-xs" variant="light" color="red" onClick={() => act(["m", d.i, slot, 0])}>{t("Remove")} · {cents(back)}</Button>}
+          {old !== 0 && (
+            <Group gap={6} wrap="nowrap">
+              <ActionIcon variant="default" size="sm" disabled={slot === 0} onClick={() => swap(slot, slot - 1)} aria-label={t("Move up")} title={t("Move up")}><IconArrowUp size={14} /></ActionIcon>
+              <ActionIcon variant="default" size="sm" disabled={slot === m.length - 1} onClick={() => swap(slot, slot + 1)} aria-label={t("Move down")} title={t("Move down")}><IconArrowDown size={14} /></ActionIcon>
+              <Button data-toggle size="compact-xs" variant="light" color={caOff(d, slot) ? "green" : "gray"} leftSection={<IconPower size={12} />} onClick={() => act(["n", d.i, slot, caOff(d, slot) ? 1 : 0])}>{t(caOff(d, slot) ? "Switch on" : "Switch off")}</Button>
+              <Button style={{ flex: 1 }} size="compact-xs" variant="light" color="red" onClick={() => { tell(drop); act(["m", d.i, slot, 0]); }}>{drop.kept.length ? t("Into storage") : `${t("Sell")} · ${cents(drop.back)}`}</Button>
+            </Group>
+          )}
+          {old !== 0 && <Text size="11px" c="dimmed">{drop.kept.length ? t("The old module goes into storage.") : t("The old module is sold for {{price}}.", { price: cents(drop.back) })}{!s.depot && ` ${t("With a storage room (Company tab) you keep it.")}`}</Text>}
         </>
       )}
       {can && slot === null && (
@@ -159,12 +242,12 @@ function RackPart({ w, act, can, d, x, slot, setSlot }: PanelProps & { d: CaDev;
           <GenPick gens={gens} gen={gen} setGen={setGen} />
           <Group gap={5} grow>
             {([1, 2] as const).map((type) => (
-              <Button key={type} size="compact-sm" variant="light" data-fill={type} disabled={caModule(type * 10 + gen).level > s.lvl || cost(type) > s.cash || caMix(m.length, type, gen).every((c, i) => c === m[i])} onClick={() => fill(type)}>
-                <Text size="11px">{t(type === 1 ? "Fill with processors" : "Fill with graphics")}<br />{cents(cost(type))}</Text>
+              <Button key={type} size="compact-sm" variant="light" data-fill={type} disabled={caModule(type * 10 + gen).level > s.lvl || trade(type).price > Math.max(0, s.cash) || mix(type).every((c, i) => c === m[i])} onClick={() => fill(type)}>
+                <Text size="11px">{t(type === 1 ? "Fill with processors" : "Fill with graphics")}<br />{cents(trade(type).price)}</Text>
               </Button>
             ))}
           </Group>
-          <Text size="11px" c="dimmed">{t(USES[d.s!][2])} {t("Tap a slot to choose a single module.")}</Text>
+          <Text size="11px" c="dimmed">{t(USES[d.s!][2])} {t("Tap a slot to choose a single module.")} {m.some(Boolean) && t("Drag a module to move it, a taken slot swaps.")}</Text>
         </>
       )}
       <Group gap={6} wrap="nowrap">
@@ -323,8 +406,8 @@ function unlocks(level: number): string[] {
   const gen = CA_GEN_LEVEL.indexOf(level);
   return [
     ...CA_KINDS.filter((k) => k.level === level && k.group !== "fixed").map((k) => DEVICES[k.id][0]),
-    ...(gen > 0 ? [`Gen ${gen + 1}`] : []), ...(level === 2 ? ["Graphics"] : []), ...CA_USES.flatMap((u, i) => (u.level === level ? [USES[i][0]] : [])), ...CA_STAFF.flatMap((x, i) => (x.level === level ? [STAFF[i][0]] : [])),
-    ...CA_PLACES.flatMap((x, i) => (x.level === level ? [PLACES[i]] : [])), ...(CA_CREW.level === level ? ["Cable crew"] : []),
+    ...(gen > 0 ? [`Gen ${gen + 1}`] : []), ...(level === 2 ? ["Graphics"] : []), ...(level === CA_DUAL_LEVEL ? ["Dual power supply"] : []), ...CA_USES.flatMap((u, i) => (u.level === level ? [USES[i][0]] : [])), ...CA_STAFF.flatMap((x, i) => (x.level === level ? [STAFF[i][0]] : [])),
+    ...CA_PLACES.flatMap((x, i) => (x.level === level ? [PLACES[i]] : [])), ...(CA_CREW.level === level ? ["Cable crew"] : []), ...(level > 1 && CA_DEPOTS.some((x) => x.level === level) ? ["Larger storage room"] : []),
   ];
 }
 export function CompanyPanel({ w, act, can }: PanelProps) {
@@ -333,11 +416,13 @@ export function CompanyPanel({ w, act, can }: PanelProps) {
   const count = useCount();
   const { s } = w;
   const next = CA_LEVELS[s.lvl];
+  const depot = s.depot ?? 0;
   const ups: [string, string, string][] = [
     ["Mains connection", "⚡", CA_FEEDS[s.feed + 1] ? `${kw(CA_FEEDS[s.feed].cap, count)} → ${kw(CA_FEEDS[s.feed + 1].cap, count)}` : kw(CA_FEEDS[s.feed].cap, count)],
     ["Internet line", "🌐", CA_LINES[s.line + 1] ? `${count(CA_LINES[s.line].cap)} → ${count(CA_LINES[s.line + 1].cap)} ${t("units")}` : `${count(CA_LINES[s.line].cap)} ${t("units")}`],
     ["Cable crew", "👷", t("Connects new devices automatically")],
     ["Expand the building", "🏗️", CA_PLACES[s.place + 1] ? `${t(PLACES[s.place + 1])}: ${CA_PLACES[s.place + 1].w} × ${CA_PLACES[s.place + 1].h}` : t(PLACES[s.place])],
+    ["Storage room", "📦", `${CA_DEPOTS[depot + 1] ? `${CA_DEPOTS[depot].cap} → ${CA_DEPOTS[depot + 1].cap}` : CA_DEPOTS[depot].cap} ${t("places for removed modules")}`],
   ];
   const limit = CA_LOANS[s.place] * 100;
   const part = Math.round(limit / 400) * 100;
@@ -366,6 +451,19 @@ export function CompanyPanel({ w, act, can }: PanelProps) {
           );
         })}
       </div>
+      {depot > 0 && (
+        <div className={classes.card} data-stock={caStored(s)}>
+          <Text size="sm" fw={600}>📦 {t("Storage room")} {caStored(s)} / {CA_DEPOTS[depot].cap}</Text>
+          <Text size="xs" c="dimmed">{t(s.stock?.length ? "When you fill racks, modules from here are used first." : "Still empty. Removed modules come here as long as there is room.")}</Text>
+          {s.stock?.map(([code, n]) => (
+            <Group key={code} gap={6} mt={4} wrap="nowrap">
+              <Text size="xs" style={{ flex: 1 }}><span className={classes.dot} style={{ background: MODULE_TONES[Math.floor(code / 10) - 1], display: "inline-block", marginRight: 6 }} /><b>{n} ×</b> {t(MODULES[Math.floor(code / 10) - 1])} {code % 10}</Text>
+              <Button size="compact-xs" variant="default" disabled={!can} onClick={() => act(["g", code, 1])}>{t("Sell")} · {cents(caScrap(code))}</Button>
+              {n > 1 && <Button size="compact-xs" variant="default" disabled={!can} onClick={() => act(["g", code, n])}>{t("All")} · {cents(caScrap(code) * n)}</Button>}
+            </Group>
+          ))}
+        </div>
+      )}
       <Text size="xs" fw={700} tt="uppercase" c="dimmed">{t("Staff")}</Text>
       <div className={classes.cards}>
         {STAFF.map(([name, icon, text], i) => {

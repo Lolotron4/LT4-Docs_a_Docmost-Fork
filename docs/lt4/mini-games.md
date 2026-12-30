@@ -749,9 +749,17 @@ zwischen den Racks umher. Der Unterschied zu Datenwerk: Dort fließen Dateien du
 den Raum mit Strom, Kabeln, Luft und Kundschaft.
 
 1. **Rack** aufstellen und mit Prozessoren, Grafikmodulen, Speicher und Netzteilen bestücken (6 oder 10 Plätze, fünf
-   Generationen). Ein Knopf füllt es passend.
-2. **Strom**: Hausanschluss > Verteiler > Geräte. Zieht zu viel Last durch einen Verteiler, springt nach drei Sekunden die Sicherung.
-3. **Netzwerk**: Router > Switch > Racks. Die Internetleitung begrenzt, wie viel Leistung sich verkaufen lässt.
+   Generationen). Ein Knopf füllt es passend. Module lassen sich im Rack ziehen, belegte Plätze tauschen (Tastatur: Alt + Pfeil).
+   Das ganze Rack und jedes Modul lassen sich ausschalten: Sie ziehen dann keinen Strom, werden nicht heiß und rechnen nicht.
+   „Aufrüsten“ tauscht ein Gerät am selben Platz gegen das nächstgrößere (Rack, Verteiler, USV, Generator, Switch, Klimagerät).
+   Kabel und Module bleiben, das alte Gerät wird mit 75 % angerechnet.
+   Ausgebaute Module werden für 60 % verkauft. Mit einem Lager (Reiter Firma, 12 bis 600 Plätze) bleiben sie erhalten und
+   werden beim Bestücken zuerst genommen; ist es voll oder das Modul defekt, wird verkauft.
+2. **Strom**: Hausanschluss > Verteiler > Geräte. Ein Rack hat je Netzteil einen Stromanschluss, je Doppelnetzteil (ab Stufe 3)
+   zwei. Weitere Kabel sind Reserve, ohne Netzteil hängen sie lose. Zieht zu viel Last durch einen Verteiler, springt nach drei Sekunden die Sicherung.
+3. **Netzwerk**: Router > Switch > Racks. Jedes Modul außer Netzteilen braucht einen Anschluss: ein eigenes Kabel oder einen
+   Platz an einem Rack-Switch (Modul, je nach Generation 4 bis 9 Anschlüsse, ein Kabel nach außen). Reicht es nicht, bekommen
+   die oberen Module Netz. Bestückte Racks aus älteren Spielständen kommen weiter mit einem Kabel aus. Die Internetleitung begrenzt, wie viel Leistung sich verkaufen lässt.
 4. **Kühlung**: Racks saugen vorn kalte Luft an und blasen sie hinten heiß aus. Klimaanlagen kühlen einen Gang vor sich,
    ab Stufe 7 kühlen Schläuche bis zu acht Racks direkt. Über 35 °C wird ein Rack langsamer, ab 50 °C gehen Module
    kaputt, über 62 °C schaltet es ab. Die Taste L zeigt Luft und Wärme.
@@ -763,10 +771,11 @@ den Raum mit Strom, Kabeln, Luft und Kundschaft.
 - **Störungen**: defekte Module, Staub, aufgehängte Switches und ab Stufe 3 Stromausfälle. Dagegen helfen Akkus,
   Notstromgeneratoren (von Hand starten) und Personal, das durch den Raum läuft und repariert.
 - **Bedienung**: 1, 2, 3 = Kabelarten, M verschieben, X verkaufen, R drehen, V Übersicht oder Rundgang. Im Rundgang W A S D
-  und Maus, E öffnen, F beheben oder reinigen. Auf dem Handy mit Steuerkreis und Wischen. Oben rechts im Bild geht es auf die ganze Seite.
+  und Maus, E öffnen, F beheben oder reinigen. Der Klick ins Bild fängt die Maus, Esc gibt sie frei, das Maustempo steht unter dem Bild. Auf dem Handy mit Steuerkreis und Wischen. Oben rechts im Bild geht es auf die ganze Seite.
 - **Zu mehreren**: gemeinsam in einem Rechenzentrum, dann siehst du die anderen beim Rundgang, oder jede Person in ihrem eigenen.
 - **Ende**: nie, bei 100.000 €, 1 Mio. € oder 100 Mio. € Verdienst (kürzeste Spielzeit gewinnt) oder nach 30 bzw. 60 Minuten Spielzeit.
-- Ein Spieltag dauert 90 Sekunden. Alles läuft nur, solange das Spiel offen ist. Speichern unter einem Namen geht jederzeit,
+- Ein Spieltag dauert 90 Sekunden. Alles läuft nur, solange das Spiel offen ist. Wer allein spielt, kann pausieren (Knopf oder P)
+  und dabei weiterbauen. Speichern unter einem Namen geht jederzeit,
   dazu kommt alle 10 Minuten Spielzeit ein automatischer Stand.
 - Braucht einen Browser mit WebGL. Die 3D-Bibliothek lädt erst beim Öffnen des Spiels.
 
@@ -1058,7 +1067,8 @@ aufbewahrt werden. Gespeicherte Spielstände vom Hardware-Tycoon sind davon nich
 - Kaltgang: fünf Rechenschritte pro Sekunde (`coldaisle.ts`, Geräte und Preise in `coldaisle-data.ts`), Befehle und Nachrechnen
   wie bei Musterwerk. Spielstände merken sich Listennummern, Neues darum hinten anfügen. Das 3D-Bild steht in
   `boards/coldaisle-scene.ts` (three.js, wie beim Redstone-Simulator nachgeladen), alle Formen sind dort aus Quadern und Zylindern
-  gebaut. Bei „gemeinsam“ verschickt der Zug nebenbei, wo die Figur steht. Tests: `coldaisle.spec.ts`.
+  gebaut. Bei „gemeinsam“ verschickt der Zug nebenbei, wo die Figur steht. Tests: `coldaisle.spec.ts`, das Laufen im Rundgang
+  in `coldaisle-walk.test.ts`.
 - Sperrstunde: Der Server speichert nur Startzahl, Uhr und die Liste der Befehle. Stadt (`outbreak-city.ts`) und Simulation
   (`outbreak.ts`, beide in `packages/editor-ext/src/lib/arcade`) rechnen Browser und Server mit demselben Code aus. Dort sind
   darum nur Grundrechenarten und `Math.sqrt` erlaubt, kein `Math.random` und kein `Math.sin`. Kommt ein Befehl verspätet
