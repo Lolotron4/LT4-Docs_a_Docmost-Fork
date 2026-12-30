@@ -1,7 +1,7 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 // "Altgeld": links der Blick in den Tresor, rechts Ausbau, Betrieb, Album und Prämien.
 import { lazy, ReactNode, Suspense, useEffect, useRef, useState } from "react";
-import { Alert, Button, Center, Group, Loader, SegmentedControl, Stack, Text } from "@mantine/core";
+import { Alert, Button, Center, Group, Loader, SegmentedControl, Stack, Switch, Text } from "@mantine/core";
 import { modals } from "@mantine/modals";
 import { useTranslation } from "react-i18next";
 import {
@@ -20,6 +20,7 @@ import classes from "./vault.module.css";
 
 const VaultView = lazy(() => import("./vault-view"));
 const AUTO_KEY = "lt4-vault-auto";
+const FINE_KEY = "lt4-vault-fine";
 const touch = () => window.matchMedia?.("(pointer: coarse)").matches ?? false;
 /** Tätigkeiten der Person selbst; der Rest steht unter „Betrieb“ */
 const OWN: VtTrack[] = ["grip", "swing", "bag", "boots", "reach", "luck", "vortex"];
@@ -54,6 +55,8 @@ function Vault({ view, game, seat, myTurn, busy, move, nameOf, clockOffset, big 
   const me = view.coop ? seat! : 0;
   const [tab, setTab] = useState("tools");
   const [auto, setAuto] = useState(() => (localStorage.getItem(AUTO_KEY) ?? (touch() ? "on" : "off")) === "on");
+  const [fine, setFine] = useState(() => localStorage.getItem(FINE_KEY) === "on");
+  const spot = useRef<[number, number, number, number] | null>(null);
   const [news, setNews] = useState<{ id: number; text: string } | null>(null);
   const [greeting, setGreeting] = useState(true);
   const [began, setBegan] = useState(() => view.own.all.done[0] > 0);
@@ -102,6 +105,10 @@ function Vault({ view, game, seat, myTurn, busy, move, nameOf, clockOffset, big 
     localStorage.setItem(AUTO_KEY, auto ? "off" : "on");
     setAuto(!auto);
   };
+  const refineView = () => {
+    localStorage.setItem(FINE_KEY, fine ? "off" : "on");
+    setFine(!fine);
+  };
   const ability = (kind: "overload" | "rally") => c.act(kind === "overload" ? "b" : "y") && playSound("powerup");
   const next = () =>
     modals.openConfirmModal({
@@ -138,9 +145,10 @@ function Vault({ view, game, seat, myTurn, busy, move, nameOf, clockOffset, big 
         <div className={classes.stage} data-left={r.left} data-gone={gone}>
           <Suspense fallback={<Center h="100%"><Loader color="yellow" /></Center>}>
             <VaultView
+              key={fine ? "fine" : "plain"} fine={fine} spot={spot}
               now={c.now} clock={c.clock} me={me} coop={view.coop} can={can} auto={auto} hold={hold} act={c.act} vortex={vortex}
               mates={view.coop ? game.seats.flatMap((_, i) => (i === seat || view.seats[i].done ? [] : [{ i, name: nameOf(i), color: SEAT_COLORS[i] }])) : []}
-              onKey={(k) => (k === "auto" ? toggle() : ability(k))}
+              onKey={(k) => (k === "auto" ? toggle() : k === "fine" ? refineView() : ability(k))}
             />
           </Suspense>
           <div className={classes.top}>
@@ -179,14 +187,18 @@ function Vault({ view, game, seat, myTurn, busy, move, nameOf, clockOffset, big 
         </div>
 
         <Stack gap={8}>
-          {can && r.start > 0 && (
-            <Group justify="flex-end">
+          <Group justify="space-between" gap="xs">
+            <Switch
+              size="sm" checked={fine} onChange={refineView} label={`${t("High detail")}${touch() ? "" : " (G)"}`}
+              title={t("Sharper picture with shadows, shiny metal and finer coins. Only for you on this device. Needs a good graphics card.")}
+            />
+            {can && r.start > 0 && (
               <SaveButton
                 id={game.id} game="vault" suggestion={t("Vault no. {{n}}", { n: r.no + 1 })} onOpen={c.sync}
                 hint={t("You can continue the saved vault from the friends menu or in any chat: Play a game. It stands still until then and stays even if the chat is deleted. While you play, it is also saved automatically every 10 minutes.")}
               />
-            </Group>
-          )}
+            )}
+          </Group>
           {vtEmpty(r) && <Button color="yellow" c="dark.9" size="md" disabled={!can} onClick={next}>🔑 {t("Unlock the golden door")}</Button>}
           <SegmentedControl
             size="xs" fullWidth value={tab} onChange={(x) => setTab(String(x))}

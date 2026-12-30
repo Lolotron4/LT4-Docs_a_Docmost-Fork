@@ -662,6 +662,10 @@ muss weg: Münzen kommen in die Schmelze, Scheine in die Konfettimühle, bezahlt
 - **Steuerung**: ins Bild klicken, Maustaste halten greift, W A S D läuft, die Maus sieht sich um, Esc gibt sie frei. Nur mit
   Tastatur: Pfeiltasten drehen und laufen, die Leertaste greift. **F** schaltet den **Dauergriff** ein. Am Handy läuft der
   linke Finger, der rechte sieht sich um, Dauergriff ist dort an.
+- **Hohe Details** (Schalter neben **Speichern** oder **G**): schärferes Bild mit Schatten, spiegelndem Metall, feineren Münzen
+  und Scheinen, getäfelten Wänden und Licht aus den Deckenlampen. Jede Person stellt das für sich ein, der Browser merkt es
+  sich. Ab Werk ist es aus, weil es eine gute Grafikkarte braucht. Ruckelt es, wird das Bild von allein gröber und lässt die
+  Schatten weg.
 - **Abladen** geht von allein, sobald der Trichter in Ebene 1 oder ein **Lieferschacht** in Reichweite ist. Bezahlt wird, wenn
   die Maschinen das Stück geschafft haben.
 - **Ausbau**: acht Werkzeuge und 13 Verbesserungen. **Drohnen** tragen von allein weiter, auch bei geschlossenem Fenster (fünf
@@ -1043,8 +1047,8 @@ aufbewahrt werden. Gespeicherte Spielstände vom Hardware-Tycoon sind davon nich
   (`boards/heap-scene.ts`, three.js) lädt erst mit dem Spiel; alle Formen und Bilder entstehen im Code.
 - Altgeld: Regeln in `vault.ts`, jeder Schritt trägt seine Uhrzeit wie beim Hardware-Klicker. Ein Schritt, der nicht mehr geht,
   wird übersprungen und trotzdem gezählt; der Browser (`use-vault.ts`) rechnet offene Schritte auf jede Antwort wieder drauf. So
-  funktioniert der gemeinsame Tresor. Bild: `boards/vault-scene.ts` (three.js, lädt erst beim Start), Eingaben:
-  `vault-view.tsx`. Spielstände merken sich Listennummern: neue Einträge nur hinten anfügen.
+  funktioniert der gemeinsame Tresor. Bild: `boards/vault-scene.ts`, hohe Details: `vault-fine.ts` (three.js, lädt erst beim
+  Start), Eingaben: `vault-view.tsx`. Spielstände merken sich Listennummern: neue Einträge nur hinten anfügen.
 - Hacker-Abwehr: Netz, Regelprüfung, Aufträge, Angriffe und Preise stehen in `packages/editor-ext/src/lib/arcade/firewall.ts` (für
   Server und Anzeige), Ablauf und Computer in `engines/firewall.ts`, Texte in `boards/firewall-texts.ts`. Die Verbindungen eines
   Tages würfelt der Server erst beim Auswerten. Tests: `firewall.spec.ts`.
