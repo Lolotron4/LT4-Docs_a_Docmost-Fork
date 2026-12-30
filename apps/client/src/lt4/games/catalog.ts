@@ -453,6 +453,16 @@ export const GAMES: GameInfo[] = [
       { key: "end", label: "The game ends", values: [v("never", "Never: your factory stays"), v("o9", "After 9 orders"), v("o24", "After all 24 fixed orders (long)"), v("m30", "After 30 minutes of playing time"), v("m60", "After 1 hour of playing time")] },
     ],
   },
+  {
+    id: "feud", full: "wide", name: "Eternal Feud", icon: "🏰", about: "Two fortresses fight their way from the club to the laser: train troops, build towers, advance through six ages", players: [1, 4], bots: false,
+    search: "ewige fehde age of war flash zeitalter epochen krieg steinzeit mittelalter zukunft festung basis verteidigung einheiten türme strategie echtzeit base defense",
+    options: [
+      { key: "mode", label: "With several people", values: [v("versus", "Against each other (the computer fills up the smaller side)"), v("coop", "Together against the computer")] },
+      { key: "level", label: "Strength of the computer", values: [v("medium", "Medium"), v("easy", "Easy"), v("hard", "Hard")] },
+      { key: "pace", label: "Gold and experience", values: [v(1, "Normal"), v(2, "Double (faster through the ages)")] },
+      { key: "minutes", label: "Time limit", values: [v(25, "25 minutes"), v(15, "15 minutes"), v(40, "40 minutes")] },
+    ],
+  },
 ];
 const byId = new Map(GAMES.map((g) => [g.id, g]));
 export const gameInfo = (id: string): GameInfo | undefined => byId.get(id);
