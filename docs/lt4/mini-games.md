@@ -72,6 +72,7 @@ eigenen Server, es werden keine fremden Dienste aufgerufen.
 | Altgeld (ab v1.40.1, in 3D) | 1–6 | nein | One Million Coins, SHRED A BILLION |
 | Kaltgang (ab v1.40.1) | 1–6 | nein | Rechenzentrum-Tycoons in 3D |
 | Hacker-Abwehr (ab v1.40.1) | 1–6 | ja | Firewall-Regeln schreiben (LF5, LF9) |
+| Paketpost (ab v1.40.1, Lernfelder 3, 5 und 9) | 1–8 | nein | |
 
 Bei Markenspielen verwendet LT4-Docs eigene Namen, eigene Grafiken und eigene Regeltexte. Die Suche in
 der Spielauswahl findet sie auch unter dem bekannten Namen.
@@ -132,6 +133,7 @@ der Spielauswahl findet sie auch unter dem bekannten Namen.
 - **Schrott & Schulden**: siehe unten.
 - **Kaltgang**: siehe unten.
 - **Hacker-Abwehr**: siehe unten.
+- **Paketpost**: siehe unten.
 
 Minensuche, Flipper, Blocksturz, Bit-Battle, Steinbrecher, 2048, Kistenschieber, Farbcode knacken, Minigolf,
 Subnetz-Rennen, Port-Alarm, Lückenfüller, Wasser sortieren, Hardware Defence, Seifenblasen, Geheimschrift, Hardware-Klicker, Datenputz, Datenwerk, Schrott & Schulden, Rubbelkiosk und Altgeld (außer im gemeinsamen Tresor) spielt jede Person für sich, wann sie möchte. Alle haben dasselbe Feld, dieselben Steine
@@ -696,6 +698,36 @@ Dateiserver), Büro und Gäste-WLAN. Jede Verbindung muss an der Firewall vorbei
 - Angefangene Regeln merkt sich der Server beim Bearbeiten. Es wird nichts ins echte Netz geschickt, alle Adressen stammen aus
   Bereichen für Dokumentation und Tests.
 
+### Paketpost
+
+Eine Sortierhalle für Datenpakete. Auf drei Bändern kommen Pakete mit IP-Adresse und Port, unten stehen drei bis sechs Rohre
+mit Schildern. Jedes Paket gehört in das passende Rohr, bevor es rechts vom Band fällt.
+
+| Aufgabe | Worauf es ankommt |
+| --- | --- |
+| Nach Netz | /24-Netze an den ersten drei Zahlen erkennen |
+| Nach Dienst | Portnummer dem Dienst zuordnen, zum Beispiel 443 zu HTTPS |
+| Netz und Dienst | beides zusammen |
+| Geteilte Netze | /25 bis /28, die letzte Zahl entscheidet |
+| Portbereiche | bekannt bis 1023, registriert bis 49151, darüber dynamisch |
+| Privat oder Internet | 10/8, 172.16/12, 192.168/16 und alles andere |
+| Das kleinste Netz gewinnt | Longest Prefix Match mit Standardroute wie im Router |
+| TTL 0 | abgelaufene Pakete immer ins letzte Rohr |
+
+- **Bedienung**: Rohr anklicken, Ziffer drücken oder das Paket ins Rohr ziehen, auch am Handy. Pfeiltasten oder Antippen markieren
+  ein anderes Paket, **P** macht Pause (die Pakete sind dann verdeckt).
+- **Tempo**: Von Schicht zu Schicht kommen mehr Pakete in kürzerem Abstand. Vor jeder Schicht steht die Zeit.
+- **Leben**: fünf. Ein falsches Rohr oder ein heruntergefallenes Paket kostet eins, die richtige Lösung erscheint sofort und noch
+  einmal am Ende.
+- **Punkte**: 10 bis 20 je Paket, je früher desto mehr. Je fünf richtige hintereinander erhöhen den Faktor bis ×3. Eilpost ab
+  Schicht 3 zählt doppelt.
+- **Verbesserungen**: nach jeder Schicht eine von dreien, zum Beispiel langsamere Bänder, Sortierroboter, Versicherung oder klare
+  Schilder. **Not-Halt** (Leertaste) hält die Bänder fünf Sekunden an.
+
+Einstellbar sind die Aufgaben (IP und Port, nur IP, nur Ports), die Schwierigkeit und die Länge: 10 Schichten (etwa zehn Minuten), 5
+Schichten oder ohne Ende. Auf Leicht stehen Adressbereiche und Portnummern mit auf den Schildern. Zu mehreren bekommen alle dieselben
+Schilder und Pakete, die meisten Punkte gewinnen. Wer das Fenster schließt, macht später an derselben Stelle weiter.
+
 ## Spielen
 
 ### Ohne Chat, direkt im Freunde-Menü (ab v1.40.1)
@@ -782,7 +814,7 @@ lange wiederholen, bis er passt.
 
 Nicht möglich ist das, sobald ein zweiter Mensch mitspielt, nach dem Aufgeben und bei Spielen in Echtzeit
 (Flipper, Blocksturz, Bit-Battle, Schlange, Steinbrecher, Quizduell, Port-Alarm, Tipp-Rennen,
-Grenzgänger, Planetenschwarm, Hardware Defence, Hardware-Klicker, Rubbelkiosk, Datenwerk, Sperrstunde, Datenputz, Vormarsch, Runenwerkstatt, Schrott & Schulden, Musterwerk, Strippenzieher, Altgeld, Kaltgang) sowie bei Hacker-Abwehr, Minigolf, Farbcode knacken, Subnetz-Rennen, Blackjack und
+Grenzgänger, Planetenschwarm, Hardware Defence, Hardware-Klicker, Rubbelkiosk, Datenwerk, Sperrstunde, Datenputz, Vormarsch, Runenwerkstatt, Schrott & Schulden, Musterwerk, Strippenzieher, Altgeld, Kaltgang, Paketpost) sowie bei Hacker-Abwehr, Minigolf, Farbcode knacken, Subnetz-Rennen, Blackjack und
 Geheimschrift. Kistenschieber, Wasser sortieren und Solitär haben eigene Knöpfe auf dem Spielfeld.
 
 ### Nach dem Spiel
@@ -860,6 +892,9 @@ aufbewahrt werden. Gespeicherte Spielstände vom Hardware-Tycoon sind davon nich
   `scratch.ts` (Schritte mit Uhrzeit wie beim Klicker). `scratch-foil.tsx` ist die Rubbelschicht: Messpunkte entscheiden, ab wann ein
   Feld offen ist, gespeichert werden nur offene Felder. Neues Los: hinten an `SCRATCH_TICKETS` anfügen, dazu Regel, Bilder und Text.
   Ein Spiel, das im Hintergrund weiterläuft, bekommt in `catalog.ts` `idle: true`.
+- Paketpost: `post.ts` leitet Schilder und Pakete jeder Schicht aus dem Startwert ab. Der Browser rechnet mit 20 Schritten pro
+  Sekunde vor und schickt alle paar Sekunden seine Handgriffe, der Server spielt sie nach. Neue Aufgaben: `PLANS`, `postGates` und
+  `KINDS` in `boards/post-names.tsx`. Der Test prüft, dass jedes Paket in genau ein Rohr passt.
 - Neue Texte für Geheimschrift: `engines/cipher-texts.ts`.
 - Rückgängig: `undo.ts` merkt sich die Stände vor jedem eigenen Zug im Spielstand (`undoLog`). Mit
   `undo: false` nimmt sich ein Spiel davon aus. Schlüssel im Spielstand dürfen keinen Unterstrich enthalten.

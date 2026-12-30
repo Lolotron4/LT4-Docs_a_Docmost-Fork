@@ -493,6 +493,15 @@ export const GAMES: GameInfo[] = [
       { key: "mode", label: "With several people", values: [v("same", "Same attacks for everyone"), v("raid", "Also send each other attacks")] },
     ],
   },
+  {
+    id: "post", full: "wide", name: "Packet Post", icon: "📮", about: "Sort data packets by IP address and port before the belt ends", players: [1, 8], bots: false,
+    search: "paketpost pakete sortieren routing router ip port subnetz subnetting netzwerk lf3 lf5 lf9 lernfeld rohrpost förderband packet sorting",
+    options: [
+      { key: "focus", label: "Sort by", values: [v("mixed", "IP address and port"), v("ip", "Only IP addresses and networks"), v("port", "Only ports and services")] },
+      { key: "level", label: "Difficulty", values: LEVELS },
+      { key: "shifts", label: "Length", values: [v(10, "10 shifts"), v(5, "5 shifts (short)"), v(0, "Endless")] },
+    ],
+  },
 ];
 const byId = new Map(GAMES.map((g) => [g.id, g]));
 export const gameInfo = (id: string): GameInfo | undefined => byId.get(id);
