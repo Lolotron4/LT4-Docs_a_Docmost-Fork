@@ -746,6 +746,8 @@ den Raum mit Strom, Kabeln, Luft und Kundschaft.
 
 1. **Rack** aufstellen und mit Prozessoren, Grafikmodulen, Speicher und Netzteilen bestücken (6 oder 10 Plätze, fünf
    Generationen). Ein Knopf füllt es passend. Module lassen sich im Rack ziehen, belegte Plätze tauschen (Tastatur: Alt + Pfeil).
+   Ausgebaute Module werden für 60 % verkauft. Mit einem Lager (Reiter Firma, 12 bis 600 Plätze) bleiben sie erhalten und
+   werden beim Bestücken zuerst genommen; ist es voll oder das Modul defekt, wird verkauft.
 2. **Strom**: Hausanschluss > Verteiler > Geräte. Zieht zu viel Last durch einen Verteiler, springt nach drei Sekunden die Sicherung.
 3. **Netzwerk**: Router > Switch > Racks. Die Internetleitung begrenzt, wie viel Leistung sich verkaufen lässt.
 4. **Kühlung**: Racks saugen vorn kalte Luft an und blasen sie hinten heiß aus. Klimaanlagen kühlen einen Gang vor sich,

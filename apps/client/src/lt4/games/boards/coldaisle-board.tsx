@@ -6,7 +6,7 @@ import { IconArrowsMaximize, IconArrowsMinimize, IconHome, IconMinus, IconPlayer
 import { useLocalStorage } from "@mantine/hooks";
 import { useTranslation } from "react-i18next";
 import {
-  CA_CABLES, CA_DAY, CA_FEEDS, CA_HZ, CA_LEVELS, caBuildable, caCanBuild, caCopyPrice, CaDev, caIsRack, caKind, caLink, caOver, caPlace, caTrouble, CaWorld,
+  CA_CABLES, CA_DAY, CA_FEEDS, CA_HZ, CA_LEVELS, caBuildable, caCanBuild, caCopyPrice, CaDev, caDrop, caIsRack, caKind, caLink, caOver, caPlace, caScrap, caTrouble, CaWorld,
 } from "@docmost/editor-ext";
 import { BoardProps } from "../board-types";
 import { SEAT_COLORS } from "../catalog";
@@ -16,8 +16,8 @@ import { SaveButton } from "../tycoon-saves";
 import { useColdaisle } from "../use-coldaisle";
 import { isTyping } from "../use-directions";
 import { useCount } from "../use-money";
-import { CABLES, DEVICES, GROUPS } from "./coldaisle-names";
-import { AiPanel, BalancePanel, CoinPanel, CompanyPanel, DevicePanel, incomePerDay, JobsPanel, useCents } from "./coldaisle-panels";
+import { CABLES, DEVICES, GROUPS, MODULES } from "./coldaisle-names";
+import { AiPanel, BalancePanel, CoinPanel, CompanyPanel, DevicePanel, incomePerDay, JobsPanel, Tell, useCents } from "./coldaisle-panels";
 import type { ColdScene, FrameState, Hit } from "./coldaisle-scene";
 import classes from "./coldaisle.module.css";
 
@@ -122,6 +122,12 @@ function Center3d({ view, game, seat, myTurn, busy, move, nameOf }: BoardProps) 
     sim.act(...commands);
     refresh((n) => n + 1);
   };
+  /** Ausgebaute Module verschwinden nicht stumm: verkauft oder im Lager */
+  const tell: Tell = ({ kept, sold }) => {
+    const names = (list: number[]) => [...new Set(list.map(Math.abs))].map((c) => `${list.filter((x) => Math.abs(x) === c).length} × ${t(MODULES[Math.floor(c / 10) - 1])} ${c % 10}`).join(", ");
+    if (kept.length) say(`📦 ${t("Into storage: {{names}}", { names: names(kept) })}`);
+    if (sold.length) say(`💰 ${t("Sold: {{names}} for {{price}}", { names: names(sold), price: cents(sold.reduce((n, c) => n + caScrap(c), 0)) })}`);
+  };
   const locked = () => !!canvas.current && document.pointerLockElement === canvas.current;
   /** Maus fangen: ohne die Beschleunigung des Betriebssystems, wo der Browser das kann */
   const grab = () => {
@@ -186,6 +192,7 @@ function Center3d({ view, game, seat, myTurn, busy, move, nameOf }: BoardProps) 
     if (tool.t === "remove") {
       if (!dev) return;
       if (caKind(dev).group === "fixed") return say(t("This belongs to the building. You can only move it."));
+      tell(caDrop(world.s, dev));
       act(["d", dev.i]);
       return playSound("take");
     }
@@ -212,7 +219,7 @@ function Center3d({ view, game, seat, myTurn, busy, move, nameOf }: BoardProps) 
       return setTool({ t: "move", id: null });
     }
     if (!cell) return;
-    const price = caCopyPrice(tool.k, tool.copy ? world.byId.get(tool.copy) : undefined);
+    const price = caCopyPrice(world.s, tool.k, tool.copy ? world.byId.get(tool.copy) : undefined);
     if (!caCanBuild(world, ...cell)) return dev ? show(dev) : playSound("error");
     if (world.s.cash < price) {
       playSound("error");
@@ -240,7 +247,7 @@ function Center3d({ view, game, seat, myTurn, busy, move, nameOf }: BoardProps) 
     const at = hover.current;
     const cell = at.cell;
     let ghost: FrameState["ghost"] = null;
-    if (can && cell && tool.t === "build") ghost = { k: tool.k, x: cell[0], y: cell[1], d: rot, ok: caCanBuild(world, ...cell) && world.s.cash >= caCopyPrice(tool.k, tool.copy ? world.byId.get(tool.copy) : undefined) };
+    if (can && cell && tool.t === "build") ghost = { k: tool.k, x: cell[0], y: cell[1], d: rot, ok: caCanBuild(world, ...cell) && world.s.cash >= caCopyPrice(world.s, tool.k, tool.copy ? world.byId.get(tool.copy) : undefined) };
     const moving = tool.t === "move" && tool.id !== null ? world.byId.get(tool.id) : undefined;
     if (can && cell && moving) ghost = { k: moving.k, x: cell[0], y: cell[1], d: rot, ok: caCanBuild(world, ...cell, moving) };
     let marks: number[] = [];
@@ -558,7 +565,7 @@ function Center3d({ view, game, seat, myTurn, busy, move, nameOf }: BoardProps) 
         )}
         {chosen && (
           <DevicePanel
-            key={chosen.i} w={w} act={act} can={can} d={chosen} slot={slot} setSlot={setSlot} onClose={() => { show(null); if (walk) grab(); }}
+            key={chosen.i} w={w} act={act} can={can} d={chosen} tell={tell} slot={slot} setSlot={setSlot} onClose={() => { show(null); if (walk) grab(); }}
             onCopy={() => { setRot(chosen.d); choose({ t: "build", k: chosen.k, copy: chosen.i }); }} onMove={() => { setRot(chosen.d); choose({ t: "move", id: chosen.i }); }}
           />
         )}
@@ -593,7 +600,7 @@ function Center3d({ view, game, seat, myTurn, busy, move, nameOf }: BoardProps) 
                   <span><Pick id={k.id} on={tool.t === "build" && tool.k === index && !tool.copy} icon={DEVICES[k.id][1]} name={t(DEVICES[k.id][0])} sub={free ? `${cents(k.price * 100)}${k.cap && k.group !== "rack" ? ` · ${count(k.cap / 1000)} kW` : ""}` : `🔒 ${t("from level {{n}}", { n: k.level })}`} off={!free} act={() => choose({ t: "build", k: index })} /></span>
                 </Tooltip>
               ))}
-              {tool.t === "build" && tool.copy && <Pick on icon="📋" name={t("Copy with modules")} sub={cents(caCopyPrice(tool.k, w.byId.get(tool.copy)))} act={() => {}} />}
+              {tool.t === "build" && tool.copy && <Pick on icon="📋" name={t("Copy with modules")} sub={cents(caCopyPrice(s, tool.k, w.byId.get(tool.copy)))} act={() => {}} />}
             </div>
           </>
         )}

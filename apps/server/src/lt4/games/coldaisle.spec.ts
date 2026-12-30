@@ -1,6 +1,6 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 import {
-  CA_DAY, CA_HZ, CA_KINDS, CA_LEVELS, caApply, CaCommand, caDay, caKindIndex, caLink, caLoad, caMix, caRun, caSave, caSell, caValid, CaWorld, newCaSave,
+  CA_DAY, CA_HZ, CA_KINDS, CA_LEVELS, caApply, CaCommand, caDay, caFit, caKindIndex, caLink, caLoad, caMix, caRun, caSave, caSell, caValid, CaWorld, newCaSave,
 } from '@docmost/editor-ext';
 import { cleanOptions, engineOf } from './registry';
 import { range, Rng } from './types';
@@ -195,6 +195,54 @@ describe('Kaltgang', () => {
     expect(rack.m).toEqual([0, -41, 31, 41, 12, 11]);
   });
 
+  it('ohne Lager werden ausgebaute Module verkauft, mit Lager aufgehoben und zuerst wieder verwendet', () => {
+    const w = garage();
+    w.s.lvl = 3;
+    const rack = w.byId.get(3)!;
+    rack.m = [11, 11, 31, 41, -11, 0];
+    let cash = w.s.cash;
+    act(w, 'm', 3, 0, 12);
+    // Gen 1 für 400 € gekauft: 60 % zurück, Gen 2 kostet 900 €
+    expect(w.s.cash).toBe(cash + 24_000 - 90_000);
+    expect(w.s.stock).toBeUndefined();
+    act(w, 'u', 4);
+    cash = w.s.cash;
+    act(w, 'm', 3, 1, 12);
+    expect(w.s.cash).toBe(cash - 90_000);
+    expect(w.s.stock).toEqual([[11, 1]]);
+    // Defektes wird Schrott, das eingelagerte kostet nichts
+    act(w, 'm', 3, 4, 11);
+    expect(w.s.cash).toBe(cash - 90_000 + 8_000);
+    expect(w.s.stock).toEqual([]);
+    // Volles Lager: verkaufen; Tausch gegen ein eingelagertes geht trotzdem auf
+    w.s.stock = [[11, 12]];
+    cash = w.s.cash;
+    act(w, 'm', 3, 2, 0);
+    expect(w.s.cash).toBe(cash + 15_000);
+    act(w, 'm', 3, 0, 11);
+    expect(w.s.cash).toBe(cash + 15_000);
+    expect(w.s.stock).toEqual([[11, 11], [12, 1]]);
+    act(w, 'g', 11, 99);
+    expect(w.s.stock).toEqual([[12, 1]]);
+    expect(w.s.cash).toBe(cash + 15_000 + 11 * 24_000);
+  });
+
+  it('Abbau und Kopie eines Racks gehen über das Lager, passende Module bleiben beim Füllen stecken', () => {
+    const w = garage();
+    act(w, 'u', 4);
+    const mods = w.byId.get(3)!.m!.filter(Boolean).length;
+    act(w, 'b', kind('rack'), 5, 2, 1, 3);
+    let cash = w.s.cash;
+    act(w, 'd', w.s.next - 1);
+    expect(w.s.cash).toBe(cash + 45_000);
+    expect(w.s.stock!.reduce((n, x) => n + x[1], 0)).toBe(mods);
+    cash = w.s.cash;
+    act(w, 'b', kind('rack'), 5, 2, 1, 3);
+    expect(w.s.cash).toBe(cash - 60_000);
+    expect(w.s.stock).toEqual([]);
+    expect(caFit([31, 12, -11, 0, 11, 41], [11, 11, 11, 31, 41, 0])).toEqual([31, 11, 11, 0, 11, 41]);
+  });
+
   it('Umsetzen kappt zu lange Kabel, Abbau gibt nur einen Teil zurück', () => {
     const w = garage();
     Object.assign(w.s, { lvl: 9, place: 3 });
@@ -237,8 +285,8 @@ describe('Kaltgang', () => {
   });
 
   it('nimmt nur wohlgeformte Befehle an', () => {
-    for (const c of [['b', 0, 2, 3, 3, 0], ['b', 0, 2, 3, 3, 0, 5], ['m', 1, 3, 0, 0], ['m', 1, 3, 0, 45], ['w', 1, 3, 0, 9], ['y', 9]]) expect(caValid(c)).toBe(true);
-    for (const c of [['b', 0, 99, 3, 3, 0], ['b', 0, 2, -1, 3, 0], ['m', 1, 3, 0, 16], ['m', 1, 3, 0, 51], ['w', 1, 3, 0, 10], ['w', 1, 3, 0], ['l', 0, -5, 1], ['l', 0, 1.5, 1], ['y'], ['?', 0], ['a', 0, '1'], null, 'b', ['constructor', 0, 1]]) expect(caValid(c)).toBe(false);
+    for (const c of [['b', 0, 2, 3, 3, 0], ['b', 0, 2, 3, 3, 0, 5], ['m', 1, 3, 0, 0], ['m', 1, 3, 0, 45], ['w', 1, 3, 0, 9], ['g', 1, 11, 5], ['u', 1, 4], ['y', 9]]) expect(caValid(c)).toBe(true);
+    for (const c of [['b', 0, 99, 3, 3, 0], ['b', 0, 2, -1, 3, 0], ['m', 1, 3, 0, 16], ['m', 1, 3, 0, 51], ['w', 1, 3, 0, 10], ['w', 1, 3, 0], ['g', 1, 16, 1], ['g', 1, 11, 0], ['u', 1, 5], ['l', 0, -5, 1], ['l', 0, 1.5, 1], ['y'], ['?', 0], ['a', 0, '1'], null, 'b', ['constructor', 0, 1]]) expect(caValid(c)).toBe(false);
   });
 
   it('kein Befehl mit gültiger Form bringt die Rechnung durcheinander', () => {
@@ -248,8 +296,8 @@ describe('Kaltgang', () => {
     const mods = [0, 11, 21, 31, 41, 13, 23, 33, 43];
     const args: Record<string, () => number[]> = {
       b: () => [r.int(CA_KINDS.length), r.int(18), r.int(13), r.int(4)], v: () => [r.int(60), r.int(20), r.int(14), r.int(4)], d: () => [r.int(60)], c: () => [r.int(3), r.int(60), r.int(60)],
-      x: () => [r.int(3), r.int(60), r.int(60)], m: () => [r.int(60), r.int(10), mods[r.int(mods.length)]], w: () => [r.int(60), r.int(10), r.int(10)], s: () => [r.int(60), r.int(3)], r: () => [r.int(60)], k: () => [r.int(60)], a: () => [r.int(90)],
-      q: () => [r.int(90)], y: () => [], z: () => [r.int(2)], t: () => [r.int(7), r.int(3)], u: () => [r.int(4)], h: () => [r.int(4), r.int(2)], l: () => [1 + r.int(9000), r.int(2)],
+      x: () => [r.int(3), r.int(60), r.int(60)], m: () => [r.int(60), r.int(10), mods[r.int(mods.length)]], w: () => [r.int(60), r.int(10), r.int(10)], g: () => [mods[1 + r.int(8)], 1 + r.int(3)], s: () => [r.int(60), r.int(3)], r: () => [r.int(60)], k: () => [r.int(60)], a: () => [r.int(90)],
+      q: () => [r.int(90)], y: () => [], z: () => [r.int(2)], t: () => [r.int(7), r.int(3)], u: () => [r.int(5)], h: () => [r.int(4), r.int(2)], l: () => [1 + r.int(9000), r.int(2)],
     };
     const names = Object.keys(args).flatMap((n) => Array(n === 'b' || n === 'c' || n === 'm' ? 5 : 1).fill(n) as string[]);
     for (let i = 0; i < 2500; i++) {

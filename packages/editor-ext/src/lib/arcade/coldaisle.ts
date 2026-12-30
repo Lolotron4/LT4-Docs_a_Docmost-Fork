@@ -5,7 +5,7 @@
 // selben Stand; darum nur + - * / und Math.round/floor/min/max, kein Math.random, Math.pow oder Math.sin.
 // Der Spielstand (CaSave) ist reines JSON, alles Abgeleitete steht in CaWorld daneben. Geld in Cent.
 import {
-  CA_AI_GEN_MAX, CA_AI_MODEL, CA_AI_SIZES, CA_AI_TYPES, CA_CABLES, CA_CLIENTS, CA_CREW, CA_DAY, CA_DEMAND, CA_FEED, CA_FEED_PORTS, CA_FEEDS, CA_HZ, CA_KINDS, CA_LEVELS, CA_LINES, CA_LOANS, CA_PLACES,
+  CA_AI_GEN_MAX, CA_AI_MODEL, CA_AI_SIZES, CA_AI_TYPES, CA_CABLES, CA_CLIENTS, CA_CREW, CA_DAY, CA_DEMAND, CA_DEPOTS, CA_FEED, CA_FEED_PORTS, CA_FEEDS, CA_HZ, CA_KINDS, CA_LEVELS, CA_LINES, CA_LOANS, CA_PLACES,
   CA_REACH, CA_ROUTER, CA_ROUTER_PORTS, CA_STAFF, CA_USES, CA_WAGE_PLACE, CaKind, caKindIndex, caModule, caModuleOk,
 } from "./coldaisle-data";
 
@@ -83,6 +83,9 @@ export interface CaSave {
   feed: number;
   line: number;
   crew: number;
+  /** Lager: Ausbaustufe und Module als [Kennung, Anzahl]; fehlt in älteren Ständen */
+  depot?: number;
+  stock?: [number, number][];
   next: number;
   dev: CaDev[];
   cab: CaCable[];
@@ -237,9 +240,52 @@ export function caCanBuild(w: CaWorld, x: number, y: number, moving?: CaDev): bo
   const there = caAt(w, x, y);
   return caInside(w.s, x, y) && (!there || there === moving);
 }
+type Depot = Pick<CaSave, "depot" | "stock">;
+export const caStored = (s: Depot) => (s.stock ?? []).reduce((n, x) => n + x[1], 0);
+/** Erlös eines Moduls in Cent, defekte (negativ) bringen nur Schrottwert */
+export const caScrap = (code: number) => (code ? caModule(Math.abs(code)).price * (code > 0 ? 60 : 20) : 0);
+export interface CaTrade {
+  /** zu zahlen in Cent, negativ = Geld zurück */
+  price: number;
+  /** ins Lager gelegte und verkaufte Module, Erlös der verkauften */
+  kept: number[];
+  sold: number[];
+  back: number;
+}
+/** Tauscht Module [alt, neu]: Neue kommen zuerst aus dem Lager, alte wandern hinein, solange Platz ist, sonst werden sie verkauft */
+export function caTrade(s: Depot, swaps: [number, number][], real = false): CaTrade {
+  const stock = new Map(s.stock ?? []);
+  let free = CA_DEPOTS[s.depot ?? 0].cap - caStored(s);
+  const out: CaTrade = { price: 0, kept: [], sold: [], back: 0 };
+  for (const [old, code] of swaps) {
+    if (old === code) continue;
+    const n = stock.get(code) ?? 0;
+    if (n > 0) {
+      stock.set(code, n - 1);
+      free++;
+    } else if (code) out.price += caModule(code).price * 100;
+    if (old > 0 && free > 0) {
+      stock.set(old, (stock.get(old) ?? 0) + 1);
+      free--;
+      out.kept.push(old);
+    } else if (old) {
+      out.back += caScrap(old);
+      out.sold.push(old);
+    }
+  }
+  out.price -= out.back;
+  if (real && s.depot) s.stock = [...stock].filter((x) => x[1] > 0).sort((a, b) => a[0] - b[0]);
+  return out;
+}
+/** Module einer Kopie (defekte Vorlagen zählen als heile) und eines abgebauten Racks */
+const filled = (d?: CaDev) => (d?.m ?? []).map((m): [number, number] => [0, Math.abs(m)]);
+const emptied = (d: CaDev) => (d.m ?? []).map((m): [number, number] => [m, 0]);
 /** Preis einer Kopie samt Modulen, in Cent */
-export function caCopyPrice(kindIndex: number, model?: CaDev) {
-  return (CA_KINDS[kindIndex].price + (model?.m ?? []).reduce((n, m) => n + (m ? caModule(Math.abs(m)).price : 0), 0)) * 100;
+export const caCopyPrice = (s: Depot, kindIndex: number, model?: CaDev) => CA_KINDS[kindIndex].price * 100 + caTrade(s, filled(model)).price;
+/** Abbau: Erlös in Cent und was mit den Modulen passiert */
+export function caDrop(s: Depot, d: CaDev) {
+  const trade = caTrade(s, emptied(d));
+  return { ...trade, back: CA_KINDS[d.k].price * 75 - trade.price };
 }
 export const caFixPrice = (d: CaDev) =>
   (caIsRack(d) ? d.m!.reduce((n, m) => n + (m < 0 ? caModule(-m).price * 25 : 0), 0) : d.f && !caKind(d).id.endsWith("generator") ? CA_KINDS[d.k].price * 8 : 0);
@@ -290,6 +336,10 @@ export const caUpgrade = (s: CaSave, what: number): { price: number; level: numb
   if (what === 0) return CA_FEEDS[s.feed + 1] ? { price: CA_FEEDS[s.feed + 1].price, level: 1, place: CA_FEEDS[s.feed + 1].place } : null;
   if (what === 1) return CA_LINES[s.line + 1] ? { price: CA_LINES[s.line + 1].price, level: 1, place: CA_LINES[s.line + 1].place } : null;
   if (what === 2) return s.crew ? null : { ...CA_CREW, place: 0 };
+  if (what === 4) {
+    const next = CA_DEPOTS[(s.depot ?? 0) + 1];
+    return next ? { price: next.price, level: next.level, place: 0 } : null;
+  }
   return CA_PLACES[s.place + 1] ? { price: CA_PLACES[s.place + 1].price, level: CA_PLACES[s.place + 1].level, place: 0 } : null;
 };
 const growth = (gen: number) => {
@@ -321,9 +371,10 @@ export function caApply(w: CaWorld, c: CaCommand) {
     const k = CA_KINDS[a];
     const model = z ? w.byId.get(z) : undefined;
     const same = model && model.k === a ? model : undefined;
-    const price = caCopyPrice(a, same);
+    const price = caCopyPrice(s, a, same);
     if (k.group === "fixed" || k.level > s.lvl || s.cash < price || !caCanBuild(w, b, x)) return;
     pay(w, price);
+    caTrade(s, filled(same), true);
     const n: CaDev = { i: s.next++, k: a, x: b, y: x, d: y, f: 0, o: 0 };
     if (k.slots) Object.assign(n, { T: 2200, u: 0, m: same ? same.m!.map(Math.abs) : Array(k.slots).fill(0), s: same?.s ?? 0 });
     if (k.secs) n.b = k.cap * k.secs * CA_HZ;
@@ -344,7 +395,8 @@ export function caApply(w: CaWorld, c: CaCommand) {
   }
   if (type === "d") {
     if (!d || caKind(d).group === "fixed") return;
-    s.cash += caSell(d);
+    s.cash += caDrop(s, d).back;
+    caTrade(s, emptied(d), true);
     s.dev.splice(s.dev.indexOf(d), 1);
     s.cab = s.cab.filter((e) => e[1] !== d.i && e[2] !== d.i);
     w.byId.delete(d.i);
@@ -366,12 +418,22 @@ export function caApply(w: CaWorld, c: CaCommand) {
   if (type === "m") {
     if (!d?.m || b >= d.m.length) return;
     const old = d.m[b];
-    const back = old > 0 ? caModule(old).price * 60 : old < 0 ? caModule(-old).price * 20 : 0;
-    const price = x ? caModule(x).price * 100 : 0;
-    if ((x && caModule(x).level > s.lvl) || old === x || s.cash + back < price) return;
-    s.cash += back - price;
+    const { price } = caTrade(s, [[old, x]]);
+    if ((x && caModule(x).level > s.lvl) || old === x || (price > 0 && s.cash < price)) return;
+    s.cash -= price;
+    caTrade(s, [[old, x]], true);
     d.m[b] = x;
     return flow(w);
+  }
+  if (type === "g") {
+    // [Kennung, Anzahl] aus dem Lager verkaufen
+    const have = s.stock?.find((e) => e[0] === a);
+    if (!have) return;
+    const n = Math.min(b, have[1]);
+    have[1] -= n;
+    s.cash += caScrap(a) * n;
+    s.stock = s.stock!.filter((e) => e[1] > 0);
+    return;
   }
   if (type === "w") {
     // Zwei Plätze im Rack tauschen, ein leerer Platz zählt mit
@@ -428,6 +490,7 @@ export function caApply(w: CaWorld, c: CaCommand) {
     if (a === 0) s.feed++;
     else if (a === 1) s.line++;
     else if (a === 2) s.crew = 1;
+    else if (a === 4) s.depot = (s.depot ?? 0) + 1;
     else s.place++;
     return again();
   }
@@ -445,8 +508,8 @@ export function caApply(w: CaWorld, c: CaCommand) {
     s.cash += n;
   }
 }
-/** Erlös beim Abbau in Cent */
-export const caSell = (d: CaDev) => CA_KINDS[d.k].price * 75 + (d.m ?? []).reduce((n, m) => n + (m ? caModule(Math.abs(m)).price * (m > 0 ? 60 : 20) : 0), 0);
+/** Verkaufswert in Cent samt Modulen */
+export const caSell = (d: CaDev) => CA_KINDS[d.k].price * 75 + (d.m ?? []).reduce((n, m) => n + caScrap(m), 0);
 
 const int = (n: unknown, max: number, min = 0) => Number.isInteger(n) && (n as number) >= min && (n as number) < max;
 const ID = 1_000_000;
@@ -454,18 +517,19 @@ const ID = 1_000_000;
 export function caValid(c: unknown): c is CaCommand {
   if (!Array.isArray(c) || typeof c[0] !== "string" || !int(c[1], 2 ** 40)) return false;
   const [type, , a, b, x, y, z] = c;
-  const size = { b: [6, 7], v: [6], d: [3], c: [5], x: [5], m: [5], w: [5], s: [4], r: [3], k: [3], a: [3], q: [3], y: [2], z: [3], t: [4], u: [3], h: [4], l: [4] }[type as string];
+  const size = { b: [6, 7], v: [6], d: [3], c: [5], x: [5], m: [5], w: [5], g: [4], s: [4], r: [3], k: [3], a: [3], q: [3], y: [2], z: [3], t: [4], u: [3], h: [4], l: [4] }[type as string];
   if (!Array.isArray(size) || !size.includes(c.length)) return false;
   if (type === "b") return int(a, CA_KINDS.length) && int(b, 100) && int(x, 100) && int(y, 4) && (z === undefined || int(z, ID));
   if (type === "v") return int(a, ID) && int(b, 100) && int(x, 100) && int(y, 4);
   if (type === "c" || type === "x") return int(a, 3) && int(b, ID) && int(x, ID);
   if (type === "m") return int(a, ID) && int(b, 10) && (x === 0 || caModuleOk(x));
+  if (type === "g") return caModuleOk(a) && int(b, 1_000, 1);
   if (type === "w") return int(a, ID) && int(b, 10) && int(x, 10);
   if (type === "s") return int(a, ID) && int(b, CA_USES.length);
   if (type === "y") return true;
   if (type === "z") return int(a, 2);
   if (type === "t") return int(a, CA_AI_MODEL + 1) && int(b, CA_AI_SIZES.length);
-  if (type === "u") return int(a, 4);
+  if (type === "u") return int(a, 5);
   if (type === "h") return int(a, CA_STAFF.length) && int(b, 2);
   if (type === "l") return int(a, 10_000_000, 1) && int(b, 2);
   return int(a, ID);
@@ -902,10 +966,19 @@ export function caRun(w: CaWorld, commands: CaCommand[], to: number) {
   until(to);
 }
 /** Firmenwert in Cent: Geld, Geräte zum Verkaufspreis, Coins, minus Kredit */
-export const caWorth = (s: CaSave) => s.cash - s.loan + caCoins(s) + s.dev.reduce((n, d) => n + caSell(d), 0);
+export const caWorth = (s: CaSave) => s.cash - s.loan + caCoins(s) + s.dev.reduce((n, d) => n + caSell(d), 0) + (s.stock ?? []).reduce((n, [m, x]) => n + caScrap(m) * x, 0);
 export const caBuildable = (s: Pick<CaSave, "lvl">) => CA_KINDS.filter((k) => k.group !== "fixed").map((k) => ({ k, index: caKindIndex(k.id), open: k.level <= s.lvl }));
 export const CA_AI_COUNT = CA_AI_TYPES.length;
 
+/** Verteilt eine Bestückung so auf die Plätze, dass passende Module stecken bleiben */
+export function caFit(m: number[], mix: number[]): number[] {
+  const rest = [...mix];
+  const out = m.map((c) => {
+    const i = c > 0 ? rest.indexOf(c) : -1;
+    return i < 0 ? null : rest.splice(i, 1)[0];
+  });
+  return out.map((c) => c ?? rest.shift() ?? 0);
+}
 /** Beste Bestückung mit einer Generation: möglichst viele Einheiten, die Speicher und Netzteile auch tragen, sonst die billigere */
 export function caMix(slots: number, type: 1 | 2, gen: number): number[] {
   const [main, ram, psu] = [type * 10 + gen, 30 + gen, 40 + gen];

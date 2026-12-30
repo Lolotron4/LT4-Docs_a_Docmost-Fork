@@ -95,6 +95,9 @@ export const CA_ROUTER_PORTS = (level: number) => 3 + 2 * level;
 /** Kabeltrupp: schließt neue Geräte von selbst an */
 export const CA_CREW = { price: 6_000, level: 4 };
 
+/** Lager: Plätze für ausgebaute Module; ohne Lager werden sie verkauft */
+export const CA_DEPOTS = [{ cap: 0, price: 0, level: 1 }, { cap: 12, price: 500, level: 1 }, { cap: 40, price: 3_000, level: 3 }, { cap: 150, price: 25_000, level: 5 }, { cap: 600, price: 250_000, level: 7 }];
+
 /** Personal: Lohn pro Tag, wächst mit dem Standort */
 export const CA_STAFF = [
   { id: "technician", level: 2, wage: 120, max: 4 },
