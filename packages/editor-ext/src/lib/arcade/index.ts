@@ -29,6 +29,7 @@ export * from "./sweep-data";
 export * from "./sweep";
 export * from "./march-map";
 export * from "./march";
+export * from "./feud";
 export * from "./runes-data";
 export * from "./runes";
 export * from "./runes-run";

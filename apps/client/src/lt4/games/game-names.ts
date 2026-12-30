@@ -47,6 +47,7 @@ export function useResultText(game: IGame | undefined, meId: string | undefined)
   const { winners } = game.result;
   if (!winners.length && game.game === "outbreak") return game.options.mode === "free" ? t("Simulation finished") : t("The city has fallen");
   if (!winners.length && game.game === "march") return t("The computer wins");
+  if (!winners.length && game.game === "feud" && game.result.reason !== "Both fortresses held out equally well") return t("The computer wins");
   if (!winners.length && game.game === "runes") return t("Your run is over");
   if (!winners.length && game.game === "starwatch") return t("The swarm was stronger this time");
   if (!winners.length) return game.seats.length > 1 ? t("It is a draw") : t("Game over");

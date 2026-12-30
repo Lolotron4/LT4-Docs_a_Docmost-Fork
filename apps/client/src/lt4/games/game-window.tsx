@@ -72,6 +72,7 @@ import { FirewallBoard } from "./boards/firewall-board";
 import { PostBoard } from "./boards/post-board";
 import { StarwatchBoard } from "./boards/starwatch-board";
 import { DuelBoard } from "./boards/duel-board";
+import { FeudBoard } from "./boards/feud-board";
 import { useMoney } from "./use-money";
 import classes from "./games.module.css";
 
@@ -85,7 +86,7 @@ const BOARDS: Record<string, (p: BoardProps) => ReactNode> = {
   drawing: DrawingBoard, snake: SnakeBoard, bricks: BricksBoard, quizduel: QuizBoard, cables: CablesBoard,
   merge: MergeBoard, crates: CratesBoard, codebreaker: CodebreakerBoard, fivedice: DiceBoard, reversi: ReversiBoard, dots: DotsBoard,
   golf: GolfBoard, subnets: SubnetsBoard, ports: PortsBoard, typing: TypingBoard,
-  blackjack: BlackjackBoard, craters: CratersBoard, gaps: GapsBoard, water: WaterBoard, land: LandBoard, defense: DefenseBoard, bubbles: BubblesBoard, cipher: CipherBoard, planets: PlanetsBoard, clicker: ClickerBoard, dataworks: DataworksBoard, tycoon: TycoonBoard, redphone: RedPhoneBoard, outbreak: OutbreakBoard, sweep: SweepBoard, march: MarchBoard, runes: RunesBoard, scrap: ScrapBoard, scratch: ScratchBoard, patterns: PatternsBoard, heap: HeapBoard, vault: VaultBoard, coldaisle: ColdAisleBoard, firewall: FirewallBoard, post: PostBoard, starwatch: StarwatchBoard, dash: DashBoard, duel: DuelBoard,
+  blackjack: BlackjackBoard, craters: CratersBoard, gaps: GapsBoard, water: WaterBoard, land: LandBoard, defense: DefenseBoard, bubbles: BubblesBoard, cipher: CipherBoard, planets: PlanetsBoard, clicker: ClickerBoard, dataworks: DataworksBoard, tycoon: TycoonBoard, redphone: RedPhoneBoard, outbreak: OutbreakBoard, sweep: SweepBoard, march: MarchBoard, runes: RunesBoard, scrap: ScrapBoard, scratch: ScratchBoard, patterns: PatternsBoard, heap: HeapBoard, vault: VaultBoard, coldaisle: ColdAisleBoard, firewall: FirewallBoard, post: PostBoard, starwatch: StarwatchBoard, dash: DashBoard, duel: DuelBoard, feud: FeudBoard,
 };
 
 /** Punkte als große Zahl mit Kürzel */
