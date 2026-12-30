@@ -37,3 +37,6 @@ export * from "./scratch-tickets";
 export * from "./scratch";
 export * from "./patterns-data";
 export * from "./patterns";
+export * from "./starwatch-data";
+export * from "./starwatch";
+export * from "./starwatch-run";

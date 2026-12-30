@@ -25,6 +25,8 @@ export interface GameInfo {
   saves?: boolean;
   /** Läuft auch bei geschlossenem Fenster weiter und jede Person für sich: kein „Du bist dran“, keine Bedenkzeit */
   idle?: boolean;
+  /** Vollbild, das wirklich mehr zeigt: "wide" braucht die ganze Breite, bei "tall" bleibt neben dem Brett Platz */
+  full?: "wide" | "tall";
   options?: OptionDef[];
 }
 const v = (value: string | number | boolean, label = String(value)) => ({ value, label });
@@ -449,6 +451,16 @@ export const GAMES: GameInfo[] = [
     options: [
       { key: "mode", label: "With several people", values: [v("own", "Everyone builds their own factory"), v("coop", "Together: one factory for all")] },
       { key: "end", label: "The game ends", values: [v("never", "Never: your factory stays"), v("o9", "After 9 orders"), v("o24", "After all 24 fixed orders (long)"), v("m30", "After 30 minutes of playing time"), v("m60", "After 1 hour of playing time")] },
+    ],
+  },
+  {
+    id: "starwatch", full: "tall", name: "Star Watch", icon: "🛸", about: "Defend your station against swarms from space and upgrade your ship after every level", players: [1, 4], bots: false,
+    search: "sternenwacht weltraum abwehr weltraumabwehr space invaders galaga galaxian shooter shoot em up schießen ballern raumschiff aliens außerirdische arcade",
+    options: [
+      { key: "style", label: "Style of attack", values: [v("line", "Formation: rows move closer step by step"), v("dive", "Swarm: they fly in and dive at you"), v("mixed", "Both, taking turns")] },
+      { key: "mode", label: "Mode", values: [v("coop", "Together in the same level (or alone)"), v("versus", "Compete: everyone on their own, same waves and upgrades")] },
+      { key: "level", label: "Difficulty", values: [v("medium", "Medium"), v("easy", "Easy"), v("hard", "Hard")] },
+      { key: "goal", label: "Length", values: [v(10, "10 levels, two bosses"), v(20, "20 levels, four bosses (long)"), v(5, "5 levels, one boss (short)"), v(0, "Endless")] },
     ],
   },
 ];
