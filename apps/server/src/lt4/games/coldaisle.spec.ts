@@ -276,6 +276,17 @@ describe('Kaltgang: Partie', () => {
     expect(s.worlds[0].w.t).toBeLessThan(80 * CA_HZ);
   });
 
+  it('Pause: die Zeit steht, gebaut wird trotzdem, danach geht es ohne Sprung weiter', () => {
+    const { s, go } = start(1);
+    go(0, { t: 'go', from: 0, to: 20, q: [] }, 10_000);
+    for (let now = 18_000; now < 600_000; now += 8_000) go(0, { t: 'go', from: 0, to: 20, q: [] }, now);
+    go(0, { t: 'go', from: 0, to: 20, q: [['b', 20, kind('rack'), 3, 2, 1]] }, 600_000);
+    expect(s.worlds[0].w.t).toBe(20);
+    expect(s.worlds[0].w.dev).toHaveLength(3);
+    go(0, { t: 'go', from: 1, to: 25, q: [] }, 601_000);
+    expect(s.worlds[0].w.t).toBe(25);
+  });
+
   it('doppelt geschickte Befehle zählen einmal, ungültige gar nicht', () => {
     const { s, go } = start(1);
     const q = [['b', 0, kind('rack'), 3, 2, 1]];

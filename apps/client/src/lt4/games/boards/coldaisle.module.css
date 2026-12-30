@@ -20,6 +20,7 @@
 .guide button { padding: 0; border: 0; background: none; color: var(--mantine-color-dimmed); font-size: 12px; text-decoration: underline; cursor: pointer; }
 .news { position: absolute; left: 10px; bottom: 8px; max-width: calc(100% - 20px); display: flex; flex-direction: column; gap: 3px; pointer-events: none; }
 .news span { align-self: flex-start; padding: 3px 10px; border-radius: 6px; font-size: 13px; color: #fff; background: #0b0f18d9; }
+.news span[data-pause] { color: #1d1300; background: #ffb340; font-weight: 600; }
 .news span[data-good] { background: #1f7a45; }
 .news span[data-bad] { background: #a32020; }
 .cross { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 2px #0008; pointer-events: none; }

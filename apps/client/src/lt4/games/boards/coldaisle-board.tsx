@@ -1,8 +1,8 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 // Brett für "Kaltgang": 3D-Bild mit Übersicht und Rundgang, Werkzeuge, Reiter. three.js lädt erst beim Öffnen des Spiels.
 import { useEffect, useRef, useState } from "react";
-import { ActionIcon, Center, Group, Loader, SegmentedControl, Slider, Stack, Tabs, Text, Tooltip } from "@mantine/core";
-import { IconArrowsMaximize, IconArrowsMinimize, IconHome, IconMinus, IconPlus, IconRotate, IconRotateClockwise, IconWind } from "@tabler/icons-react";
+import { ActionIcon, Button, Center, Group, Loader, SegmentedControl, Slider, Stack, Tabs, Text, Tooltip } from "@mantine/core";
+import { IconArrowsMaximize, IconArrowsMinimize, IconHome, IconMinus, IconPlayerPause, IconPlayerPlay, IconPlus, IconRotate, IconRotateClockwise, IconWind } from "@tabler/icons-react";
 import { useLocalStorage } from "@mantine/hooks";
 import { useTranslation } from "react-i18next";
 import {
@@ -78,7 +78,11 @@ function Center3d({ view, game, seat, myTurn, busy, move, nameOf }: BoardProps) 
     const s = scene.current;
     return s && live.current.walk ? [Math.round(s.me.x * 100), Math.round(s.me.z * 100), Math.round((s.me.yaw % (2 * Math.PI)) * 100)] : null;
   };
-  const sim = useColdaisle({ own: view.own, n: view.seats[seat!].n, busy, active, coop: view.coop, others: game.seats.length > 1, pose, send: move });
+  // Pause nur, wenn sonst niemand mehr mitspielt
+  const alone = view.seats.every((x: { done: boolean }, i: number) => i === seat || x.done);
+  const [halt, setHalt] = useState(false);
+  const paused = halt && alone && active;
+  const sim = useColdaisle({ own: view.own, n: view.seats[seat!].n, busy, active, coop: view.coop, others: game.seats.length > 1, paused, pose, send: move });
   const [, refresh] = useState(0);
   const [stuck, setStuck] = useState(false);
   const [tool, setTool] = useState<Tool>(HAND);
@@ -146,6 +150,11 @@ function Center3d({ view, game, seat, myTurn, busy, move, nameOf }: BoardProps) 
     if (walk && locked()) document.exitPointerLock();
     // Ohne Umweg über den Rand: Tasten sollen sofort gehen
     canvas.current?.focus({ preventScroll: true });
+    playSound("tick");
+  };
+  const togglePause = () => {
+    if (!alone || !can) return;
+    setHalt(!paused);
     playSound("tick");
   };
   const turn = () => {
@@ -252,8 +261,8 @@ function Center3d({ view, game, seat, myTurn, busy, move, nameOf }: BoardProps) 
     const x = sim.world().info.get(d.i);
     return [t(DEVICES[caKind(d).id][0]), d.m && `${Math.round(d.T! / 100)} °C`, ...(x?.why ?? []).map((r) => t(r)), (caTrouble(d) > 0 || (d.m && d.u! > 300)) && `${live.current.touch ? "" : "F: "}${t(caTrouble(d) ? "Fix" : "Clean")}`].filter(Boolean).join(" · ");
   };
-  const live = useRef({ frame, walk, say, t, label, touch, mouse });
-  live.current = { frame, walk, say, t, label, touch, mouse };
+  const live = useRef({ frame, walk, say, t, label, touch, mouse, paused });
+  live.current = { frame, walk, say, t, label, touch, mouse, paused };
 
   useEffect(() => {
     let gone = false;
@@ -285,7 +294,8 @@ function Center3d({ view, game, seat, myTurn, busy, move, nameOf }: BoardProps) 
         }
         const at: [number, number] | null = me.walk && (document.pointerLockElement === el || me.touch || !pointer.current) ? [0, 0] : pointer.current;
         hover.current = at ? stage!.pick(...at, me.walk ? ARM : 99) : {};
-        stage!.draw(me.frame(dt, part));
+        // In der Pause stehen auch Lüfter und Lämpchen still
+        stage!.draw(me.frame(me.paused ? 0 : dt, part));
         for (const [n, text, value] of world.s.news) if (n > seen) {
           const tone = GOOD.test(text) ? "good" : BAD.test(text) ? "bad" : undefined;
           me.say(me.t(text, { n: value }), tone);
@@ -452,7 +462,7 @@ function Center3d({ view, game, seat, myTurn, busy, move, nameOf }: BoardProps) 
       return e.preventDefault();
     }
     const go: Record<string, () => void> = {
-      v: toggleWalk, h: () => choose(HAND), x: () => choose({ t: "remove" }), m: () => choose({ t: "move", id: null }), l: () => setAir((a) => !a),
+      v: toggleWalk, h: () => choose(HAND), x: () => choose({ t: "remove" }), m: () => choose({ t: "move", id: null }), l: () => setAir((a) => !a), p: togglePause,
       r: () => (chosen && tool.t === "hand" ? act(["v", chosen.i, chosen.x, chosen.y, (chosen.d + 1) % 4]) : turn()), e: () => walk && use(hover.current), f: () => fixAt(walk || !chosen ? hover.current.dev : chosen),
       "1": () => choose({ t: "cable", type: 0, from: null }), "2": () => choose({ t: "cable", type: 1, from: null }), "3": () => choose({ t: "cable", type: 2, from: null }),
       arrowleft: () => pan(60, 0), arrowright: () => pan(-60, 0), arrowup: () => pan(0, 60), arrowdown: () => pan(0, -60), q: () => spin(-0.4), "+": () => zoom(0.85), "-": () => zoom(1.18),
@@ -503,6 +513,9 @@ function Center3d({ view, game, seat, myTurn, busy, move, nameOf }: BoardProps) 
         {s.goal > 0 && <Fact label={t("Goal")} value={`${cents(s.earned)} / ${cents(s.goal)}`} />}
         {active && (
           <Group ml="auto" gap={6}>
+            {alone && can && (
+              <Button size="xs" variant={paused ? "filled" : "default"} color={paused ? "orange" : undefined} leftSection={paused ? <IconPlayerPlay size={16} /> : <IconPlayerPause size={16} />} title={`${t(paused ? "Resume" : "Pause")} (P)`} data-pause={paused} onClick={(e) => { e.currentTarget.blur(); togglePause(); }}>{t(paused ? "Resume" : "Pause")}</Button>
+            )}
             <SaveButton
               id={game.id} game="coldaisle" suggestion={t("Data center, day {{n}}", { n: Math.floor(s.t / CA_DAY) + 1 })} onOpen={sim.sync}
               hint={t("You can continue the saved data center from the friends menu or in any chat: Play a game. It stays even if the chat is deleted. While you play, it is also saved automatically every 10 minutes.")}
@@ -550,6 +563,7 @@ function Center3d({ view, game, seat, myTurn, busy, move, nameOf }: BoardProps) 
           />
         )}
         <div className={classes.news} aria-live="polite">
+          {paused && <span data-pause>⏸ {t("Paused. You can keep building and look around.")}</span>}
           {stuck && <span data-bad>⏳ {t("No connection to the server. The data center is waiting.")}</span>}
           {news.map((n) => <span key={n.id} data-good={n.tone === "good" || undefined} data-bad={n.tone === "bad" || undefined}>{n.text}</span>)}
         </div>

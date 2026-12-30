@@ -762,7 +762,8 @@ den Raum mit Strom, Kabeln, Luft und Kundschaft.
   und Maus, E öffnen, F beheben oder reinigen. Der Klick ins Bild fängt die Maus, Esc gibt sie frei, das Maustempo steht unter dem Bild. Auf dem Handy mit Steuerkreis und Wischen. Oben rechts im Bild geht es auf die ganze Seite.
 - **Zu mehreren**: gemeinsam in einem Rechenzentrum, dann siehst du die anderen beim Rundgang, oder jede Person in ihrem eigenen.
 - **Ende**: nie, bei 100.000 €, 1 Mio. € oder 100 Mio. € Verdienst (kürzeste Spielzeit gewinnt) oder nach 30 bzw. 60 Minuten Spielzeit.
-- Ein Spieltag dauert 90 Sekunden. Alles läuft nur, solange das Spiel offen ist. Speichern unter einem Namen geht jederzeit,
+- Ein Spieltag dauert 90 Sekunden. Alles läuft nur, solange das Spiel offen ist. Wer allein spielt, kann pausieren (Knopf oder P)
+  und dabei weiterbauen. Speichern unter einem Namen geht jederzeit,
   dazu kommt alle 10 Minuten Spielzeit ein automatischer Stand.
 - Braucht einen Browser mit WebGL. Die 3D-Bibliothek lädt erst beim Öffnen des Spiels.
 

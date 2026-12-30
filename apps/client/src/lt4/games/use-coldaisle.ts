@@ -28,7 +28,7 @@ interface Local {
   rest: number;
 }
 
-export function useColdaisle({ own, n, busy, active, coop, others, pose, send }: {
+export function useColdaisle({ own, n, busy, active, coop, others, paused, pose, send }: {
   own: CaSave;
   /** so viele eigene Befehle hat der Server ausgeführt */
   n: number;
@@ -36,6 +36,8 @@ export function useColdaisle({ own, n, busy, active, coop, others, pose, send }:
   active: boolean;
   coop: boolean;
   others: boolean;
+  /** Pause: Die Zeit steht, Befehle gehen weiter */
+  paused: boolean;
   pose: () => number[] | null;
   send: (m: object) => void;
 }) {
@@ -68,6 +70,7 @@ export function useColdaisle({ own, n, busy, active, coop, others, pose, send }:
     const pass = Math.min(60_000, now - s.last);
     s.last = now;
     if (!live.current.active || caOver(s.w.s)) return { w: s.w, part: 1, stuck: false };
+    if (live.current.paused) return { w: s.w, part: s.rest, stuck: false };
     s.rest += pass / TICK;
     let steps = Math.floor(s.rest);
     s.rest -= steps;
@@ -104,8 +107,8 @@ export function useColdaisle({ own, n, busy, active, coop, others, pose, send }:
     post();
     if (s.queue.length) s.due = performance.now() + 2_000;
   };
-  const live = useRef({ active, beat, post });
-  live.current = { active, beat, post };
+  const live = useRef({ active, paused, beat, post });
+  live.current = { active, paused, beat, post };
   useEffect(() => {
     if (!active) return;
     const timer = setInterval(() => live.current.beat(), 100);
