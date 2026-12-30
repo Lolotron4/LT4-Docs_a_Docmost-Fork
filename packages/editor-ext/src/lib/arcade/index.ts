@@ -41,3 +41,4 @@ export * from "./heap";
 export * from "./vault";
 export * from "./coldaisle-data";
 export * from "./coldaisle";
+export * from "./firewall";

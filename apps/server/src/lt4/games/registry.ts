@@ -66,13 +66,14 @@ import { vault } from './engines/vault';
 import { patterns } from './engines/patterns';
 import { heap } from './engines/heap';
 import { coldaisle } from './engines/coldaisle';
+import { firewall } from './engines/firewall';
 
 export const GAMES: GameEngine[] = [
   chess, checkers, mill, backgammon, barricade, conquest, pool, connect4, ludo, battleship,
   pairs, poker, colors, stacks, stages, solitaire, elevens, categories, hangman, sudoku,
   tictactoe, estate, mines, pinball, blocks, bitbattle, drawing, snake, bricks, quizduel, cables,
   merge, crates, codebreaker, fivedice, reversi, dots, golf, subnets, ports, typing,
-  blackjack, craters, gaps, water, land, defense, bubbles, cipher, planets, clicker, tycoon, redphone, outbreak, sweep, march, runes, dataworks, scrap, scratch, patterns, heap, vault, coldaisle,
+  blackjack, craters, gaps, water, land, defense, bubbles, cipher, planets, clicker, tycoon, redphone, outbreak, sweep, march, runes, dataworks, scrap, scratch, patterns, heap, vault, coldaisle, firewall,
 ];
 const byId = new Map(GAMES.map((g) => [g.id, g]));
 export const GAME_IDS = GAMES.map((g) => g.id);

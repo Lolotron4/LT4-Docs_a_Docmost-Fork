@@ -484,6 +484,15 @@ export const GAMES: GameInfo[] = [
       { key: "end", label: "The game ends", values: [v("never", "Never: your data center stays"), v("e5", "At €100,000 earned (short)"), v("e6", "At €1 million earned"), v("e8", "At €100 million earned (long)"), v("m30", "After 30 minutes of playing time"), v("m60", "After 1 hour of playing time")] },
     ],
   },
+  {
+    id: "firewall", full: "wide", name: "Hacker Defense", icon: "🧑‍💻", about: "Write firewall rules and stop attacks day by day (LF9)", players: [1, 6], bots: true,
+    search: "hacker abwehr firewall regeln angriffe netzwerk sicherheit security cyber dmz acl paketfilter lf5 lf9 lernfeld 9 administrator",
+    options: [
+      { key: "days", label: "Length", values: [v(10, "10 days"), v(6, "6 days (short)"), v(15, "15 days (long)")] },
+      { key: "level", label: "Difficulty", values: [v("medium", "Medium"), v("easy", "Easy"), v("hard", "Hard")] },
+      { key: "mode", label: "With several people", values: [v("same", "Same attacks for everyone"), v("raid", "Also send each other attacks")] },
+    ],
+  },
 ];
 const byId = new Map(GAMES.map((g) => [g.id, g]));
 export const gameInfo = (id: string): GameInfo | undefined => byId.get(id);
