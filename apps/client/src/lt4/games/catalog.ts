@@ -25,6 +25,8 @@ export interface GameInfo {
   saves?: boolean;
   /** Läuft auch bei geschlossenem Fenster weiter und jede Person für sich: kein „Du bist dran“, keine Bedenkzeit */
   idle?: boolean;
+  /** Vollbild, das wirklich mehr zeigt: "wide" braucht die ganze Breite, bei "tall" bleibt neben dem Brett Platz */
+  full?: "wide" | "tall";
   options?: OptionDef[];
 }
 const v = (value: string | number | boolean, label = String(value)) => ({ value, label });
@@ -449,6 +451,15 @@ export const GAMES: GameInfo[] = [
     options: [
       { key: "mode", label: "With several people", values: [v("own", "Everyone builds their own factory"), v("coop", "Together: one factory for all")] },
       { key: "end", label: "The game ends", values: [v("never", "Never: your factory stays"), v("o9", "After 9 orders"), v("o24", "After all 24 fixed orders (long)"), v("m30", "After 30 minutes of playing time"), v("m60", "After 1 hour of playing time")] },
+    ],
+  },
+  {
+    id: "post", full: "wide", name: "Packet Post", icon: "📮", about: "Sort data packets by IP address and port before the belt ends", players: [1, 8], bots: false,
+    search: "paketpost pakete sortieren routing router ip port subnetz subnetting netzwerk lf3 lf5 lf9 lernfeld rohrpost förderband packet sorting",
+    options: [
+      { key: "focus", label: "Sort by", values: [v("mixed", "IP address and port"), v("ip", "Only IP addresses and networks"), v("port", "Only ports and services")] },
+      { key: "level", label: "Difficulty", values: LEVELS },
+      { key: "shifts", label: "Length", values: [v(10, "10 shifts"), v(5, "5 shifts (short)"), v(0, "Endless")] },
     ],
   },
 ];

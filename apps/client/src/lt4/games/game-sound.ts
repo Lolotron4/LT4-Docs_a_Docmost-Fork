@@ -167,9 +167,9 @@ const LOG_SOUNDS: [RegExp, SoundName][] = [
 const CARDS = ["poker", "colors", "stacks", "stages", "elevens", "solitaire", "blackjack", "pairs"];
 const DICE = ["ludo", "barricade", "backgammon", "estate", "conquest", "fivedice"];
 /** Diese Spiele machen beim Ziehen eigene Klänge */
-const OWN = ["pinball", "blocks", "bitbattle", "snake", "bricks", "merge", "crates", "golf", "ports", "typing", "subnets", "cables", "codebreaker", "gaps", "water", "land", "defense", "bubbles", "cipher", "clicker", "planets", "craters", "drawing", "quizduel", "pool", "tycoon", "redphone", "outbreak", "sweep", "march", "runes", "dataworks", "scrap", "scratch", "patterns"];
+const OWN = ["pinball", "blocks", "bitbattle", "snake", "bricks", "merge", "crates", "golf", "ports", "typing", "subnets", "cables", "codebreaker", "gaps", "water", "land", "defense", "bubbles", "cipher", "clicker", "planets", "craters", "drawing", "quizduel", "pool", "tycoon", "redphone", "outbreak", "sweep", "march", "runes", "dataworks", "scrap", "scratch", "patterns", "post"];
 /** Hier spielt jede Person für sich; Meldungen der anderen bleiben still */
-const ALONE = ["pinball", "blocks", "bitbattle", "bricks", "merge", "crates", "golf", "ports", "subnets", "cables", "codebreaker", "gaps", "water", "defense", "bubbles", "cipher", "clicker", "sweep", "dataworks", "scratch", "mines", "sudoku", "solitaire", "typing", "scrap", "patterns"];
+const ALONE = ["pinball", "blocks", "bitbattle", "bricks", "merge", "crates", "golf", "ports", "subnets", "cables", "codebreaker", "gaps", "water", "defense", "bubbles", "cipher", "clicker", "sweep", "dataworks", "scratch", "mines", "sudoku", "solitaire", "typing", "scrap", "patterns", "post"];
 
 /** Gemeinsame Klänge aller Spiele: Zug, Würfel, Verlauf, „Du bist dran“, Ende */
 export function stateSounds(now: IGameState, before: IGameState): SoundName[] {
