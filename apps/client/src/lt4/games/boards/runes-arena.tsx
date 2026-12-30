@@ -9,6 +9,7 @@ import {
   BOSSES, copyRunes, isFight, newRuneRoom, packRunes, RUNE_AUTO, runeAngle, RuneEvent, RuneRecorder, runeRegion, runeSetup, RuneTurn, RuneWorld, RUNES_H, RUNES_HZ, RUNES_W, runRunes, stepRunes,
 } from "@docmost/editor-ext";
 import { BoardProps } from "../board-types";
+import { boardPixels } from "../full-screen";
 import { playSound, SoundName } from "../game-sound";
 import { isTyping } from "../use-directions";
 import { useLiveWorld } from "../use-live-world";
@@ -84,7 +85,7 @@ function Stage({ frame, seat, first, forceAuto, names, paused, onPause, total, c
     (document.activeElement as HTMLElement | null)?.blur?.();
     const el = canvas.current!;
     const c = el.getContext("2d")!;
-    const px = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
+    const px = boardPixels(RUNES_H);
     el.width = RUNES_W * px;
     el.height = RUNES_H * px;
     const scene: RuneScene = { room: drawRoom(first, px), fx: [], seat, aim: null };

@@ -7,6 +7,7 @@ import { IconArrowDown, IconArrowLeft, IconArrowRight, IconArrowUp } from "@tabl
 import { useTranslation } from "react-i18next";
 import { copySnakes, runSnakes, SNAKE_FIELDS, SNAKE_H, SNAKE_W, SnakeDir, snakesOver, snakeTicks, snakeTime, SnakeTurn, SnakeWorld } from "@docmost/editor-ext";
 import { BoardProps } from "../board-types";
+import { boardPixels } from "../full-screen";
 import { SEAT_COLORS } from "../catalog";
 import { PauseBar, ReadyScreen, SeatChips } from "../parts";
 import { playSound } from "../game-sound";
@@ -97,7 +98,7 @@ function Arena({ view, seat, move, clockOffset, game, name, onScore }: BoardProp
   useEffect(() => {
     const el = canvas.current!;
     const c = el.getContext("2d")!;
-    const px = Math.min(2, window.devicePixelRatio || 1);
+    const px = boardPixels(SNAKE_H * CELL);
     el.width = SNAKE_W * CELL * px;
     el.height = SNAKE_H * CELL * px;
     let id = 0;

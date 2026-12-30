@@ -1,9 +1,9 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 // Spielfenster: links das Brett, rechts Mitspielende, Aktionen, Verlauf und Regeln.
 import { ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import { Accordion, Avatar, Badge, Button, Center, Group, Loader, Modal, Paper, Stack, Text, Tooltip } from "@mantine/core";
+import { Accordion, ActionIcon, Avatar, Badge, Button, Center, Group, Loader, Modal, Paper, Stack, Text, Tooltip } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
-import { IconArrowBackUp } from "@tabler/icons-react";
+import { IconArrowBackUp, IconArrowsMaximize, IconArrowsMinimize, IconLayoutSidebarRight } from "@tabler/icons-react";
 import { modals } from "@mantine/modals";
 import { useAtomValue } from "jotai";
 import { useTranslation } from "react-i18next";
@@ -14,6 +14,7 @@ import { errorText, useFriendsOverview } from "../friends/friends-service";
 import { AudioControl } from "./audio-control";
 import { BoardProps } from "./board-types";
 import { gameInfo, isIdle } from "./catalog";
+import { useFullScreen } from "./full-screen";
 import { GamePicker } from "./game-picker";
 import { GameMusicPlayer, useHasMusic } from "./game-music-player";
 import { useStateSounds } from "./game-sound";
@@ -103,6 +104,12 @@ export default function GameWindow({ id, onOpen, onClose }: { id: string; onOpen
   const status = query.data?.game.status;
   const chat = useFriendsOverview(status === "finished" || status === "cancelled").data?.chat;
   const music = useHasMusic();
+  const fit = gameInfo(query.data?.game.game ?? "")?.full;
+  // Beim Wechsel zum nächsten Spiel bleibt das Vollbild an, solange es noch lädt
+  const { full, toggle } = useFullScreen(!query.data || !!fit, !menu && !picking);
+  // Breite Spiele starten im Vollbild ohne die rechte Spalte, bei hohen Brettern ist daneben ohnehin Platz
+  const [side, setSide] = useState<boolean | null>(null);
+  const showSide = !full || (side ?? (fit === "tall" && !small));
   const label = useGameLabel()(query.data?.game.game ?? "");
   const me = useAtomValue(userAtom);
   // Allein ohne Chat gespielt: Fürs nächste Spiel lassen sich wieder Freunde auswählen
@@ -110,19 +117,21 @@ export default function GameWindow({ id, onOpen, onClose }: { id: string; onOpen
   const alone = !!last?.round && !last.invited.length && last.seats.every((s) => !s.userId || s.userId === me?.id);
   // Nur "fade": eine Verschiebung (transform) würde den Mini-Player an das Fenster statt an den Bildschirm heften
   return (
-    <Modal.Root transitionProps={{ transition: "fade" }} opened onClose={onClose} size={1120} yOffset="2dvh" fullScreen={small} zIndex={350} closeOnClickOutside={false} closeOnEscape={!menu && !picking}>
+    <Modal.Root transitionProps={{ transition: "fade" }} opened onClose={onClose} size={1120} yOffset="2dvh" fullScreen={small || full} zIndex={350} closeOnClickOutside={false} closeOnEscape={!menu && !picking && !full}>
       <Modal.Overlay />
-      <Modal.Content>
-        <Modal.Header>
+      <Modal.Content data-game-full={full || undefined} className={full ? `${classes.full} ${music ? classes.withPlayer : ""}` : undefined}>
+        <Modal.Header className={full ? classes.fullHeader : undefined}>
           <Modal.Title fw={600}>{query.data ? `${label.icon} ${label.name}` : t("Game")}</Modal.Title>
           <Group gap={4} wrap="nowrap" ml="auto">
             {query.data && <AudioControl game={query.data.game.game} opened={menu} setOpened={setMenu} />}
+            {full && <HeaderButton label={showSide ? t("Hide players and rules") : t("Show players and rules")} pressed={showSide} onClick={() => setSide(!showSide)}><IconLayoutSidebarRight size={18} /></HeaderButton>}
+            {fit && <HeaderButton label={full ? t("Exit full screen (Esc)") : t("Full screen")} pressed={full} onClick={toggle}>{full ? <IconArrowsMinimize size={18} /> : <IconArrowsMaximize size={18} />}</HeaderButton>}
             <Modal.CloseButton aria-label={t("Close")} />
           </Group>
         </Modal.Header>
         <Modal.Body className={music ? classes.withPlayer : undefined}>
           {query.data ? (
-            <Content key={id} state={query.data} fetchedAt={query.dataUpdatedAt} onOpen={onOpen} onClose={onClose} onPick={chat?.gamesEnabled ? () => setPicking(true) : undefined} />
+            <Content key={id} side={showSide} state={query.data} fetchedAt={query.dataUpdatedAt} onOpen={onOpen} onClose={onClose} onPick={chat?.gamesEnabled ? () => setPicking(true) : undefined} />
           ) : (
             <Center mih={200}>{query.isError ? <Text c="red">{t(errorText(query.error))}</Text> : <Loader />}</Center>
           )}
@@ -139,7 +148,16 @@ export default function GameWindow({ id, onOpen, onClose }: { id: string; onOpen
   );
 }
 
-function Content({ state, fetchedAt, onOpen, onClose, onPick }: { state: IGameState; fetchedAt: number; onOpen: (id: string) => void; onClose: () => void; onPick?: () => void }) {
+/** Gibt den Fokus gleich zurück, sonst löst die Leertaste im Spiel den Knopf noch einmal aus */
+function HeaderButton({ label, pressed, onClick, children }: { label: string; pressed: boolean; onClick: () => void; children: ReactNode }) {
+  return (
+    <Tooltip label={label} withArrow zIndex={450}>
+      <ActionIcon variant="subtle" color="gray" aria-label={label} aria-pressed={pressed} onClick={(e) => { e.currentTarget.blur(); onClick(); }}>{children}</ActionIcon>
+    </Tooltip>
+  );
+}
+
+function Content({ state, side, fetchedAt, onOpen, onClose, onPick }: { state: IGameState; side: boolean; fetchedAt: number; onOpen: (id: string) => void; onClose: () => void; onPick?: () => void }) {
   const { t, i18n } = useTranslation();
   const { game, seat, view } = state;
   useStateSounds(state);
@@ -198,7 +216,7 @@ function Content({ state, fetchedAt, onOpen, onClose, onPick }: { state: IGameSt
           )}
         </Stack>
       </div>
-      <Stack gap="sm" className={classes.side}>
+      <Stack gap="sm" className={classes.side} data-hidden={!side || undefined}>
         <Players state={state} nameOf={nameOf} />
         {seat !== null && game.seats[seat].away && game.status === "running" && (
           <Button size="xs" loading={action.isPending} onClick={() => action.mutate({ action: "come-back" })}>{t("I am back, let me play")}</Button>

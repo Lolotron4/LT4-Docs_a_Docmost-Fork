@@ -1,4 +1,4 @@
-.stage { position: relative; max-width: calc((100dvh - 210px) * 1.6); width: 100%; margin: 0 auto; }
+.stage { position: relative; max-width: calc((var(--game-h, 100dvh) - 210px) * 1.6); width: 100%; margin: 0 auto; }
 .field { display: block; width: 100%; aspect-ratio: 8 / 5; border-radius: 12px; touch-action: none; background: #14141c; }
 .cover { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 12px; background: #000a; }
 .keys { flex: 1; text-align: center; }

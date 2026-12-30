@@ -384,3 +384,9 @@ button.slot {
     opacity: 0;
   }
 }
+
+/* Vollbild: Karte und Befehle passen zusammen auf den Bildschirm */
+[data-game-full] .map {
+  max-width: max(60%, calc((var(--game-h) - 470px) * 2.06));
+  margin-inline: auto;
+}

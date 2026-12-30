@@ -8,13 +8,14 @@ import {
   PINBALL_SAVE_TICKS, PinballBall, PinballGoal, PinballLayout, pinballLayout, pinballMission, PinballRecorder, stepPinball,
 } from "@docmost/editor-ext";
 import { BoardProps } from "../board-types";
+import { boardPixels } from "../full-screen";
 import { SeatChips } from "../parts";
 import { PINBALL_THEMES, PinballTheme, themeBackdrop } from "./pinball-themes";
 import { playSound } from "../game-sound";
 import classes from "../games.module.css";
 
 const W = 400;
-const pixels = () => Math.min(2.5, (window.devicePixelRatio || 1) * 1.2);
+const pixels = () => boardPixels(PINBALL_H, (window.devicePixelRatio || 1) * 1.2, 2.5);
 const KEYS: Record<string, number> = {
   ArrowLeft: KEY_LEFT, a: KEY_LEFT, A: KEY_LEFT, ArrowRight: KEY_RIGHT, d: KEY_RIGHT, D: KEY_RIGHT, " ": KEY_PLUNGER, ArrowDown: KEY_PLUNGER,
 };

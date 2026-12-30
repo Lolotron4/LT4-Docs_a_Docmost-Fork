@@ -9,6 +9,7 @@ import {
   startDefenseWave, stepDefense, TowerKind, TOWER_KINDS, TOWERS, towerStats, upgradeCost,
 } from "@docmost/editor-ext";
 import { BoardProps } from "../board-types";
+import { boardPixels } from "../full-screen";
 import { isTyping } from "../use-directions";
 import { SeatChips } from "../parts";
 import { Aim, center, COLOR, Gone, GONE_MS, H, paintBoard, paintEnemy, paintFlow, paintGone, paintRange, paintRunner, paintServer, paintShot, paintTower, S, Shot, SHOT_MS, spot, W } from "./defense-art";
@@ -109,7 +110,7 @@ export function DefenseBoard({ view, game, seat, myTurn, busy, move, nameOf }: B
   useEffect(() => {
     if (!canvas.current) return;
     const el = canvas.current;
-    const px = Math.min(2, window.devicePixelRatio || 1);
+    const px = boardPixels(H);
     el.width = W * px;
     el.height = H * px;
     const c = el.getContext("2d")!;

@@ -260,3 +260,7 @@
     grid-template-columns: 1fr;
   }
 }
+
+[data-game-full] .canvas {
+  height: max(320px, calc(var(--game-h) - 480px));
+}

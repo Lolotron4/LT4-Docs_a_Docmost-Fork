@@ -7,6 +7,7 @@ import { IconArrowLeft, IconArrowRight } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import { copyCraters, CRATER_H, CRATER_HP, CRATER_HZ, CRATER_KEYS, craterMuzzle, CraterResult, craterShot, CRATER_STEP, CRATER_W, CraterWeapon, CraterWorld } from "@docmost/editor-ext";
 import { BoardProps } from "../board-types";
+import { boardPixels } from "../full-screen";
 import { SEAT_COLORS } from "../catalog";
 import { isTyping } from "../use-directions";
 import { PauseBar, SeatChips } from "../parts";
@@ -126,7 +127,7 @@ export function CratersBoard(p: BoardProps) {
 
   useEffect(() => {
     const el = canvas.current!;
-    const px = Math.min(2, window.devicePixelRatio || 1);
+    const px = boardPixels(CRATER_H);
     el.width = CRATER_W * px;
     el.height = CRATER_H * px;
     const c = el.getContext("2d")!;

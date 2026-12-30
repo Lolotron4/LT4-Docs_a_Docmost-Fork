@@ -9,6 +9,7 @@ import {
   MARCH_COST, MARCH_HZ, MARCH_MAX_WARSHIPS, marchAllied, marchBase, marchCanAsk, marchCost, marchEnd, marchHarborFor, marchHomeOk, marchLimit, marchNations, marchPact, marchShare, marchSite, marchWay, MarchWorld,
 } from "@docmost/editor-ext";
 import { BoardProps } from "../board-types";
+import { gameHeight } from "../full-screen";
 import { playSound } from "../game-sound";
 import { formatClock, SeatDot, useNow } from "../parts";
 import { isTyping } from "../use-directions";
@@ -151,7 +152,7 @@ function MarchMapBoard({ view: raw, game, seat, myTurn, busy, move, nameOf, cloc
     const c = el.getContext("2d")!;
     const measure = () => {
       const width = el.parentElement!.clientWidth;
-      const height = Math.round(Math.max(300, Math.min(window.innerHeight - 385, (width * map.h) / map.w)));
+      const height = Math.round(Math.max(300, Math.min(gameHeight(el) - 385, (width * map.h) / map.w)));
       if (width === box.current.width && height === box.current.height) return;
       const whole = !look.current.z || look.current.z <= fit() * 1.02;
       box.current = { width, height };
