@@ -8,9 +8,10 @@
  */
 import {
   AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CapsuleGeometry, CircleGeometry, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide, DynamicDrawUsage, Euler, Fog, Group,
-  HemisphereLight, InstancedMesh, type Material, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, MeshPhongMaterial, Object3D, PerspectiveCamera, PlaneGeometry, PointLight, Quaternion, RepeatWrapping, RingGeometry, Scene, SphereGeometry,
-  Sprite, SpriteMaterial, SRGBColorSpace, TorusGeometry, Vector3, WebGLRenderer,
+  HemisphereLight, InstancedMesh, type Material, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, MeshPhongMaterial, Object3D, PerspectiveCamera, PlaneGeometry, PointLight, Quaternion, RingGeometry, Scene, SphereGeometry,
+  Sprite, SpriteMaterial, SRGBColorSpace, TorusGeometry, Vector3, WebGLRenderer, type WebGLRenderTarget,
 } from "three";
+import { Dust, fineEdge, fineFace, fineFloor, fineHeap, fineWall, lightCone, noise, paint, refine, reflections, Shade, sized } from "./vault-fine";
 import { vtCellAt, vtCellPos, vtDrones, vtEmpty, vtIntake, vtLevelOf, VT_LEVELS, vtPartOf, vtReach, VtRun, VT_SIDE, vtSite, vtSpeed, VT_STEP, vtTube } from "@docmost/editor-ext";
 
 const AREA = VT_SIDE * VT_SIDE;
@@ -19,6 +20,7 @@ const EYE = 1.65;
 const ROOM = 7;
 /** Höchstens so viele lose Stücke je Feld */
 const LOOSE = 12;
+const LOOSE_FINE = 24;
 const FLYING = 90;
 const CONFETTI = 160;
 const DOOR = 2;
@@ -37,21 +39,7 @@ export const pieceColor = (level: number, part = 0) => PIECES[level][part];
 
 /** Höhe eines Haufens in Metern bei n Stück auf dem Feld */
 export const heapHeight = (n: number) => (n > 0 ? 0.03 + 0.055 * Math.sqrt(n) : -0.06);
-const noise = (a: number, b: number) => {
-  const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
-  return x - Math.floor(x);
-};
 
-function paint(size: number, draw: (c: CanvasRenderingContext2D) => void, repeat = true): CanvasTexture {
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = size;
-  draw(canvas.getContext("2d")!);
-  const t = new CanvasTexture(canvas);
-  t.colorSpace = SRGBColorSpace;
-  t.anisotropy = 4;
-  if (repeat) t.wrapS = t.wrapT = RepeatWrapping;
-  return t;
-}
 /** Muster der Haufen: dicht übereinanderliegende Stücke, an den Rändern nahtlos */
 function heapTexture(kind: 0 | 1, color: string) {
   const base = new Color(color);
@@ -125,8 +113,9 @@ interface Heap {
   level: number;
   from: number;
   to: number;
-  mesh: Mesh<BufferGeometry, MeshLambertMaterial>;
+  mesh: Mesh;
   cols: number;
+  rows: number;
   loose: InstancedMesh;
 }
 interface Fly {
@@ -181,7 +170,11 @@ export class VaultScene {
   private drum: Mesh;
   private exit: Group;
   private slow = 0;
-  private ratio = Math.min(1.5, window.devicePixelRatio || 1);
+  private ratio: number;
+  /** nur bei hohen Details */
+  private shade: Shade | null = null;
+  private dust: Dust | null = null;
+  private mirror: WebGLRenderTarget | null = null;
   private time = 0;
   private run: VtRun;
   /** eigene Lage: Meter, Blickrichtung (0 = in den Tresor hinein), Neigung */
@@ -193,32 +186,48 @@ export class VaultScene {
   /** Feld im Visier oder -1 */
   aim = -1;
 
-  constructor(canvas: HTMLCanvasElement, run: VtRun, me: number) {
+  constructor(canvas: HTMLCanvasElement, run: VtRun, me: number, private readonly fine = false) {
+    const dpr = window.devicePixelRatio || 1;
+    // Bei hohen Details auch auf einfachen Bildschirmen mehr Punkte rechnen, als sie zeigen: glattere Kanten
+    this.ratio = fine ? Math.min(2, Math.max(1.5, dpr)) : Math.min(1.5, dpr);
     this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
     this.run = run;
     this.place(run, me);
     this.camera.rotation.order = "YXZ";
     this.scene.background = new Color(LOOK[0].fog);
     this.scene.fog = new Fog(LOOK[0].fog, 14, 48);
-    this.scene.add(new HemisphereLight(0xdfe9ff, 0x5b4a63, 2.1), this.lamp, this.camera);
-    const sun = new DirectionalLight(0xffe6c4, 1.5);
-    sun.position.set(0.5, 1, -0.35);
-    this.scene.add(sun);
-    const coin = new CylinderGeometry(0.15, 0.15, 0.045, 10);
+    this.scene.add(new HemisphereLight(0xdfe9ff, 0x5b4a63, fine ? 0.75 : 2.1), this.lamp, this.camera);
+    if (fine) {
+      this.mirror = reflections(this.renderer);
+      this.scene.environment = this.mirror.texture;
+      this.scene.environmentIntensity = 1.15;
+      this.shade = new Shade(this.renderer, this.scene);
+      this.dust = new Dust();
+      this.scene.add(this.dust.points);
+    } else {
+      const sun = new DirectionalLight(0xffe6c4, 1.5);
+      sun.position.set(0.5, 1, -0.35);
+      this.scene.add(sun);
+    }
+    const coin = new CylinderGeometry(0.15, 0.15, 0.045, fine ? 24 : 10);
     const note = bentNote(0.42, 0.2);
-    const [front, paper] = [coinFace(), noteFace()];
+    const plain = fine ? null : [coinFace(), noteFace()];
+    const rich = fine ? [fineFace(0), fineFace(1)] : null;
+    const edge = fine ? fineEdge() : null;
+    /** Felder der Haufen je Meter */
+    const fold = fine ? 4 : 2;
     VT_LEVELS.forEach(({ parts }, level) => {
       this.rooms.push(this.room(level));
       parts.forEach((part, k) => {
         const color = PIECES[level][k];
         const [from, to] = parts.length === 1 ? [0, VT_SIDE] : k ? [HALF, VT_SIDE] : [0, HALF];
-        const cols = (to - from) * 2 + 1;
+        const cols = (to - from) * fold + 1;
         const geo = new BufferGeometry();
-        const rows = VT_SIDE * 2 + 1;
+        const rows = VT_SIDE * fold + 1;
         const uv = new Float32Array(cols * rows * 2);
         const at: number[] = [];
         for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
-          uv.set([(from + i / 2) / 2.6, j / 2 / 2.6], (j * cols + i) * 2);
+          uv.set([(from + i / fold) / 2.6, j / fold / 2.6], (j * cols + i) * 2);
           if (i && j) {
             const c = j * cols + i;
             at.push(c, c - cols, c - 1, c - 1, c - cols, c - cols - 1);
@@ -227,15 +236,19 @@ export class VaultScene {
         geo.setAttribute("position", new BufferAttribute(new Float32Array(cols * rows * 3), 3).setUsage(DynamicDrawUsage));
         geo.setAttribute("uv", new BufferAttribute(uv, 2));
         geo.setIndex(at);
-        const mesh = new Mesh(geo, new MeshLambertMaterial({ map: heapTexture(part.kind, color), side: DoubleSide }));
+        const skin = fine ? fineHeap(part.kind, color) : null;
+        const heapLook = new MeshLambertMaterial({ map: skin?.map ?? heapTexture(part.kind, color), side: DoubleSide });
+        if (skin) heapLook.userData = { bump: skin.bump, deep: 2.5, metal: part.kind ? 0 : 0.6, rough: part.kind ? 0.85 : 0.42 };
+        const mesh = new Mesh(geo, heapLook);
         mesh.frustumCulled = false;
-        const side = new MeshPhongMaterial({ color, shininess: 60, specular: 0x444444 });
-        const face = new MeshPhongMaterial({ color, map: part.kind ? paper : front, shininess: part.kind ? 8 : 90, specular: part.kind ? 0x111111 : 0x444444, side: DoubleSide, emissive: part.kind ? new Color(color).multiplyScalar(0.3) : 0x000000 });
-        const loose = new InstancedMesh(part.kind ? note : coin, part.kind ? face : [side, face, face], (to - from) * VT_SIDE * LOOSE);
+        const side = new MeshPhongMaterial({ color, map: edge, shininess: 60, specular: 0x444444 });
+        const face = new MeshPhongMaterial({ color, map: rich?.[part.kind].map ?? plain![part.kind], shininess: part.kind ? 8 : 90, specular: part.kind ? 0x111111 : 0x444444, side: DoubleSide, emissive: part.kind ? new Color(color).multiplyScalar(0.3) : 0x000000 });
+        if (rich) face.userData = { bump: rich[part.kind].bump, deep: part.kind ? 0.6 : 2, metal: part.kind ? 0 : 0.7, rough: part.kind ? 0.8 : 0.3 };
+        const loose = new InstancedMesh(part.kind ? note : coin, part.kind ? face : [side, face, face], (to - from) * VT_SIDE * (fine ? LOOSE_FINE : LOOSE));
         loose.instanceMatrix.setUsage(DynamicDrawUsage);
         loose.frustumCulled = false;
         this.rooms[level].add(mesh, loose);
-        this.heaps.push({ level, from, to, mesh, cols, loose });
+        this.heaps.push({ level, from, to, mesh, cols, rows, loose });
       });
     });
     this.ring = new Mesh(new TorusGeometry(0.55, 0.035, 6, 28).rotateX(Math.PI / 2), new MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthTest: false }));
@@ -262,17 +275,26 @@ export class VaultScene {
     for (let i = 0; i < CONFETTI; i++) bits.setMatrixAt(i, nowhere), bits.setColorAt(i, new Color(party[i % party.length]));
     this.scene.add(bits);
     this.bits = { mesh: bits, next: 0, list: Array.from({ length: CONFETTI }, () => ({ p: new Vector3(), v: new Vector3(), age: 9, r: 0 })) };
-    this.body = new InstancedMesh(new SphereGeometry(0.2, 10, 7).scale(1, 0.62, 1), new MeshPhongMaterial({ color: 0xf4f1ea, shininess: 60 }), 24);
+    this.body = new InstancedMesh(new SphereGeometry(0.2, this.seg(10), this.seg(7)).scale(1, 0.62, 1), new MeshPhongMaterial({ color: 0xf4f1ea, shininess: 60 }), 24);
+    (this.body.material as Material).userData = { metal: 0.15, rough: 0.35 };
     this.rotor = new InstancedMesh(new BoxGeometry(0.66, 0.02, 0.06), new MeshLambertMaterial({ color: 0xff7d5c }), 24);
     for (const x of [this.body, this.rotor]) {
       x.frustumCulled = false;
       this.scene.add(x);
     }
     this.camera.add(this.hands);
+    if (fine) {
+      for (const g of this.rooms) refine(g);
+      for (const x of [...this.fly.map((f) => f.mesh), this.body, this.rotor]) refine(x);
+    }
     this.setRun(run, me, []);
     for (const d of this.doors) d.pivot.rotation.y = d.open;
   }
 
+  /** Ecken eines runden Körpers */
+  private seg(n: number) {
+    return this.fine ? Math.max(20, n * 3) : n;
+  }
   private place(run: VtRun, me: number) {
     const p = run.people[me];
     this.x = p.x / 100;
@@ -287,7 +309,7 @@ export class VaultScene {
     const look = LOOK[level];
     const g = new Group();
     g.position.z = level * VT_STEP;
-    const floor = paint(128, (c) => {
+    const floor = this.fine ? fineFloor(look.floor, look.rib) : paint(128, (c) => {
       for (const [x, y] of [[0, 0], [1, 1], [1, 0], [0, 1]]) {
         c.fillStyle = look.floor[(x + y) % 2];
         c.fillRect(x * 64, y * 64, 64, 64);
@@ -298,18 +320,35 @@ export class VaultScene {
     });
     floor.repeat.set(VT_SIDE / 3, VT_STEP / 3);
     const wall = new MeshLambertMaterial({ color: new Color(look.wall).multiplyScalar(1.35) });
+    const skin = this.fine ? fineWall(look.wall, look.rib) : null;
+    /** Wand mit Tafeln, die Zahl der Tafeln passt zur Größe */
+    const wide = (w: number, h: number) => {
+      if (!skin) return wall;
+      const m = new MeshLambertMaterial({ map: sized(skin.map, w, h), color: new Color(1.5, 1.5, 1.5) });
+      m.userData = { bump: sized(skin.bump, w, h), deep: 3, rough: 0.7 };
+      return m;
+    };
     const rib = new MeshPhongMaterial({ color: look.rib, shininess: 70 });
     const dark = new MeshLambertMaterial({ color: new Color(look.wall).multiplyScalar(0.55) });
-    const add = (geo: BufferGeometry, mat: Material, x: number, y: number, z: number) => {
+    const add = (geo: BufferGeometry, mat: Material, x: number, y: number, z: number, flat = false) => {
       const m = new Mesh(geo, mat);
       m.position.set(x, y, z);
+      // Wände und Decke werfen keinen Schatten, das Licht kommt von oben herein
+      m.userData.flat = flat;
       g.add(m);
       return m;
     };
-    add(new PlaneGeometry(VT_SIDE, VT_STEP).rotateX(-Math.PI / 2), new MeshLambertMaterial({ map: floor }), 0, 0, VT_STEP / 2);
-    add(new PlaneGeometry(VT_SIDE, VT_STEP).rotateX(Math.PI / 2), dark, 0, ROOM, VT_STEP / 2);
+    const ground = new MeshLambertMaterial({ map: floor });
+    ground.userData = { rough: 0.28, metal: 0.1 };
+    add(new PlaneGeometry(VT_SIDE, VT_STEP).rotateX(-Math.PI / 2), ground, 0, 0, VT_STEP / 2, true);
+    add(new PlaneGeometry(VT_SIDE, VT_STEP).rotateX(Math.PI / 2), dark, 0, ROOM, VT_STEP / 2, true);
+    if (this.fine) {
+      // Gesims und Deckenbalken
+      for (const [h, w] of [[0.16, 0.75], [0.34, 0.5], [0.5, 0.3]]) for (const s of [-1, 1]) add(new BoxGeometry(w, h, VT_SIDE), rib, s * (HALF - w / 2), ROOM - h / 2, HALF, true);
+      for (let k = 0; k < 4; k++) add(new BoxGeometry(VT_SIDE, 0.28, 0.42), dark, 0, ROOM - 0.14, 2.4 + k * 4.4, true);
+    }
     for (const s of [-1, 1]) {
-      add(new BoxGeometry(0.4, ROOM, VT_STEP), wall, s * (HALF + 0.2), ROOM / 2, VT_STEP / 2);
+      add(new BoxGeometry(0.4, ROOM, VT_STEP), wide(VT_STEP, ROOM), s * (HALF + 0.2), ROOM / 2, VT_STEP / 2, true);
       add(new BoxGeometry(0.16, 0.5, VT_SIDE), rib, s * (HALF - 0.06), 0.25, HALF);
       // Pfeiler mit gestuftem Kopf und Fuß, wie in alten Bankhallen
       for (let k = 0; k < 4; k++) {
@@ -321,13 +360,18 @@ export class VaultScene {
     for (let k = 0; k < 3; k++) {
       add(new CylinderGeometry(1.15, 0.8, 0.22, 8), rib, 0, ROOM - 0.12, 3.5 + k * 5.6);
       add(new CircleGeometry(0.78, 8).rotateX(Math.PI / 2), new MeshBasicMaterial({ color: 0xfff3d4 }), 0, ROOM - 0.25, 3.5 + k * 5.6);
+      if (this.fine) {
+        const cone = lightCone(ROOM - 0.3);
+        cone.position.set(0, (ROOM - 0.3) / 2, 3.5 + k * 5.6);
+        g.add(cone);
+      }
     }
     // Wand mit Durchgang nach vorn; in Ebene 1 ist sie geschlossen
-    if (!level) add(new BoxGeometry(VT_SIDE, ROOM, 0.4), wall, 0, ROOM / 2, -0.2);
+    if (!level) add(new BoxGeometry(VT_SIDE, ROOM, 0.4), wide(VT_SIDE, ROOM), 0, ROOM / 2, -0.2, true);
     const deep = VT_STEP - VT_SIDE;
-    for (const s of [-1, 1]) add(new BoxGeometry(HALF - DOOR, ROOM, deep), wall, s * (DOOR + (HALF - DOOR) / 2), ROOM / 2, VT_SIDE + deep / 2);
-    add(new BoxGeometry(DOOR * 2, ROOM - 4.2, deep), wall, 0, 4.2 + (ROOM - 4.2) / 2, VT_SIDE + deep / 2);
-    const arch = add(new TorusGeometry(2.25, 0.22, 6, 28), rib, 0, 2.05, VT_SIDE - 0.02);
+    for (const s of [-1, 1]) add(new BoxGeometry(HALF - DOOR, ROOM, deep), wide(HALF - DOOR, ROOM), s * (DOOR + (HALF - DOOR) / 2), ROOM / 2, VT_SIDE + deep / 2, true);
+    add(new BoxGeometry(DOOR * 2, ROOM - 4.2, deep), wall, 0, 4.2 + (ROOM - 4.2) / 2, VT_SIDE + deep / 2, true);
+    const arch = add(new TorusGeometry(2.25, 0.22, this.fine ? 14 : 6, this.fine ? 72 : 28), rib, 0, 2.05, VT_SIDE - 0.02);
     arch.scale.y = 1.02;
     // Strahlenkranz über dem Tor
     for (let k = 0; k <= 12; k++) {
@@ -337,23 +381,23 @@ export class VaultScene {
       ray.rotation.z = a - Math.PI / 2;
     }
     // Rundes Portal: füllt die Ecken des Durchgangs
-    add(new RingGeometry(2.1, 3.2, 28), new MeshLambertMaterial({ color: new Color(look.wall).multiplyScalar(0.8), side: DoubleSide }), 0, 2.05, VT_SIDE + 0.02);
+    add(new RingGeometry(2.1, 3.2, this.fine ? 72 : 28), new MeshLambertMaterial({ color: new Color(look.wall).multiplyScalar(0.8), side: DoubleSide }), 0, 2.05, VT_SIDE + 0.02, true);
     if (level < VT_LEVELS.length - 1) {
       // Runde Tür an einer Angel
       const pivot = new Group();
       pivot.position.set(-DOOR - 0.1, 2.05, VT_SIDE + 0.2);
-      const plate = new Mesh(new CylinderGeometry(2.12, 2.12, 0.34, 28).rotateX(Math.PI / 2), new MeshPhongMaterial({ color: LOOK[level + 1].wall, shininess: 80, specular: 0x777777 }));
+      const plate = new Mesh(new CylinderGeometry(2.12, 2.12, 0.34, this.fine ? 72 : 28).rotateX(Math.PI / 2), new MeshPhongMaterial({ color: LOOK[level + 1].wall, shininess: 80, specular: 0x777777 }));
       plate.position.x = DOOR + 0.1;
       const wheel = new Group();
       const metal = new MeshPhongMaterial({ color: LOOK[level + 1].rib, shininess: 90, specular: 0x999999 });
-      wheel.add(new Mesh(new TorusGeometry(0.75, 0.08, 8, 24), metal));
+      wheel.add(new Mesh(new TorusGeometry(0.75, 0.08, this.fine ? 14 : 8, this.fine ? 48 : 24), metal));
       for (let k = 0; k < 3; k++) {
-        const bar = new Mesh(new CylinderGeometry(0.06, 0.06, 1.8, 8), metal);
+        const bar = new Mesh(new CylinderGeometry(0.06, 0.06, 1.8, this.seg(8)), metal);
         bar.rotation.z = (k * Math.PI) / 3;
         wheel.add(bar);
       }
       for (let k = 0; k < 10; k++) {
-        const bolt = new Mesh(new CylinderGeometry(0.11, 0.11, 0.12, 8).rotateX(Math.PI / 2), metal);
+        const bolt = new Mesh(new CylinderGeometry(0.11, 0.11, 0.12, this.fine ? 6 : 8).rotateX(Math.PI / 2), metal);
         bolt.position.set(Math.cos((k * Math.PI) / 5) * 1.75, Math.sin((k * Math.PI) / 5) * 1.75, 0);
         wheel.add(bolt);
       }
@@ -379,9 +423,9 @@ export class VaultScene {
         m.position.y = y;
         shaft.add(m);
       }
-      const pipe = new Mesh(new CylinderGeometry(0.3, 0.3, ROOM - 0.5, 10), new MeshPhongMaterial({ color: 0xa9d8e6, transparent: true, opacity: 0.45 }));
+      const pipe = new Mesh(new CylinderGeometry(0.3, 0.3, ROOM - 0.5, this.seg(10)), new MeshPhongMaterial({ color: 0xa9d8e6, transparent: true, opacity: 0.45 }));
       pipe.position.set(-1.1, (ROOM - 0.5) / 2 + 0.5, 0);
-      const knee = new Mesh(new CylinderGeometry(0.26, 0.26, 1.1, 10).rotateZ(Math.PI / 2), steel);
+      const knee = new Mesh(new CylinderGeometry(0.26, 0.26, 1.1, this.seg(10)).rotateZ(Math.PI / 2), steel);
       knee.position.set(-0.6, 0.45, 0);
       shaft.add(pipe, knee);
     }
@@ -403,22 +447,31 @@ export class VaultScene {
     const iron = new MeshPhongMaterial({ color: 0x3b4a63, shininess: 40, flatShading: true });
     const mint = new MeshPhongMaterial({ color: 0x7fd6ae, shininess: 30, flatShading: true });
     // Trichter
-    add(new CylinderGeometry(1, 0.45, 0.9, 8, 1, true), new MeshPhongMaterial({ color: 0xf2b880, side: DoubleSide, shininess: 70, flatShading: true }), 0, 1.2, 1);
+    add(new CylinderGeometry(1, 0.45, 0.9, this.seg(8), 1, true), new MeshPhongMaterial({ color: 0xf2b880, side: DoubleSide, shininess: 70, flatShading: true }), 0, 1.2, 1);
     add(new CylinderGeometry(0.42, 0.7, 0.8, 8), iron, 0, 0.4, 1);
-    for (const s of [-1, 1]) add(new CylinderGeometry(0.22, 0.22, 2.4, 8).rotateZ(Math.PI / 2), iron, s * 1.7, 0.5, 0.9);
+    for (const s of [-1, 1]) add(new CylinderGeometry(0.22, 0.22, 2.4, this.seg(8)).rotateZ(Math.PI / 2), iron, s * 1.7, 0.5, 0.9);
+    if (this.fine) {
+      // Nietenreihen und Reifen am Kessel, Beine am Trichter
+      const rivet = new SphereGeometry(0.045, 10, 6);
+      for (const [y, rad] of [[0.35, 1.38], [2.15, 1.18]]) {
+        add(new TorusGeometry(rad, 0.05, 8, 48).rotateX(Math.PI / 2), iron, -4, y, 1.3);
+        for (let k = 0; k < 24; k++) add(rivet, copper, -4 + Math.cos((k / 24) * Math.PI * 2) * (rad + 0.05), y, 1.3 + Math.sin((k / 24) * Math.PI * 2) * (rad + 0.05));
+      }
+      for (let k = 0; k < 8; k++) for (const y of [0.2, 1.5]) add(rivet, iron, 2.85 + k * 0.33, y, 2.06);
+    }
     // Schmelze (von innen gesehen rechts): Kessel, Feuerloch, Kamin
-    add(new CylinderGeometry(1.15, 1.4, 2.4, 10), copper, -4, 1.2, 1.3);
-    add(new SphereGeometry(1.15, 10, 6, 0, 7, 0, 1.6), copper, -4, 2.4, 1.3);
-    add(new CylinderGeometry(0.35, 0.45, 3.6, 8), iron, -4, 5, 1.1);
+    add(new CylinderGeometry(1.15, 1.4, 2.4, this.seg(10)), copper, -4, 1.2, 1.3);
+    add(new SphereGeometry(1.15, this.seg(10), this.seg(6), 0, 7, 0, 1.6), copper, -4, 2.4, 1.3);
+    add(new CylinderGeometry(0.35, 0.45, 3.6, this.seg(8)), iron, -4, 5, 1.1);
     add(new CircleGeometry(0.5, 14), this.fire, -4, 1.1, 2.72);
-    add(new TorusGeometry(0.56, 0.1, 6, 16), iron, -4, 1.1, 2.68);
+    add(new TorusGeometry(0.56, 0.1, this.fine ? 12 : 6, this.seg(16)), iron, -4, 1.1, 2.68);
     // Konfettimühle: Kasten, Walze, Auswurfrohr
     add(new BoxGeometry(2.6, 1.7, 1.9), mint, 4, 0.85, 1.1);
     this.drum.position.set(4, 1.85, 1.25);
     g.add(this.drum);
     add(new BoxGeometry(0.25, 0.9, 1.3), iron, 2.9, 2, 1.2);
     add(new BoxGeometry(0.25, 0.9, 1.3), iron, 5.1, 2, 1.2);
-    const horn = add(new CylinderGeometry(0.62, 0.22, 1.5, 10, 1, true), new MeshPhongMaterial({ color: 0xffb3c7, side: DoubleSide, flatShading: true }), 5.9, 2.4, 1.4);
+    const horn = add(new CylinderGeometry(0.62, 0.22, 1.5, this.seg(10), 1, true), new MeshPhongMaterial({ color: 0xffb3c7, side: DoubleSide, flatShading: true }), 5.9, 2.4, 1.4);
     horn.rotation.set(0.5, 0, -0.35);
     return g;
   }
@@ -427,7 +480,7 @@ export class VaultScene {
   private exitDoor(): Group {
     const g = new Group();
     const gold = new MeshPhongMaterial({ color: 0xffcf4a, shininess: 100, specular: 0xffffff });
-    const plate = new Mesh(new CylinderGeometry(2.12, 2.12, 0.4, 28).rotateX(Math.PI / 2), gold);
+    const plate = new Mesh(new CylinderGeometry(2.12, 2.12, 0.4, this.fine ? 72 : 28).rotateX(Math.PI / 2), gold);
     const hole = new Mesh(new CircleGeometry(0.2, 12).rotateY(Math.PI), new MeshBasicMaterial({ color: 0x1a1230 }));
     hole.position.z = -0.21;
     const slot = new Mesh(new BoxGeometry(0.16, 0.5, 0.02), hole.material);
@@ -449,7 +502,7 @@ export class VaultScene {
     this.tool = n;
     disposeAll(this.hands);
     this.hands.clear();
-    const lam = (color: number) => new MeshLambertMaterial({ color: new Color(color).multiplyScalar(0.62), flatShading: true });
+    const lam = (color: number) => new MeshLambertMaterial({ color: new Color(color).multiplyScalar(this.fine ? 0.8 : 0.62), flatShading: !this.fine });
     const add = (geo: BufferGeometry, mat: Material, x: number, y: number, z: number, rx = 0, rz = 0) => {
       const m = new Mesh(geo, mat);
       m.position.set(x, y, z);
@@ -458,28 +511,30 @@ export class VaultScene {
       return m;
     };
     const [glove, metal, wood] = [lam(0xff9d76), lam([0, 0x5fb3a1, 0xc9d1dc, 0x8794a8, 0xf26d6d, 0x6ea8ff, 0xb497f2, 0xffcf4a][n] || 0xc9d1dc), lam(0xa86f45)];
+    if (n) metal.userData = { metal: 0.75, rough: 0.32 };
     if (n === 0) {
       for (const s of [-1, 1]) {
-        add(new SphereGeometry(0.095, 8, 6).scale(1, 0.7, 1.3), glove, s * 0.2, -0.3, -0.55);
-        add(new CapsuleGeometry(0.06, 0.3, 3, 8), lam(0x2f6f8f), s * 0.25, -0.38, -0.32, 1.2);
+        add(new SphereGeometry(0.095, this.seg(8), this.seg(6)).scale(1, 0.7, 1.3), glove, s * 0.2, -0.3, -0.55);
+        add(new CapsuleGeometry(0.06, 0.3, 3, this.seg(8)), lam(0x2f6f8f), s * 0.25, -0.38, -0.32, 1.2);
       }
     } else if (n === 1) {
-      add(new CylinderGeometry(0.17, 0.12, 0.26, 12, 1, true), new MeshPhongMaterial({ color: 0x5fb3a1, side: DoubleSide }), 0.26, -0.27, -0.6, -0.5);
+      add(new CylinderGeometry(0.17, 0.12, 0.26, this.seg(12), 1, true), new MeshPhongMaterial({ color: 0x5fb3a1, side: DoubleSide }), 0.26, -0.27, -0.6, -0.5);
       add(new CircleGeometry(0.12, 12).rotateX(-Math.PI / 2), metal, 0.26, -0.37, -0.55, -0.5);
-      add(new TorusGeometry(0.17, 0.012, 5, 16, Math.PI), lam(0xeeeeee), 0.26, -0.18, -0.65, 0.4);
+      add(new TorusGeometry(0.17, 0.012, 8, this.seg(16), Math.PI), lam(0xeeeeee), 0.26, -0.18, -0.65, 0.4);
     } else if (n <= 4) {
       const w = [0, 0, 0.16, 0.3, 0.56][n];
-      add(new CylinderGeometry(0.02, 0.02, n === 2 ? 0.25 : 0.8, 7), wood, 0.3, -0.33, -0.45, 1.25);
+      add(new CylinderGeometry(0.02, 0.02, n === 2 ? 0.25 : 0.8, this.seg(7)), wood, 0.3, -0.33, -0.45, 1.25);
       add(new BoxGeometry(w, 0.02, n === 2 ? 0.24 : 0.3), metal, 0.3, -0.24, n === 2 ? -0.68 : -0.92, 0.25);
       if (n > 2) for (const s of [-1, 1]) add(new BoxGeometry(0.02, 0.08, 0.3), metal, 0.3 + (s * w) / 2, -0.21, -0.92, 0.25);
-      add(new SphereGeometry(0.06, 8, 6), glove, 0.3, -0.36, -0.36);
+      add(new SphereGeometry(0.06, this.seg(8), this.seg(6)), glove, 0.3, -0.36, -0.36);
     } else {
       const w = 0.07 + (n - 5) * 0.025;
-      add(new CylinderGeometry(w * 0.7, w, 0.7, 10), metal, 0.3, -0.28, -0.55, -1.35);
-      add(new CylinderGeometry(w, w * 2.1, 0.22, 10, 1, true), new MeshPhongMaterial({ color: 0x2a2f45, side: DoubleSide }), 0.3, -0.18, -0.96, -1.35 + Math.PI);
-      add(new TorusGeometry(w * 1.1, 0.016, 5, 14), lam(0xffffff), 0.3, -0.27, -0.6);
+      add(new CylinderGeometry(w * 0.7, w, 0.7, this.seg(10)), metal, 0.3, -0.28, -0.55, -1.35);
+      add(new CylinderGeometry(w, w * 2.1, 0.22, this.seg(10), 1, true), new MeshPhongMaterial({ color: 0x2a2f45, side: DoubleSide }), 0.3, -0.18, -0.96, -1.35 + Math.PI);
+      add(new TorusGeometry(w * 1.1, 0.016, 8, this.seg(14)), lam(0xffffff), 0.3, -0.27, -0.6);
       if (n === 7) for (const s of [-1, 1]) add(new ConeGeometry(0.05, 0.3, 6), lam(0xff7d5c), 0.3 + s * 0.14, -0.28, -0.5, -1.35);
     }
+    if (this.fine) refine(this.hands, false);
   }
 
   // ------------------------------------------------------------------- Stand
@@ -513,6 +568,7 @@ export class VaultScene {
         const beam = new Mesh(new CylinderGeometry(0.3, 0.42, 3.4, 12, 1, true), new MeshBasicMaterial({ color: 0xffa8c5, transparent: true, opacity: 0.2, side: DoubleSide, blending: AdditiveBlending, depthWrite: false }));
         beam.position.y = 1.7;
         g.add(gem, band, beam);
+        if (this.fine) refine(g);
         this.scene.add(g);
         this.relics.set(id, g);
       }
@@ -525,11 +581,11 @@ export class VaultScene {
       const p = run.people[mate.i];
       if (!p || this.mates.has(mate.i)) continue;
       const body = new Group();
-      const suit = new Mesh(new CapsuleGeometry(0.28, 0.75, 4, 10), new MeshLambertMaterial({ color: mate.color }));
+      const suit = new Mesh(new CapsuleGeometry(0.28, 0.75, this.fine ? 10 : 4, this.seg(10)), new MeshLambertMaterial({ color: mate.color }));
       suit.position.y = 0.7;
-      const head = new Mesh(new SphereGeometry(0.23, 12, 9), new MeshLambertMaterial({ color: 0xffd9b8 }));
+      const head = new Mesh(new SphereGeometry(0.23, this.seg(12), this.seg(9)), new MeshLambertMaterial({ color: 0xffd9b8 }));
       head.position.y = 1.42;
-      const hat = new Mesh(new SphereGeometry(0.27, 12, 6, 0, 7, 0, 1.5), new MeshPhongMaterial({ color: 0xffd45e, shininess: 70 }));
+      const hat = new Mesh(new SphereGeometry(0.27, this.seg(12), this.seg(6), 0, 7, 0, 1.5), new MeshPhongMaterial({ color: 0xffd45e, shininess: 70 }));
       hat.position.y = 1.47;
       const canvas = document.createElement("canvas");
       canvas.width = 256;
@@ -547,7 +603,9 @@ export class VaultScene {
       const label = new Sprite(new SpriteMaterial({ map }));
       label.scale.set(1.5, 0.33, 1);
       label.position.y = 2.1;
-      body.add(suit, head, hat, label);
+      body.add(suit, head, hat);
+      if (this.fine) refine(body);
+      body.add(label);
       this.scene.add(body);
       this.mates.set(mate.i, { body, label, x: p.x / 100, z: p.z / 100 });
     }
@@ -575,11 +633,11 @@ export class VaultScene {
   private build(h: Heap) {
     const base = h.level * VT_STEP;
     const pos = h.mesh.geometry.attributes.position as BufferAttribute;
-    const rows = VT_SIDE * 2 + 1;
-    for (let j = 0; j < rows; j++) for (let i = 0; i < h.cols; i++) {
-      const x = h.from + i / 2 - HALF;
-      const y = this.ground(x, base + j / 2);
-      pos.setXYZ(j * h.cols + i, x, y > 0.05 ? y + (noise(i + h.level, j) - 0.5) * 0.07 : y, j / 2);
+    const fold = (h.rows - 1) / VT_SIDE;
+    for (let j = 0; j < h.rows; j++) for (let i = 0; i < h.cols; i++) {
+      const x = h.from + i / fold - HALF;
+      const y = this.ground(x, base + j / fold);
+      pos.setXYZ(j * h.cols + i, x, y > 0.05 ? y + (noise(i + h.level, j) - 0.5) * 0.07 : y, j / fold);
     }
     pos.needsUpdate = true;
     h.mesh.geometry.computeVertexNormals();
@@ -588,7 +646,7 @@ export class VaultScene {
     for (let cz = 0; cz < VT_SIDE; cz++) for (let cx = h.from; cx < h.to; cx++) {
       const c = h.level * AREA + cz * VT_SIDE + cx;
       const n = this.run.heap[c];
-      const many = n <= 6 ? n : Math.min(LOOSE, 5 + Math.floor(Math.sqrt(n) / 2));
+      const many = n <= 6 ? n : this.fine ? Math.min(n, LOOSE_FINE, 9 + Math.floor(Math.sqrt(n))) : Math.min(LOOSE, 5 + Math.floor(Math.sqrt(n) / 2));
       for (let a = 0; a < many; a++) {
         const x = cx + 0.08 + noise(c, a) * 0.84 - HALF;
         const z = cz + 0.08 + noise(c, a + 40) * 0.84;
@@ -687,6 +745,15 @@ export class VaultScene {
     (this.scene.fog as Fog).color.lerp(new Color(LOOK[here].fog), Math.min(1, dt * 3));
     (this.scene.background as Color).copy((this.scene.fog as Fog).color);
     this.rooms.forEach((g, i) => (g.visible = Math.abs(i - here) <= 1 || (i < here ? here - i < 3 : i <= this.run.open + 1 && i - here < 3)));
+    if (this.shade) {
+      this.shade.follow(this.x, this.z, this.yaw);
+      for (const h of this.heaps) {
+        h.loose.castShadow = h.level === here;
+        // Lose Stücke hinter verschlossenen Türen sieht niemand
+        h.loose.visible = Math.abs(h.level - here) <= 1 && h.level <= this.run.open;
+      }
+    }
+    this.dust?.move(this.time, this.x, this.z);
     for (const d of this.doors) d.pivot.rotation.y += (d.open - d.pivot.rotation.y) * Math.min(1, dt * 1.6);
 
     this.swing = Math.max(0, this.swing - dt * 4);
@@ -712,9 +779,13 @@ export class VaultScene {
     // Auf langsamen Geräten lieber etwas gröber als ruckelig
     this.slow = ms > 38 ? this.slow + 1 : Math.max(0, this.slow - 0.5);
     if (this.slow > 40 && this.ratio > 0.6) {
-      this.ratio = Math.max(0.6, this.ratio * 0.75);
       this.slow = 0;
-      this.renderer.setPixelRatio(this.ratio);
+      // Bei hohen Details erst bis zur normalen Schärfe, dann ohne Schatten, erst danach gröber
+      if (this.fine && this.ratio <= 1 && this.shade?.light.castShadow) this.shade.light.castShadow = false;
+      else {
+        this.ratio = Math.max(this.fine && this.ratio > 1 ? 1 : 0.6, this.ratio * 0.75);
+        this.renderer.setPixelRatio(this.ratio);
+      }
     }
   }
 
@@ -829,6 +900,8 @@ export class VaultScene {
   }
   dispose() {
     disposeAll(this.scene);
+    this.mirror?.dispose();
+    this.shade?.light.dispose();
     this.renderer.dispose();
   }
 }
@@ -840,6 +913,7 @@ function disposeAll(root: Object3D) {
     for (const mat of [m.material].flat()) {
       if (!mat) continue;
       (mat as MeshLambertMaterial).map?.dispose();
+      (mat as MeshLambertMaterial).bumpMap?.dispose();
       mat.dispose();
     }
     if (o instanceof InstancedMesh) o.dispose();

@@ -20,10 +20,14 @@ export interface VaultViewProps {
   mates: VaultMate[];
   can: boolean;
   auto: boolean;
+  /** hohe Details; ein Wechsel baut das Bild neu auf */
+  fine: boolean;
+  /** Ort und Blick, überleben den Wechsel */
+  spot: MutableRefObject<[number, number, number, number] | null>;
   /** Knopf „Greifen“ auf dem Touchscreen gedrückt */
   hold: MutableRefObject<boolean>;
   act: (kind: VtStep[0], a?: number, b?: number) => VtResult | null;
-  onKey: (key: "auto" | "overload" | "rally") => void;
+  onKey: (key: "auto" | "overload" | "rally" | "fine") => void;
   /** Wirbel von außen auslösen (Knopf) */
   vortex: MutableRefObject<() => void>;
 }
@@ -40,7 +44,10 @@ export default function VaultView(props: VaultViewProps) {
     const el = canvas.current!;
     let scene: VaultScene;
     try {
-      scene = new VaultScene(el, live.current.now.current, live.current.me);
+      scene = new VaultScene(el, live.current.now.current, live.current.me, live.current.fine);
+      const { spot } = live.current;
+      if (spot.current) [scene.x, scene.z, scene.yaw, scene.pitch] = spot.current;
+      spot.current = null;
     } catch {
       setFailed(true);
       return;
@@ -173,6 +180,7 @@ export default function VaultView(props: VaultViewProps) {
       else if (e.code === "KeyE") live.current.onKey("overload");
       else if (e.code === "KeyR") live.current.onKey("rally");
       else if (e.code === "KeyF") live.current.onKey("auto");
+      else if (e.code === "KeyG") live.current.onKey("fine");
     };
     const release = (e: KeyboardEvent) => keys.delete(e.code);
     const stop = () => {
@@ -200,6 +208,7 @@ export default function VaultView(props: VaultViewProps) {
       window.removeEventListener("keydown", press);
       window.removeEventListener("keyup", release);
       window.removeEventListener("blur", stop);
+      live.current.spot.current = [scene.x, scene.z, scene.yaw, scene.pitch];
       scene.dispose();
     };
   }, []);
