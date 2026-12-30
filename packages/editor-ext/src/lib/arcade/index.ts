@@ -38,3 +38,4 @@ export * from "./scratch";
 export * from "./patterns-data";
 export * from "./patterns";
 export * from "./heap";
+export * from "./vault";

@@ -461,6 +461,20 @@ export const GAMES: GameInfo[] = [
       { key: "halls", label: "Length", values: [v(5, "All five halls (long)"), v(1, "Only the garage (short)"), v(2, "Two halls"), v(3, "Three halls")] },
     ],
   },
+  {
+    id: "vault", saves: true, idle: true, name: "Old Money", icon: "🪙", about: "Empty a 3D vault with one million coins and banknotes", players: [1, 6], bots: false,
+    search: "altgeld tresor münzen muenzen scheine geld schmelze schredder konfetti drohnen one million coins shred a billion 3d vault coins money shredder idle incremental clicker klicker",
+    options: [
+      { key: "mode", label: "With several people", values: [v("own", "Everyone empties their own vault"), v("coop", "Together: one vault for all")] },
+      {
+        key: "end", label: "The game ends",
+        values: [
+          v("never", "Never: your vault stays"), v("m15", "After 15 minutes"), v("m30", "After 30 minutes"), v("m60", "After 1 hour"),
+          v("p50", "After 50,000 pieces (short)"), v("p170", "After 170,000 pieces"), v("p1000", "When the vault is empty: 1 million pieces (long)"),
+        ],
+      },
+    ],
+  },
 ];
 const byId = new Map(GAMES.map((g) => [g.id, g]));
 export const gameInfo = (id: string): GameInfo | undefined => byId.get(id);
