@@ -63,6 +63,7 @@ eigenen Server, es werden keine fremden Dienste aufgerufen.
 | Rotes Telefon (USA gegen UdSSR) | 2 | ja | |
 | Sperrstunde (ab v1.40.1) | 1–6 | nein | Zombie-Apokalypse-Simulator |
 | Datenputz (ab v1.40.1) | 1–8 | nein | Defragmentier-Spiele |
+| Neonläufer (ab v1.40.1) | 1–8 | nein | Endlosläufer wie Subway Surfers |
 | Vormarsch (ab v1.40.1) | 1–8 | Computer-Reiche | Gebiete erobern in Echtzeit |
 | Runenwerkstatt (ab v1.40.1) | 1–4 | nein | Zauberstäbe selbst bauen, Raum für Raum |
 | Sternenwacht (ab v1.40.1) | 1–4 | nein | Space Invaders und Galaga, mit Aufrüstungen nach jedem Level |
@@ -129,6 +130,7 @@ der Spielauswahl findet sie auch unter dem bekannten Namen.
 - **Rotes Telefon**: siehe unten.
 - **Sperrstunde**: siehe unten.
 - **Datenputz**: siehe unten.
+- **Neonläufer**: siehe unten.
 - **Vormarsch**: siehe unten.
 - **Runenwerkstatt**: siehe unten.
 - **Sternenwacht**: siehe unten.
@@ -138,7 +140,7 @@ der Spielauswahl findet sie auch unter dem bekannten Namen.
 - **Paketpost**: siehe unten.
 
 Minensuche, Flipper, Blocksturz, Bit-Battle, Steinbrecher, 2048, Kistenschieber, Farbcode knacken, Minigolf,
-Subnetz-Rennen, Port-Alarm, Lückenfüller, Wasser sortieren, Hardware Defence, Seifenblasen, Geheimschrift, Hardware-Klicker, Datenputz, Datenwerk, Schrott & Schulden, Rubbelkiosk und Altgeld (außer im gemeinsamen Tresor) spielt jede Person für sich, wann sie möchte. Alle haben dasselbe Feld, dieselben Steine
+Subnetz-Rennen, Port-Alarm, Lückenfüller, Wasser sortieren, Hardware Defence, Seifenblasen, Geheimschrift, Hardware-Klicker, Datenputz, Neonläufer, Datenwerk, Schrott & Schulden, Rubbelkiosk und Altgeld (außer im gemeinsamen Tresor) spielt jede Person für sich, wann sie möchte. Alle haben dasselbe Feld, dieselben Steine
 oder dieselben Aufgaben. Bei Schlange, Malen und Raten, Quizduell, Tipp-Rennen, Grenzgänger und Planetenschwarm sind alle
 gleichzeitig dabei: Es geht los, wenn alle auf **Ich bin bereit** geklickt haben, spätestens nach 90 Sekunden.
 
@@ -450,6 +452,37 @@ sonst die meisten sauberen Sektoren.
 
 **Speichern** legt den Spielstand ab, alle 10 Einsätze geschieht das von allein. Fortsetzen geht über **Spiel spielen > Datenputz**
 oder im Freunde-Menü, auch wenn der alte Chat gelöscht ist. Die Speicherdauer des Chats zählt bei einem laufenden Spiel ab dem letzten Zug.
+
+### Neonläufer
+
+Endloslauf in 3D durch eine Stadt bei Nacht. Der kleine Roboter rennt von allein und wird immer schneller, du wechselst zwischen
+drei Spuren, springst und rutschst.
+
+| | Tastatur | Handy |
+| --- | --- | --- |
+| Spur wechseln | **←** **→** oder **A** **D** | seitlich wischen |
+| Springen | **↑**, **W** oder Leertaste | nach oben wischen |
+| Rutschen, in der Luft schnell landen | **↓** oder **S** | nach unten wischen |
+| Schutzfeld einschalten | **E** oder Umschalttaste | zweimal tippen oder Knopf |
+| Pause | **P** | Knopf |
+
+- **Hindernisse**: Über Sperren springen, unter Schildern mit Pfeilen durchrutschen, um Automaten und Laster herumlaufen. Rote Laster
+  mit Scheinwerfern kommen entgegen. Eine Spur ist immer zu schaffen.
+- **Dächer**: Grüne Rampen führen auf die Laster. Oben liegen oft Münzen, von Dach zu Dach geht es mit einem Sprung.
+- **Anstoßen**: Wer etwas nur seitlich streift, stolpert, und die Wachdrohne kommt näher. Ein zweiter Rempler innerhalb von fünf
+  Sekunden beendet den Lauf, ein Zusammenstoß von vorn sofort.
+- **Extras**: Münzmagnet, doppelte Punkte, Sprungschuhe (springen bis aufs Dach), Raketenrucksack und Überraschungskiste.
+- **Ausbau**: Mit Münzen halten die Extras in sechs Stufen länger. Dazu gibt es Schutzfelder (retten vor einem Zusammenstoß), einen
+  fliegenden Start und sechs Figuren, die nur anders aussehen.
+- **Aufgaben**: Immer drei gleichzeitig. Sind alle geschafft, zählt jeder Meter dauerhaft einen Punkt mehr (höchstens × 30).
+- **Viertel**: Alle 800 Meter wechselt die Stadt: Neonstadt, Hafen, Altstadt, Datental.
+
+Einstellbar sind die Schwierigkeit (Tempo und Abstände) und das Ende: nie oder nach 1, 3, 5 oder 10 Läufen pro Person. Zu mehreren läuft
+jede Person, wann sie möchte. Der erste, zweite, dritte Lauf hat für alle dieselbe Strecke, der beste Lauf gewinnt. Bei fester Zahl an
+Läufen sind die, die vorher gelaufen sind, als durchscheinende Geister zu sehen.
+
+Wer das Fenster schließt, beendet den Lauf und behält die Münzen. **Speichern** legt den Spielstand ab, alle 10 Läufe geschieht das von
+allein. Das Spiel braucht einen Browser mit WebGL. Ist das Gerät zu langsam, wird das Bild von selbst gröber.
 
 ### Vormarsch
 
@@ -817,7 +850,7 @@ Bildschirm. Zurück geht es mit demselben Knopf oder mit **Esc**, das Spiel blei
 - Der Knopf links daneben blendet Mitspielende, Rückgängig, Aufgeben und Spielregeln ein oder aus. Bei breiten Spielen
   sind sie zuerst ausgeblendet, bei quadratischen und hohen Feldern wie Schach oder Blocksturz ist daneben Platz.
 - **Noch einmal spielen** bleibt im Vollbild.
-- Den Knopf gibt es bei den 48 Spielen, die von mehr Platz etwas haben. Ohne Vollbild bleiben Stadt Land Fluss,
+- Den Knopf gibt es bei den 49 Spielen, die von mehr Platz etwas haben. Ohne Vollbild bleiben Stadt Land Fluss,
   Galgenmännchen, Tic-Tac-Toe, Bit-Battle, Quizduell, Farbcode knacken, Fünf Würfel, Subnetz-Rennen, Port-Alarm,
   Tipp-Rennen, Blackjack, Wasser sortieren und Geheimschrift.
 - Safari auf dem iPhone erlaubt Webseiten kein echtes Vollbild. Dort füllt das Spiel nur das Browserfenster.
@@ -844,7 +877,7 @@ lange wiederholen, bis er passt.
 
 Nicht möglich ist das, sobald ein zweiter Mensch mitspielt, nach dem Aufgeben und bei Spielen in Echtzeit
 (Flipper, Blocksturz, Bit-Battle, Schlange, Steinbrecher, Quizduell, Port-Alarm, Tipp-Rennen,
-Grenzgänger, Planetenschwarm, Hardware Defence, Hardware-Klicker, Rubbelkiosk, Datenwerk, Sperrstunde, Datenputz, Vormarsch, Runenwerkstatt, Sternenwacht, Schrott & Schulden, Musterwerk, Strippenzieher, Altgeld, Kaltgang, Paketpost) sowie bei Hacker-Abwehr, Minigolf, Farbcode knacken, Subnetz-Rennen, Blackjack und
+Grenzgänger, Planetenschwarm, Hardware Defence, Hardware-Klicker, Rubbelkiosk, Datenwerk, Sperrstunde, Datenputz, Neonläufer, Vormarsch, Runenwerkstatt, Sternenwacht, Schrott & Schulden, Musterwerk, Strippenzieher, Altgeld, Kaltgang, Paketpost) sowie bei Hacker-Abwehr, Minigolf, Farbcode knacken, Subnetz-Rennen, Blackjack und
 Geheimschrift. Kistenschieber, Wasser sortieren und Solitär haben eigene Knöpfe auf dem Spielfeld.
 
 ### Nach dem Spiel
@@ -914,6 +947,10 @@ aufbewahrt werden. Gespeicherte Spielstände vom Hardware-Tycoon sind davon nich
   Schritte pro Sekunde), der Server spielt sie nach und schreibt Daten und Kerne gut. Dort darf nur gerechnet werden, was
   überall gleich rundet, also kein `Math.sin`, `Math.pow` oder `Math.random`. Viren, Knoten und Preise: `sweep-data.ts`, Namen: `boards/sweep-names.ts`,
   Bilder: `boards/sweep-art.ts`.
+- Neonläufer: Regeln, Strecke und Preise in `dash.ts` (60 Schritte pro Sekunde). Gespeichert werden nur die Eingaben mit Zeitpunkt, je drei
+  Zeichen; der Server spielt sie nach. Auch hier gilt: kein `Math.sin`, `Math.pow` oder `Math.random`. Die Strecke hängt nur von der Startzahl
+  und der Nummer des Laufs ab, das Tempo nur vom Ort, darum passen die Geister. Ansicht mit three.js: `boards/dash-scene.ts`, Körper
+  `dash-models.ts`; beides lädt `dash-board.tsx` erst beim Start eines Laufs.
 - Datenwerk: gleiches Muster wie der Hardware-Klicker, Regeln in `dataworks.ts`. `dwFlow` rechnet den Durchsatz des ganzen
   Aufbaus aus (erst rückwärts, was jeder Eingang abnimmt, dann vorwärts, was ankommt), `dwTo` die Zeit dazwischen. Oberfläche:
   `boards/dataworks-board.tsx`, Arbeitsfläche `dataworks-canvas.tsx`, Namen und Symbole `dataworks-names.tsx`. Spielstände

@@ -59,6 +59,7 @@ import { TycoonBoard } from "./boards/tycoon-board";
 import { RedPhoneBoard } from "./boards/redphone-board";
 import { OutbreakBoard } from "./boards/outbreak-board";
 import { SweepBoard } from "./boards/sweep-board";
+import { DashBoard } from "./boards/dash-board";
 import { MarchBoard } from "./boards/march-board";
 import { RunesBoard } from "./boards/runes-board";
 import { ScrapBoard } from "./boards/scrap-board";
@@ -83,7 +84,7 @@ const BOARDS: Record<string, (p: BoardProps) => ReactNode> = {
   drawing: DrawingBoard, snake: SnakeBoard, bricks: BricksBoard, quizduel: QuizBoard, cables: CablesBoard,
   merge: MergeBoard, crates: CratesBoard, codebreaker: CodebreakerBoard, fivedice: DiceBoard, reversi: ReversiBoard, dots: DotsBoard,
   golf: GolfBoard, subnets: SubnetsBoard, ports: PortsBoard, typing: TypingBoard,
-  blackjack: BlackjackBoard, craters: CratersBoard, gaps: GapsBoard, water: WaterBoard, land: LandBoard, defense: DefenseBoard, bubbles: BubblesBoard, cipher: CipherBoard, planets: PlanetsBoard, clicker: ClickerBoard, dataworks: DataworksBoard, tycoon: TycoonBoard, redphone: RedPhoneBoard, outbreak: OutbreakBoard, sweep: SweepBoard, march: MarchBoard, runes: RunesBoard, scrap: ScrapBoard, scratch: ScratchBoard, patterns: PatternsBoard, heap: HeapBoard, vault: VaultBoard, coldaisle: ColdAisleBoard, firewall: FirewallBoard, post: PostBoard, starwatch: StarwatchBoard,
+  blackjack: BlackjackBoard, craters: CratersBoard, gaps: GapsBoard, water: WaterBoard, land: LandBoard, defense: DefenseBoard, bubbles: BubblesBoard, cipher: CipherBoard, planets: PlanetsBoard, clicker: ClickerBoard, dataworks: DataworksBoard, tycoon: TycoonBoard, redphone: RedPhoneBoard, outbreak: OutbreakBoard, sweep: SweepBoard, march: MarchBoard, runes: RunesBoard, scrap: ScrapBoard, scratch: ScratchBoard, patterns: PatternsBoard, heap: HeapBoard, vault: VaultBoard, coldaisle: ColdAisleBoard, firewall: FirewallBoard, post: PostBoard, starwatch: StarwatchBoard, dash: DashBoard,
 };
 
 /** Punkte als große Zahl mit Kürzel */
@@ -97,6 +98,7 @@ const CLOSE_TEXT: Record<string, string> = {
   scratch: "Your kiosk closes for good and counts as it stands now. To take a break, simply close the window.",
   heap: "Your hall closes for good and counts as it stands now. To take a break, simply close the window.",
   vault: "Your vault closes for good and counts as it stands now. To take a break, simply close the window.",
+  dash: "Your runs end for good and count as they are now. To take a break, simply close the window.",
   sweep: "Your drives close for good and count as they are now. To take a break, simply close the window.",
 };
 

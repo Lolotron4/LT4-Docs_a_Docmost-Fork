@@ -413,6 +413,14 @@ export const GAMES: GameInfo[] = [
     ],
   },
   {
+    id: "dash", full: "wide", saves: true, idle: true, name: "Neon Runner", icon: "🏃", about: "Endless run in 3D: dodge, jump, slide and run across the roofs", players: [1, 8], bots: false,
+    search: "neonläufer neonlaeufer endlosläufer endloslaeufer endless runner subway surfers temple run laufen rennen springen ausweichen 3d",
+    options: [
+      { key: "end", label: "The game ends", values: [v("never", "Never: coins and upgrades stay"), v("r1", "After 1 run each (short)"), v("r3", "After 3 runs each"), v("r5", "After 5 runs each"), v("r10", "After 10 runs each (long)")] },
+      { key: "level", label: "Difficulty", values: [v("medium", "Medium"), v("easy", "Easy"), v("hard", "Hard")] },
+    ],
+  },
+  {
     id: "march", full: "wide", name: "On the March", icon: "🚩", about: "Spread your realm across the map in real time, with alliances, ships and rockets", players: [1, 8], bots: false,
     search: "vormarsch openfront open front openfront.io territorial.io gebiete erobern eroberung reiche landkarte europa welt echtzeit strategie bündnis allianz krieg",
     options: [

@@ -190,7 +190,7 @@ export class ChatService implements OnModuleInit, OnModuleDestroy {
           -- Klicker, Datenputz, Datenwerk, Schrott & Schulden, Rubbelkiosk, Musterwerk und Strippenzieher laufen über Wochen: die Frist zählt ab dem letzten Zug
           AND NOT EXISTS (
             SELECT 1 FROM lt4_chat_games g
-            WHERE g.message_id = m.id AND g.game IN ('clicker', 'sweep', 'dataworks', 'scrap', 'scratch', 'patterns', 'heap', 'vault', 'coldaisle') AND g.status = 'running'
+            WHERE g.message_id = m.id AND g.game IN ('clicker', 'sweep', 'dataworks', 'scrap', 'scratch', 'patterns', 'heap', 'vault', 'coldaisle', 'dash') AND g.status = 'running'
               AND g.turn_at >= now() - make_interval(days => ${days('retentionDays')})
           )
       `.execute(this.db);
