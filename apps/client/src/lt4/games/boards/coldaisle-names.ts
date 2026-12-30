@@ -20,7 +20,7 @@ export const DEVICES: Record<string, [string, string, string]> = {
 };
 export const GROUPS: [string, string][] = [["rack", "Racks"], ["power", "Electricity"], ["net", "Network"], ["cool", "Cooling"]];
 export const CABLES: [string, string][] = [["Power cable", "1"], ["Network cable", "2"], ["Coolant hose", "3"]];
-export const MODULES = ["Processor", "Graphics", "Memory", "Power supply", "Dual power supply"];
+export const MODULES = ["Processor", "Graphics", "Memory", "Power supply", "Dual power supply", "Rack switch"];
 export const USES: [string, string, string][] = [
   ["Hosting", "🌐", "Processors and graphics modules work for your contracts."],
   ["Frostcoin", "🪙", "Graphics modules mine Frostcoin. You sell them when the rate is good."],

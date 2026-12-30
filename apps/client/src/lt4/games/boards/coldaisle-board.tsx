@@ -37,7 +37,7 @@ function guide(w: CaWorld): [number, string] | null {
   const on = (list: CaDev[]) => list.some((d) => w.info.get(d.i)!.on);
   const steps: [boolean, string][] = [
     [racks.length > 0, "Choose the rack below and place it in the room. The blue field in front of it must stay free, that is where it draws in air."],
-    [racks.some((d) => d.m!.some(Boolean)), "Tap the rack and fill it with processors. It also needs memory and a power supply unit."],
+    [racks.some((d) => d.m!.some(Boolean)), "Tap the rack and fill it with processors. It also needs memory, a power supply unit and a rack switch."],
     [has("pdu").length > 0, "Place a power distributor, best at the wall."],
     [on(has("pdu")), "Choose the power cable, tap the mains connection (gray cabinet) and then the distributor."],
     [on(racks), "Now lay a power cable from the distributor to the rack."],

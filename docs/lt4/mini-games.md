@@ -746,11 +746,16 @@ den Raum mit Strom, Kabeln, Luft und Kundschaft.
 
 1. **Rack** aufstellen und mit Prozessoren, Grafikmodulen, Speicher und Netzteilen bestücken (6 oder 10 Plätze, fünf
    Generationen). Ein Knopf füllt es passend. Module lassen sich im Rack ziehen, belegte Plätze tauschen (Tastatur: Alt + Pfeil).
+   Das ganze Rack und jedes Modul lassen sich ausschalten: Sie ziehen dann keinen Strom, werden nicht heiß und rechnen nicht.
+   „Aufrüsten“ tauscht ein Gerät am selben Platz gegen das nächstgrößere (Rack, Verteiler, USV, Generator, Switch, Klimagerät).
+   Kabel und Module bleiben, das alte Gerät wird mit 75 % angerechnet.
    Ausgebaute Module werden für 60 % verkauft. Mit einem Lager (Reiter Firma, 12 bis 600 Plätze) bleiben sie erhalten und
    werden beim Bestücken zuerst genommen; ist es voll oder das Modul defekt, wird verkauft.
 2. **Strom**: Hausanschluss > Verteiler > Geräte. Ein Rack hat je Netzteil einen Stromanschluss, je Doppelnetzteil (ab Stufe 3)
    zwei. Weitere Kabel sind Reserve, ohne Netzteil hängen sie lose. Zieht zu viel Last durch einen Verteiler, springt nach drei Sekunden die Sicherung.
-3. **Netzwerk**: Router > Switch > Racks. Die Internetleitung begrenzt, wie viel Leistung sich verkaufen lässt.
+3. **Netzwerk**: Router > Switch > Racks. Jedes Modul außer Netzteilen braucht einen Anschluss: ein eigenes Kabel oder einen
+   Platz an einem Rack-Switch (Modul, je nach Generation 4 bis 9 Anschlüsse, ein Kabel nach außen). Reicht es nicht, bekommen
+   die oberen Module Netz. Bestückte Racks aus älteren Spielständen kommen weiter mit einem Kabel aus. Die Internetleitung begrenzt, wie viel Leistung sich verkaufen lässt.
 4. **Kühlung**: Racks saugen vorn kalte Luft an und blasen sie hinten heiß aus. Klimaanlagen kühlen einen Gang vor sich,
    ab Stufe 7 kühlen Schläuche bis zu acht Racks direkt. Über 35 °C wird ein Rack langsamer, ab 50 °C gehen Module
    kaputt, über 62 °C schaltet es ab. Die Taste L zeigt Luft und Wärme.

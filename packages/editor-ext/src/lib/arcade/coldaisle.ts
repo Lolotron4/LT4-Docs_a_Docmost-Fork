@@ -31,6 +31,11 @@ export interface CaDev {
   u?: number;
   m?: number[];
   s?: number;
+  /** Rack aus der Zeit vor den Netzanschlüssen je Modul: ein Kabel versorgt alle */
+  g?: 1;
+  /** Von Hand ausgeschaltet: ganzes Rack; einzelne Plätze als Bits (Platz 0 = 1, Platz 1 = 2, …) */
+  p?: 1;
+  z?: number;
 }
 /** [Kabelart, von (Ausgang), nach (Eingang)] */
 export type CaCable = [number, number, number];
@@ -67,6 +72,8 @@ export interface CaProduct {
   users: number;
 }
 export interface CaSave {
+  /** 1 = jedes Modul braucht einen Netzanschluss */
+  v?: number;
   seed: number;
   t: number;
   /** Ende bei so vielen verdienten Cent bzw. Schritten, 0 = ohne */
@@ -121,6 +128,9 @@ export interface CaInfo {
   run: boolean;
   cpu: number;
   gpu: number;
+  /** Module am Netz von allen, die eins brauchen */
+  lan: number;
+  mods: number;
   watt: number;
   heat: number;
   cool: number;
@@ -132,6 +142,8 @@ interface Plan {
   order: CaDev[];
   feeds: Map<number, number[]>;
   netFrom: Map<number, number>;
+  /** Rack -> Gegenstellen seiner Netzkabel, in der Reihenfolge der Kabel */
+  lan: Map<number, number[]>;
   netOrder: CaDev[];
   /** Kühlgerät -> [Rack, Anteil in %] */
   air: [CaDev, [CaDev, number][]][];
@@ -169,7 +181,7 @@ function rnd(seed: number, t: number, salt: number, n: number) {
 // ------------------------------------------------------------ Laden, Speichern
 export function newCaSave(seed: number, goal = 0, limit = 0, hard = 1): CaSave {
   const s: CaSave = {
-    seed, t: 0, goal, limit, hard, cash: [800_000, 550_000, 500_000][hard], earned: 0, loan: 0, rep: 0, lvl: 1, place: 0, feed: 0, line: 0, crew: 0, next: 3,
+    v: 1, seed, t: 0, goal, limit, hard, cash: [800_000, 550_000, 500_000][hard], earned: 0, loan: 0, rep: 0, lvl: 1, place: 0, feed: 0, line: 0, crew: 0, next: 3,
     dev: [{ i: 1, k: CA_FEED, x: 0, y: 0, d: 1, f: 0, o: 0 }, { i: 2, k: CA_ROUTER, x: 2, y: 0, d: 1, f: 0, o: 0 }], cab: [], offers: [], jobs: [], won: 0, lost: 0,
     coin: { price: 100, mid: 100, held: 0, auto: false, past: [100] },
     ai: { gen: 1, project: null, products: [], trend: [100, 120, 90, 110, 100, 130] },
@@ -180,6 +192,11 @@ export function newCaSave(seed: number, goal = 0, limit = 0, hard = 1): CaSave {
 }
 export function caLoad(save: CaSave): CaWorld {
   const s = JSON.parse(JSON.stringify(save)) as CaSave;
+  // Ältere Stände: bestückte Racks behalten ihren einen Anschluss für alles, sonst stünde das Rechenzentrum plötzlich still
+  if (!s.v) {
+    for (const d of s.dev) if (d.m?.some(Boolean)) d.g = 1;
+    s.v = 1;
+  }
   const w: CaWorld = { s, byId: new Map(), cell: new Map(), plan: null, info: new Map(), sum: { cpu: 0, gpu: 0, mine: 0, ai: 0, load: 0, band: 1, served: 0, usedCpu: 0, usedGpu: 0, aiServe: 0, mains: true } };
   for (const d of s.dev) {
     w.byId.set(d.i, d);
@@ -197,9 +214,34 @@ function say(s: CaSave, text: string, value: string | number = "") {
 
 // ------------------------------------------------------------------ Verkabelung
 /** Stromanschlüsse eines Racks: je Netzteil einer, Doppelnetzteil zwei; ein defektes behält seine Buchse */
-export const caPlugs = (d: Pick<CaDev, "m">) => (d.m ?? []).reduce((n, m) => n + [0, 0, 0, 0, 1, 2][Math.floor(Math.abs(m) / 10)], 0);
+export const caPlugs = (d: Pick<CaDev, "m">) => (d.m ?? []).reduce((n, m) => n + ([0, 0, 0, 0, 1, 2][Math.floor(Math.abs(m) / 10)] ?? 0), 0);
+const BIT = Array.from({ length: 10 }, (_, i) => 1 << i);
+/** Schalter "n": dieser Platz steht für das ganze Rack */
+export const CA_WHOLE = BIT.length;
+/** Ist das Modul auf diesem Platz ausgeschaltet? */
+export const caOff = (d: Pick<CaDev, "z">, slot: number) => !!((d.z ?? 0) & BIT[slot]);
+function turn(d: CaDev, slot: number, on: boolean) {
+  const z = on ? (d.z ?? 0) & ~BIT[slot] : (d.z ?? 0) | BIT[slot];
+  if (z) d.z = z;
+  else delete d.z;
+}
+const kindOf = (m: number) => Math.floor(Math.abs(m) / 10);
+const lanUnits = (m: number) => (kindOf(m) === 6 ? caModule(Math.abs(m)).units : 0);
+/** Module, die einen Netzanschluss brauchen: alle außer Netzteilen und Rack-Switches */
+const caMods = (d: Pick<CaDev, "m">) => (d.m ?? []).filter((m) => m && kindOf(m) < 4).length;
+/** Netzbuchsen eines Racks: eine je Rack-Switch, dazu eine je Modul, das an keinem Rack-Switch mehr Platz hat */
+export const caSockets = (d: Pick<CaDev, "m" | "g">) =>
+  d.g ? 1 : (d.m ?? []).filter((m) => kindOf(m) === 6).length + Math.max(0, caMods(d) - (d.m ?? []).reduce((n, m) => n + lanUnits(m), 0));
+/** So viele Module sind am Netz; live = je eingestecktem Kabel, ob Netz ankommt. Die ersten Kabel gehen an die Rack-Switches */
+function lanOf(d: CaDev, on: number[], live: boolean[]) {
+  const all = caMods({ m: on });
+  if (d.g) return live.some(Boolean) ? all : 0;
+  // Ein defekter oder ausgeschalteter Rack-Switch belegt sein Kabel weiter
+  const switches = d.m!.flatMap((m, i) => (kindOf(m) === 6 ? [on[i]] : []));
+  return Math.min(all, live.reduce((n, on, i) => n + (!on ? 0 : i >= switches.length ? 1 : switches[i] > 0 ? lanUnits(switches[i]) : 0), 0));
+}
 export const caPorts = (s: Pick<CaSave, "feed" | "line">, d: CaDev, type: number, out: boolean) =>
-  out && d.k === CA_FEED && type === 0 ? CA_FEED_PORTS(s.feed) : out && d.k === CA_ROUTER && type === 1 ? CA_ROUTER_PORTS(s.line) : !out && type === 0 && d.m ? caPlugs(d) : caKind(d)[out ? "out" : "in"][type];
+  out && d.k === CA_FEED && type === 0 ? CA_FEED_PORTS(s.feed) : out && d.k === CA_ROUTER && type === 1 ? CA_ROUTER_PORTS(s.line) : !out && type === 0 && d.m ? caPlugs(d) : !out && type === 1 && d.m ? caSockets(d) : caKind(d)[out ? "out" : "in"][type];
 export const caUsed = (s: Pick<CaSave, "cab">, id: number, type: number, out: boolean) => s.cab.reduce((n, c) => n + (c[0] === type && c[out ? 1 : 2] === id ? 1 : 0), 0);
 export const caLength = (a: Pick<CaDev, "x" | "y">, b: Pick<CaDev, "x" | "y">) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y) + 1;
 /** Hängt b (auch über Umwege) schon hinter a? */
@@ -222,15 +264,17 @@ export function caLink(w: CaWorld, type: number, a: number, b: number, free = fa
   const [x, y] = [w.byId.get(a), w.byId.get(b)];
   if (!x || !y || x === y) return "Choose two different devices.";
   if (type === 0 && [x, y].some((d) => d.m && !caPlugs(d))) return "This rack has no power supply unit yet, so there is no socket for the cable.";
+  if (type === 1 && [x, y].some((d) => d.m && !caSockets(d))) return "This rack has no module with a network socket yet.";
   const fits = (p: CaDev, q: CaDev) => caPorts(s, p, type, true) > 0 && caPorts(s, q, type, false) > 0;
   const [from, to] = fits(x, y) ? [x, y] : [y, x];
   if (!fits(from, to)) return "This cable does not fit between these two devices.";
   // Der Hausanschluss nimmt nur Strom von einem Generator an
   if (to.k === CA_FEED && !caKind(from).id.endsWith("generator")) return "This cable does not fit between these two devices.";
   if (caKind(from).id.endsWith("generator") && to.k !== CA_FEED) return "Connect the generator to the mains connection.";
-  if (s.cab.some((c) => c[0] === type && c[1] === from.i && c[2] === to.i)) return "These two are already connected.";
+  // Mehrere Module eines Racks dürfen an denselben Switch
+  if (!(type === 1 && to.m) && s.cab.some((c) => c[0] === type && c[1] === from.i && c[2] === to.i)) return "These two are already connected.";
   if (caUsed(s, from.i, type, true) >= caPorts(s, from, type, true)) return "No free outlet left on this device.";
-  if (caUsed(s, to.i, type, false) >= caPorts(s, to, type, false)) return to.m && type === 0 ? "All sockets are taken. Another power supply unit or a dual one adds more." : "The input of this device is already in use.";
+  if (caUsed(s, to.i, type, false) >= caPorts(s, to, type, false)) return to.m && type === 1 ? "All network sockets of this rack are taken." : to.m && type === 0 ? "All sockets are taken. Another power supply unit or a dual one adds more." : "The input of this device is already in use.";
   if (caLength(from, to) > CA_REACH) return "This cable would be too long.";
   if (reaches(s, type, to.i, from.i)) return "That would be a loop.";
   const price = caLength(from, to) * CA_CABLES[type].price * 100;
@@ -320,18 +364,21 @@ function fix(w: CaWorld, d: CaDev) {
 function wire(w: CaWorld, d: CaDev, types = [0, 1, 2]) {
   const { s } = w;
   for (const type of types) {
-    if (!caPorts(s, d, type, false) || caUsed(s, d.i, type, false) || d.k === CA_FEED) continue;
+    const used = caUsed(s, d.i, type, false);
+    // Racks bekommen für jede Netzbuchse ein Kabel, sonst reicht eins je Art
+    let open = type === 1 && d.m ? caSockets(d) - used : caPorts(s, d, type, false) && !used ? 1 : 0;
+    if (d.k === CA_FEED) continue;
     const own = caKind(d);
     const list = s.dev
       .filter((x) => x !== d && caPorts(s, x, type, true) && !caKind(x).id.endsWith("generator") && (type !== 0 || own.group !== "power" || x.k === CA_FEED || caKind(x).cap > own.cap))
       .map((x) => ({ x, far: caLength(x, d) + (type === 0 && x.k === CA_FEED && own.group !== "power" ? 30 : 0) + (type === 0 && caKind(x).cap && (w.info.get(x.i)?.load ?? 0) > caKind(x).cap * 0.7 ? 60 : 0) + (type === 1 && x.k === CA_ROUTER && own.group === "rack" ? 30 : 0) }))
       .sort((a, b) => a.far - b.far || a.x.i - b.x.i);
-    for (const { x } of list) {
+    for (const { x } of list) while (open > 0) {
       const link = caLink(w, type, x.i, d.i);
-      if (typeof link === "string") continue;
+      if (typeof link === "string") break;
       pay(w, link.price);
       s.cab.push([type, link.from.i, link.to.i]);
-      break;
+      open--;
     }
   }
 }
@@ -415,7 +462,9 @@ export function caApply(w: CaWorld, c: CaCommand) {
     return again();
   }
   if (type === "x") {
-    s.cab = s.cab.filter((e) => e[0] !== a || e[1] !== b || e[2] !== x);
+    const i = s.cab.findIndex((e) => e[0] === a && e[1] === b && e[2] === x);
+    if (i < 0) return;
+    s.cab.splice(i, 1);
     return again();
   }
   if (type === "m") {
@@ -425,10 +474,11 @@ export function caApply(w: CaWorld, c: CaCommand) {
     if ((x && caModule(x).level > s.lvl) || old === x || (price > 0 && s.cash < price)) return;
     s.cash -= price;
     caTrade(s, [[old, x]], true);
-    const plugs = caPlugs(d);
+    const [plugs, sockets] = [caPlugs(d), caSockets(d)];
     d.m[b] = x;
-    if (plugs === caPlugs(d)) return flow(w);
-    if (s.crew) wire(w, d, [0]);
+    turn(d, b, true);
+    if (plugs === caPlugs(d) && sockets === caSockets(d)) return flow(w);
+    if (s.crew) wire(w, d, [0, 1]);
     return again();
   }
   if (type === "g") {
@@ -445,7 +495,28 @@ export function caApply(w: CaWorld, c: CaCommand) {
     // Zwei Plätze im Rack tauschen, ein leerer Platz zählt mit
     if (!d?.m || b === x || Math.max(b, x) >= d.m.length) return;
     [d.m[b], d.m[x]] = [d.m[x], d.m[b]];
+    const [p, q] = [caOff(d, b), caOff(d, x)];
+    turn(d, b, !q);
+    turn(d, x, !p);
     return flow(w);
+  }
+  if (type === "n") {
+    // [Rack, Platz oder CA_WHOLE, 1 = an]
+    if (!d?.m || (b !== CA_WHOLE && !d.m[b])) return;
+    if (b !== CA_WHOLE) turn(d, b, !!x);
+    else if (x) delete d.p;
+    else d.p = 1;
+    return flow(w);
+  }
+  if (type === "e") {
+    // Aufrüsten am selben Platz: Kabel und Module bleiben, Defekt und Sicherung sind mit dem alten Gerät weg
+    const up = d && caBigger(d);
+    if (!up || CA_KINDS[up.k].level > s.lvl || s.cash < up.price) return;
+    pay(w, up.price);
+    d.k = up.k;
+    if (d.m) d.m = [...d.m, ...Array(CA_KINDS[up.k].slots! - d.m.length).fill(0)];
+    else if (!caKind(d).id.endsWith("generator")) Object.assign(d, { f: 0, o: 0, h: 0 });
+    return again();
   }
   if (type === "s") {
     if (!d?.m || CA_USES[b].level > s.lvl) return;
@@ -514,6 +585,12 @@ export function caApply(w: CaWorld, c: CaCommand) {
     s.cash += n;
   }
 }
+const NEXT: Record<string, string> = { rack: "bigrack", cooler: "bigcooler", pdu: "bigpdu", bigpdu: "busbar", switch: "bigswitch", ups: "bigups", generator: "biggenerator" };
+/** Nächstgrößeres Gerät und Aufpreis in Cent: Das alte wird zum üblichen Preis in Zahlung genommen */
+export function caBigger(d: CaDev) {
+  const k = caKindIndex(NEXT[caKind(d).id]);
+  return k < 0 ? null : { k, price: CA_KINDS[k].price * 100 - CA_KINDS[d.k].price * 75 };
+}
 /** Verkaufswert in Cent samt Modulen */
 export const caSell = (d: CaDev) => CA_KINDS[d.k].price * 75 + (d.m ?? []).reduce((n, m) => n + caScrap(m), 0);
 
@@ -523,7 +600,7 @@ const ID = 1_000_000;
 export function caValid(c: unknown): c is CaCommand {
   if (!Array.isArray(c) || typeof c[0] !== "string" || !int(c[1], 2 ** 40)) return false;
   const [type, , a, b, x, y, z] = c;
-  const size = { b: [6, 7], v: [6], d: [3], c: [5], x: [5], m: [5], w: [5], g: [4], s: [4], r: [3], k: [3], a: [3], q: [3], y: [2], z: [3], t: [4], u: [3], h: [4], l: [4] }[type as string];
+  const size = { b: [6, 7], v: [6], d: [3], c: [5], x: [5], m: [5], w: [5], n: [5], g: [4], s: [4], r: [3], e: [3], k: [3], a: [3], q: [3], y: [2], z: [3], t: [4], u: [3], h: [4], l: [4] }[type as string];
   if (!Array.isArray(size) || !size.includes(c.length)) return false;
   if (type === "b") return int(a, CA_KINDS.length) && int(b, 100) && int(x, 100) && int(y, 4) && (z === undefined || int(z, ID));
   if (type === "v") return int(a, ID) && int(b, 100) && int(x, 100) && int(y, 4);
@@ -531,6 +608,7 @@ export function caValid(c: unknown): c is CaCommand {
   if (type === "m") return int(a, ID) && int(b, 10) && (x === 0 || caModuleOk(x));
   if (type === "g") return caModuleOk(a) && int(b, 1_000, 1);
   if (type === "w") return int(a, ID) && int(b, 10) && int(x, 10);
+  if (type === "n") return int(a, ID) && int(b, CA_WHOLE + 1) && int(x, 2);
   if (type === "s") return int(a, ID) && int(b, CA_USES.length);
   if (type === "y") return true;
   if (type === "z") return int(a, 2);
@@ -551,15 +629,15 @@ export function caZone(k: CaKind, x: number, y: number, d: number): [number, num
   for (let n = 1; n <= len; n++) for (let q = -side; q <= side; q++) out.push([x + CA_DX[d] * n - CA_DY[d] * q, y + CA_DY[d] * n + CA_DX[d] * q]);
   return out;
 }
-/** Kabel, die wirklich stecken: Ohne Netzteil hängt ein Stromkabel lose am Rack, bis wieder eine Buchse da ist */
+/** Kabel, die wirklich stecken: Ohne Buchse hängt ein Kabel lose am Rack, bis wieder eine da ist */
 export function caPlugged(w: CaWorld): CaCable[] {
   const used = new Map<number, number>();
   return w.s.cab.filter(([type, , to]) => {
     const d = w.byId.get(to)!;
-    if (type !== 0 || !d.m) return true;
-    const n = (used.get(to) ?? 0) + 1;
-    used.set(to, n);
-    return n <= caPlugs(d);
+    if (type > 1 || !d.m) return true;
+    const n = (used.get(to * 2 + type) ?? 0) + 1;
+    used.set(to * 2 + type, n);
+    return n <= (type ? caSockets(d) : caPlugs(d));
   });
 }
 /** Was sich nur beim Umbauen ändert */
@@ -570,6 +648,7 @@ function planOf(w: CaWorld): Plan {
   const wait = new Map<number, number>();
   const netFrom = new Map<number, number>();
   const netKids = new Map<number, number[]>();
+  const lan = new Map<number, number[]>();
   const add = (m: Map<number, number[]>, at: number, v: number) => m.set(at, [...(m.get(at) ?? []), v]);
   for (const [type, from, to] of caPlugged(w)) {
     if (type === 0) {
@@ -577,8 +656,11 @@ function planOf(w: CaWorld): Plan {
       add(kids, from, to);
       wait.set(to, (wait.get(to) ?? 0) + 1);
     } else if (type === 1) {
-      netFrom.set(to, from);
-      add(netKids, from, to);
+      if (w.byId.get(to)!.m) add(lan, to, from);
+      else {
+        netFrom.set(to, from);
+        add(netKids, from, to);
+      }
     }
   }
   const order: CaDev[] = [];
@@ -619,7 +701,7 @@ function planOf(w: CaWorld): Plan {
     if (hot.length) breath.set(r.i, hot);
   }
   const hoses = s.dev.filter((d) => caKind(d).out[2]).map((c): Plan["hoses"][number] => [c, s.cab.filter((e) => e[0] === 2 && e[1] === c.i).map((e) => w.byId.get(e[2])!)]);
-  return { order, feeds, netFrom, netOrder, air, hoses, breath };
+  return { order, feeds, netFrom, lan, netOrder, air, hoses, breath };
 }
 
 /** Rechnet aus, wo gerade Strom, Netz und kalte Luft ankommen und was die Racks leisten */
@@ -628,7 +710,7 @@ function flow(w: CaWorld) {
   const plan = (w.plan ??= planOf(w));
   const info = (d: CaDev) => {
     let x = w.info.get(d.i);
-    if (!x) w.info.set(d.i, (x = { on: false, net: false, load: 0, run: false, cpu: 0, gpu: 0, watt: 0, heat: 0, cool: 0, why: [] }));
+    if (!x) w.info.set(d.i, (x = { on: false, net: false, load: 0, run: false, cpu: 0, gpu: 0, lan: 0, mods: 0, watt: 0, heat: 0, cool: 0, why: [] }));
     return x;
   };
   const sum = w.sum;
@@ -646,14 +728,15 @@ function flow(w: CaWorld) {
     else if (d.k === CA_FEED) x.on = !d.o && (sum.mains || input !== undefined);
     else if (d.k === CA_ROUTER) x.on = true;
     else if (caKind(d).secs) x.on = !d.o && (input !== undefined || (d.b ?? 0) > 0);
-    else x.on = !d.o && input !== undefined;
-    if (d.k !== CA_ROUTER && !x.on) x.why.push(d.m && !caPlugs(d) ? "No power supply unit" : d.o && !id.endsWith("generator") && !d.m ? "Fuse tripped" : "No power");
+    else x.on = !d.o && !d.p && input !== undefined;
+    if (d.p) x.why.push("Switched off");
+    else if (d.k !== CA_ROUTER && !x.on) x.why.push(d.m && !caPlugs(d) ? "No power supply unit" : d.o && !id.endsWith("generator") && !d.m ? "Fuse tripped" : "No power");
   }
   for (const d of s.dev) info(d).net = false;
   for (const d of plan.netOrder) {
     const x = info(d);
     const up = plan.netFrom.get(d.i);
-    x.net = d.k === CA_ROUTER || (!!w.info.get(up!)?.net && (caIsRack(d) || (x.on && !d.f)));
+    x.net = d.k === CA_ROUTER || (!!w.info.get(up!)?.net && x.on && !d.f);
   }
   for (const d of s.dev) {
     const x = info(d);
@@ -663,15 +746,30 @@ function flow(w: CaWorld) {
       else if (caKind(d).group === "net" && d.k !== CA_ROUTER && !x.net) x.why.push("No network");
       continue;
     }
+    const live = (plan.lan.get(d.i) ?? []).map((i) => !!w.info.get(i)?.net);
+    x.net = live.some(Boolean);
+    // Ausgeschaltete Module zählen wie leere Plätze, ihre Anschlüsse am Rack bleiben
+    const on = d.m.map((m, i) => (caOff(d, i) ? 0 : m));
+    x.mods = caMods({ m: on });
+    x.lan = lanOf(d, on, live);
+    if (d.p) {
+      Object.assign(x, { watt: 0, run: false, cpu: 0, gpu: 0 });
+      continue;
+    }
     let [cpu, gpu, ram, psu, watt] = [0, 0, 0, 0, 0];
-    for (const code of d.m) {
+    // Was nicht am Netz ist, zieht Strom, rechnet aber nicht; von oben nach unten versorgt
+    const off = [0, 0, 0];
+    let n = 0;
+    for (const code of on) {
+      const cut = !!code && kindOf(code) < 4 && ++n > x.lan;
       if (code <= 0) continue;
       const m = caModule(code);
       watt += m.watt;
+      if (cut) off[kindOf(code) - 1] += m.units;
       if (m.id === "cpu") cpu += m.units;
       else if (m.id === "gpu") gpu += m.units;
       else if (m.id === "ram") ram += m.units;
-      else psu += m.units;
+      else if (m.id !== "lan") psu += m.units;
     }
     if (d.m.some((m) => m < 0)) x.why.push("Module defective");
     if (d.o) x.why.push("Emergency shutdown, too hot");
@@ -680,11 +778,14 @@ function flow(w: CaWorld) {
     else if (!psu && caPlugs(d)) x.why.push("No power supply unit");
     else if (psu && psu < watt) x.why.push("Power supply units too weak");
     const ready = x.on && !d.o && psu > 0 && psu >= watt && cpu + gpu > 0 && ram > 0;
-    if (ready && !x.net) x.why.push("No network");
-    if (ready && ram < cpu + gpu) x.why.push("Memory slows it down");
+    [cpu, gpu, ram] = [cpu - off[0], gpu - off[1], ram - off[2]];
+    if (d.z && !ready) x.why.push("Modules switched off");
+    if (ready && !x.lan) x.why.push("No network");
+    else if (ready && x.lan < x.mods) x.why.push("Some modules have no network");
+    if (ready && x.lan && ram < cpu + gpu) x.why.push("Memory slows it down");
     if (x.on && !d.o && d.T! > 3500) x.why.push("Too hot, runs slower");
     x.watt = ready ? watt : 0;
-    x.run = ready && x.net;
+    x.run = ready && x.lan > 0 && cpu + gpu > 0 && ram > 0;
     let part = Math.min(1, ram / Math.max(1, cpu + gpu));
     if (d.T! > 3500) part *= Math.max(0.3, 1 - (d.T! - 3500) / 2500);
     x.cpu = x.run ? Math.floor(cpu * part) : 0;
@@ -909,7 +1010,7 @@ function trouble(w: CaWorld) {
 }
 const genCap = (w: CaWorld) => (w.plan!.feeds.get(w.s.dev.find((d) => d.k === CA_FEED)!.i) ?? []).reduce((n, i) => n + (w.info.get(i)?.on ? caKind(w.byId.get(i)!).cap : 0), 0);
 function breakModule(w: CaWorld, d: CaDev, pick: number) {
-  const good = d.m!.map((m, i) => (m > 0 ? i : -1)).filter((i) => i >= 0);
+  const good = d.m!.map((m, i) => (m > 0 && !caOff(d, i) ? i : -1)).filter((i) => i >= 0);
   if (!good.length) return;
   const i = good[pick % good.length];
   d.m![i] = -d.m![i];
@@ -999,17 +1100,20 @@ export function caFit(m: number[], mix: number[]): number[] {
   return out.map((c) => c ?? rest.shift() ?? 0);
 }
 /** Beste Bestückung mit einer Generation: möglichst viele Einheiten, die Speicher und Netzteile auch tragen, sonst die billigere */
-export function caMix(slots: number, type: 1 | 2, gen: number): number[] {
+export function caMix(slots: number, type: 1 | 2, gen: number, lan = true): number[] {
   const [main, ram, psu] = [type * 10 + gen, 30 + gen, 40 + gen];
   const [a, b, c] = [caModule(main), caModule(ram), caModule(psu)];
+  // Ein Platz für den Rack-Switch, der alle Module ans Netz bringt
+  const hub = 60 + gen;
+  const room = lan ? slots - 1 : slots;
   let best = [0, 0, 0, 0, 0];
-  for (let n = 1; n < slots; n++) for (let r = 1; n + r < slots; r++) {
-    const p = Math.ceil((n * a.watt + r * b.watt) / c.units);
-    if (n + r + p > slots) continue;
+  for (let n = 1; n < room; n++) for (let r = 1; n + r < room; r++) {
+    const p = Math.ceil((n * a.watt + r * b.watt + (lan ? caModule(hub).watt : 0)) / c.units);
+    if (n + r + p > room || (lan && n + r > caModule(hub).units)) continue;
     const units = Math.min(n * a.units, r * b.units);
     const price = n * a.price + r * b.price + p * c.price;
     if (units > best[3] || (units === best[3] && price < best[4])) best = [n, r, p, units, price];
   }
   const [n, r, p] = best;
-  return [...Array(n).fill(main), ...Array(r).fill(ram), ...Array(p).fill(psu), ...Array(slots - n - r - p).fill(0)];
+  return [...Array(n).fill(main), ...Array(r).fill(ram), ...Array(p).fill(psu), ...(lan ? [hub] : []), ...Array(room - n - r - p).fill(0)];
 }

@@ -35,6 +35,7 @@
 .slots button[data-drag] { position: relative; z-index: 1; cursor: grabbing; box-shadow: 0 6px 14px #000a; }
 .slots button[data-target] { outline: 2px dashed var(--mantine-primary-color-filled); }
 .slots button[data-empty] { color: #97a3af; background: #12161b; }
+.slots button[data-off] > b { opacity: 0.45; text-decoration: line-through; }
 .slots button[data-bad] { background: #6b1f1f; }
 .slots button[aria-pressed="true"] { outline: 2px solid var(--mantine-primary-color-filled); }
 .slots button > :last-child { margin-left: auto; font-variant-numeric: tabular-nums; opacity: 0.8; }

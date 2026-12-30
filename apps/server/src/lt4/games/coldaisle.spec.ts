@@ -273,6 +273,107 @@ describe('Kaltgang', () => {
     expect(caFit([51, 11, 0], [12, 32, 42])).toEqual([12, 32, 52]);
   });
 
+  it('jedes Modul braucht Netz: eigenes Kabel oder Platz am Rack-Switch', () => {
+    const w = garage();
+    act(w, 'b', kind('rack'), 5, 2, 1);
+    const id = w.s.next - 1;
+    expect(caLink(w, 1, 5, id)).toMatch(/no module with a network socket/);
+    [11, 31, 11, 41].forEach((m, i) => act(w, 'm', id, i, m));
+    act(w, 'c', 0, 4, id);
+    act(w, 'c', 1, 5, id);
+    // Ein Kabel: nur der Prozessor oben, ohne Speicher rechnet nichts
+    expect(info(w, id)).toMatchObject({ lan: 1, mods: 3, run: false });
+    expect(info(w, id).why).toContain('Some modules have no network');
+    act(w, 'c', 1, 5, id);
+    expect(info(w, id)).toMatchObject({ lan: 2, run: true, cpu: 10 });
+    act(w, 'c', 1, 5, id);
+    expect(info(w, id)).toMatchObject({ lan: 3, cpu: 20 });
+    expect(caLink(w, 1, 5, id)).toMatch(/All network sockets/);
+    // Mit Rack-Switch reicht ein Kabel, die übrigen hängen lose und lassen sich einzeln abziehen
+    act(w, 'm', id, 4, 61);
+    act(w, 'x', 1, 5, id);
+    act(w, 'x', 1, 5, id);
+    expect(w.s.cab.filter((c) => c[0] === 1 && c[2] === id)).toHaveLength(1);
+    expect(info(w, id)).toMatchObject({ lan: 3, cpu: 20, why: [] });
+    w.byId.get(id)!.m![4] = -61;
+    act(w, 's', id, 0);
+    expect(info(w, id)).toMatchObject({ lan: 0, run: false });
+  });
+
+  it('Racks und einzelne Module lassen sich ausschalten', () => {
+    const w = garage();
+    w.s.lvl = 3;
+    const rack = w.byId.get(3)!;
+    const { cpu, watt } = info(w);
+    // Der Schalter wandert beim Verschieben mit
+    act(w, 'n', 3, 0, 0);
+    act(w, 'w', 3, 0, 2);
+    expect(info(w)).toMatchObject({ run: true, cpu: cpu - 10, mods: 3, lan: 3, why: [] });
+    expect(info(w).watt).toBeLessThan(watt);
+    expect(rack.z).toBe(4);
+    // Ein neues Modul ist an
+    act(w, 'm', 3, 2, 12);
+    expect(rack.z).toBeUndefined();
+    act(w, 'm', 3, 2, 11);
+    // Netzteil und Rack-Switch aus
+    for (const [code, why] of [[41, 'No power supply unit'], [61, 'No network']] as const) {
+      act(w, 'n', 3, rack.m!.indexOf(code), 0);
+      expect(info(w).run).toBe(false);
+      expect(info(w).why).toContain(why);
+      act(w, 'n', 3, rack.m!.indexOf(code), 1);
+    }
+    act(w, 'n', 3, 10, 0);
+    expect(info(w)).toMatchObject({ on: false, run: false, cpu: 0, watt: 0, heat: 0, why: ['Switched off'] });
+    expect(w.sum.cpu).toBe(0);
+    expect(caLoad(caSave(w)).info.get(3)!.on).toBe(false);
+    act(w, 'n', 3, 10, 1);
+    expect(info(w)).toMatchObject({ on: true, run: true, cpu, watt });
+    // Leerer Platz und andere Geräte haben keinen Schalter
+    act(w, 'n', 4, 10, 0);
+    act(w, 'n', 3, 9, 0);
+    expect([w.byId.get(4)!.p, rack.z]).toEqual([undefined, undefined]);
+  });
+
+  it('Aufrüsten tauscht am selben Platz gegen das größere Gerät, Kabel und Module bleiben', () => {
+    const w = garage();
+    act(w, 'e', 4);
+    expect(w.byId.get(4)!.k).toBe(kind('pdu'));
+    w.s.lvl = 7;
+    const { cpu } = info(w);
+    const cables = w.s.cab.length;
+    let cash = w.s.cash;
+    w.byId.get(4)!.o = 1;
+    act(w, 'e', 4);
+    expect(w.byId.get(4)).toMatchObject({ k: kind('bigpdu'), o: 0, x: 0, y: 2 });
+    expect(w.s.cash).toBe(cash - 350_000 + 22_500);
+    act(w, 'e', 4);
+    act(w, 'e', 4);
+    expect(w.byId.get(4)!.k).toBe(kind('busbar'));
+    cash = w.s.cash;
+    for (const id of [3, 5, 6, 1]) act(w, 'e', id);
+    expect([3, 5, 6, 1].map((id) => w.byId.get(id)!.k)).toEqual([kind('bigrack'), kind('bigswitch'), kind('bigcooler'), kind('feed')]);
+    expect(w.byId.get(3)!.m).toHaveLength(10);
+    expect(info(w)).toMatchObject({ run: true, cpu });
+    expect(w.s.cab).toHaveLength(cables);
+    w.s.cash = 0;
+    act(w, 'b', kind('ups'), 6, 0, 1);
+    act(w, 'e', w.s.next - 1);
+    expect(w.s.cash).toBe(0);
+  });
+
+  it('bestückte Racks aus älteren Ständen laufen mit einem Netzkabel weiter', () => {
+    const w = garage();
+    w.byId.get(3)!.m = [11, 11, 11, 31, 41, 0];
+    act(w, 'b', kind('rack'), 5, 2, 1);
+    const old = caSave(w);
+    delete old.v;
+    const again = caLoad(old);
+    expect(info(again)).toMatchObject({ run: true, cpu: 30, lan: 4 });
+    expect(caLoad(caSave(again)).byId.get(3)!.g).toBe(1);
+    expect(again.byId.get(again.s.next - 1)!.g).toBeUndefined();
+    expect(caLoad({ ...old, v: 1 }).info.get(3)!.lan).toBe(1);
+  });
+
   it('Umsetzen kappt zu lange Kabel, Abbau gibt nur einen Teil zurück', () => {
     const w = garage();
     Object.assign(w.s, { lvl: 9, place: 3 });
@@ -294,9 +395,12 @@ describe('Kaltgang', () => {
     expect(info(w, 7)).toMatchObject({ on: true, net: true, run: true });
     // Leeres Rack: Strom kommt erst mit dem Netzteil
     act(w, 'b', kind('rack'), 5, 2, 1);
-    expect(info(w, 8)).toMatchObject({ on: false, net: true });
-    act(w, 'm', 8, 0, 41);
-    expect(info(w, 8).on).toBe(true);
+    expect(info(w, 8)).toMatchObject({ on: false, net: false });
+    [41, 11, 31].forEach((m, i) => act(w, 'm', 8, i, m));
+    expect(info(w, 8)).toMatchObject({ on: true, lan: 2, run: true });
+    // Kopie ohne Rack-Switch: je Modul ein Netzkabel
+    act(w, 'b', kind('rack'), 6, 2, 1, 8);
+    expect(info(w, 9)).toMatchObject({ lan: 2, run: true });
   });
 
   it('rechnet aus gespeichertem Stand genau gleich weiter', () => {
@@ -320,18 +424,18 @@ describe('Kaltgang', () => {
   });
 
   it('nimmt nur wohlgeformte Befehle an', () => {
-    for (const c of [['b', 0, 2, 3, 3, 0], ['b', 0, 2, 3, 3, 0, 5], ['m', 1, 3, 0, 0], ['m', 1, 3, 0, 45], ['m', 1, 3, 0, 55], ['w', 1, 3, 0, 9], ['g', 1, 11, 5], ['u', 1, 4], ['y', 9]]) expect(caValid(c)).toBe(true);
-    for (const c of [['b', 0, 99, 3, 3, 0], ['b', 0, 2, -1, 3, 0], ['m', 1, 3, 0, 16], ['m', 1, 3, 0, 56], ['m', 1, 3, 0, 61], ['w', 1, 3, 0, 10], ['w', 1, 3, 0], ['g', 1, 16, 1], ['g', 1, 11, 0], ['u', 1, 5], ['l', 0, -5, 1], ['l', 0, 1.5, 1], ['y'], ['?', 0], ['a', 0, '1'], null, 'b', ['constructor', 0, 1]]) expect(caValid(c)).toBe(false);
+    for (const c of [['b', 0, 2, 3, 3, 0], ['b', 0, 2, 3, 3, 0, 5], ['m', 1, 3, 0, 0], ['m', 1, 3, 0, 45], ['m', 1, 3, 0, 55], ['m', 1, 3, 0, 61], ['w', 1, 3, 0, 9], ['n', 1, 3, 10, 0], ['e', 1, 3], ['g', 1, 11, 5], ['u', 1, 4], ['y', 9]]) expect(caValid(c)).toBe(true);
+    for (const c of [['b', 0, 99, 3, 3, 0], ['b', 0, 2, -1, 3, 0], ['m', 1, 3, 0, 16], ['m', 1, 3, 0, 56], ['m', 1, 3, 0, 66], ['m', 1, 3, 0, 71], ['w', 1, 3, 0, 10], ['w', 1, 3, 0], ['n', 1, 3, 11, 0], ['n', 1, 3, 1, 2], ['g', 1, 16, 1], ['g', 1, 11, 0], ['u', 1, 5], ['l', 0, -5, 1], ['l', 0, 1.5, 1], ['y'], ['?', 0], ['a', 0, '1'], null, 'b', ['constructor', 0, 1]]) expect(caValid(c)).toBe(false);
   });
 
   it('kein Befehl mit gültiger Form bringt die Rechnung durcheinander', () => {
     const r = seeded(11);
     const w = garage();
     Object.assign(w.s, { lvl: 8, place: 2, cash: 50_000_000 });
-    const mods = [0, 11, 21, 31, 41, 13, 23, 33, 43, 51, 53];
+    const mods = [0, 11, 21, 31, 41, 13, 23, 33, 43, 51, 53, 61, 63];
     const args: Record<string, () => number[]> = {
       b: () => [r.int(CA_KINDS.length), r.int(18), r.int(13), r.int(4)], v: () => [r.int(60), r.int(20), r.int(14), r.int(4)], d: () => [r.int(60)], c: () => [r.int(3), r.int(60), r.int(60)],
-      x: () => [r.int(3), r.int(60), r.int(60)], m: () => [r.int(60), r.int(10), mods[r.int(mods.length)]], w: () => [r.int(60), r.int(10), r.int(10)], g: () => [mods[1 + r.int(8)], 1 + r.int(3)], s: () => [r.int(60), r.int(3)], r: () => [r.int(60)], k: () => [r.int(60)], a: () => [r.int(90)],
+      x: () => [r.int(3), r.int(60), r.int(60)], m: () => [r.int(60), r.int(10), mods[r.int(mods.length)]], w: () => [r.int(60), r.int(10), r.int(10)], n: () => [r.int(60), r.int(11), r.int(2)], g: () => [mods[1 + r.int(8)], 1 + r.int(3)], s: () => [r.int(60), r.int(3)], r: () => [r.int(60)], k: () => [r.int(60)], e: () => [r.int(60)], a: () => [r.int(90)],
       q: () => [r.int(90)], y: () => [], z: () => [r.int(2)], t: () => [r.int(7), r.int(3)], u: () => [r.int(5)], h: () => [r.int(4), r.int(2)], l: () => [1 + r.int(9000), r.int(2)],
     };
     const names = Object.keys(args).flatMap((n) => Array(n === 'b' || n === 'c' || n === 'm' ? 5 : 1).fill(n) as string[]);

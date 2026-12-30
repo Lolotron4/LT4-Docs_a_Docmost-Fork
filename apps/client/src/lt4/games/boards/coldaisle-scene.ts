@@ -7,7 +7,7 @@ import {
   QuadraticBezierCurve3, Quaternion, RepeatWrapping, Scene, SpotLight, Sprite, SpriteMaterial, SRGBColorSpace, TubeGeometry, Vector3, WebGLRenderer,
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { CA_DX, CA_DY, CA_HZ, CA_KINDS, CA_STAFF, caAt, CaDev, CaInfo, caIsRack, caKind, caPlace, caPlugged, caTrouble, CaWorld, caZone } from "@docmost/editor-ext";
+import { CA_DX, CA_DY, CA_HZ, CA_KINDS, CA_STAFF, caAt, CaDev, CaInfo, caIsRack, caKind, caOff, caPlace, caPlugged, caTrouble, CaWorld, caZone } from "@docmost/editor-ext";
 
 export interface Hit {
   dev?: CaDev;
@@ -149,7 +149,7 @@ export function troubleIcon(d: CaDev, x: CaInfo | undefined): string | null {
   const has = (text: string) => x.why.includes(text);
   if (d.o && !caKind(d).id.endsWith("generator")) return d.m ? "🔥" : "⚡";
   if (caTrouble(d)) return "🔧";
-  if (d.m && !d.m.some(Boolean)) return null;
+  if (d.p || (d.m && !d.m.some(Boolean))) return null;
   if (has("No power")) return "🔌";
   if (has("Power supply units too weak") || has("No power supply unit") || has("No memory")) return "❗";
   if (has("No network")) return "📡";
@@ -439,7 +439,7 @@ export class ColdScene {
         if (!code) return box(0, y, 0.36, 0.76, step * 0.86, 0.02, new Color("#101418"));
         const bad = code < 0;
         const [type, gen] = [Math.floor(Math.abs(code) / 10) - 1, Math.abs(code) % 10];
-        const body = new Color(["#5b6672", "#4b545e", "#59616b", "#707070", "#707070"][type]).lerp(new Color("#e8edf2"), gen * 0.07).lerp(new Color("#8d7d66"), dust * 0.5);
+        const body = new Color(["#5b6672", "#4b545e", "#59616b", "#707070", "#707070", "#3f5a6b"][type]).lerp(new Color("#e8edf2"), gen * 0.07).lerp(new Color("#8d7d66"), dust * 0.5);
         const face = 0.425;
         box(0, y, 0.02, 0.76, step * 0.88, 0.8, body);
         if (type === 1) {
@@ -450,7 +450,11 @@ export class ColdScene {
             cyl(fx - 0.06, y, face + 0.008, r * 0.35, 0.02, MODULE_COLORS[1]);
           }
         } else if (type === 2) for (let k = 0; k < 9; k++) box(-0.3 + k * 0.062, y, face, 0.035, step * 0.6, 0.02, k % 2 ? "#2b3138" : MODULE_COLORS[2]);
-        else if (type >= 3) {
+        else if (type === 5) {
+          // Rack-Switch: Reihe von Buchsen
+          for (let k = 0; k < 8; k++) box(-0.3 + k * 0.07, y - step * 0.05, face, 0.05, step * 0.32, 0.02, "#12181e");
+          box(-0.055, y + step * 0.3, face, 0.56, step * 0.08, 0.02, "#22b8cf");
+        } else if (type >= 3) {
           cyl(-0.26, y, face, Math.min(0.09, step * 0.34), 0.02, "#171b1f");
           // Je Stromanschluss eine Buchse
           for (const fx of type === 3 ? [0.02] : [-0.05, 0.13]) box(fx, y, face, type === 3 ? 0.22 : 0.14, step * 0.3, 0.03, MODULE_COLORS[3]);
@@ -458,6 +462,7 @@ export class ColdScene {
           for (let k = 0; k < 4; k++) box(-0.27 + k * 0.15, y, face, 0.12, step * 0.56, 0.015, "#2b3138");
           box(-0.045, y - step * 0.36, face, 0.6, step * 0.08, 0.02, MODULE_COLORS[0]);
         }
+        if (!bad && caOff(d, i)) return;
         lamp(0.31, y + step * 0.18, face + 0.01, 0.035, 0.03, bad ? "#ff3b30" : led, bad ? 3 : run ? 4 + (i % 3) : 0);
         lamp(0.31, y - step * 0.18, face + 0.01, 0.035, 0.03, bad ? "#ff3b30" : run && type < 2 ? "#74c0fc" : OFF, run && !bad ? 9 : 0);
       });
@@ -884,7 +889,7 @@ export class ColdScene {
     if (this.roomOf !== w.s.place) this.buildRoom(w.s.place, p.w, p.h);
     const state = (d: CaDev) => {
       const x = w.info.get(d.i)!;
-      return `${d.i},${d.x},${d.y},${d.d},${d.f},${d.o},${d.s},${d.m?.join(".")},${Math.floor((d.u ?? 0) / 120)},${d.b === undefined ? "" : Math.ceil((d.b * 5) / (caKind(d).cap * caKind(d).secs! * CA_HZ))},${x.on ? 1 : 0}${x.net ? 1 : 0}${x.run ? 1 : 0}${troubleIcon(d, x) ?? ""}`;
+      return `${d.i},${d.k},${d.x},${d.y},${d.d},${d.f},${d.o},${d.s},${d.m?.join(".")},${d.p ?? 0}.${d.z ?? 0},${Math.floor((d.u ?? 0) / 120)},${d.b === undefined ? "" : Math.ceil((d.b * 5) / (caKind(d).cap * caKind(d).secs! * CA_HZ))},${x.on ? 1 : 0}${x.net ? 1 : 0}${x.run ? 1 : 0}${troubleIcon(d, x) ?? ""}`;
     };
     const keyDev = w.s.dev.map(state).join("|");
     if (keyDev !== this.keyDev) {
