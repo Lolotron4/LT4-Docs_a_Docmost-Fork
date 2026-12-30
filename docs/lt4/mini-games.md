@@ -75,6 +75,7 @@ eigenen Server, es werden keine fremden Dienste aufgerufen.
 | Kaltgang (ab v1.40.1) | 1–6 | nein | Rechenzentrum-Tycoons in 3D |
 | Hacker-Abwehr (ab v1.40.1) | 1–6 | ja | Firewall-Regeln schreiben (LF5, LF9) |
 | Paketpost (ab v1.40.1, Lernfelder 3, 5 und 9) | 1–8 | nein | |
+| Karten-Wesen (ab v1.40.1) | 2 | ja | Hearthstone, Sammelkarten-Duelle |
 
 Bei Markenspielen verwendet LT4-Docs eigene Namen, eigene Grafiken und eigene Regeltexte. Die Suche in
 der Spielauswahl findet sie auch unter dem bekannten Namen.
@@ -138,6 +139,7 @@ der Spielauswahl findet sie auch unter dem bekannten Namen.
 - **Kaltgang**: siehe unten.
 - **Hacker-Abwehr**: siehe unten.
 - **Paketpost**: siehe unten.
+- **Karten-Wesen**: siehe unten.
 
 Minensuche, Flipper, Blocksturz, Bit-Battle, Steinbrecher, 2048, Kistenschieber, Farbcode knacken, Minigolf,
 Subnetz-Rennen, Port-Alarm, Lückenfüller, Wasser sortieren, Hardware Defence, Seifenblasen, Geheimschrift, Hardware-Klicker, Datenputz, Neonläufer, Datenwerk, Schrott & Schulden, Rubbelkiosk und Altgeld (außer im gemeinsamen Tresor) spielt jede Person für sich, wann sie möchte. Alle haben dasselbe Feld, dieselben Steine
@@ -791,6 +793,22 @@ Einstellbar sind die Aufgaben (IP und Port, nur IP, nur Ports), die Schwierigkei
 Schichten oder ohne Ende. Auf Leicht stehen Adressbereiche und Portnummern mit auf den Schildern. Zu mehreren bekommen alle dieselben
 Schilder und Pakete, die meisten Punkte gewinnen. Wer das Fenster schließt, macht später an derselben Stelle weiter.
 
+### Karten-Wesen
+
+Ein Sammelkarten-Duell für zwei, auch allein gegen den Computer. Wer das Leitwesen der anderen Seite auf 0 Leben bringt,
+gewinnt. Karten, Namen und Bilder sind eigene. Alle Karten stehen von Anfang an allen offen, es gibt nichts zu kaufen
+oder freizuspielen.
+
+- **Leitwesen**: Kohla (Glut, schneller Schaden), Borkan (Wurzel, zähe Wachen und Heilung), Nerit (Flut, erstarren lassen und
+  zurückwerfen) und Zisch (Strom, Schwarm). Jedes hat eine eigene Kraft für 2 Energie und eigene Karten.
+- **Decks**: 20 Karten, jede höchstens zweimal, goldene einmal. Zu jedem Leitwesen gibt es ein fertiges Deck. Eigene Decks baut
+  man vor dem Duell, sie bleiben unter ihrem Namen für alle weiteren Duelle gespeichert.
+- **Ablauf**: Karten antippen und dann das Ziel, oder dorthin ziehen. Grün leuchtet, was gerade geht, rot die möglichen Ziele.
+  Mit der Maus auf eine Karte zeigen vergrößert sie, am Handy hilft Antippen. Jeden Zug gibt es eine Energie mehr, höchstens 10.
+- **Einstellungen**: fertige und eigene Decks oder Karte für Karte auswählen (20-mal eine von dreien), 25 oder 15 Leben, Zeit pro
+  Zug (ohne, 60, 90 oder 120 Sekunden), Stärke des Computers.
+- Der Computer kennt die Handkarten der anderen Seite nicht und bekommt keine Vorteile.
+
 ## Spielen
 
 ### Ohne Chat, direkt im Freunde-Menü (ab v1.40.1)
@@ -976,6 +994,10 @@ aufbewahrt werden. Gespeicherte Spielstände vom Hardware-Tycoon sind davon nich
   für Server und Vorschau in `tycoon.ts` und `tycoon-extra.ts` (Regionen, Team, Dienste, Ereignisse, Patente, Ziele), der Ablauf in `engines/tycoon.ts` und `engines/tycoon-company.ts`. Spielstände und Konzepte liegen in
   `lt4_game_saves` (Migration `20261226T150000-lt4-game-saves`, Code in `game-saves.service.ts`). Ein anderes Spiel bekommt
   Spielstände mit `saves: true` in der Regel-Datei und in `catalog.ts`.
+- Karten-Wesen: Karten und fertige Decks stehen in `packages/editor-ext/src/lib/arcade/duel-cards.ts`, Regeln und Computer in
+  `duel.ts` (Browser und Server nutzen denselben Code), der Ablauf in `engines/duel.ts`, die Bilder in `boards/duel-art.tsx`. Eine neue
+  Karte braucht ihren Eintrag, ein Bild und Übersetzungen. Eigene Decks liegen als Konzepte in `lt4_game_saves`, keine Migration.
+  Kräfteverhältnis der Decks messen: `DUEL_BALANCE=50 DUEL_LEVEL=hard npx jest duel.spec`.
 - Rotes Telefon: Regionen, Preise, Chancen und die Prüfung der Befehle stehen in `packages/editor-ext/src/lib/arcade/redphone.ts`
   (für Server und Anzeige), Ablauf, Schlagzeilen und Computer in `engines/redphone.ts`, Namen und Texte in
   `boards/redphone-texts.ts`. Die Umrisse in `boards/redphone-map.ts` stammen aus Natural Earth (gemeinfrei). Tests: `redphone.spec.ts`.

@@ -1,6 +1,6 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 //
-// Persönliche Ablage zu den Mini-Games: Spielstände und Konzepte (Entwürfe im Hardware-Tycoon).
+// Persönliche Ablage zu den Mini-Games: Spielstände und Konzepte (Entwürfe im Hardware-Tycoon, Decks bei Karten-Wesen).
 //
 // - Jede Person sieht nur ihre eigenen Einträge. Der Inhalt eines Spielstands geht nie an den Browser, weil
 //   darin auch Verdecktes der Mitspielenden steht; die Liste zeigt nur die Kurzangaben (info).
@@ -18,6 +18,8 @@ import { GameOptions } from './types';
 
 const MAX_SAVES = 20;
 const MAX_AUTO = 5;
+/** Spiele mit eigenen Entwürfen: Geräte im Hardware-Tycoon, Decks bei Karten-Wesen */
+const CONCEPT_GAMES = ['tycoon', 'duel'];
 const MAX_CONCEPTS = 100;
 const MAX_CONCEPT_SIZE = 4000;
 const json = (v: unknown) => sql`${JSON.stringify(v)}::text::jsonb` as any;
@@ -95,7 +97,7 @@ export class GameSavesService {
     this.friends.assertCanUse(user);
     const name = clean(rawName);
     if (!name) throw new BadRequestException('Please enter a name');
-    if (game !== 'tycoon' || JSON.stringify(data).length > MAX_CONCEPT_SIZE) throw new BadRequestException('This concept cannot be saved');
+    if (!CONCEPT_GAMES.includes(game) || JSON.stringify(data).length > MAX_CONCEPT_SIZE) throw new BadRequestException('This concept cannot be saved');
     await this.assertRoom(user, game, 'concept', name, MAX_CONCEPTS, 'You can keep at most 100 concepts. Delete an old one first.');
     await this.put(user.id, user.workspaceId, game, 'concept', name, {}, data, null);
     return { ok: true };
