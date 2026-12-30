@@ -1,6 +1,6 @@
 # Mini-Games (LT4 v1.40.1)
 
-61 Spiele direkt im Freunde-Menü oder im Chat, mit Freunden, in Gruppen, allein oder gegen den Computer. Alles läuft auf dem
+62 Spiele direkt im Freunde-Menü oder im Chat, mit Freunden, in Gruppen, allein oder gegen den Computer. Alles läuft auf dem
 eigenen Server, es werden keine fremden Dienste aufgerufen.
 
 ## Spiele
@@ -68,6 +68,7 @@ eigenen Server, es werden keine fremden Dienste aufgerufen.
 | Schrott & Schulden (ab v1.40.1) | 1–8 | nein | Bills Must Be Paid |
 | Rubbelkiosk (ab v1.40.1, nur Spielwährung) | 1–8 | nein | Rubbellos-Spiele, Scritchy Scratchy |
 | Musterwerk (ab v1.40.1) | 1–6 | nein | Fabrik-Spiele mit Fließbändern |
+| Altgeld (ab v1.40.1, in 3D) | 1–6 | nein | One Million Coins, SHRED A BILLION |
 
 Bei Markenspielen verwendet LT4-Docs eigene Namen, eigene Grafiken und eigene Regeltexte. Die Suche in
 der Spielauswahl findet sie auch unter dem bekannten Namen.
@@ -128,7 +129,7 @@ der Spielauswahl findet sie auch unter dem bekannten Namen.
 - **Schrott & Schulden**: siehe unten.
 
 Minensuche, Flipper, Blocksturz, Bit-Battle, Steinbrecher, 2048, Kistenschieber, Farbcode knacken, Minigolf,
-Subnetz-Rennen, Port-Alarm, Lückenfüller, Wasser sortieren, Hardware Defence, Seifenblasen, Geheimschrift, Hardware-Klicker, Datenputz, Datenwerk, Schrott & Schulden und Rubbelkiosk spielt jede Person für sich, wann sie möchte. Alle haben dasselbe Feld, dieselben Steine
+Subnetz-Rennen, Port-Alarm, Lückenfüller, Wasser sortieren, Hardware Defence, Seifenblasen, Geheimschrift, Hardware-Klicker, Datenputz, Datenwerk, Schrott & Schulden, Rubbelkiosk und Altgeld (außer im gemeinsamen Tresor) spielt jede Person für sich, wann sie möchte. Alle haben dasselbe Feld, dieselben Steine
 oder dieselben Aufgaben. Bei Schlange, Malen und Raten, Quizduell, Tipp-Rennen, Grenzgänger und Planetenschwarm sind alle
 gleichzeitig dabei: Es geht los, wenn alle auf **Ich bin bereit** geklickt haben, spätestens nach 90 Sekunden.
 
@@ -537,6 +538,36 @@ Der Stand liegt auf dem Server, auch mitten in einer Schicht. **Speichern** funk
 automatisch gespeichert wird alle 5 Tage im Spiel. Die Speicherdauer des Chats zählt bei einem laufenden Spiel ab dem
 letzten Zug.
 
+### Altgeld
+
+Ein Tresor in 3D mit **genau 1.000.000 Münzen und Scheinen**, zusammen **genau 1.000.000.000 Taler** wert. Die alte Währung
+muss weg: Münzen kommen in die Schmelze, Scheine in die Konfettimühle, bezahlt wird in Marken (reine Spielwährung).
+
+| Ebene | Inhalt | Taler pro Stück |
+| --- | --- | --- |
+| 1 Münzkeller | 10.000 Münzen | 1 |
+| 2 Scheinelager | 40.000 Scheine | 20 |
+| 3 Silberhalle | 120.000 Münzen | 100 |
+| 4 Bündelkammer | 280.000 Scheine | 500 |
+| 5 Schatzkammer | 252.810 Münzen, 297.190 Scheine | 1.000 und 2.000 |
+
+- **Steuerung**: ins Bild klicken, Maustaste halten greift, W A S D läuft, die Maus sieht sich um, Esc gibt sie frei. Nur mit
+  Tastatur: Pfeiltasten drehen und laufen, die Leertaste greift. **F** schaltet den **Dauergriff** ein. Am Handy läuft der
+  linke Finger, der rechte sieht sich um, Dauergriff ist dort an.
+- **Abladen** geht von allein, sobald der Trichter in Ebene 1 oder ein **Lieferschacht** in Reichweite ist. Bezahlt wird, wenn
+  die Maschinen das Stück geschafft haben.
+- **Ausbau**: acht Werkzeuge und 13 Verbesserungen. **Drohnen** tragen von allein weiter, auch bei geschlossenem Fenster (fünf
+  Minuten voll, dann bis zu acht Stunden mit halber Kraft).
+- **Fähigkeiten**: Wirbel (Q), Überlast (E) und Drohnen-Ansporn (R).
+- **Fundstücke**: 30 im Album, 15 je Tresor.
+- **Goldene Tür**: Ist alles leer, geht es in den nächsten Tresor. Marken und Ausbau beginnen von vorn, dafür gibt es goldene
+  Schlüssel für zwölf dauerhafte Prämien.
+- Ist in allen offenen Ebenen nichts mehr zu holen, öffnet sich die nächste umsonst. Stecken bleibt also niemand.
+
+**Zu mehreren** räumt jede Person ihren eigenen Tresor (mit Zeitlimit oder Ziel ein Wettrennen) oder alle zusammen einen:
+Haufen, Marken und Ausbau gehören dann allen, jede Person trägt ihren eigenen Beutel. Speichern und Aufbewahrung sind wie beim
+Hardware-Klicker. Das 3D-Bild braucht WebGL.
+
 ### Musterwerk
 
 Die Halle in der Mitte der Karte wünscht sich ein Mosaikmuster aus 3 × 3 Steinen. Die Fabrik stellt es her:
@@ -642,7 +673,7 @@ lange wiederholen, bis er passt.
 
 Nicht möglich ist das, sobald ein zweiter Mensch mitspielt, nach dem Aufgeben und bei Spielen in Echtzeit
 (Flipper, Blocksturz, Bit-Battle, Schlange, Steinbrecher, Quizduell, Port-Alarm, Tipp-Rennen,
-Grenzgänger, Planetenschwarm, Hardware Defence, Hardware-Klicker, Rubbelkiosk, Datenwerk, Sperrstunde, Datenputz, Vormarsch, Runenwerkstatt, Schrott & Schulden, Musterwerk) sowie bei Minigolf, Farbcode knacken, Subnetz-Rennen, Blackjack und
+Grenzgänger, Planetenschwarm, Hardware Defence, Hardware-Klicker, Rubbelkiosk, Datenwerk, Sperrstunde, Datenputz, Vormarsch, Runenwerkstatt, Schrott & Schulden, Musterwerk, Altgeld) sowie bei Minigolf, Farbcode knacken, Subnetz-Rennen, Blackjack und
 Geheimschrift. Kistenschieber, Wasser sortieren und Solitär haben eigene Knöpfe auf dem Spielfeld.
 
 ### Nach dem Spiel
@@ -734,6 +765,10 @@ aufbewahrt werden. Gespeicherte Spielstände vom Hardware-Tycoon sind davon nich
 - Rotes Telefon: Regionen, Preise, Chancen und die Prüfung der Befehle stehen in `packages/editor-ext/src/lib/arcade/redphone.ts`
   (für Server und Anzeige), Ablauf, Schlagzeilen und Computer in `engines/redphone.ts`, Namen und Texte in
   `boards/redphone-texts.ts`. Die Umrisse in `boards/redphone-map.ts` stammen aus Natural Earth (gemeinfrei). Tests: `redphone.spec.ts`.
+- Altgeld: Regeln in `vault.ts`, jeder Schritt trägt seine Uhrzeit wie beim Hardware-Klicker. Ein Schritt, der nicht mehr geht,
+  wird übersprungen und trotzdem gezählt; der Browser (`use-vault.ts`) rechnet offene Schritte auf jede Antwort wieder drauf. So
+  funktioniert der gemeinsame Tresor. Bild: `boards/vault-scene.ts` (three.js, lädt erst beim Start), Eingaben:
+  `vault-view.tsx`. Spielstände merken sich Listennummern: neue Einträge nur hinten anfügen.
 - Musterwerk: zehn Rechenschritte pro Sekunde, nur ganze Zahlen (`patterns.ts`, `patterns-data.ts`). Der Browser rechnet
   voraus und schickt Befehle mit Schrittnummer, der Server rechnet nach, höchstens so weit, wie Zeit vergangen ist, und
   schickt seinen Stand zurück. Der Spielstand ist eine gepackte Zeichenkette in `lt4_chat_games`, keine Migration.

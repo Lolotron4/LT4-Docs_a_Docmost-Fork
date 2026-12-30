@@ -50,6 +50,9 @@ import {
 import {
   newPwSave, PW, PW_GROUND, PW_HALL, PW_KINDS, PW_ORDERS, PW_PAINT, PW_SIZE, pwApply, pwGround, pwHall, PwKind, pwLoad, pwMirror, pwMix, pwOrder, pwPattern, pwPress, pwRotate, pwRun, pwSave, pwSaw, PwCommand, PwWorld,
 } from '@docmost/editor-ext';
+import {
+  newVtRun, vtAway, vtBag, vtCellPos, VT_CELLS, vtEmpty, vtFill, vtGateCost, vtGone, vtIntake, VT_KEYS, vtLevelOf, VT_LEVELS, vtPartOf, VT_PERKS, VT_PIECES, vtPlay, VtRun, vtStep, VtStep, vtSums, vtSwing, vtTo, vtTrack, vtUpCost, vtValid, VT_WORTH,
+} from '@docmost/editor-ext';
 import { blackjackValue } from './engines/blackjack';
 import { CIPHER_TEXTS } from './engines/cipher-texts';
 import { quizItemsOf } from './quiz-pages.service';
@@ -3286,5 +3289,188 @@ describe('Musterwerk', () => {
     pwRun(w, [], 600);
     expect(Date.now() - from).toBeLessThan(1500);
     expect(pwSave(w).b.length).toBeLessThan(60_000);
+  });
+});
+
+describe('Altgeld', () => {
+  const inside = (r: VtRun) => r.left + r.hop[0] + r.hop[1] + r.people.reduce((n, p) => n + p.bag[0] + p.bag[1], 0) + r.done[0] + r.done[1];
+  const full = (r: VtRun) => r.heap.findIndex((n) => n > 40);
+  /** Öffnet alles und stellt die Person direkt vor ein Feld */
+  const at = (r: VtRun, i: number, cell: number, t: number) => {
+    const [x, z] = vtCellPos(cell);
+    Object.assign(r.people[i], { x: Math.round(x * 100), z: Math.round(z * 100), at: t });
+  };
+
+  it('füllt jeden Tresor mit genau einer Million Stück im Wert von genau einer Milliarde', () => {
+    for (const [seed, no] of [[1, 0], [7, 1], [999_999_999, 4]]) {
+      const { heap, hidden } = vtFill(seed, no);
+      expect(heap).toHaveLength(VT_CELLS);
+      expect(heap.every((n) => Number.isInteger(n) && n >= 0)).toBe(true);
+      expect(heap.reduce((a, b) => a + b, 0)).toBe(VT_PIECES);
+      expect(heap.reduce((a, n, c) => a + n * vtPartOf(c).value, 0)).toBe(VT_WORTH);
+      expect(vtFill(seed, no).heap).toEqual(heap);
+      expect(new Set(hidden.map((h) => h[0])).size).toBe(15);
+      for (const [id, cell, max] of hidden) {
+        expect(id >= (no % 2) * 15 && id < (no % 2) * 15 + 15).toBe(true);
+        expect(max).toBeLessThan(heap[cell]);
+      }
+    }
+  });
+
+  it('Greifen, Tragen, Abladen: nichts geht verloren, nichts geht zu schnell', () => {
+    const r = newVtRun(5);
+    const c = full(r);
+    expect(vtStep(r, 0, ['s', 1000, c])).toMatchObject({ got: 5, worth: 5 });
+    expect(vtStep(r, 0, ['s', 1100, c])).toBeNull();
+    expect(vtStep(r, 0, ['s', 1000 + vtSwing(r), 324 + 200])).toBeNull();
+    let t = 1000;
+    while (r.people[0].bag[0] < vtBag(r)) expect(vtStep(r, 0, ['s', (t += 900), c])).not.toBeNull();
+    expect(vtStep(r, 0, ['s', (t += 900), c])).toBeNull();
+    expect(inside(r)).toBe(VT_PIECES);
+    // Ohne Weg keine Ablage: vom Ende der Ebene in einer Zehntelsekunde zum Trichter
+    at(r, 0, 17 * 18 + 9, t);
+    expect(vtStep(r, 0, ['d', t + 100, 0])).toBeNull();
+    expect(vtStep(r, 0, ['d', (t += 10_000), 0])!.drop).toEqual([30, 0]);
+    const money = r.money;
+    vtTo(r, t + 1000);
+    expect(r.done[0]).toBeCloseTo(8);
+    vtTo(r, t + 60_000);
+    expect(r).toMatchObject({ hop: [0, 0], done: [30, 0], worth: 30 });
+    expect(r.money - money).toBeCloseTo(30, 0);
+    expect(inside(r)).toBe(VT_PIECES);
+    for (const bad of [['s', t + 90_000, -1], ['s', t + 90_000, 99_999], ['d', t + 90_000, 1], ['u', t + 90_000, 99], ['g', t + 90_000], ['n', t + 90_000], ['b', t + 90_000], ['m', t + 90_000, 0, 99_999], ['s', 5, c]] as VtStep[])
+      expect(vtStep(structuredClone(r), 0, bad)).toBeNull();
+    for (const bad of [null, [], ['s'], ['q', 1], ['sw', 1], ['s', 1.5, 2], ['s', 1, '2'], ['s', 1, 2, 3, 4], ['', 1]]) expect(vtValid(bad)).toBe(false);
+  });
+
+  it('Drohnen und Maschinen: egal wie oft gerechnet wird, nach fünf Minuten halbe Kraft', () => {
+    const r = newVtRun(5);
+    vtStep(r, 0, ['h', 1000]);
+    r.up[vtTrack('drones')] = 7;
+    r.up[vtTrack('machine')] = 12;
+    const [once, often] = [structuredClone(r), structuredClone(r)];
+    vtTo(once, 200_000);
+    for (let t = 1700; t < 200_000; t += 700) vtTo(often, t);
+    vtTo(often, 200_000);
+    expect(Math.abs(often.left - once.left)).toBeLessThanOrEqual(1);
+    expect(Math.abs(vtGone(often) - vtGone(once))).toBeLessThanOrEqual(1);
+    expect(once.left).toBe(VT_PIECES - Math.floor(7 * 0.4 * 199));
+    expect(inside(once)).toBeCloseTo(VT_PIECES, 6);
+    expect(vtAway(r, 65 * 60_000)).toBe(300_000 + 1_800_000);
+    // Eine leere Ebene hält sie nicht auf
+    r.heap = r.heap.map((n, c) => (vtLevelOf(c) === 0 ? 0 : n));
+    r.left -= 10_000;
+    Object.assign(r, { open: 1, site: 0 });
+    vtTo(r, 100_000);
+    expect(vtSums(r)[1]).toBeLessThan(40_000);
+  });
+
+  it('niemand bleibt stecken: Ist oben alles leer, geht die nächste Ebene umsonst auf', () => {
+    const r = newVtRun(5);
+    vtStep(r, 0, ['h', 1000]);
+    expect(vtGateCost(r)).toBe(VT_LEVELS[1].gate);
+    r.heap = r.heap.map((n, c) => (vtLevelOf(c) === 0 ? 0 : n));
+    r.left -= 10_000;
+    r.people[0].bag[0] = 1;
+    expect(vtGateCost(r)).toBe(VT_LEVELS[1].gate);
+    r.people[0].bag[0] = 0;
+    expect(vtGateCost(r)).toBe(0);
+    expect(vtStep(r, 0, ['g', 2000])).not.toBeNull();
+    expect(r).toMatchObject({ open: 1, money: 0 });
+  });
+
+  it('Fundstücke, Fähigkeiten, nächster Tresor und Prämien', () => {
+    const r = newVtRun(5);
+    vtStep(r, 0, ['h', 1000]);
+    const [id, cell, max] = r.hidden[0];
+    at(r, 0, cell, 1000);
+    expect(vtStep(r, 0, ['f', 2000, id])).toBeNull();
+    r.left -= r.heap[cell] - max;
+    r.done[0] += r.heap[cell] - max;
+    r.heap[cell] = max;
+    expect(vtStep(r, 0, ['f', 2000, id])!.relic).toBe(id);
+    expect(vtStep(r, 0, ['f', 2000, id])).toBeNull();
+    for (const k of ['vortex', 'overload', 'rally', 'drones'] as const) r.up[vtTrack(k)] = 1;
+    r.up[vtTrack('bag')] = 10;
+    expect(vtStep(r, 0, ['w', 3000, full(r)])!.got).toBe(30);
+    expect(vtStep(r, 0, ['w', 4000, full(r)])).toBeNull();
+    expect(vtStep(r, 0, ['b', 4000])).not.toBeNull();
+    expect(vtStep(r, 0, ['b', 5000])).toBeNull();
+    expect(vtStep(r, 0, ['y', 5000])).not.toBeNull();
+    // Der Rest wird in großen Schritten weggeräumt
+    Object.assign(r, { open: 4 });
+    r.up = r.up.map((_, i) => (vtUpCost({ ...r, up: r.up.map(() => 0) } as VtRun, i), [vtTrack('drones'), vtTrack('rotor'), vtTrack('machine')].includes(i) ? 15 : 1));
+    r.people[0].bag = [0, 0];
+    r.people[0].val = [0, 0];
+    r.left = r.heap.reduce((a, b) => a + b, 0);
+    let t = 6000;
+    while (!vtEmpty(r) && t < 4e9) vtTo(r, (t += 200_000));
+    expect(r).toMatchObject({ left: 0, hop: [0, 0] });
+    expect(vtStep(r, 0, ['n', t])).not.toBeNull();
+    expect(r).toMatchObject({ no: 1, left: VT_PIECES, open: 0, money: 0, keys: VT_KEYS, relics: [id], done: [0, 0] });
+    expect(r.all).toMatchObject({ vaults: 1, best: t - 1000 });
+    expect(vtStep(r, 0, ['x', t, 11])).not.toBeNull();
+    expect(vtStep(r, 0, ['x', t, 11])).toBeNull();
+    expect(vtStep(r, 0, ['x', t, VT_PERKS.findIndex((p) => p.id === 'pay')])).toBeNull();
+    // Nach dem Umzug steht man wieder vorn und kann gleich greifen
+    expect(vtStep(r, 0, ['s', t + 10, full(r)])).not.toBeNull();
+  });
+
+  const e = engineOf('vault');
+  const make = (n: number, o: object) => e.setup(n, cleanOptions(e, o), seeded(1), 0) as any;
+
+  it('Server: doppelte Pakete, falsche Uhrzeiten, Zeitlimit, Ziel, Laden, fremde Haufen bleiben geheim', () => {
+    const s = make(2, { end: 'm15' });
+    const t0 = 1_000_000;
+    const c = full(s.runs[0]);
+    const q: VtStep[] = [['s', t0, c], ['s', t0 + 10, c], ['s', t0 + 900, c]];
+    e.move(s, 0, { t: 'go', from: 0, q }, seeded(1), t0 + 1000);
+    // Der zu schnelle Griff zählt mit, bringt aber nichts
+    expect(s.runs[0].people[0]).toMatchObject({ n: 3, bag: [10, 0] });
+    const once = structuredClone(s.runs[0]);
+    e.move(s, 0, { t: 'go', from: 0, q }, seeded(1), t0 + 1100);
+    expect(s.runs[0]).toEqual(once);
+    expect(() => e.move(s, 0, { t: 'go', from: 9, q }, seeded(1), t0 + 1100)).toThrow();
+    expect(() => e.move(s, 0, { t: 'go', from: 3, q: [['h', t0 + 60_000]] }, seeded(1), t0 + 1100)).toThrow();
+    expect(() => e.move(s, 0, { t: 'go', from: 3, q: [['h', 1]] }, seeded(1), t0 + 1100)).toThrow();
+    expect(e.view(s, 1).own.left).toBe(VT_PIECES);
+    expect(e.view(s, null).own).toBeNull();
+    const later = structuredClone(s);
+    e.shift!(later, 86_400_000);
+    expect(later.runs[0].people[0].hit - s.runs[0].people[0].hit).toBe(86_400_000);
+    expect(later.runs[1].start).toBe(0);
+    expect(e.deadline!(s)).toBe(t0 + 900_000);
+    expect(e.tick!(s, t0 + 900_000, seeded(1))).toBe(true);
+    expect(e.active(s)).toEqual([1]);
+    const race = make(2, { end: 'p50' });
+    e.move(race, 1, { t: 'go', from: 0, q: [['h', t0]] }, seeded(1), t0);
+    race.runs[1].done = [10_000, 40_000];
+    e.move(race, 1, { t: 'go', from: 1, q: [['h', t0 + 5000]] }, seeded(1), t0 + 5000);
+    expect(race.seats[1]).toMatchObject({ done: true, time: 5000 });
+    e.move(race, 0, { t: 'giveup' }, seeded(1), t0 + 6000);
+    expect(e.result(race)).toMatchObject({ winners: [1], scores: [0, 50_000] });
+    expect(e.replaceable!(make(2, {}))).toBe(false);
+  });
+
+  it('gemeinsamer Tresor: gleiche Kasse, eigene Beutel, verspätete Schritte und Aussteigen', () => {
+    const s = make(3, { mode: 'coop', end: 'p50' });
+    const t0 = 1_000_000;
+    const c = full(s.runs[0]);
+    e.move(s, 0, { t: 'go', from: 0, q: [['s', t0 + 3000, c]] }, seeded(1), t0 + 3000);
+    // Kommt später an, ist aber früher passiert
+    e.move(s, 1, { t: 'go', from: 0, q: [['s', t0 + 1000, c], ['s', t0 + 2000, c]] }, seeded(1), t0 + 3500);
+    const [r] = s.runs;
+    expect(r.people.map((p: any) => p.bag[0])).toEqual([5, 10, 0]);
+    expect(r.t).toBe(t0 + 3000);
+    expect(r.left).toBe(VT_PIECES - 15);
+    r.money = 1e6;
+    e.move(s, 2, { t: 'go', from: 0, q: [['u', t0 + 4000, 0]] }, seeded(1), t0 + 4000);
+    expect(e.view(s, 0).own.up[0]).toBe(1);
+    e.move(s, 1, { t: 'giveup' }, seeded(1), t0 + 5000);
+    expect(r.hop[0] + r.done[0]).toBe(10);
+    expect(e.active(s)).toEqual([0, 2]);
+    r.done = [10_000, 40_000];
+    e.move(s, 0, { t: 'go', from: 1, q: [['h', t0 + 9000]] }, seeded(1), t0 + 9000);
+    expect(e.result(s)).toMatchObject({ winners: [0, 2], reason: 'You reached the goal together' });
   });
 });

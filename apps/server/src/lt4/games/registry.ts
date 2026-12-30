@@ -62,6 +62,7 @@ import { march } from './engines/march';
 import { runes } from './engines/runes';
 import { scrap } from './engines/scrap';
 import { scratch } from './engines/scratch';
+import { vault } from './engines/vault';
 import { patterns } from './engines/patterns';
 
 export const GAMES: GameEngine[] = [
@@ -69,7 +70,7 @@ export const GAMES: GameEngine[] = [
   pairs, poker, colors, stacks, stages, solitaire, elevens, categories, hangman, sudoku,
   tictactoe, estate, mines, pinball, blocks, bitbattle, drawing, snake, bricks, quizduel, cables,
   merge, crates, codebreaker, fivedice, reversi, dots, golf, subnets, ports, typing,
-  blackjack, craters, gaps, water, land, defense, bubbles, cipher, planets, clicker, tycoon, redphone, outbreak, sweep, march, runes, dataworks, scrap, scratch, patterns,
+  blackjack, craters, gaps, water, land, defense, bubbles, cipher, planets, clicker, tycoon, redphone, outbreak, sweep, march, runes, dataworks, scrap, scratch, patterns, vault,
 ];
 const byId = new Map(GAMES.map((g) => [g.id, g]));
 export const GAME_IDS = GAMES.map((g) => g.id);

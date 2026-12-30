@@ -18,7 +18,7 @@ export interface GameSave {
   id: string;
   kind: "save" | "auto";
   name: string;
-  info: { year?: number; quarter?: number; coop?: boolean; firms?: string[]; value?: number; players?: number; chips?: number; generation?: number; sectors?: number; credits?: number; center?: number; day?: number; debt?: number; caps?: number; kiosk?: number; orders?: number };
+  info: { year?: number; quarter?: number; coop?: boolean; firms?: string[]; value?: number; players?: number; chips?: number; generation?: number; sectors?: number; credits?: number; center?: number; day?: number; debt?: number; caps?: number; kiosk?: number; orders?: number; pieces?: number; vault?: number };
   updatedAt: string;
 }
 export interface GameConcept<T = any> {
@@ -34,6 +34,7 @@ const RETURN_TEXT: Record<string, [string, string]> = {
   patterns: ["Friends you invite below get their factory back if they played. The others' factories stand still.", "Everyone who played and is in this chat gets their factory back. The others' factories stand still."],
   dataworks: ["Friends you invite below get their data center back if they played. The others' data centers stand still.", "Everyone who played and is in this chat gets their data center back. The others' data centers stand still."],
   scratch: ["Friends you invite below get their kiosk back if they played. The others' kiosks stay closed.", "Everyone who played and is in this chat gets their kiosk back. The others' kiosks stay closed."],
+  vault: ["Friends you invite below get their vault back if they played. The others' vaults stay closed.", "Everyone who played and is in this chat gets their vault back. The others' vaults stay closed."],
   scrap: ["Friends you invite below get their scrapyard back if they played. The others' scrapyards close.", "Everyone who played and is in this chat gets their scrapyard back. The others' scrapyards close."],
   sweep: ["Friends you invite below get their drives back if they played.", "Everyone who played and is in this chat gets their drives back."],
   other: ["Friends you invite below get their place back if they played. The computer takes over for the others.", "Everyone who played and is in this chat gets their place back. The computer takes over for the others."],
@@ -111,7 +112,7 @@ export function SavedGames({ game, target, onLoaded }: { game: string; target: G
             <div style={{ minWidth: 0 }}>
               <Group gap={6} wrap="nowrap"><Text size="sm" fw={500} truncate>{title}</Text>{s.kind === "auto" && <Badge size="xs" variant="light" color="gray" style={{ flexShrink: 0 }}>{t("Automatic")}</Badge>}</Group>
               <Text size="xs" c="dimmed">
-                {[s.info.year, s.info.chips !== undefined && t("{{n}} chips made", { n: formatBig(s.info.chips, i18n.language) }), s.info.credits !== undefined && t("{{n}} credits earned", { n: formatBig(s.info.credits, i18n.language) }), s.info.center !== undefined && t("Data center {{n}}", { n: s.info.center }), s.info.caps !== undefined && t("{{n}} bottle caps won", { n: formatBig(s.info.caps, i18n.language) }), s.info.kiosk !== undefined && t("Kiosk no. {{n}}", { n: s.info.kiosk }), s.info.generation !== undefined && `${t("Generation")} ${s.info.generation}`, s.info.sectors !== undefined && t("{{n}} sectors clean", { n: s.info.sectors }), s.info.orders !== undefined && t("Completed orders: {{n}}", { n: s.info.orders }), s.info.value !== undefined && money(s.info.value), s.info.day !== undefined && t("Day {{n}}", { n: s.info.day }), s.info.debt !== undefined && t("Loan: {{n}}", { n: money(s.info.debt) }), s.info.players! > 1 && t("{{n}} players", { n: s.info.players }), formattedDate(new Date(s.updatedAt))].filter(Boolean).join(" · ")}
+                {[s.info.year, s.info.chips !== undefined && t("{{n}} chips made", { n: formatBig(s.info.chips, i18n.language) }), s.info.credits !== undefined && t("{{n}} credits earned", { n: formatBig(s.info.credits, i18n.language) }), s.info.center !== undefined && t("Data center {{n}}", { n: s.info.center }), s.info.caps !== undefined && t("{{n}} bottle caps won", { n: formatBig(s.info.caps, i18n.language) }), s.info.kiosk !== undefined && t("Kiosk no. {{n}}", { n: s.info.kiosk }), s.info.pieces !== undefined && t("{{n}} pieces cleared", { n: formatBig(s.info.pieces, i18n.language) }), s.info.vault !== undefined && t("Vault no. {{n}}", { n: s.info.vault }), s.info.generation !== undefined && `${t("Generation")} ${s.info.generation}`, s.info.sectors !== undefined && t("{{n}} sectors clean", { n: s.info.sectors }), s.info.orders !== undefined && t("Completed orders: {{n}}", { n: s.info.orders }), s.info.value !== undefined && money(s.info.value), s.info.day !== undefined && t("Day {{n}}", { n: s.info.day }), s.info.debt !== undefined && t("Loan: {{n}}", { n: money(s.info.debt) }), s.info.players! > 1 && t("{{n}} players", { n: s.info.players }), formattedDate(new Date(s.updatedAt))].filter(Boolean).join(" · ")}
               </Text>
             </div>
             <Group gap={4} wrap="nowrap">
