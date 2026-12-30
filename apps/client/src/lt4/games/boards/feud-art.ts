@@ -1,5 +1,5 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
-// Zeichnungen für "Ewige Fehde": Einheiten, Türme und Festungen aus sechs Zeitaltern. Alles entsteht im Code.
+// Zeichnungen für "Ewige Feinde": Einheiten, Türme und Festungen aus sechs Zeitaltern. Alles entsteht im Code.
 // Der Ursprung liegt am Boden, oben ist negativ, alle blicken nach rechts.
 import { FEUD_ROLES, FEUD_TOWERS } from "@docmost/editor-ext";
 

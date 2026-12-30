@@ -1,5 +1,5 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
-// Bild von "Ewige Fehde": Landschaft je Zeitalter, Festungen, Einheiten, Geschosse und Spezialangriffe. Die eigene Festung steht
+// Bild von "Ewige Feinde": Landschaft je Zeitalter, Festungen, Einheiten, Geschosse und Spezialangriffe. Die eigene Festung steht
 // immer links, auch wenn man auf der rechten Seite spielt.
 import { feudAge, FeudEvent, FeudShot, feudSweep, FEUD_ROLES, FEUD_SPECIAL_TIME, FEUD_TOWERS, feudUnit, FEUD_W, FeudWorld } from "@docmost/editor-ext";
 import { BASE_DEEP, drawBase, drawTower, drawUnit, fire, SLOTS_AT, UNIT_H } from "./feud-art";

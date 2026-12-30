@@ -1,5 +1,5 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
-// "Ewige Fehde": zwei Festungen, ein Weg dazwischen, sechs Zeitalter. Browser und Server rechnen aus demselben Stand und
+// "Ewige Feinde": zwei Festungen, ein Weg dazwischen, sechs Zeitalter. Browser und Server rechnen aus demselben Stand und
 // denselben Befehlen Schritt für Schritt dasselbe aus. Darum nur Grundrechenarten, kein Math.random, Math.sin oder Math.pow.
 // Orte zählen je Seite von der eigenen Mauer aus: 0 = eigenes Tor, FEUD_W = Tor der Gegenseite.
 

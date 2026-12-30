@@ -1,5 +1,5 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
-// "Ewige Fehde": zwei Festungen kämpfen sich durch sechs Zeitalter. Der Server hält den Stand von vor einer Sekunde und die
+// "Ewige Feinde": zwei Festungen kämpfen sich durch sechs Zeitalter. Der Server hält den Stand von vor einer Sekunde und die
 // Befehle seitdem, damit verspätete noch gelten. Browser und Server rechnen dasselbe aus (lib/arcade/feud).
 import {
   FEUD_AGES, FEUD_HZ, FEUD_MAX_PLAYERS, FEUD_QUEUE, FEUD_ROLES, FEUD_SLOTS, FEUD_TOWERS, FeudCommand, feudEnd, FeudOrder, FeudWorld, newFeud, runFeud,

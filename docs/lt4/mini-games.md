@@ -69,7 +69,7 @@ eigenen Server, es werden keine fremden Dienste aufgerufen.
 | Sternenwacht (ab v1.40.1) | 1–4 | nein | Space Invaders und Galaga, mit Aufrüstungen nach jedem Level |
 | Schrott & Schulden (ab v1.40.1) | 1–8 | nein | Bills Must Be Paid |
 | Rubbelkiosk (ab v1.40.1, nur Spielwährung) | 1–8 | nein | Rubbellos-Spiele, Scritchy Scratchy |
-| Ewige Fehde (ab v1.40.1) | 1–4 | Computer-Gegner | Age of War |
+| Ewige Feinde (ab v1.40.1) | 1–4 | Computer-Gegner | Age of War |
 | Musterwerk (ab v1.40.1) | 1–6 | nein | Fabrik-Spiele mit Fließbändern |
 | Strippenzieher (ab v1.40.1) | 1–6 | nein | Kabel-Entwirr-Spiele in der Ich-Perspektive (3D) |
 | Altgeld (ab v1.40.1, in 3D) | 1–6 | nein | One Million Coins, SHRED A BILLION |
@@ -134,7 +134,7 @@ der Spielauswahl findet sie auch unter dem bekannten Namen.
 - **Datenputz**: siehe unten.
 - **Neonläufer**: siehe unten.
 - **Vormarsch**: siehe unten.
-- **Ewige Fehde**: siehe unten.
+- **Ewige Feinde**: siehe unten.
 - **Runenwerkstatt**: siehe unten.
 - **Sternenwacht**: siehe unten.
 - **Schrott & Schulden**: siehe unten.
@@ -552,7 +552,7 @@ Wellen, die meisten Punkte gewinnen.
 
 Wer allein ein angefangenes Level verlässt, beginnt es von vorn und verliert dabei ein Leben, das letzte aber nie.
 
-### Ewige Fehde
+### Ewige Feinde
 
 Zwei Festungen, dazwischen ein Weg. Du bildest Truppen aus, die von selbst losziehen und kämpfen, und steigst dabei durch sechs
 Zeitalter auf: Steinzeit, Antike, Mittelalter, Pulverzeit, Moderne und Zukunft. Fällt die feindliche Festung, hast du
@@ -944,7 +944,7 @@ lange wiederholen, bis er passt.
 
 Nicht möglich ist das, sobald ein zweiter Mensch mitspielt, nach dem Aufgeben und bei Spielen in Echtzeit
 (Flipper, Blocksturz, Bit-Battle, Schlange, Steinbrecher, Quizduell, Port-Alarm, Tipp-Rennen,
-Grenzgänger, Planetenschwarm, Hardware Defence, Hardware-Klicker, Rubbelkiosk, Datenwerk, Sperrstunde, Datenputz, Neonläufer, Vormarsch, Ewige Fehde, Runenwerkstatt, Sternenwacht, Schrott & Schulden, Musterwerk, Strippenzieher, Altgeld, Kaltgang, Paketpost) sowie bei Hacker-Abwehr, Minigolf, Farbcode knacken, Subnetz-Rennen, Blackjack und
+Grenzgänger, Planetenschwarm, Hardware Defence, Hardware-Klicker, Rubbelkiosk, Datenwerk, Sperrstunde, Datenputz, Neonläufer, Vormarsch, Ewige Feinde, Runenwerkstatt, Sternenwacht, Schrott & Schulden, Musterwerk, Strippenzieher, Altgeld, Kaltgang, Paketpost) sowie bei Hacker-Abwehr, Minigolf, Farbcode knacken, Subnetz-Rennen, Blackjack und
 Geheimschrift. Kistenschieber, Wasser sortieren und Solitär haben eigene Knöpfe auf dem Spielfeld.
 
 ### Nach dem Spiel
@@ -1078,7 +1078,7 @@ aufbewahrt werden. Gespeicherte Spielstände vom Hardware-Tycoon sind davon nich
   damit dasselbe aus, es gilt dieselbe Einschränkung wie bei Sperrstunde. Der Server speichert alle 30 Sekunden den gepackten
   Stand (`packMarch`) und danach nur die Befehle, `use-march.ts` rechnet verspätete Befehle nach. Tests: `march.spec.ts`,
   `use-march.test.ts`.
-- Ewige Fehde: Regeln, Preise und Computer stehen in `packages/editor-ext/src/lib/arcade/feud.ts`. Browser und Server rechnen damit
+- Ewige Feinde: Regeln, Preise und Computer stehen in `packages/editor-ext/src/lib/arcade/feud.ts`. Browser und Server rechnen damit
   dasselbe aus, erlaubt sind nur Grundrechenarten. Der Server hält den Stand von vor einer Sekunde und die Befehle seitdem,
   so gelten auch verspätete Befehle noch. Figuren und Festungen zeichnet `boards/feud-art.ts`, das Schlachtfeld
   `boards/feud-scene.ts`, die Namen stehen in `boards/feud-names.ts`. Tests: `feud.spec.ts`.

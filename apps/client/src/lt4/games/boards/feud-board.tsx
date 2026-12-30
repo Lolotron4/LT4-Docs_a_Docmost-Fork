@@ -1,5 +1,5 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
-// Brett für "Ewige Fehde": Schlachtfeld, Ausbildung, Türme, Spezialangriff und Aufstieg ins nächste Zeitalter.
+// Brett für "Ewige Feinde": Schlachtfeld, Ausbildung, Türme, Spezialangriff und Aufstieg ins nächste Zeitalter.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ActionIcon, Button, Group, SegmentedControl, Stack, Text, Tooltip } from "@mantine/core";
 import { IconFocusCentered, IconPlayerPause, IconPlayerPlay } from "@tabler/icons-react";
