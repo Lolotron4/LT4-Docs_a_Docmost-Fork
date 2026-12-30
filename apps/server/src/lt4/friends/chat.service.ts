@@ -187,7 +187,7 @@ export class ChatService implements OnModuleInit, OnModuleDestroy {
         WHERE m.workspace_id = w.id
           ${wsFilter}
           AND m.created_at < now() - make_interval(days => ${days('retentionDays')})
-          -- Klicker, Datenputz, Datenwerk, Schrott & Schulden, Rubbelkiosk, Musterwerk und Strippenzieher laufen über Wochen: die Frist zählt ab dem letzten Zug
+          -- Spiele, die über Wochen laufen (Klicker, Fabriken, Tresor, Neonläufer ...): die Frist zählt ab dem letzten Zug
           AND NOT EXISTS (
             SELECT 1 FROM lt4_chat_games g
             WHERE g.message_id = m.id AND g.game IN ('clicker', 'sweep', 'dataworks', 'scrap', 'scratch', 'patterns', 'heap', 'vault', 'coldaisle', 'dash') AND g.status = 'running'

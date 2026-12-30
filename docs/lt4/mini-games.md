@@ -1,6 +1,6 @@
 # Mini-Games (LT4 v1.40.1)
 
-62 Spiele direkt im Freunde-Menü oder im Chat, mit Freunden, in Gruppen, allein oder gegen den Computer. Alles läuft auf dem
+70 Spiele direkt im Freunde-Menü oder im Chat, mit Freunden, in Gruppen, allein oder gegen den Computer. Alles läuft auf dem
 eigenen Server, es werden keine fremden Dienste aufgerufen.
 
 ## Spiele
@@ -144,7 +144,7 @@ der Spielauswahl findet sie auch unter dem bekannten Namen.
 - **Karten-Wesen**: siehe unten.
 
 Minensuche, Flipper, Blocksturz, Bit-Battle, Steinbrecher, 2048, Kistenschieber, Farbcode knacken, Minigolf,
-Subnetz-Rennen, Port-Alarm, Lückenfüller, Wasser sortieren, Hardware Defence, Seifenblasen, Geheimschrift, Hardware-Klicker, Datenputz, Neonläufer, Datenwerk, Schrott & Schulden, Rubbelkiosk und Altgeld (außer im gemeinsamen Tresor) spielt jede Person für sich, wann sie möchte. Alle haben dasselbe Feld, dieselben Steine
+Subnetz-Rennen, Port-Alarm, Lückenfüller, Wasser sortieren, Hardware Defence, Seifenblasen, Geheimschrift, Hardware-Klicker, Datenputz, Neonläufer, Datenwerk, Schrott & Schulden, Rubbelkiosk, Paketpost und Altgeld (außer im gemeinsamen Tresor) spielt jede Person für sich, wann sie möchte. Alle haben dasselbe Feld, dieselben Steine
 oder dieselben Aufgaben. Bei Schlange, Malen und Raten, Quizduell, Tipp-Rennen, Grenzgänger und Planetenschwarm sind alle
 gleichzeitig dabei: Es geht los, wenn alle auf **Ich bin bereit** geklickt haben, spätestens nach 90 Sekunden.
 
@@ -904,9 +904,9 @@ Bildschirm. Zurück geht es mit demselben Knopf oder mit **Esc**, das Spiel blei
 - Der Knopf links daneben blendet Mitspielende, Rückgängig, Aufgeben und Spielregeln ein oder aus. Bei breiten Spielen
   sind sie zuerst ausgeblendet, bei quadratischen und hohen Feldern wie Schach oder Blocksturz ist daneben Platz.
 - **Noch einmal spielen** bleibt im Vollbild.
-- Den Knopf gibt es bei den 49 Spielen, die von mehr Platz etwas haben. Ohne Vollbild bleiben Stadt Land Fluss,
+- Den Knopf gibt es bei den 55 Spielen, die von mehr Platz etwas haben. Ohne Vollbild bleiben Stadt Land Fluss,
   Galgenmännchen, Tic-Tac-Toe, Bit-Battle, Quizduell, Farbcode knacken, Fünf Würfel, Subnetz-Rennen, Port-Alarm,
-  Tipp-Rennen, Blackjack, Wasser sortieren und Geheimschrift.
+  Tipp-Rennen, Blackjack, Wasser sortieren und Geheimschrift. Strippenzieher und Kaltgang haben einen eigenen Knopf direkt im Spielfeld.
 - Safari auf dem iPhone erlaubt Webseiten kein echtes Vollbild. Dort füllt das Spiel nur das Browserfenster.
 
 ### Musik und Soundeffekte

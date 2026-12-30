@@ -470,7 +470,7 @@ export const GAMES: GameInfo[] = [
     ],
   },
   {
-    id: "vault", saves: true, idle: true, name: "Old Money", icon: "🪙", about: "Empty a 3D vault with one million coins and banknotes", players: [1, 6], bots: false,
+    id: "vault", full: "wide", saves: true, idle: true, name: "Old Money", icon: "🪙", about: "Empty a 3D vault with one million coins and banknotes", players: [1, 6], bots: false,
     search: "altgeld tresor münzen muenzen scheine geld schmelze schredder konfetti drohnen one million coins shred a billion 3d vault coins money shredder idle incremental clicker klicker",
     options: [
       { key: "mode", label: "With several people", values: [v("own", "Everyone empties their own vault"), v("coop", "Together: one vault for all")] },

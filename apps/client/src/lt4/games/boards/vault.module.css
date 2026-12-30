@@ -299,3 +299,13 @@
     display: none;
   }
 }
+
+/* Vollbild: Der Tresor füllt die Höhe, die Listen daneben auch */
+@media (min-width: 1001px) {
+  [data-game-full] .stage {
+    height: max(380px, calc(var(--game-h) - 190px));
+  }
+  [data-game-full] .list {
+    max-height: max(320px, calc(var(--game-h) - 260px));
+  }
+}
