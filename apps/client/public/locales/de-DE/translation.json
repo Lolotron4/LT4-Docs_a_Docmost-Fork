@@ -12110,7 +12110,7 @@
   "Large switch": "Großer Switch",
   "24 ports. Needs power and a network cable.": "24 Anschlüsse. Braucht Strom und ein Netzwerkkabel.",
   "Battery backup": "Akku (USV)",
-  "Goes between distributor and device and bridges a power outage of up to 75 seconds at full load.": "Kommt zwischen Verteiler und Gerät und überbrückt einen Stromausfall, bei voller Last 75 Sekunden lang.",
+  "Goes between mains connection and distributor, then it covers everything behind that distributor. Or in front of a single device. Bridges a power outage for 75 seconds at full load, longer at less.": "Kommt zwischen Hausanschluss und Verteiler und sichert dann alles dahinter. Oder vor ein einzelnes Gerät. Überbrückt einen Stromausfall bei voller Last 75 Sekunden, bei weniger länger.",
   "Large battery backup": "Großer Akku (USV)",
   "Bridges a power outage for whole rows of racks.": "Überbrückt einen Stromausfall für ganze Reihen von Racks.",
   "Emergency generator": "Notstromgenerator",

@@ -13,7 +13,7 @@ export const DEVICES: Record<string, [string, string, string]> = {
   busbar: ["Busbar", "🔌", "14 outlets, also for other distributors."],
   switch: ["Network switch", "🔀", "8 ports. Needs power and a network cable from the router."],
   bigswitch: ["Large switch", "🔀", "24 ports. Needs power and a network cable."],
-  ups: ["Battery backup", "🔋", "Goes between distributor and device and bridges a power outage of up to 75 seconds at full load."],
+  ups: ["Battery backup", "🔋", "Goes between mains connection and distributor, then it covers everything behind that distributor. Or in front of a single device. Bridges a power outage for 75 seconds at full load, longer at less."],
   bigups: ["Large battery backup", "🔋", "Bridges a power outage for whole rows of racks."],
   generator: ["Emergency generator", "⛽", "Connect it to the mains connection and start it during a power outage. Diesel costs four times as much."],
   biggenerator: ["Large generator", "⛽", "Supplies a whole hall during a power outage."],
