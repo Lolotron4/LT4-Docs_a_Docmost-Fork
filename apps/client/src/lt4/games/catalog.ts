@@ -475,6 +475,15 @@ export const GAMES: GameInfo[] = [
       },
     ],
   },
+  {
+    id: "coldaisle", saves: true, idle: true, name: "Cold Aisle", icon: "🧊", about: "Build a data center in 3D and walk through it: racks, cables, cold air, contracts and AI", players: [1, 6], bots: false,
+    search: "kaltgang datacenter data center tycoon rechenzentrum server rack 3d first person simulator verkabeln kabel kühlung strom krypto mining ki koop",
+    options: [
+      { key: "mode", label: "With several people", values: [v("coop", "Together: one data center for all"), v("own", "Everyone runs their own data center")] },
+      { key: "level", label: "Difficulty", values: [v("medium", "Medium"), v("easy", "Easy"), v("hard", "Hard")] },
+      { key: "end", label: "The game ends", values: [v("never", "Never: your data center stays"), v("e5", "At €100,000 earned (short)"), v("e6", "At €1 million earned"), v("e8", "At €100 million earned (long)"), v("m30", "After 30 minutes of playing time"), v("m60", "After 1 hour of playing time")] },
+    ],
+  },
 ];
 const byId = new Map(GAMES.map((g) => [g.id, g]));
 export const gameInfo = (id: string): GameInfo | undefined => byId.get(id);
