@@ -502,6 +502,16 @@ export const GAMES: GameInfo[] = [
       { key: "shifts", label: "Length", values: [v(10, "10 shifts"), v(5, "5 shifts (short)"), v(0, "Endless")] },
     ],
   },
+  {
+    id: "starwatch", full: "tall", name: "Star Watch", icon: "🛸", about: "Defend your station against swarms from space and upgrade your ship after every level", players: [1, 4], bots: false,
+    search: "sternenwacht weltraum abwehr weltraumabwehr space invaders galaga galaxian shooter shoot em up schießen ballern raumschiff aliens außerirdische arcade",
+    options: [
+      { key: "style", label: "Style of attack", values: [v("line", "Formation: rows move closer step by step"), v("dive", "Swarm: they fly in and dive at you"), v("mixed", "Both, taking turns")] },
+      { key: "mode", label: "Mode", values: [v("coop", "Together in the same level (or alone)"), v("versus", "Compete: everyone on their own, same waves and upgrades")] },
+      { key: "level", label: "Difficulty", values: [v("medium", "Medium"), v("easy", "Easy"), v("hard", "Hard")] },
+      { key: "goal", label: "Length", values: [v(10, "10 levels, two bosses"), v(20, "20 levels, four bosses (long)"), v(5, "5 levels, one boss (short)"), v(0, "Endless")] },
+    ],
+  },
 ];
 const byId = new Map(GAMES.map((g) => [g.id, g]));
 export const gameInfo = (id: string): GameInfo | undefined => byId.get(id);

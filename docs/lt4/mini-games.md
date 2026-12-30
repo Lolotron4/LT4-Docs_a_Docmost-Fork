@@ -65,6 +65,7 @@ eigenen Server, es werden keine fremden Dienste aufgerufen.
 | Datenputz (ab v1.40.1) | 1–8 | nein | Defragmentier-Spiele |
 | Vormarsch (ab v1.40.1) | 1–8 | Computer-Reiche | Gebiete erobern in Echtzeit |
 | Runenwerkstatt (ab v1.40.1) | 1–4 | nein | Zauberstäbe selbst bauen, Raum für Raum |
+| Sternenwacht (ab v1.40.1) | 1–4 | nein | Space Invaders und Galaga, mit Aufrüstungen nach jedem Level |
 | Schrott & Schulden (ab v1.40.1) | 1–8 | nein | Bills Must Be Paid |
 | Rubbelkiosk (ab v1.40.1, nur Spielwährung) | 1–8 | nein | Rubbellos-Spiele, Scritchy Scratchy |
 | Musterwerk (ab v1.40.1) | 1–6 | nein | Fabrik-Spiele mit Fließbändern |
@@ -130,6 +131,7 @@ der Spielauswahl findet sie auch unter dem bekannten Namen.
 - **Datenputz**: siehe unten.
 - **Vormarsch**: siehe unten.
 - **Runenwerkstatt**: siehe unten.
+- **Sternenwacht**: siehe unten.
 - **Schrott & Schulden**: siehe unten.
 - **Kaltgang**: siehe unten.
 - **Hacker-Abwehr**: siehe unten.
@@ -485,6 +487,34 @@ Minuten bei Leicht, drei bei Mittel, eine bei Schwer.
 Allein lässt sich das Spiel mit der **Leertaste** anhalten und mit 1×, 2× oder 4× beschleunigen. Schließt du das Fenster, hält es
 von selbst an. Zu mehreren läuft es ohne Pause weiter. Ziehen verschiebt die Karte, Mausrad oder zwei Finger vergrößern sie.
 
+### Sternenwacht
+
+Verteidige deine Station gegen einen Schwarm aus dem All, über 5, 10 oder 20 Level oder ohne Ende. Jedes fünfte Level ist
+ein Boss. Es gibt zwei Spielarten, die sich auch abwechseln lassen:
+
+- **Formation**: Die Reihen wandern hin und her und rücken näher, immer schneller, je weniger übrig sind. Vier Mauern
+  fangen Schüsse ab. Erreicht der Schwarm die rote Linie, verlieren alle ein Leben.
+- **Schwarm**: Die Gegner fliegen in Schleifen ein und stürzen sich dann auf dich, im Flug zählen sie doppelt. Der gelbe
+  Fänger holt sich mit seinem Strahl ein Schiff. Schießt du ihn ab, fliegt es neben dir mit und schießt doppelt.
+
+**Aufstieg**: Vor dem Start und nach jedem Level wählst du eine von drei Aufrüstungen. Es gibt 17 mit mehreren Stufen, zum
+Beispiel weitere Rohre, Suchraketen, Drohnen, Durchschlag, Splitterladung oder ein Schutzfeld, dazu die Reparatur.
+
+| Steuerung | |
+| --- | --- |
+| Fliegen | Maus, A D oder Pfeiltasten, am Handy mit dem Finger ziehen |
+| Schießen | von selbst (abschaltbar), sonst Leertaste oder Maustaste |
+| Nova (trifft alle, löscht Schüsse) | N, Umschalt oder rechte Maustaste, am Handy der runde Knopf |
+| Aufrüstung wählen | anklicken oder 1, 2, 3 |
+| Pausieren | P (allein und um die Wette) |
+
+**Zu mehreren**: Gemeinsam fliegen bis zu vier Schiffe im selben Level, und der Schwarm hält mehr aus. Alle wählen ihre
+eigene Aufrüstung. Wer nach 40 Sekunden (beim ersten Mal 90) noch nicht gewählt hat, bekommt eine zufällige.
+Abgeschossene sind im nächsten Level mit einem Leben wieder dabei. Um die Wette spielt jede Person für sich mit denselben
+Wellen, die meisten Punkte gewinnen.
+
+Wer allein ein angefangenes Level verlässt, beginnt es von vorn und verliert dabei ein Leben, das letzte aber nie.
+
 ### Runenwerkstatt
 
 Baue deine Zauber selbst und kämpfe dich damit durch 5, 10 oder 15 Räume oder ohne Ende. Zwischen den Räumen steht die
@@ -814,7 +844,7 @@ lange wiederholen, bis er passt.
 
 Nicht möglich ist das, sobald ein zweiter Mensch mitspielt, nach dem Aufgeben und bei Spielen in Echtzeit
 (Flipper, Blocksturz, Bit-Battle, Schlange, Steinbrecher, Quizduell, Port-Alarm, Tipp-Rennen,
-Grenzgänger, Planetenschwarm, Hardware Defence, Hardware-Klicker, Rubbelkiosk, Datenwerk, Sperrstunde, Datenputz, Vormarsch, Runenwerkstatt, Schrott & Schulden, Musterwerk, Strippenzieher, Altgeld, Kaltgang, Paketpost) sowie bei Hacker-Abwehr, Minigolf, Farbcode knacken, Subnetz-Rennen, Blackjack und
+Grenzgänger, Planetenschwarm, Hardware Defence, Hardware-Klicker, Rubbelkiosk, Datenwerk, Sperrstunde, Datenputz, Vormarsch, Runenwerkstatt, Sternenwacht, Schrott & Schulden, Musterwerk, Strippenzieher, Altgeld, Kaltgang, Paketpost) sowie bei Hacker-Abwehr, Minigolf, Farbcode knacken, Subnetz-Rennen, Blackjack und
 Geheimschrift. Kistenschieber, Wasser sortieren und Solitär haben eigene Knöpfe auf dem Spielfeld.
 
 ### Nach dem Spiel
@@ -943,6 +973,9 @@ aufbewahrt werden. Gespeicherte Spielstände vom Hardware-Tycoon sind davon nich
   in `runes-run.ts` (alle in `packages/editor-ext/src/lib/arcade`). Allein und um die Wette rechnet der Browser den Raum und schickt
   die Eingaben, der Server spielt sie nach. Gemeinsam läuft der Raum auf dem Server mit (`use-live-world.ts`). Auch hier sind nur
   Grundrechenarten und `Math.sqrt` erlaubt. Tests: `runes.spec.ts`.
+- Sternenwacht: Werte der Gegner und Aufrüstungen stehen in `starwatch-data.ts`, das Level in `starwatch.ts` und der Aufstieg in
+  `starwatch-run.ts` (alle in `packages/editor-ext/src/lib/arcade`). Der Ablauf zwischen Browser und Server ist derselbe wie bei
+  der Runenwerkstatt, ebenso die Einschränkung auf Grundrechenarten und `Math.sqrt`. Tests: `starwatch.spec.ts`.
 - Schrott & Schulden: Eine Schicht läuft in Schritten von 1/30 Sekunde. Gespeichert werden nur die Schläge (Schritt, Ort),
   Browser und Server rechnen daraus mit `scrap.ts` dieselbe Schicht aus. Auch dort sind nur Grundrechenarten und `Math.sqrt`
   erlaubt. Preise, Geräte, Werkzeuge und Rechnungen stehen oben in der Datei, Bilder in `boards/scrap-art.ts`, Texte in

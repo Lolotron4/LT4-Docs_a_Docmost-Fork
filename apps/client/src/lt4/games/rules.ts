@@ -237,6 +237,28 @@ export const RULES: Record<string, { de: string[]; en: string[] }> = {
     de: ["Alle Reiche handeln gleichzeitig in Echtzeit. Wähle vor dem Start deinen Platz auf der Karte und breite dich dann aus. Wer 80 % des Landes hat (einstellbar), gewinnt sofort, sonst zählt am Ende das meiste Land.", "Tippe freies oder fremdes Land an, um dorthin vorzurücken. Der gewählte Anteil deiner Truppen zieht los und erobert zuerst, was nahe am angetippten Ort liegt. Hügel und Gebirge kosten mehr Zeit und Truppen.", "Deine Truppen wachsen von selbst nach, am schnellsten, wenn das Reich etwa halb voll ist. Schicke also nie alle auf einmal los: Ein leeres Reich ist leichte Beute.", "Gold kommt von Land, Städten und Handelsschiffen. Baue Städte (mehr Platz für Truppen), Häfen (Handel, Kriegsschiffe), Festungen (bremsen Angriffe), Flugabwehr und Raketenbasen.", "Land auf anderen Inseln erreichst du mit Booten: einfach antippen. Kriegsschiffe versenken Boote und kapern Handelsschiffe.", "Verbündete greifen sich nicht an und können sich Truppen und Gold schicken. Ein Bündnis hält drei Minuten und lässt sich verlängern. Wer es bricht, gilt 30 Sekunden als Verräter und ist leichter zu erobern.", "Wird ein Teil eines Reichs ganz von einem anderen umschlossen, fällt er an dieses.", "Computer-Reiche lassen dich am Anfang in Ruhe, solange du sie nicht angreifst: 5 Minuten bei Leicht, 3 bei Mittel, 1 bei Schwer. Kleinstaaten halten sich nicht daran."],
     en: ["All realms act at the same time in real time. Before the start, choose your place on the map, then spread out. Whoever owns 80 % of the land (adjustable) wins at once, otherwise the most land counts at the end.", "Tap free or foreign land to advance there. The chosen share of your troops sets off and first conquers what is close to the place you tapped. Hills and mountains cost more time and troops.", "Your troops grow back by themselves, fastest when the realm is about half full. So never send all of them at once: an empty realm is easy prey.", "Gold comes from land, cities and merchant ships. Build cities (more room for troops), harbors (trade, warships), fortresses (slow down attacks), air defense and rocket bases.", "You reach land on other islands by boat: just tap it. Warships sink boats and capture merchant ships.", "Allies do not attack each other and can send each other troops and gold. An alliance lasts three minutes and can be extended. Whoever breaks it counts as a traitor for 30 seconds and is easier to conquer.", "If part of a realm is completely surrounded by another one, it falls to that realm.", "Computer realms leave you alone at the beginning as long as you do not attack them: 5 minutes on easy, 3 on medium, 1 on hard. Minor states do not follow this."],
   },
+  starwatch: {
+    de: [
+      "Du steuerst unten ein Raumschiff und schießt den Schwarm über dir ab, bevor er dich trifft. Ist das Feld leer, ist das Level geschafft.",
+      "Nach jedem Level steigst du auf und wählst eine von drei Aufrüstungen, zum Beispiel ein weiteres Rohr, Raketen, eine Drohne oder ein Schutzfeld. Die erste gibt es schon vor dem Start.",
+      "Formation: Die Reihen wandern hin und her und rücken immer näher. Je weniger übrig sind, desto schneller werden sie. Erreichen sie die rote Linie, verlieren alle ein Leben. Mauern fangen Schüsse ab, deine eigenen gehen hindurch.",
+      "Schwarm: Die Gegner fliegen in Schleifen ein und stürzen sich dann auf dich. Im Flug zählen sie doppelt. Der gelbe Fänger holt sich mit seinem Strahl ein Schiff. Schieß ihn ab, dann fliegt es neben dir mit.",
+      "Eine gestrichelte rote Linie kündigt einen Strahl an. Weiche ihr aus.",
+      "Die Nova trifft alle Gegner und löscht ihre Schüsse. Du startest mit einer, weitere stecken in Kapseln. Der Bote am oberen Rand lässt immer eine Kapsel fallen.",
+      "Jedes fünfte Level ist ein Boss. Danach bekommst du ein Leben zurück.",
+      "Gemeinsam fliegen alle im selben Level, und der Schwarm hält mehr aus. Wer abgeschossen wird, ist im nächsten Level mit einem Leben wieder dabei. Um die Wette spielt jede Person für sich, es gewinnen die meisten Punkte.",
+    ],
+    en: [
+      "You steer a spaceship at the bottom and shoot down the swarm above you before it hits you. When the field is empty, the level is done.",
+      "After every level you level up and choose one of three upgrades, for example another barrel, rockets, a drone or a protective field. You get the first one before the start.",
+      "Formation: the rows move from side to side and come closer and closer. The fewer are left, the faster they get. If they reach the red line, everyone loses a life. Walls catch shots, your own pass through.",
+      "Swarm: the enemies fly in along loops and then dive at you. In flight they count double. The yellow catcher takes a ship with its beam. Shoot it down and the ship flies beside you.",
+      "A dashed red line announces a beam. Get out of its way.",
+      "The nova hits all enemies and clears their shots. You start with one, more are in capsules. The courier at the top always drops a capsule.",
+      "Every fifth level is a boss. After it you get one life back.",
+      "Together everyone flies in the same level, and the swarm is tougher. Whoever is shot down is back in the next level with one life. When competing, everyone plays on their own and the most points win.",
+    ],
+  },
   runes: {
     de: [
       "Du gehst Raum für Raum durch drei Gebiete. In jedem fünften Raum wartet ein Boss. Dazwischen baust du in der Werkstatt deine Zauber selbst.",

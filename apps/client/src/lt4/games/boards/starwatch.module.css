@@ -1,0 +1,28 @@
+/* LT4-Fork: Sternenwacht. --game-h setzt das Vollbild, sonst gilt die Höhe des Fensters */
+.stage { position: relative; width: 100%; max-width: calc((var(--game-h, 100dvh) - 250px) * 1.125); min-width: min(100%, 300px); margin: 0 auto; }
+@media (pointer: fine) { [data-game-full] .stage { max-width: calc((var(--game-h) - 190px) * 1.125); } }
+.field { display: block; width: 100%; aspect-ratio: 9 / 8; border-radius: 12px; touch-action: none; user-select: none; -webkit-user-select: none; background: #0b1026; }
+.cover { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 12px; background: #000a; }
+.keys { flex: 1; text-align: center; }
+.touch { display: none; align-items: center; justify-content: space-between; gap: 10px; user-select: none; -webkit-user-select: none; }
+.touch button { touch-action: none; }
+.slide { flex: 1; height: 64px; display: grid; place-items: center; padding: 0 8px; border-radius: 14px; border: 2px dashed var(--mantine-color-default-border); color: var(--mantine-color-dimmed); font-size: 12px; text-align: center; touch-action: none; }
+@media (pointer: coarse) { .touch { display: flex; } .keys { display: none; } }
+
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+.card { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 16px 12px; border-radius: 14px; border: 2px solid var(--c); text-align: center; color: #f1f3f5; background: linear-gradient(#161b38, #0b1026); cursor: pointer; transition: transform 0.12s; }
+.card:hover:not(:disabled) { transform: translateY(-3px); }
+.card:focus-visible { outline: 3px solid var(--mantine-primary-color-filled); outline-offset: 2px; }
+.card:disabled { opacity: 0.55; cursor: default; }
+.face { display: grid; place-items: center; width: 60px; height: 60px; border-radius: 50%; color: var(--c); background: #ffffff12; }
+.pips { display: flex; gap: 4px; min-height: 8px; }
+.pips i { width: 14px; height: 6px; border-radius: 3px; background: #ffffff2b; }
+.pips i[data-on="true"] { background: var(--c); }
+.pips i[data-on="new"] { background: #fff; }
+.gear { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 12px; font-size: 12px; font-weight: 700; color: var(--c); background: #0b1026; }
+@media (max-width: 560px) {
+  .cards { grid-template-columns: 1fr; gap: 8px; }
+  .card { display: grid; grid-template-columns: 52px 1fr; column-gap: 12px; justify-items: start; text-align: left; padding: 10px 12px; }
+  .face { grid-row: 1 / 4; width: 50px; height: 50px; }
+}
+@media (prefers-reduced-motion: reduce) { .card { transition: none; } }
