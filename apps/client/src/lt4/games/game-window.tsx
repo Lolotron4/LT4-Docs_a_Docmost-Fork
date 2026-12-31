@@ -20,6 +20,7 @@ import { GameMusicPlayer, useHasMusic } from "./game-music-player";
 import { useStateSounds } from "./game-sound";
 import { IGame, IGameState, useCreateGame, useGame, useGameAction, useMove, useUndo } from "./games-service";
 import { useGameLabel, useOptionText, useResultText, useSeatName } from "./game-names";
+import { useGameShelf } from "./library";
 import { SeatDot } from "./parts";
 import { RULES } from "./rules";
 import { CheckersBoard, ChessBoard, Connect4Board, MillBoard, TicTacToeBoard } from "./boards/classic-boards";
@@ -176,6 +177,13 @@ function Content({ state, side, fetchedAt, onOpen, onClose, onPick }: { state: I
   const { t, i18n } = useTranslation();
   const { game, seat, view } = state;
   useStateSounds(state);
+  const { played } = useGameShelf();
+  const joined = seat !== null && (game.status === "open" || game.status === "running");
+  useEffect(() => {
+    if (joined) played(game.game);
+    // nur beim Öffnen oder Mitspielen merken
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [game.id, joined]);
   const me = useAtomValue(userAtom);
   const nameOf = useSeatName(game);
   const move = useMove(game.id);

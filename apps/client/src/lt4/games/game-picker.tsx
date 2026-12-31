@@ -1,16 +1,19 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 // Spiel aussuchen, einstellen und in den Chat einladen (oder allein losspielen).
-import { lazy, Suspense, useEffect, useState } from "react";
-import { Button, Checkbox, CloseButton, Group, Modal, NumberInput, ScrollArea, Select, SimpleGrid, Stack, Text, TextInput, UnstyledButton } from "@mantine/core";
-import { IconArrowLeft, IconPlus, IconSearch } from "@tabler/icons-react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { Button, Checkbox, CloseButton, Group, Modal, NumberInput, ScrollArea, Select, Stack, Text, TextInput } from "@mantine/core";
+import { useMediaQuery } from "@mantine/hooks";
+import { IconArrowLeft, IconPlus } from "@tabler/icons-react";
 import { useMutation } from "@tanstack/react-query";
 import { useSetAtom } from "jotai";
 import { useTranslation } from "react-i18next";
 import { useFriendsOverview } from "../friends/friends-service";
 import { PageLinkPicker } from "../friends/page-link-picker";
 import { PresenceAvatar } from "../friends/presence-avatar";
-import { GameInfo, GAMES, isIdle, OptionDef } from "./catalog";
+import { GameInfo, isIdle, OptionDef } from "./catalog";
 import { GameTarget, openGameAtom, startGame, useCreateGame } from "./games-service";
+import { GameBrowser } from "./game-browser";
+import { NO_FILTER } from "./library";
 import { SavedGames } from "./tycoon-saves";
 import classes from "./games.module.css";
 
@@ -27,45 +30,39 @@ export function GamePicker({ opened, onClose, conversationId, round, disabledGam
   onCreated: () => void;
 }) {
   const { t } = useTranslation();
-  const [query, setQuery] = useState("");
+  const small = useMediaQuery("(max-width: 48em)");
+  const [filter, setFilter] = useState(NO_FILTER);
   const [game, setGame] = useState<GameInfo | null>(null);
   useEffect(() => {
     if (opened) {
-      setQuery("");
+      setFilter(NO_FILTER);
       setGame(null);
     }
   }, [opened]);
-  const q = query.trim().toLowerCase();
-  const list = GAMES.filter(
-    (g) => !disabledGames.includes(g.id) && (!q || `${t(g.name)} ${g.name} ${g.search}`.toLowerCase().includes(q)),
-  );
+  // Zurück aus den Einstellungen: wieder zu dem Spiel, das man angeklickt hatte
+  const list = useRef<HTMLDivElement>(null);
+  const last = useRef<string | null>(null);
+  useEffect(() => {
+    if (game) last.current = game.id;
+    else if (last.current) {
+      const tiles = list.current?.querySelectorAll<HTMLElement>(`[data-game="${last.current}"]`);
+      last.current = null;
+      const tile = tiles?.[tiles.length - 1];
+      tile?.focus({ preventScroll: true });
+      tile?.scrollIntoView({ block: "center" });
+    }
+  }, [game]);
   return (
-    <Modal opened={opened} onClose={onClose} title={game ? `${game.icon} ${t(game.name)}` : t("Play a game")} zIndex={400} size={game ? "md" : "xl"}>
+    <Modal
+      opened={opened} onClose={onClose} title={game ? `${game.icon} ${t(game.name)}` : t("Play a game")} zIndex={400}
+      size={game ? "md" : 980} fullScreen={small && !game}
+    >
       {game ? (
         <Setup key={game.id} game={game} conversationId={conversationId} round={round} onBack={() => setGame(null)} onDone={() => { onCreated(); onClose(); }} />
       ) : (
-        <Stack gap="sm">
-          <TextInput leftSection={<IconSearch size={16} />} placeholder={t("Search games…")} value={query} onChange={(e) => setQuery(e.currentTarget.value)} data-autofocus />
-          <SimpleGrid cols={{ base: 1, xs: 2, sm: 3 }} spacing="xs">
-            {list.map((g) => (
-              <UnstyledButton key={g.id} className={classes.tile} onClick={() => setGame(g)}>
-                <Group gap="sm" wrap="nowrap" align="flex-start">
-                  <Text size="26px" lh={1} aria-hidden>{g.icon}</Text>
-                  <div>
-                    <Text size="sm" fw={600}>{t(g.name)}</Text>
-                    <Text size="xs" c="dimmed">{t(g.about)}</Text>
-                    <Text size="xs" c="dimmed">
-                      👤 {g.players[0] === g.players[1] ? g.players[0] : `${g.players[0]}–${g.players[1]}`}
-                      {g.bots ? " · 🤖" : ""}
-                    </Text>
-                  </div>
-                </Group>
-              </UnstyledButton>
-            ))}
-          </SimpleGrid>
-          {!list.length && <Text size="sm" c="dimmed" ta="center">{t("No games found")}</Text>}
-          <Text size="xs" c="dimmed">🤖 {t("= can also be played against the computer")}</Text>
-        </Stack>
+        <div ref={list}>
+          <GameBrowser disabledGames={disabledGames} filter={filter} onFilter={setFilter} onPick={setGame} />
+        </div>
       )}
     </Modal>
   );

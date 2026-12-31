@@ -1,0 +1,170 @@
+/* LT4-Fork: Spieleliste mit Ansichten und Filtern */
+.viewIcon {
+  display: flex;
+  align-items: center;
+  height: 22px;
+}
+.kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.selects {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+  align-items: end;
+}
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr));
+  gap: 8px;
+}
+.icons {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 8px;
+}
+.list {
+  display: flex;
+  flex-direction: column;
+}
+.item {
+  position: relative;
+}
+.pick {
+  display: flex;
+  gap: 10px;
+  width: 100%;
+  height: 100%;
+  padding: 10px 34px 10px 10px;
+  border: 1px solid light-dark(var(--mantine-color-gray-3), var(--mantine-color-dark-4));
+  border-radius: var(--mantine-radius-md);
+}
+.pick:hover,
+.pick:focus-visible {
+  background: light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-5));
+}
+.icon {
+  flex-shrink: 0;
+  font-size: 26px;
+  line-height: 1;
+}
+.text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+.name {
+  font-size: var(--mantine-font-size-sm);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.fresh {
+  margin-left: 6px;
+  vertical-align: 1px;
+}
+.about,
+.meta,
+.facts {
+  font-size: var(--mantine-font-size-xs);
+  color: var(--mantine-color-dimmed);
+}
+/* Unter dem Stern ist Platz, die Zeile darf ihn nutzen */
+.meta {
+  margin-right: -26px;
+  white-space: nowrap;
+}
+.star {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+}
+
+.icons .pick {
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 14px 6px 8px;
+  text-align: center;
+}
+.icons .icon {
+  font-size: 32px;
+}
+.icons .text {
+  flex: none;
+  width: 100%;
+}
+.icons .name {
+  font-size: var(--mantine-font-size-xs);
+  line-height: 1.3;
+  hyphens: auto;
+}
+.icons .star {
+  top: 2px;
+  right: 2px;
+}
+/* Mit der Maus erscheint der leere Stern erst beim Darüberfahren, auf dem Handy bleibt er da */
+@media (hover: hover) {
+  .icons .star:not([data-on]) {
+    opacity: 0;
+  }
+  .icons .item:hover .star,
+  .icons .star:focus-visible {
+    opacity: 1;
+  }
+}
+
+.list .pick {
+  align-items: center;
+  padding: 6px 40px 6px 8px;
+  border-width: 0 0 1px;
+  border-radius: 0;
+}
+.list .icon {
+  width: 28px;
+  font-size: 20px;
+  text-align: center;
+}
+.list .about {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.list .star {
+  top: calc(50% - 11px);
+  right: 8px;
+}
+.facts {
+  display: flex;
+  flex-shrink: 0;
+  gap: 10px;
+}
+.kind {
+  width: 160px;
+}
+.people {
+  width: 48px;
+}
+.length {
+  width: 90px;
+}
+.signs {
+  width: 36px;
+}
+@media (max-width: 48em) {
+  .kinds {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 4px;
+  }
+  .kinds > * {
+    flex-shrink: 0;
+  }
+  .kind,
+  .length,
+  .signs {
+    display: none;
+  }
+}
