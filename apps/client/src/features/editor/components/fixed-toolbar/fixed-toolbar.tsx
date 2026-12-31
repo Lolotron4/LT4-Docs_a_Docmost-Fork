@@ -1,6 +1,7 @@
 import { FC } from "react";
 import { useAtomValue } from "jotai";
 import type { Editor } from "@tiptap/react";
+import { useTranslation } from "react-i18next";
 import { pageEditorBindingAtom } from "@/features/editor/atoms/editor-atoms";
 import { useToolbarState } from "./use-toolbar-state";
 import { BlockTypeGroup } from "./groups/block-type-group";
@@ -12,6 +13,7 @@ import { MediaGroup } from "./groups/media-group";
 import { QuickInsertsGroup } from "./groups/quick-inserts-group";
 import { MoreInsertsGroup } from "./groups/more-inserts-group";
 import { HistoryGroup } from "./groups/history-group";
+import { FormatPainterButton } from "@/lt4/format-painter/format-painter-button";
 import classes from "./fixed-toolbar.module.css";
 import editorClasses from "@/features/editor/styles/editor.module.css";
 
@@ -63,6 +65,7 @@ function ToolbarControls({
   editor,
   templateMode,
 }: Omit<FixedToolbarProps, "withSpacer">) {
+  const { t } = useTranslation();
   const state = useToolbarState(editor);
   return (
     <>
@@ -71,6 +74,15 @@ function ToolbarControls({
       <InlineMarksGroup editor={editor} state={state} />
       <div className={classes.divider} />
       <ColorGroup editor={editor} />
+      <FormatPainterButton
+        editor={editor}
+        label={t("Copy formatting (double-click for several places)")}
+        activeLabel={t("Click or select where to apply the formatting. Esc to stop.")}
+        activeClassName={classes.active}
+        variant="subtle"
+        color="dark"
+        size="md"
+      />
       <div className={classes.divider} />
       <ListsGroup editor={editor} state={state} />
       <div className={classes.divider} />

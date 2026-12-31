@@ -82,3 +82,4 @@ export * from "./lib/noteblock";
 export * from "./lib/redstone";
 export * from "./lib/music-player";
 export * from "./lib/print-template";
+export * from "./lib/format-painter";

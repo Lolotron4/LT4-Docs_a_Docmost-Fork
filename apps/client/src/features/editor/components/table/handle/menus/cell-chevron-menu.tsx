@@ -4,6 +4,7 @@ import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { ColorSwatch, Menu } from "@mantine/core";
 import {
   IconBoxMargin,
+  IconBrush,
   IconColumnInsertRight,
   IconColumnRemove,
   IconEraser,
@@ -105,6 +106,13 @@ export const CellChevronMenu = React.memo(function CellChevronMenu({
       </Menu.Sub>
 
       <AlignmentSubmenu editor={editor} />
+
+      <Menu.Item
+        leftSection={<IconBrush size={16} />}
+        onClick={() => editor.chain().focus().startFormatPainter().run()}
+      >
+        {t("Copy formatting")}
+      </Menu.Item>
 
       <Menu.Item
         leftSection={<IconBoxMargin size={16} />}
