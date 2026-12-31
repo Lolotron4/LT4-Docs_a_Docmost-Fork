@@ -6713,5 +6713,20 @@
   "= can also be played against the computer": "= can also be played against the computer",
   "= can be played together as a team": "= can be played together as a team",
   "Durations are approximate.": "Durations are approximate.",
-  "Search games…": "Search games…"
+  "Search games…": "Search games…",
+  "Together on one device": "Together on one device",
+  "= can be played by several people on one device": "= can be played by several people on one device",
+  "Pieces of {{name}}": "Pieces of {{name}}",
+  "Player {{n}}": "Player {{n}}",
+  "Turn the board to whoever has to move": "Turn the board to whoever has to move",
+  "Takes back the last move and the computer moves after it (Ctrl+Z)": "Takes back the last move and the computer moves after it (Ctrl+Z)",
+  "{{name}} has to move": "{{name}} has to move",
+  "Everyone on their own device": "Everyone on their own device",
+  "Together on this device": "Together on this device",
+  "Who is playing?": "Who is playing?",
+  "Add person": "Add person",
+  "Pass the device on after each turn. Your cards or ships are covered until the next person is ready.": "Pass the device on after each turn. Your cards or ships are covered until the next person is ready.",
+  "You take turns on this device.": "You take turns on this device.",
+  "Pass the device to {{name}}": "Pass the device to {{name}}",
+  "I am {{name}}, show my side": "I am {{name}}, show my side"
 }

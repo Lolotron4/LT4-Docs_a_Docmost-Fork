@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GAMES } from "../../../server/src/lt4/games/registry";
-import { isIdle } from "../../../client/src/lt4/games/catalog";
+import { gameInfo, isIdle } from "../../../client/src/lt4/games/catalog";
 import { NEEDS_PEOPLE } from "./friends";
 import { LocalGames } from "./local-games";
 import { seeded } from "./undo-random";
@@ -27,6 +27,82 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("Spiele ohne Server", () => {
+  it("App und Server nennen dieselben Spiele für ein gemeinsames Gerät", () => {
+    expect(GAMES.map((g) => [g.id, g.local])).toEqual(GAMES.map((g) => [g.id, gameInfo(g.id)?.local]));
+    expect(GAMES.filter((g) => g.local)).toHaveLength(22);
+  });
+
+  it.each(GAMES.filter((g) => g.local).flatMap((g) => (g.max > 2 ? [[g.id, 2, 0], [g.id, 3, g.max > 3 ? 1 : 0]] : [[g.id, 2, 0]]) as [string, number, number][]))(
+    "%s: %i Personen an einem Gerät, %i Computer",
+    async (game, people, bots) => {
+      const e = GAMES.find((x) => x.id === game)!;
+      const games = start();
+      const local = ["Anna", "", "Cem"].slice(0, people);
+      const { id, status } = await games.handle("create", { game, local, bots });
+      expect(status).toBe("running");
+      await games.enter(id);
+      const played = new Set<number>();
+      const state = () => JSON.parse((games as any).games.get(id).state);
+      for (let i = 0; i < 60; i++) {
+        const s = await games.handle("get", { id });
+        expect(s.game.seats.map((x: any) => x.local)).toEqual([...local, ...Array(bots).fill(null)]);
+        if (s.game.status !== "running") break;
+        const active: number[] = e.active(state());
+        const mine = active.filter((x) => x < people);
+        if (!mine.length) {
+          // Nur der Computer ist dran: verdeckte Hände bleiben zu
+          expect(s.seat).toBe(e.local === "hidden" ? null : 0);
+          await vi.advanceTimersByTimeAsync(3000);
+          continue;
+        }
+        expect(s.seat).toBe(mine[0]);
+        expect(s.view).toEqual(JSON.parse(JSON.stringify(e.view(state(), s.seat))));
+        if (e.local === "hidden") expect(s.undo).toBeNull();
+        played.add(s.seat);
+        await games.handle("move", { id, move: e.auto(state(), s.seat, seeded(`${id}:${i}`)) });
+      }
+      expect(played.size).toBeGreaterThan(1);
+    }, 60_000);
+
+  it("Schach zu zweit: abwechselnd ziehen, zurücknehmen, aufgeben", async () => {
+    const games = start();
+    const { id } = await games.handle("create", { game: "chess", local: ["Anna", "Ben"], look: "wood", botLook: "space" });
+    await games.enter(id);
+    const s1 = await games.handle("move", { id, move: { from: 52, to: 36 } });
+    expect(s1).toMatchObject({ seat: 1, undo: 1, game: { seats: [{ local: "Anna", look: "wood" }, { local: "Ben", look: "space", bot: false }] } });
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect((await games.handle("get", { id })).game.active).toEqual([1]);
+    const s2 = await games.handle("move", { id, move: { from: 12, to: 28 } });
+    expect(s2).toMatchObject({ seat: 0, undo: 2 });
+    expect(await games.handle("undo", { id })).toMatchObject({ seat: 1, undo: 1, view: { board: s1.view.board } });
+    await games.handle("leave", { id });
+    expect((await games.handle("get", { id })).game).toMatchObject({ status: "finished", result: { winners: [0] } });
+  });
+
+  it("„Weiter“ gilt für alle am Gerät, und wer aufgibt, scheidet allein aus", async () => {
+    const games = start();
+    const { id } = await games.handle("create", { game: "poker", local: ["", "", ""] });
+    await games.enter(id);
+    await games.handle("move", { id, move: { t: "fold" } });
+    const pause = await games.handle("move", { id, move: { t: "fold" } });
+    expect(pause.view.pause).toBeTruthy();
+    const next = await games.handle("move", { id, move: { t: "next" } });
+    expect(next.view.pause).toBeNull();
+    const seat = next.seat;
+    await games.handle("leave", { id });
+    const after = await games.handle("get", { id });
+    expect(after.game.status).toBe("running");
+    expect(after.game.seats[seat].left).toBe(true);
+    await vi.advanceTimersByTimeAsync(3000);
+    await games.handle("leave", { id });
+    expect((await games.handle("get", { id })).game).toMatchObject({ status: "finished", result: { winners: [expect.any(Number)] } });
+  });
+
+  it("nur passende Spiele und Personenzahlen an einem Gerät", async () => {
+    const games = start();
+    for (const [game, local] of [["sudoku", ["", ""]], ["chess", [""]], ["chess", ["", "", ""]]] as const) await expect(games.handle("create", { game, local })).rejects.toThrow();
+  });
+
   it("nur Spiele, die mehrere Personen brauchen, fehlen", () => {
     expect(NEEDS_PEOPLE).toEqual(["categories", "drawing"]);
   });

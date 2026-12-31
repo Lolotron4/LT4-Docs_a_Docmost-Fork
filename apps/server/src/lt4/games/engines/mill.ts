@@ -68,6 +68,7 @@ export const mill: GameEngine<MillState> = {
   id: 'mill',
   min: 2,
   max: 2,
+  local: 'open',
   bots: true,
   setup: () => ({
     board: Array(24).fill(-1), hand: [9, 9], turn: 0, take: false, quiet: 0, seen: {},

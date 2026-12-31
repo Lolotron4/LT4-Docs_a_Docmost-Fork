@@ -108,6 +108,7 @@ export const blackjack: GameEngine<BlackjackState> = {
   id: 'blackjack',
   min: 1,
   max: 6,
+  local: 'open',
   bots: true,
   // Sonst ließe sich jede verlorene Karte zurücknehmen
   undo: false,

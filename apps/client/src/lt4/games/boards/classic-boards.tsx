@@ -1,10 +1,13 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 // Bretter für Schach, Dame, Mühle, Vier in einer Reihe und Tic-Tac-Toe.
 import { useEffect, useState } from "react";
-import { Button, Group, Stack, Text } from "@mantine/core";
+import { Button, Group, Stack, Switch, Text } from "@mantine/core";
+import { useAtom, useAtomValue } from "jotai";
+import { atomWithStorage } from "jotai/utils";
 import { useTranslation } from "react-i18next";
 import { BoardProps } from "../board-types";
 import { SEAT_COLORS } from "../catalog";
+import { isShared } from "../games-service";
 import { PauseBar } from "../parts";
 import { ChessPiece } from "./chess-sets";
 import { ChessSetBar } from "./chess-set-picker";
@@ -26,6 +29,19 @@ const key = (fn: () => void) => ({
   },
 });
 const square = (i: number) => "abcdefgh"[i % 8] + (8 - (i >> 3));
+
+/** Schwarz sieht das Brett gedreht. Am gemeinsamen Gerät lässt sich das abschalten, wenn man sich gegenüber sitzt. */
+const turnBoardAtom = atomWithStorage("lt4TurnBoard", true, undefined, { getOnInit: true });
+function useFlip({ game, seat }: BoardProps) {
+  const turn = useAtomValue(turnBoardAtom);
+  return seat === 1 && (turn || !isShared(game));
+}
+function TurnBoard({ game }: BoardProps) {
+  const { t } = useTranslation();
+  const [turn, setTurn] = useAtom(turnBoardAtom);
+  if (!isShared(game) || game.status !== "running") return null;
+  return <Switch size="xs" mx="auto" checked={turn} onChange={(e) => setTurn(e.currentTarget.checked)} label={t("Turn the board to whoever has to move")} />;
+}
 
 function DrawOffer({ view, seat, myTurn, move, busy }: BoardProps) {
   const { t } = useTranslation();
@@ -93,6 +109,7 @@ function Squares({ flip, last, children, onSquare, marks, selected, check, label
 
 export function ChessBoard(p: BoardProps) {
   const { view, seat, move, game } = p;
+  const flip = useFlip(p);
   const { t, i18n } = useTranslation();
   const german = !!i18n.language?.startsWith("de");
   const lookOf = (piece: string) => game.seats[piece < "a" ? 0 : 1]?.look;
@@ -115,7 +132,7 @@ export function ChessBoard(p: BoardProps) {
     <Stack gap="xs">
       <ChessSetBar {...p} />
       <Squares
-        flip={seat === 1} last={view.last} marks={targets} selected={from} check={view.check} onSquare={click}
+        flip={flip} last={view.last} marks={targets} selected={from} check={view.check} onSquare={click}
         label={(i) => `${square(i)} ${view.board[i] === "." ? "" : view.board[i]}`}
       >
         {(pos) => range(64).filter((i) => view.board[i] !== ".").map((i) => <ChessPiece key={i} p={view.board[i]} set={lookOf(view.board[i])} german={german} x={pos(i)[0]} y={pos(i)[1]} />)}
@@ -134,12 +151,14 @@ export function ChessBoard(p: BoardProps) {
         </Group>
       )}
       <DrawOffer {...p} />
+      <TurnBoard {...p} />
     </Stack>
   );
 }
 
 export function CheckersBoard(p: BoardProps) {
-  const { view, seat, move } = p;
+  const { view, move } = p;
+  const flip = useFlip(p);
   const [path, setPath] = useState<number[]>([]);
   useEffect(() => setPath([]), [view.board]);
   const legal: { path: number[]; takes: number[] }[] = view.legal;
@@ -158,7 +177,7 @@ export function CheckersBoard(p: BoardProps) {
   const movable = path.length ? [] : [...new Set(legal.map((m) => m.path[0]))];
   return (
     <Stack gap="xs">
-      <Squares flip={seat === 1} last={view.last} marks={marks} selected={path.length ? path[path.length - 1] : null} onSquare={click} label={(i) => `${square(i)} ${view.board[i]}`}>
+      <Squares flip={flip} last={view.last} marks={marks} selected={path.length ? path[path.length - 1] : null} onSquare={click} label={(i) => `${square(i)} ${view.board[i]}`}>
         {(pos) =>
           range(64).filter((i) => view.board[i] !== ".").map((i) => {
             const c = view.board[i];
@@ -175,6 +194,7 @@ export function CheckersBoard(p: BoardProps) {
         }
       </Squares>
       <DrawOffer {...p} />
+      <TurnBoard {...p} />
     </Stack>
   );
 }

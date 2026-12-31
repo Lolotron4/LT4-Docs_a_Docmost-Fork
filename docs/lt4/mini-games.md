@@ -908,6 +908,22 @@ auch früher starten, wenn genug Personen da sind. Im Chat erscheint davon nicht
 - Ist man dran und schaut gerade nicht zu, kommt eine kurze Meldung, nach 20 Sekunden zusätzlich ein
   Eintrag in der Glocke (Reiter **Chat**) und auf Wunsch eine Push-Nachricht.
 
+### Zu mehreren an einem Gerät
+
+Ab v1.40.2 könnt ihr 22 Brett-, Würfel- und Kartenspiele zusammen an einem PC, Tablet oder Handy spielen, auch in der
+[Client-App ohne Internet](client-app.md#spiele). In der Spielauswahl zeigt sie der Filter **Zu mehreren an einem Gerät** (📱).
+
+- Beim Einstellen **Zusammen an diesem Gerät** wählen. Namen sind freiwillig, bei größeren Spielen kommen mit **Person hinzufügen**
+  weitere dazu. Freie Plätze können Computer besetzen. Die anderen brauchen kein Konto.
+- **Offen**: Schach, Dame, Mühle, Backgammon, Gipfelsturm, Weltenreich, Vier in einer Reihe, Ludo, Tic-Tac-Toe, Häusermeer,
+  Fünf Würfel, Reversi, Käsekästchen, Paare finden und Blackjack.
+- **Mit verdeckten Karten oder Schiffen**: Schiffe versenken, Poker, Buntes Mau-Mau, Stapel leer!, Zehn Etappen, Elferreihe und
+  Karten-Wesen. Nach jedem Zug deckt das Spiel alles ab, bis die nächste Person auf **aufdecken** tippt. Ein Zeitlimit pro Zug
+  (Karten-Wesen) läuft dabei weiter.
+- Bei Schach und Dame dreht sich das Brett zu der Person, die dran ist. Wer sich gegenüber sitzt, schaltet das unter dem Brett ab.
+- **Rückgängig** geht bei den offenen Spielen, außer Blackjack, solange niemand aufgegeben hat. Aufgeben gilt für die Person,
+  die gerade dran ist.
+
 ### Schachfiguren aussuchen
 
 Ab v1.40.1 sucht sich beim Schach jede Person ihre eigenen Figuren aus: **Klassisch, Holz, Minimal, Kristall, Pixel,
@@ -916,7 +932,7 @@ Hardware, Tiere, Weltraum** oder **Buchstaben** (mit K, D, T, L, S und B, gut zu
 - Wer einlädt, wählt beim Einstellen des Spiels. Wer mitspielt, wählt am Brett vor dem ersten Zug.
 - Beide Designs sind für alle zu sehen, auch beim Zuschauen. Weiß bleibt hell und Schwarz dunkel.
 - Mit **Figuren ändern** über dem Brett geht es auch später noch. Das zählt nicht als Zug.
-- Gegen den Computer lassen sich dort auch seine Figuren aussuchen.
+- Gegen den Computer lassen sich dort auch seine Figuren aussuchen. An einem gemeinsamen Gerät wählt jede Seite, wenn sie dran ist.
 - Der Browser merkt sich die letzte Auswahl fürs nächste Spiel.
 
 ### Echte Würfel
@@ -964,7 +980,8 @@ Wer allein oder nur gegen Computer spielt, kann Züge zurücknehmen: mit **Rück
 auch nach dem Spielende. Beim Hardware-Tycoon sind es wegen des großen Spielstands je nach Spielstand nur etwa sechs bis zehn. Würfel und Karten fallen danach wieder gleich, ein Wurf lässt sich also nicht so
 lange wiederholen, bis er passt.
 
-Nicht möglich ist das, sobald ein zweiter Mensch mitspielt, nach dem Aufgeben und bei Spielen in Echtzeit
+Nicht möglich ist das, sobald ein zweiter Mensch an einem anderen Gerät mitspielt, bei
+[verdeckten Karten an einem Gerät](#zu-mehreren-an-einem-gerät), nach dem Aufgeben und bei Spielen in Echtzeit
 (Flipper, Blocksturz, Bit-Battle, Schlange, Steinbrecher, Quizduell, Port-Alarm, Tipp-Rennen,
 Grenzgänger, Planetenschwarm, Hardware Defence, Hardware-Klicker, Rubbelkiosk, Datenwerk, Sperrstunde, Datenputz, Neonläufer, Vormarsch, Ewige Feinde, Runenwerkstatt, Sternenwacht, Schrott & Schulden, Musterwerk, Strippenzieher, Altgeld, Kaltgang, Paketpost) sowie bei Hacker-Abwehr, Minigolf, Farbcode knacken, Subnetz-Rennen, Blackjack und
 Geheimschrift. Kistenschieber, Wasser sortieren und Solitär haben eigene Knöpfe auf dem Spielfeld.
@@ -996,6 +1013,8 @@ aufbewahrt werden. Gespeicherte Spielstände vom Hardware-Tycoon sind davon nich
 - Server: `apps/server/src/lt4/games`. Jedes Spiel ist eine reine Regel-Datei in `engines/`
   (Aufbau, Zug prüfen, Sicht pro Person, Ergebnis, Computer-Zug), eingetragen in `registry.ts`.
   Der Server prüft jeden Zug und schickt jeder Person nur ihre eigene Sicht.
+- Zu mehreren an einem Gerät: `shared-seats.ts` (Server und Client-App), Plätze ohne Konto stehen als `local` in `seats`.
+  Das Feld `local` in der Regel-Datei (`open` oder `hidden`) muss zu `catalog.ts` passen.
 - Ohne Chat gehört das Spiel zu einer Unterhaltung der Art `game` (`lt4_chat_conversations`): nur Mitglieder, keine
   Nachrichten, `message_id` ist leer. `ChatService.access` lässt nur die Mini-Games hinein, Chat, Dateien und Anrufe nicht.
 - Tabelle `lt4_chat_games` (Migration `20261222T090000-lt4-chat-games`), Spielstand als JSON.

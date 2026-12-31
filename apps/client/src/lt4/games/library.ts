@@ -144,14 +144,16 @@ export interface GameFilter {
   length: Length | null;
   pace: Pace | null;
   computer: boolean;
+  /** zu mehreren an einem Gerät */
+  device: boolean;
   coop: boolean;
   fresh: boolean;
   favorite: boolean;
 }
-export const NO_FILTER: GameFilter = { query: "", kind: null, people: null, length: null, pace: null, computer: false, coop: false, fresh: false, favorite: false };
+export const NO_FILTER: GameFilter = { query: "", kind: null, people: null, length: null, pace: null, computer: false, device: false, coop: false, fresh: false, favorite: false };
 
 /** Zahl der gesetzten Filter ohne Suche und Art */
-export const filterCount = (f: GameFilter) => [f.people, f.length, f.pace, f.computer, f.coop, f.fresh, f.favorite].filter(Boolean).length;
+export const filterCount = (f: GameFilter) => [f.people, f.length, f.pace, f.computer, f.device, f.coop, f.fresh, f.favorite].filter(Boolean).length;
 
 export function filterGames(games: GameInfo[], f: GameFilter, ctx: { t: (key: string) => string; favorites: string[]; version: string }) {
   // Jedes Wort muss vorkommen, egal in welcher Reihenfolge
@@ -164,6 +166,7 @@ export function filterGames(games: GameInfo[], f: GameFilter, ctx: { t: (key: st
     if (f.length && shelf?.length !== f.length) return false;
     if (f.pace && shelf?.pace !== f.pace) return false;
     if (f.computer && !hasComputer(g)) return false;
+    if (f.device && !g.local) return false;
     if (f.coop && !hasCoop(g)) return false;
     if (f.fresh && !isNew(g, ctx.version)) return false;
     if (f.favorite && !ctx.favorites.includes(g.id)) return false;

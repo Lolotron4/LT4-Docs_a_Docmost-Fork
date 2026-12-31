@@ -12532,5 +12532,20 @@
   "Reset filters": "Filter zurücksetzen",
   "No favorites yet. Click the star on a game to keep it here.": "Noch keine Favoriten. Klicke bei einem Spiel auf den Stern, dann findest du es hier wieder.",
   "= can be played together as a team": "= geht auch gemeinsam im Team",
-  "Durations are approximate.": "Die Dauer ist ein Richtwert."
+  "Durations are approximate.": "Die Dauer ist ein Richtwert.",
+  "Together on one device": "Zu mehreren an einem Gerät",
+  "= can be played by several people on one device": "= geht zu mehreren an einem Gerät",
+  "Pieces of {{name}}": "Figuren von {{name}}",
+  "Player {{n}}": "Spieler {{n}}",
+  "Turn the board to whoever has to move": "Brett zu der Person drehen, die dran ist",
+  "Takes back the last move and the computer moves after it (Ctrl+Z)": "Nimmt den letzten Zug und die Computer-Züge danach zurück (Strg+Z)",
+  "{{name}} has to move": "{{name}} ist dran",
+  "Everyone on their own device": "Jeder am eigenen Gerät",
+  "Together on this device": "Zusammen an diesem Gerät",
+  "Who is playing?": "Wer spielt mit?",
+  "Add person": "Person hinzufügen",
+  "Pass the device on after each turn. Your cards or ships are covered until the next person is ready.": "Gebt das Gerät nach jedem Zug weiter. Karten und Schiffe bleiben verdeckt, bis die nächste Person bereit ist.",
+  "You take turns on this device.": "Ihr zieht abwechselnd an diesem Gerät.",
+  "Pass the device to {{name}}": "Gib das Gerät an {{name}} weiter",
+  "I am {{name}}, show my side": "Ich bin {{name}}, aufdecken"
 }

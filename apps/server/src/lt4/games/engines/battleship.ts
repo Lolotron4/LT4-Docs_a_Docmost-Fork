@@ -60,6 +60,7 @@ export const battleship: GameEngine<BattleshipState> = {
   id: 'battleship',
   min: 2,
   max: 2,
+  local: 'hidden',
   bots: true,
   options: { fleet: ['normal', 'large'], again: [true, false] },
   setup: (_n, o, rng) => ({

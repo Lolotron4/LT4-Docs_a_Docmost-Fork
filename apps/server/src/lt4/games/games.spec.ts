@@ -9,6 +9,7 @@ import { findStage, STAGES } from './engines/stages';
 import { countSolutions, generate } from './engines/sudoku';
 import { WORLDS } from './engines/conquest-maps';
 import { canUndo, moveWithUndo, undoCount, undoMove, undoRng, UNDO_STEPS } from './undo';
+import { moveSeat, ownSeats, sharedSeats, viewSeat } from './shared-seats';
 import { FIELDS, LINKS } from './engines/barricade';
 import { simulate } from './engines/pool';
 import { rent } from './engines/estate';
@@ -155,6 +156,28 @@ describe('Mini-Games: Rückgängig', () => {
       for (const v of [0, null]) expect(JSON.stringify(e.view(s, v))).not.toContain('undoLog');
     });
   }
+
+  it('am gemeinsamen Gerät nur bei offenen Spielen und solange alle dabei sind', () => {
+    const seats = [{ u: 'a', local: '' }, { u: null, local: 'Ben' }];
+    expect(canUndo(engineOf('chess'), seats)).toBe(true);
+    expect(canUndo(engineOf('poker'), seats)).toBe(false);
+    expect(canUndo(engineOf('chess'), [seats[0], { ...seats[1], left: true }])).toBe(false);
+  });
+
+  it('Gäste gehören nur der angemeldeten Person', () => {
+    const e = engineOf('chess');
+    const seats = sharedSeats(e, 'a', [' Anna\n', 'x'.repeat(99)]);
+    expect(seats).toEqual([{ u: 'a', local: 'Anna' }, { u: null, local: 'x'.repeat(30) }]);
+    const s = e.setup(2, {}, seeded(1), 0);
+    s.turn = 1;
+    expect(moveSeat(e, s, seats, 'a')).toBe(1);
+    expect(viewSeat(e, s, true, seats, 'a')).toBe(1);
+    expect(viewSeat(e, s, true, seats, 'b')).toBeNull();
+    expect(() => moveSeat(e, s, seats, 'b')).toThrow('You are not playing in this game');
+    // Gewöhnliches Spiel: wer nicht dran ist, zieht nicht
+    expect(() => moveSeat(e, s, [{ u: 'a' }, { u: 'b' }], 'a')).toThrow('It is not your turn');
+    expect(ownSeats([{ u: 'a' }, { u: null, bot: true }], 'a')).toEqual([0]);
+  });
 
   it('nur allein oder gegen Computer', () => {
     const chess = engineOf('chess');

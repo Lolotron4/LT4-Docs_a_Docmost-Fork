@@ -25,6 +25,7 @@ import { cleanOptions, engineOf, GAME_IDS, hasEngine } from './registry';
 import { GameEngine, GameError, GameResult, Rng } from './types';
 import { canUndo, forgetUndo, moveWithUndo, undoCount, undoMove, undoRng } from './undo';
 import { gameInvitesOf, GameRow, gamesOf, isRound, Seat, summarize } from './game-summary';
+import { alsoReady, isShared, moveSeat, ownSeats, sharedSeats, viewSeat } from './shared-seats';
 import { QuizPagesService } from './quiz-pages.service';
 import { isExamChatLocked } from '../exam/exam-gate';
 import { GameSavesService } from './game-saves.service';
@@ -211,6 +212,8 @@ export class GamesService implements OnModuleInit, OnModuleDestroy {
   // ------------------------------------------------- "Du bist dran"-Hinweis
 
   private scheduleNotify(g: GameRow, before: number[]) {
+    // An einem gemeinsamen Gerät sitzen alle davor
+    if (isShared(g.seats)) return;
     const e = engineOf(g.game);
     const active = g.status === 'running' ? e.active(g.state) : [];
     if (active.length === 1 && before.length === 1 && active[0] === before[0]) return;
@@ -298,24 +301,33 @@ export class GamesService implements OnModuleInit, OnModuleDestroy {
 
   // --------------------------------------------------------------- Aktionen
 
-  async create(user: User, input: GameTarget & { game: string; options?: unknown; bots?: number; turnMinutes?: number; look?: string; botLook?: string }) {
+  async create(user: User, input: GameTarget & { game: string; options?: unknown; bots?: number; turnMinutes?: number; look?: string; botLook?: string; local?: string[] }) {
     const e = await this.assertCanCreate(user, input, input.game);
     const options = cleanOptions(e, input.options);
     // Fragen aus Seiten jetzt laden, mit den Rechten der einladenden Person. Bis zum Start liegen sie im Spielstand.
     const extra = e.id === 'quizduel' && options.topic === 'pages' ? await this.quizPages.questions(user, String(options.pages)) : null;
-    const bots = e.bots ? Math.min(Math.max(0, input.bots ?? 0), e.max - 1) : 0;
+    const people: Seat[] = input.local ? this.sharedSeats(e, user, input.local) : [{ u: user.id }];
+    const bots = e.bots ? Math.min(Math.max(0, input.bots ?? 0), e.max - people.length) : 0;
     const seats: Seat[] = [
-      { u: user.id, ...lookOf(e, input.look) },
+      ...people.map((s, i) => ({ ...s, ...lookOf(e, i ? input.botLook : input.look) })),
       ...Array.from({ length: bots }, () => ({ u: null, bot: true, ...lookOf(e, input.botLook) })),
     ];
     const row = await this.insert(user, input, e, options, seats, input.turnMinutes, extra);
     const members = row.round ? await this.chat.memberIds(row.conversationId) : null;
-    // Voll besetzt (nur mit Computern) oder niemand eingeladen: gleich starten
+    // Voll besetzt (nur mit Computern), an einem Gerät oder niemand eingeladen: gleich starten
     const g = await this.change(row.id, (x, eng) => {
-      if (x.seats.length === eng.max || (members?.length === 1 && x.seats.length >= eng.min)) this.begin(x, eng);
+      if (x.seats.length === eng.max || input.local || (members?.length === 1 && x.seats.length >= eng.min)) this.begin(x, eng);
     });
     if (g?.status === 'open' && row.round) await this.notifyInvited(user, row.id, e.id, row.conversationId);
     return { id: row.id, status: g?.status };
+  }
+
+  private sharedSeats(e: GameEngine, user: User, names: string[]): Seat[] {
+    try {
+      return sharedSeats(e, user.id, names);
+    } catch (err) {
+      throw new BadRequestException((err as Error).message);
+    }
   }
 
   private async assertCanCreate(user: User, target: GameTarget, game: string): Promise<GameEngine> {
@@ -492,7 +504,9 @@ export class GamesService implements OnModuleInit, OnModuleDestroy {
   async leave(user: User, id: string) {
     await this.load(user, id);
     await this.change(id, (g, e) => {
-      const seat = g.seats.findIndex((s) => s.u === user.id && !s.left);
+      const own = ownSeats(g.seats, user.id);
+      // Am gemeinsamen Gerät gibt auf, wer gerade dran ist
+      const seat = (g.status === 'running' ? e.active(g.state).find((i) => own.includes(i)) : undefined) ?? own[0] ?? -1;
       if (g.status === 'open') {
         if (g.createdBy === user.id) g.status = 'cancelled';
         else if (seat >= 0) g.seats.splice(seat, 1);
@@ -528,7 +542,7 @@ export class GamesService implements OnModuleInit, OnModuleDestroy {
     const members = await this.db.selectFrom('lt4ChatMembers').select('userId').where('conversationId', '=', row.conversationId).execute();
     await this.change(id, (g, e) => {
       const s = g.seats[seat];
-      if (g.status !== 'running' || !s || auto(s) || !g.seats.some((x) => x.u === user.id && human(x)) || s.u === user.id) {
+      if (g.status !== 'running' || !s || auto(s) || isShared(g.seats) || !g.seats.some((x) => x.u === user.id && human(x)) || s.u === user.id) {
         throw new GameError('This is not possible right now');
       }
       if (!e.active(g.state).includes(seat)) throw new GameError('This person does not have to move');
@@ -554,7 +568,7 @@ export class GamesService implements OnModuleInit, OnModuleDestroy {
     const next = await this.db.transaction().execute(async (trx) => {
       const g = (await trx.selectFrom('lt4ChatGames').selectAll().where('id', '=', id).forUpdate().executeTakeFirst()) as unknown as GameRow;
       const s = g?.seats[seat];
-      const mine = s?.u === user.id && !s.left;
+      const mine = !!s && ownSeats(g.seats, user.id).includes(seat);
       const computer = !!s?.bot && g.seats.some((x) => x.u === user.id && human(x));
       if (!['open', 'running'].includes(g?.status) || (!mine && !computer)) throw new BadRequestException('This is not possible right now');
       if (s.look === look) return null;
@@ -584,12 +598,12 @@ export class GamesService implements OnModuleInit, OnModuleDestroy {
       id,
       (g, e) => {
         if (g.status !== 'running') throw new GameError('The game is over');
-        const seat = g.seats.findIndex((s) => s.u === user.id && !s.left);
-        if (seat < 0) throw new GameError('You are not playing in this game');
-        if (!e.active(g.state).includes(seat)) throw new GameError('It is not your turn');
+        const seat = moveSeat(e, g.state, g.seats, user.id);
         g.seats[seat].away = false;
-        if (canUndo(e, g.seats)) moveWithUndo(e, g.state, seat, m, Date.now());
-        else e.move(g.state, seat, m, rng, Date.now());
+        for (const i of [seat, ...alsoReady(e, g.state, g.seats, user.id, seat, m)]) {
+          if (canUndo(e, g.seats)) moveWithUndo(e, g.state, i, m, Date.now());
+          else e.move(g.state, i, m, rng, Date.now());
+        }
       },
       quiet !== false,
     );
@@ -615,8 +629,7 @@ export class GamesService implements OnModuleInit, OnModuleDestroy {
     const g = await this.load(user, id);
     await this.markSeen(user.id, id);
     const [game] = await summarize(this.db, [g]);
-    const at = g.seats.findIndex((s) => s.u === user.id);
-    const seat = at < 0 ? null : at;
+    const seat = viewSeat(engineOf(g.game), g.state, g.status === 'running', g.seats, user.id);
     // Vor dem Start liegen im Spielstand höchstens vorab geladene Fragen: nicht herausgeben
     const started = g.state !== null && g.status !== 'open';
     return {
@@ -637,8 +650,9 @@ export class GamesService implements OnModuleInit, OnModuleDestroy {
     const invites = await summarize(this.db, await gameInvitesOf(this.db, user.id, user.workspaceId, settings.disabledGames));
     const all = await summarize(this.db, await gamesOf(this.db, user.id, user.workspaceId));
     const items = all
-      .filter((g) => g.seats.some((s) => s.userId === user.id && !s.left))
-      .map((g) => ({ ...g, myTurn: g.active.some((i) => g.seats[i].userId === user.id) }));
+      .filter((g) => g.seats.some((s) => !s.left && (s.userId === user.id || s.local !== null)))
+      // Am gemeinsamen Gerät wartet niemand auf die angemeldete Person
+      .map((g) => ({ ...g, myTurn: g.seats.every((s) => s.local === null) && g.active.some((i) => g.seats[i].userId === user.id) }));
     return { items: [...items.filter((g) => g.myTurn), ...items.filter((g) => !g.myTurn)], invites };
   }
 }

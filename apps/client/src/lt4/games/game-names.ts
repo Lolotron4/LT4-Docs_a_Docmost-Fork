@@ -1,7 +1,7 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 import { useTranslation } from "react-i18next";
 import { gameInfo } from "./catalog";
-import { IGame } from "./games-service";
+import { IGame, isShared } from "./games-service";
 
 /** Namen der Plätze: Person oder "Computer n". */
 export function useSeatName(game: IGame | undefined) {
@@ -9,6 +9,7 @@ export function useSeatName(game: IGame | undefined) {
   return (seat: number): string => {
     const s = game?.seats[seat];
     if (!s) return "?";
+    if (typeof s.local === "string") return s.local || s.name || t("Player {{n}}", { n: seat + 1 });
     if (!s.bot) return s.name ?? t("Former member");
     const n = game!.seats.slice(0, seat + 1).filter((x) => x.bot).length;
     return game!.seats.filter((x) => x.bot).length > 1 ? t("Computer {{n}}", { n }) : t("Computer");
@@ -51,6 +52,6 @@ export function useResultText(game: IGame | undefined, meId: string | undefined)
   if (!winners.length && game.game === "runes") return t("Your run is over");
   if (!winners.length && game.game === "starwatch") return t("The swarm was stronger this time");
   if (!winners.length) return game.seats.length > 1 || game.game === "feud" ? t("It is a draw") : t("Game over");
-  if (winners.length === 1 && game.seats[winners[0]]?.userId === meId) return t("You won!");
+  if (winners.length === 1 && !isShared(game) && game.seats[winners[0]]?.userId === meId) return t("You won!");
   return t("Winner: {{names}}", { names: winners.map(nameOf).join(", ") });
 }

@@ -1,7 +1,7 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 // Soundeffekte der Mini-Games. Alle Klänge entstehen im Browser aus Tönen und Rauschen, es gibt keine Aufnahmen.
 import { useEffect, useRef } from "react";
-import type { IGameState } from "./games-service";
+import { IGameState, isShared } from "./games-service";
 import { noiseOf } from "./music-player";
 
 /** Ton: Wellenform, Frequenz von–bis. Rauschen: Filter, Filterfrequenz von–bis. Dann Dauer, Lautstärke, Beginn (Sekunden) */
@@ -181,6 +181,7 @@ export function stateSounds(now: IGameState, before: IGameState): SoundName[] {
   if (old.status === "running" && game.status === "finished") {
     const won = game.result?.winners ?? [];
     if (game.seats.length === 1) return ["done"];
+    if (isShared(game) && won.some((i) => !game.seats[i].bot)) return ["win"];
     return [seat === null || !won.length ? "done" : won.includes(seat) ? "win" : "lose"];
   }
   if (game.status !== "running") return [];

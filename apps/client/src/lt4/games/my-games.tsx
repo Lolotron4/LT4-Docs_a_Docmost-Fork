@@ -7,7 +7,7 @@ import { useSetAtom } from "jotai";
 import { useTranslation } from "react-i18next";
 import friendsClasses from "../friends/friends.module.css";
 import { gameInfo, isIdle } from "./catalog";
-import { IGame, openGameAtom, useGameAction, useMyGames } from "./games-service";
+import { IGame, isShared, openGameAtom, useGameAction, useMyGames } from "./games-service";
 import { useGameLabel, useSeatName } from "./game-names";
 
 // Das Menü hängt in der Kopfzeile jeder Seite, die Spielauswahl lädt erst beim Öffnen
@@ -29,7 +29,7 @@ function Row({ game, myTurn }: { game: IGame; myTurn: boolean }) {
       <Text size="24px" lh={1} aria-hidden>{label.icon}</Text>
       <Box style={{ flex: 1, minWidth: 0 }}>
         <Text size="sm" fw={500} truncate>{label.name}</Text>
-        <Text size="xs" c="dimmed" truncate>{game.seats.map((_, i) => nameOf(i)).join(", ")}</Text>
+        <Text size="xs" c="dimmed" truncate>{isShared(game) && "📱 "}{game.seats.map((_, i) => nameOf(i)).join(", ")}</Text>
       </Box>
       {myTurn && !isIdle(game.game) ? <Badge size="sm" color="orange">{t("Your turn")}</Badge> : game.status === "open" ? <Badge size="sm" variant="light" color="gray">{t("Waiting")}</Badge> : isIdle(game.game) ? <Badge size="sm" variant="light">{t("Running")}</Badge> : null}
     </Group>

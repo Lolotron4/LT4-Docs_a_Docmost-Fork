@@ -21,6 +21,10 @@ export interface GameInfo {
   about: string;
   players: [number, number];
   bots: boolean;
+  /** Zu mehreren an einem Gerät spielbar; "hidden" = verdeckte Karten, vor dem Weitergeben wird abgedeckt. Wie im Server (engines/*) */
+  local?: "open" | "hidden";
+  /** Farben der beiden Seiten, wenn sie nicht den Platzfarben entsprechen */
+  sides?: [string, string];
   /** zusätzliche Suchwörter, damit man das Spiel auch unter bekannten Namen findet */
   search: string;
   /** Spielstände lassen sich speichern und laden */
@@ -39,16 +43,16 @@ const LEVELS = [v("easy", "Easy"), v("medium", "Medium"), v("hard", "Hard")];
 const ROUNDS: OptionDef = { key: "rounds", label: "Rounds", values: [v(1), v(3), v(5)] };
 
 export const GAMES: GameInfo[] = [
-  { id: "chess", full: "tall", name: "Chess", icon: "♞", about: "Checkmate the king", players: [2, 2], bots: true, search: "schach chess" },
-  { id: "checkers", full: "tall", name: "Checkers", icon: "⛂", about: "Jump over all enemy pieces", players: [2, 2], bots: true, search: "dame checkers draughts" },
-  { id: "mill", full: "tall", name: "Nine Men's Morris", icon: "⊞", about: "Three in a row takes a piece", players: [2, 2], bots: true, search: "mühle muehle mill morris" },
-  { id: "backgammon", full: "wide", name: "Backgammon", icon: "🎲", about: "Race your checkers home", players: [2, 2], bots: true, search: "backgammon", options: [DICE] },
+  { id: "chess", sides: ["White", "Black"], full: "tall", name: "Chess", icon: "♞", about: "Checkmate the king", players: [2, 2], bots: true, local: "open", search: "schach chess" },
+  { id: "checkers", sides: ["White", "Black"], full: "tall", name: "Checkers", icon: "⛂", about: "Jump over all enemy pieces", players: [2, 2], bots: true, local: "open", search: "dame checkers draughts" },
+  { id: "mill", full: "tall", name: "Nine Men's Morris", icon: "⊞", about: "Three in a row takes a piece", players: [2, 2], bots: true, local: "open", search: "mühle muehle mill morris" },
+  { id: "backgammon", full: "wide", name: "Backgammon", icon: "🎲", about: "Race your checkers home", players: [2, 2], bots: true, local: "open", search: "backgammon", options: [DICE] },
   {
-    id: "barricade", full: "wide", name: "Summit Storm", icon: "⛰️", about: "Climb the summit past the barriers", players: [2, 4], bots: true, search: "malefiz barricade sperrstein gipfelsturm",
+    id: "barricade", full: "wide", name: "Summit Storm", icon: "⛰️", about: "Climb the summit past the barriers", players: [2, 4], bots: true, local: "open", search: "malefiz barricade sperrstein gipfelsturm",
     options: [{ key: "pawns", label: "Pawns needed on the summit", values: [v(1, "1 pawn"), v(2, "2 pawns"), v(3, "3 pawns"), v(5, "All 5 pawns (long)")] }, DICE],
   },
   {
-    id: "conquest", full: "wide", name: "World Realm", icon: "🗺️", about: "Conquer territories with armies", players: [2, 6], bots: true, search: "risiko risk weltenreich",
+    id: "conquest", full: "wide", name: "World Realm", icon: "🗺️", about: "Conquer territories with armies", players: [2, 6], bots: true, local: "open", search: "risiko risk weltenreich",
     options: [
       {
         key: "map", label: "World map",
@@ -62,49 +66,49 @@ export const GAMES: GameInfo[] = [
     ],
   },
   { id: "pool", full: "wide", name: "Pool billiards", icon: "🎱", about: "8-ball with real physics", players: [2, 2], bots: true, search: "pool billard billiard 8-ball" },
-  { id: "connect4", full: "tall", name: "Four in a Row", icon: "🔴", about: "Drop discs, connect four", players: [2, 2], bots: true, search: "vier gewinnt connect four" },
+  { id: "connect4", full: "tall", name: "Four in a Row", icon: "🔴", about: "Drop discs, connect four", players: [2, 2], bots: true, local: "open", search: "vier gewinnt connect four" },
   {
-    id: "ludo", full: "tall", name: "Ludo", icon: "🏠", about: "Bring all four pawns home", players: [2, 8], bots: true, search: "mensch ärgere dich nicht aergere ludo rausgeworfen",
+    id: "ludo", full: "tall", name: "Ludo", icon: "🏠", about: "Bring all four pawns home", players: [2, 8], bots: true, local: "open", search: "mensch ärgere dich nicht aergere ludo rausgeworfen",
     options: [{ key: "board", label: "Board size", values: [v("auto", "Fits the number of players"), v(4, "4 colors"), v(6, "6 colors"), v(8, "8 colors")] }, DICE],
   },
   {
-    id: "battleship", full: "wide", name: "Battleships", icon: "🚢", about: "Find and sink the hidden fleet", players: [2, 2], bots: true, search: "schiffe versenken battleship",
+    id: "battleship", full: "wide", name: "Battleships", icon: "🚢", about: "Find and sink the hidden fleet", players: [2, 2], bots: true, local: "hidden", search: "schiffe versenken battleship",
     options: [
       { key: "fleet", label: "Fleet", values: [v("normal", "5 ships"), v("large", "10 ships")] },
       { key: "again", label: "After a hit", values: YES_NO("Shoot again", "The other side's turn") },
     ],
   },
   {
-    id: "pairs", full: "wide", name: "Find the Pairs", icon: "🃏", about: "Turn over cards and remember them", players: [1, 8], bots: true, search: "memory paare finden",
+    id: "pairs", full: "wide", name: "Find the Pairs", icon: "🃏", about: "Turn over cards and remember them", players: [1, 8], bots: true, local: "open", search: "memory paare finden",
     options: [{ key: "pairs", label: "Pairs", values: [v(18), v(12), v(24), v(32)] }],
   },
   {
-    id: "poker", full: "wide", name: "Poker", icon: "♠️", about: "Texas Hold'em with play chips", players: [2, 8], bots: true, search: "poker texas holdem",
+    id: "poker", full: "wide", name: "Poker", icon: "♠️", about: "Texas Hold'em with play chips", players: [2, 8], bots: true, local: "hidden", search: "poker texas holdem",
     options: [
       { key: "chips", label: "Starting chips", values: [v(1000), v(500), v(2000)] },
       { key: "hands", label: "Hands", values: [v(15), v(10), v(25), v(0, "Until one person has all chips")] },
     ],
   },
   {
-    id: "colors", full: "wide", name: "Colorful Crazy Eights", icon: "🌀", about: "Match color or number, get rid of your cards", players: [2, 8], bots: true, search: "uno mau mau mau-mau farbwirbel letzte karte",
+    id: "colors", full: "wide", name: "Colorful Crazy Eights", icon: "🌀", about: "Match color or number, get rid of your cards", players: [2, 8], bots: true, local: "hidden", search: "uno mau mau mau-mau farbwirbel letzte karte",
     options: [ROUNDS, { key: "stack", label: "Penalty cards", values: YES_NO("Can be passed on", "Draw right away") }],
   },
   {
-    id: "stacks", full: "wide", name: "Empty Stack!", icon: "📚", about: "Empty your stockpile first", players: [2, 6], bots: true, search: "skip-bo skipbo stapellauf stapel leer",
+    id: "stacks", full: "wide", name: "Empty Stack!", icon: "📚", about: "Empty your stockpile first", players: [2, 6], bots: true, local: "hidden", search: "skip-bo skipbo stapellauf stapel leer",
     options: [
       { key: "size", label: "Stockpile", values: [v(10), v(15), v(20), v(30)] },
       { key: "piles", label: "Shared piles", values: [v("up", "4 piles from 1 to 12"), v("mixed", "2 piles from 1 to 12, 2 from 12 to 1"), v("down", "4 piles from 12 to 1")] },
     ],
   },
   {
-    id: "stages", full: "wide", name: "Ten Stages", icon: "🏁", about: "Complete stage after stage with sets and runs", players: [2, 6], bots: true, search: "phase 10 zehn etappen",
+    id: "stages", full: "wide", name: "Ten Stages", icon: "🏁", about: "Complete stage after stage with sets and runs", players: [2, 6], bots: true, local: "hidden", search: "phase 10 zehn etappen",
     options: [{ key: "stages", label: "Length", values: [v(5, "5 stages (short)"), v(10, "10 stages")] }],
   },
   {
     id: "solitaire", full: "tall", name: "Solitaire", icon: "♣️", about: "Alone or as a race with the same cards", players: [1, 8], bots: false, search: "solitär solitaer klondike patience",
     options: [{ key: "draw", label: "Cards per draw", values: [v(1, "1 card"), v(3, "3 cards")] }],
   },
-  { id: "elevens", full: "wide", name: "Row of Elevens", icon: "1️⃣", about: "Build rows starting from the 11", players: [2, 6], bots: true, search: "elfer raus elferreihe" },
+  { id: "elevens", full: "wide", name: "Row of Elevens", icon: "1️⃣", about: "Build rows starting from the 11", players: [2, 6], bots: true, local: "hidden", search: "elfer raus elferreihe" },
   {
     id: "categories", name: "City Country River", icon: "✍️", about: "Find words with one letter against the clock", players: [2, 8], bots: false, search: "stadt land fluss",
     options: [
@@ -130,9 +134,9 @@ export const GAMES: GameInfo[] = [
       { key: "help", label: "Mistakes", values: YES_NO("Show right away", "Do not show") },
     ],
   },
-  { id: "tictactoe", name: "Tic-Tac-Toe", icon: "⭕", about: "Three in a row on nine fields", players: [2, 2], bots: true, search: "tictactoe tic tac toe drei gewinnt xo", options: [ROUNDS] },
+  { id: "tictactoe", name: "Tic-Tac-Toe", icon: "⭕", about: "Three in a row on nine fields", players: [2, 2], bots: true, local: "open", search: "tictactoe tic tac toe drei gewinnt xo", options: [ROUNDS] },
   {
-    id: "estate", full: "tall", name: "Sea of Houses", icon: "🏘️", about: "Buy plots, build houses and collect rent", players: [2, 6], bots: true, search: "monopoly häusermeer haeusermeer immobilien straßen",
+    id: "estate", full: "tall", name: "Sea of Houses", icon: "🏘️", about: "Buy plots, build houses and collect rent", players: [2, 6], bots: true, local: "open", search: "monopoly häusermeer haeusermeer immobilien straßen",
     options: [{ key: "rounds", label: "Length", values: [v(30, "30 rounds"), v(15, "15 rounds (short)"), v(50, "50 rounds"), v(0, "Until all others are bankrupt (at most 150 rounds)")] }, DICE],
   },
   {
@@ -220,13 +224,13 @@ export const GAMES: GameInfo[] = [
       { key: "rounds", label: "Codes per person", values: [v(1), v(3), v(5)] },
     ],
   },
-  { id: "fivedice", name: "Five Dice", icon: "🎲", about: "Roll three times and fill 13 fields", players: [1, 8], bots: true, search: "kniffel kniffeln yahtzee fünf würfel fuenf wuerfel pasch", options: [DICE] },
+  { id: "fivedice", name: "Five Dice", icon: "🎲", about: "Roll three times and fill 13 fields", players: [1, 8], bots: true, local: "open", search: "kniffel kniffeln yahtzee fünf würfel fuenf wuerfel pasch", options: [DICE] },
   {
-    id: "reversi", full: "tall", name: "Reversi", icon: "⚫", about: "Enclose pieces and turn them over", players: [2, 2], bots: true, search: "reversi othello",
+    id: "reversi", full: "tall", name: "Reversi", icon: "⚫", about: "Enclose pieces and turn them over", players: [2, 2], bots: true, local: "open", search: "reversi othello",
     options: [{ key: "level", label: "Strength of the computer", values: [v("medium", "Medium"), v("easy", "Easy"), v("hard", "Hard")] }],
   },
   {
-    id: "dots", full: "tall", name: "Dots and Boxes", icon: "🔲", about: "Draw lines and close boxes", players: [2, 6], bots: true, search: "käsekästchen kaesekaestchen dots boxes",
+    id: "dots", full: "tall", name: "Dots and Boxes", icon: "🔲", about: "Draw lines and close boxes", players: [2, 6], bots: true, local: "open", search: "käsekästchen kaesekaestchen dots boxes",
     options: [{ key: "size", label: "Board size", values: [v(5, "5 × 5"), v(4, "4 × 4"), v(7, "7 × 7")] }],
   },
   {
@@ -257,7 +261,7 @@ export const GAMES: GameInfo[] = [
     ],
   },
   {
-    id: "blackjack", name: "Blackjack", icon: "🂡", about: "Get closer to 21 than the dealer, with play chips", players: [1, 6], bots: true, search: "blackjack black jack 17 und 4 siebzehn und vier 21 einundzwanzig",
+    id: "blackjack", name: "Blackjack", icon: "🂡", about: "Get closer to 21 than the dealer, with play chips", players: [1, 6], bots: true, local: "open", search: "blackjack black jack 17 und 4 siebzehn und vier 21 einundzwanzig",
     options: [{ key: "chips", label: "Starting chips", values: [v(500), v(200), v(1000)] }, { key: "hands", label: "Hands", values: [v(10), v(5), v(20)] }],
   },
   {
@@ -523,7 +527,7 @@ export const GAMES: GameInfo[] = [
     ],
   },
   {
-    id: "duel", full: "wide", name: "Card Creatures", icon: "🐉", about: "Play creatures and spells and defeat the leader of the other side", players: [2, 2], bots: true,
+    id: "duel", full: "wide", name: "Card Creatures", icon: "🐉", about: "Play creatures and spells and defeat the leader of the other side", players: [2, 2], bots: true, local: "hidden",
     search: "karten-wesen kartenwesen hearthstone sammelkarten kartenduell duell magic yugioh pokemon tcg ccg trading card game deck deckbau wesen zauber",
     options: [
       { key: "decks", label: "Decks", values: [v("ready", "Ready-made or your own"), v("draft", "Draft: put it together card by card")] },

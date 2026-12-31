@@ -18,8 +18,9 @@ import { useFullScreen } from "./full-screen";
 import { GamePicker } from "./game-picker";
 import { GameMusicPlayer, useHasMusic } from "./game-music-player";
 import { useStateSounds } from "./game-sound";
-import { IGame, IGameState, useCreateGame, useGame, useGameAction, useMove, useUndo } from "./games-service";
+import { IGame, IGameState, isShared, useCreateGame, useGame, useGameAction, useMove, useUndo } from "./games-service";
 import { useGameLabel, useOptionText, useResultText, useSeatName } from "./game-names";
+import { HandOver, LogEntry, LogLine } from "./hand-over";
 import { useGameShelf } from "./library";
 import { SeatDot } from "./parts";
 import { RULES } from "./rules";
@@ -106,9 +107,6 @@ const CLOSE_TEXT: Record<string, string> = {
   dash: "Your runs end for good and count as they are now. To take a break, simply close the window.",
   sweep: "Your drives close for good and count as they are now. To take a break, simply close the window.",
 };
-
-/** Deutsche Kürzel der Schachfiguren (Felder sind immer klein geschrieben). */
-const germanMove = (move: string) => move.replace(/[QRBN]/g, (c) => ({ Q: "D", R: "T", B: "L", N: "S" })[c]!);
 
 export default function GameWindow({ id, onOpen, onClose }: { id: string; onOpen: (id: string) => void; onClose: () => void }) {
   const { t } = useTranslation();
@@ -221,7 +219,16 @@ function Content({ state, side, fetchedAt, onOpen, onClose, onPick }: { state: I
       onConfirm: () => action.mutate({ action: "leave" }),
     });
   const solo = gameInfo(game.game)?.players[0] === 1 && !gameInfo(game.game)?.bots;
-  const canGiveUp = playing && game.status === "running" && (!solo || myTurn || (!["clicker", "dataworks", "scratch", "patterns", "scrap", "heap", "vault", "coldaisle"].includes(game.game) && !!gameInfo(game.game)?.saves));
+  const shared = isShared(game);
+  // Verdeckte Karten am gemeinsamen Gerät: Erst wer dran ist, deckt sie auf. In der Pause zwischen zwei Runden sehen alle zu.
+  const [lookedBy, setLookedBy] = useState<number | null>(null);
+  const secret = shared && gameInfo(game.game)?.local === "hidden" && game.status === "running";
+  const between = !!view?.pause;
+  useEffect(() => {
+    if (secret && between) setLookedBy(null);
+  }, [secret, between]);
+  const covered = secret && !between && seat !== null && seat !== lookedBy;
+  const canGiveUp = playing && !covered && (!shared || myTurn) && game.status === "running" && (!solo || myTurn || (!["clicker", "dataworks", "scratch", "patterns", "scrap", "heap", "vault", "coldaisle"].includes(game.game) && !!gameInfo(game.game)?.saves));
 
   return (
     <div className={classes.layout}>
@@ -230,6 +237,8 @@ function Content({ state, side, fetchedAt, onOpen, onClose, onPick }: { state: I
           <Status state={state} myTurn={myTurn} nameOf={nameOf} onOpen={onOpen} onPick={onPick} />
           {game.status === "open" || !view ? (
             <Lobby game={game} seat={seat} meId={me?.id} onClose={onClose} />
+          ) : covered ? (
+            <HandOver game={game} log={view.log ?? []} name={nameOf(seat)} nameOf={nameOf} onShow={() => setLookedBy(seat)} />
           ) : Board ? (
             <Board
               view={view} game={game} seat={seat} myTurn={myTurn} busy={move.isPending} nameOf={nameOf} clockOffset={clockOffset}
@@ -246,7 +255,7 @@ function Content({ state, side, fetchedAt, onOpen, onClose, onPick }: { state: I
           <Button size="xs" loading={action.isPending} onClick={() => action.mutate({ action: "come-back" })}>{t("I am back, let me play")}</Button>
         )}
         {typeof state.undo === "number" && game.status !== "open" && (
-          <Tooltip label={t("Takes back your last move and the computer moves after it (Ctrl+Z)")} withArrow multiline maw={260} zIndex={450}>
+          <Tooltip label={shared ? t("Takes back the last move and the computer moves after it (Ctrl+Z)") : t("Takes back your last move and the computer moves after it (Ctrl+Z)")} withArrow multiline maw={260} zIndex={450}>
             <Button size="xs" variant="default" leftSection={<IconArrowBackUp size={16} />} disabled={!canUndo} loading={undo.isPending} onClick={() => undo.mutate()}>{t("Undo")}</Button>
           </Tooltip>
         )}
@@ -258,11 +267,8 @@ function Content({ state, side, fetchedAt, onOpen, onClose, onPick }: { state: I
               <Accordion.Control><Text size="sm" fw={600}>{t("History")}</Text></Accordion.Control>
               <Accordion.Panel>
                 <Stack gap={2} className={classes.log}>
-                  {[...view.log].reverse().map((e: { s: number | null; k: string; v?: Record<string, string | number> }, i: number) => (
-                    <Text key={view.log.length - i} size="xs">
-                      {e.s !== null && <b>{nameOf(e.s)}: </b>}
-                      {t(e.k, { ...e.v, ...(e.v?.tech ? { tech: t(String(e.v.tech)) } : {}), ...(e.v?.goal ? { goal: t(String(e.v.goal)) } : {}), ...(german && game.game === "chess" && e.v?.move ? { move: germanMove(String(e.v.move)) } : {}), ...(e.v?.other === undefined ? {} : { other: nameOf(Number(e.v.other)) }) })}
-                    </Text>
+                  {[...view.log].reverse().map((e: LogEntry, i: number) => (
+                    <LogLine key={view.log.length - i} entry={e} game={game.game} nameOf={nameOf} />
                   ))}
                 </Stack>
               </Accordion.Panel>
@@ -284,7 +290,7 @@ function Status({ state, myTurn, nameOf, onOpen, onPick }: {
   state: IGameState; myTurn: boolean; nameOf: (s: number) => string; onOpen: (id: string) => void; onPick?: () => void;
 }) {
   const { t } = useTranslation();
-  const { game, seat } = state;
+  const { game, seat, view } = state;
   const me = useAtomValue(userAtom);
   const result = useResultText(game, me?.id);
   const create = useCreateGame();
@@ -294,6 +300,7 @@ function Status({ state, myTurn, nameOf, onOpen, onPick }: {
         {
           conversationId: game.conversationId, game: game.game, options: game.options, turnMinutes: game.turnMinutes,
           bots: game.seats.filter((s) => s.bot).length,
+          ...(isShared(game) ? { local: game.seats.flatMap((s) => (s.local === null ? [] : [s.local])) } : {}),
         },
         { onSuccess: ({ id }) => onOpen(id) },
       );
@@ -316,10 +323,12 @@ function Status({ state, myTurn, nameOf, onOpen, onPick }: {
   }
   if (game.status === "open") return null;
   const names = game.active.map(nameOf);
+  const side = seat !== null ? gameInfo(game.game)?.sides?.[seat] : undefined;
   return (
     <Text ta="center" fw={600} c={myTurn ? "orange" : "dimmed"} aria-live="polite">
       {myTurn
-        ? game.active.length > 1 || game.seats.length === 1 ? t("Go ahead!") : t("It is your turn")
+        ? isShared(game) && !view?.pause ? t("{{name}} has to move", { name: `${nameOf(seat!)}${side ? ` (${t(side)})` : ""}` })
+        : game.active.length > 1 || game.seats.length === 1 ? t("Go ahead!") : t("It is your turn")
         : names.length > 2 ? t("Waiting for {{n}} players", { n: names.length }) : t("Waiting for {{name}}", { name: names.join(", ") })}
     </Text>
   );
@@ -377,7 +386,7 @@ function Players({ state, nameOf }: { state: IGameState; nameOf: (s: number) => 
           <div key={i} className={`${classes.playerRow} ${turn ? classes.playerTurn : ""}`}>
             <Group gap={8} wrap="nowrap">
               <SeatDot seat={i} size={18} />
-              {s.bot ? <Avatar size={24} radius="xl">🤖</Avatar> : <CustomAvatar size={24} radius="xl" name={s.name ?? "?"} avatarUrl={s.avatarUrl ?? undefined} />}
+              {s.bot ? <Avatar size={24} radius="xl">🤖</Avatar> : <CustomAvatar size={24} radius="xl" name={s.local === null ? (s.name ?? "?") : nameOf(i)} avatarUrl={s.avatarUrl ?? undefined} />}
               <Text size="sm" truncate style={{ flex: 1 }} td={s.left ? "line-through" : undefined} fw={i === seat ? 700 : 400}>{nameOf(i)}</Text>
               {winner && <span role="img" aria-label={t("Winner")}>🏆</span>}
               {game.result?.scores && <Badge size="sm" variant="light" color="gray" tt="none">{BIG_SCORES.includes(game.game) ? formatBig(game.result.scores[i], i18n.language) : ["tycoon", "scrap"].includes(game.game) ? money(game.result.scores[i]) : game.result.scores[i]}</Badge>}

@@ -44,6 +44,11 @@ export interface GameEngine<S = any> {
   textOptions?: Record<string, number>;
   /** Designs, die sich jede Person für die eigenen Figuren aussucht (nur Aussehen). Das erste ist der Standard. */
   looks?: string[];
+  /**
+   * Zu mehreren an einem Gerät spielbar (shared-seats.ts). 'hidden' = es gibt verdeckte Karten oder Schiffe, vor dem
+   * Weitergeben wird das Feld abgedeckt. Auch in apps/client/src/lt4/games/catalog.ts eintragen.
+   */
+  local?: 'open' | 'hidden';
   /** Computer-Mitspieler möglich? */
   bots: boolean;
   /** extra = vorab geladene Daten (GameRow.state eines offenen Spiels), z. B. Fragen aus Seiten */

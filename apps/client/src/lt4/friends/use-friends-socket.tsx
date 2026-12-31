@@ -27,7 +27,7 @@ import {
 } from "./friends-service";
 import { previewText } from "./friends-panel";
 import { gameInfo } from "../games/catalog";
-import { GAME_KEY, IGame, IGameState, inviteToast, MY_GAMES_KEY, openGameAtom } from "../games/games-service";
+import { GAME_KEY, IGame, IGameState, inviteToast, isShared, MY_GAMES_KEY, openGameAtom } from "../games/games-service";
 import { activeChatAtom, friendsDrawerAtom } from "./friends-atoms";
 
 type FriendsEvent =
@@ -161,7 +161,7 @@ export function useFriendsSocket(enabled: boolean) {
       const toast = `lt4-game-${game.id}`;
       if (!myTurn) return void notifications.hide(toast);
       // Gerade selbst gestartet oder allein: Das Fenster geht ohnehin auf
-      if (game.seats.length === 1 || (game.seq === 1 && game.createdBy === me.id)) return;
+      if (game.seats.length === 1 || isShared(game) || (game.seq === 1 && game.createdBy === me.id)) return;
       if (before || (state.current.openGame === game.id && document.visibilityState === "visible")) return;
       const info = gameInfo(game.game);
       notifications.show({

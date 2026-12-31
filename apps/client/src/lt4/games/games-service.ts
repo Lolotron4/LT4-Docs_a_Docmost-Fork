@@ -22,6 +22,8 @@ export interface IGameSeat {
   away: boolean;
   /** gewähltes Design der Figuren, null = Standard */
   look: string | null;
+  /** Platz am gemeinsamen Gerät: eingegebener Name, leer = Standardname; null = gewöhnlicher Platz */
+  local: string | null;
 }
 export interface IGame {
   id: string;
@@ -48,7 +50,7 @@ export interface IGame {
 export type GameTarget = { conversationId: string } | { invite: string[] };
 export interface IGameState {
   game: IGame;
-  /** eigener Platz, null = nur zuschauen */
+  /** eigener Platz, null = nur zuschauen. Am gemeinsamen Gerät der Platz, der gerade dran ist */
   seat: number | null;
   /** Uhrzeit des Servers beim Abruf */
   now: number;
@@ -59,6 +61,9 @@ export interface IGameState {
 
 export const GAME_KEY = "lt4-game";
 export const MY_GAMES_KEY = "lt4-my-games";
+
+/** Spielen hier mehrere Personen an einem Gerät? */
+export const isShared = (game: Pick<IGame, "seats">) => game.seats.some((s) => typeof s.local === "string");
 
 /** Geöffnetes Spielfenster (Spiel-ID). */
 export const openGameAtom: PrimitiveAtom<string | null> = atom<string | null>(null) as PrimitiveAtom<string | null>;
@@ -100,9 +105,11 @@ export function useCreateGame() {
       options: Record<string, unknown>;
       bots: number;
       turnMinutes: number;
+      /** Namen aller Personen an diesem Gerät */
+      local?: string[];
     }) => {
       const looks = savedLooks();
-      return post<{ id: string; status: IGame["status"] }>("create", { ...input, look: looks.own, botLook: looks.computer });
+      return post<{ id: string; status: IGame["status"] }>("create", { ...input, look: looks.own, botLook: input.local ? looks.guest : looks.computer });
     },
     onError,
   });

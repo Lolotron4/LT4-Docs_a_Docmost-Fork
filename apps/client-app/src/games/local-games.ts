@@ -9,6 +9,7 @@
 // der Hardware-Klicker), behalten die echte Uhrzeit.
 import { cleanOptions, engineOf, hasEngine } from "../../../server/src/lt4/games/registry";
 import { type GameEngine, GameError, type GameOptions, type GameResult, type Rng } from "../../../server/src/lt4/games/types";
+import { alsoReady, isShared, moveSeat, ownSeats, sharedSeats, viewSeat } from "../../../server/src/lt4/games/shared-seats";
 import { canUndo, forgetUndo, moveWithUndo, undoCount, undoMove, undoRng } from "../../../server/src/lt4/games/undo";
 import { type Backend, Files } from "./files";
 
@@ -33,6 +34,8 @@ interface Seat {
   bot?: boolean;
   left?: boolean;
   look?: string;
+  /** Platz am gemeinsamen Gerät: eingegebener Name (shared-seats.ts) */
+  local?: string;
 }
 type Status = "open" | "running" | "finished" | "cancelled";
 /** Alles außer dem Spielstand; davon lebt die Liste "Meine Spiele". */
@@ -322,19 +325,19 @@ export class LocalGames {
     return {
       id: g.id, conversationId: ME, messageId: null, game: g.game, options: g.options, status: g.status, min: e.min, max: e.max,
       seats: g.seats.map((s) => ({
-        userId: s.u, name: s.u ? MY_NAME : null, avatarUrl: null, bot: !!s.bot, left: !!s.left, away: false, look: s.look ?? null,
+        userId: s.u, name: s.u && !isShared(g.seats) ? MY_NAME : null, avatarUrl: null, bot: !!s.bot, left: !!s.left, away: false, look: s.look ?? null, local: s.local ?? null,
       })),
       active: g.active, seq: g.seq, turnAt: g.turnAt, turnMinutes: g.turnMinutes, result: g.result, createdBy: ME, round: true, invited: [],
     };
   }
   private view(g: Game) {
     const e = engineOf(g.game);
-    const seat = g.seats.findIndex((s) => s.u === ME);
     const state = g.state === null ? null : JSON.parse(g.state);
+    const seat = viewSeat(e, state, g.status === "running", g.seats, ME);
     // Einmal durch JSON wie bei der Antwort eines Servers
     return JSON.parse(JSON.stringify({
       game: this.summary(g), seat, now: this.now(g), view: state && g.status !== "open" ? e.view(state, seat) : null,
-      undo: state && canUndo(e, g.seats) ? undoCount(state) : null,
+      undo: seat !== null && state && canUndo(e, g.seats) ? undoCount(state) : null,
     }));
   }
 
@@ -358,8 +361,9 @@ export class LocalGames {
     const e = engineOf(b.game);
     const options = cleanOptions(e, b.options);
     const extra = e.id === "quizduel" && options.topic === "pages" ? await this.host.questions?.(String(options.pages)) : undefined;
-    const bots = e.bots ? Math.min(Math.max(0, b.bots ?? 0), e.max - 1) : 0;
-    const seats: Seat[] = [{ u: ME, ...lookOf(e, b.look) }, ...Array.from({ length: bots }, () => ({ u: null, bot: true, ...lookOf(e, b.botLook) }))];
+    const people: Seat[] = b.local ? sharedSeats(e, ME, b.local) : [{ u: ME }];
+    const bots = e.bots ? Math.min(Math.max(0, b.bots ?? 0), e.max - people.length) : 0;
+    const seats: Seat[] = [...people.map((s, i) => ({ ...s, ...lookOf(e, i ? b.botLook : b.look) })), ...Array.from({ length: bots }, () => ({ u: null, bot: true, ...lookOf(e, b.botLook) }))];
     if (seats.length < e.min) fail("More players are needed");
     const g = this.add(index, e, { options, seats, turnMinutes: 1440 }, (now) => e.setup(seats.length, options, rng, now, extra));
     return { id: g.id, status: g.status };
@@ -370,12 +374,12 @@ export class LocalGames {
     const quiet = engineOf(g.game).quiet?.(b.move) ?? false;
     this.change(g, (x, e) => {
       if (x.status !== "running") fail("The game is over");
-      const seat = x.seats.findIndex((s) => s.u === ME && !s.left);
-      if (seat < 0) fail("You are not playing in this game");
-      if (!e.active(x.state).includes(seat)) fail("It is not your turn");
       const m = JSON.parse(JSON.stringify(b.move));
-      if (canUndo(e, x.seats)) moveWithUndo(e, x.state, seat, m, this.now(g));
-      else e.move(x.state, seat, m, rng, this.now(g));
+      const seat = moveSeat(e, x.state, x.seats, ME);
+      for (const i of [seat, ...alsoReady(e, x.state, x.seats, ME, seat, m)]) {
+        if (canUndo(e, x.seats)) moveWithUndo(e, x.state, i, m, this.now(g));
+        else e.move(x.state, i, m, rng, this.now(g));
+      }
     });
     return quiet === true ? { ok: true } : this.view(g);
   }
@@ -393,8 +397,10 @@ export class LocalGames {
   private async giveUp(b: any) {
     const g = await this.game(b.id);
     this.change(g, (x, e) => {
-      const seat = x.seats.findIndex((s) => s.u === ME && !s.left);
-      if (x.status !== "running" || seat < 0) return false;
+      const own = ownSeats(x.seats, ME);
+      if (x.status !== "running" || !own.length) return false;
+      // Am gemeinsamen Gerät gibt auf, wer gerade dran ist
+      const seat = e.active(x.state).find((i) => own.includes(i)) ?? own[0];
       if (solo(e)) {
         if (!e.active(x.state).includes(seat)) return false;
         e.move(x.state, seat, e.auto(x.state, seat, rng), rng, this.now(g));
@@ -406,7 +412,12 @@ export class LocalGames {
         return forgetUndo(x.state);
       }
       if (x.seats.length === 2) Object.assign(x, { status: "finished", result: { winners: [1 - seat], reason: "The other side gave up" } });
-      else x.status = "cancelled";
+      else {
+        // Wie auf dem Server: Ohne Computer gewinnt, wer übrig bleibt, sonst spielt der Computer für die Person weiter
+        const rest = x.seats.flatMap((s, i) => (human(s) ? [i] : []));
+        if (!rest.length) x.status = "cancelled";
+        else if (rest.length === 1 && !x.seats.some((s) => s.bot)) Object.assign(x, { status: "finished", result: { winners: rest, reason: "All others gave up" } });
+      }
     });
     return { ok: true };
   }

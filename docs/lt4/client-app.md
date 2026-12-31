@@ -206,8 +206,9 @@ und die Datei im Client über „Datei einlesen“ übernehmen (z. B. um einen B
 ## Spiele
 
 Ab Client 0.27.0: Der Knopf mit dem Gamepad oben rechts öffnet die [Mini-Games](mini-games.md), ganz ohne Internet und
-ohne Konto. Man spielt allein oder gegen den Computer. Es sind dieselben Spiele wie in LT4-Docs, nur Stadt Land Fluss
-und Malen und Raten fehlen, weil sie mehrere Personen brauchen.
+ohne Konto. Man spielt allein, gegen den Computer oder
+[zu mehreren an einem Gerät](mini-games.md#zu-mehreren-an-einem-gerät). Es sind dieselben Spiele wie in LT4-Docs,
+nur Stadt Land Fluss und Malen und Raten fehlen, weil dort jede Person ein eigenes Gerät braucht.
 
 - **Weiterspielen**: Angefangene Spiele stehen oben auf der Seite, bis sie zu Ende sind oder gelöscht werden (höchstens 50).
 - **Pause von selbst**: Wer ein Spiel schließt, die App wechselt oder das Handy sperrt, macht später an derselben Stelle
