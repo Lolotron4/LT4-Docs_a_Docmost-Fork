@@ -6,17 +6,23 @@ import { TABLE_COLORS } from "../../table-background-color";
 import {
   IconArrowDown,
   IconArrowUp,
+  IconCheck,
   IconEraser,
   IconPalette,
+  IconPin,
   IconRowInsertBottom,
   IconRowInsertTop,
   IconRowRemove,
+  IconTableRow,
 } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
+import { useEditorState } from "@tiptap/react";
+import { isHeaderRowSelected, toggleSelectedHeaderRows } from "@docmost/editor-ext";
 import { CustomColorSection } from "@/lt4/colors/custom-color-section";
 import { useTableMoveRowColumn } from "../hooks/use-table-move-row-column";
 import { useTableClear } from "../hooks/use-table-clear";
 import { AlignmentSubmenu } from "./alignment-submenu";
+import { SizeSubmenu } from "./size-submenu";
 
 interface RowHandleMenuProps {
   editor: Editor;
@@ -32,6 +38,17 @@ export const RowHandleMenu = React.memo(function RowHandleMenu({
   tablePos,
 }: RowHandleMenuProps) {
   const { t } = useTranslation();
+
+  const isHeader = useEditorState({
+    editor,
+    selector: (ctx) => isHeaderRowSelected(ctx.editor.state, index),
+  });
+
+  const pinHeader = useEditorState({
+    editor,
+    selector: (ctx) =>
+      ctx.editor.getAttributes("table").pinHeader !== false,
+  });
 
   const setBackground = (color: string, name: string) => {
     editor
@@ -97,6 +114,29 @@ export const RowHandleMenu = React.memo(function RowHandleMenu({
       </Menu.Sub>
 
       <AlignmentSubmenu editor={editor} />
+      <SizeSubmenu editor={editor} kind="row" index={index} />
+      <Menu.Item
+        leftSection={<IconTableRow size={16} />}
+        rightSection={isHeader ? <IconCheck size={16} /> : null}
+        onClick={() => toggleSelectedHeaderRows(editor, index)}
+      >
+        {t("Use as header row")}
+      </Menu.Item>
+      {isHeader && (
+        <Menu.Item
+          leftSection={<IconPin size={16} />}
+          rightSection={pinHeader ? <IconCheck size={16} /> : null}
+          onClick={() =>
+            editor
+              .chain()
+              .focus(undefined, { scrollIntoView: false })
+              .updateAttributes("table", { pinHeader: !pinHeader })
+              .run()
+          }
+        >
+          {t("Pin header rows")}
+        </Menu.Item>
+      )}
 
       <Menu.Divider />
 

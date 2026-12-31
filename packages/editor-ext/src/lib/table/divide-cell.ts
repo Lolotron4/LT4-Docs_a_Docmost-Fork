@@ -5,12 +5,11 @@ import type { Editor } from "@tiptap/core";
 import type { Node } from "@tiptap/pm/model";
 import { TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
 import { CellSelection, TableMap, cellAround } from "@tiptap/pm/tables";
+import { MIN_COLUMN_WIDTH } from "./table-size";
 import { getTableColumnWidths } from "./utils/column-widths";
 
 /** Seite, auf der die neue leere Zelle entsteht. */
 export type DivideSide = "left" | "right" | "up" | "down";
-
-const MIN_COLUMN_WIDTH = 24;
 
 /** Leere Zelle mit Farbe und Ausrichtung der geteilten Zelle. */
 function emptyCellLike(cell: Node, attrs: Record<string, unknown>): Node | null {

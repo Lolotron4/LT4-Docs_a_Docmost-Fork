@@ -26,6 +26,7 @@ import {
   ITableOptions,
   ITableRowOptions,
   IPropertiesOptions,
+  HeightRule,
   VerticalAlign,
   WidthType,
 } from 'docx';
@@ -43,6 +44,12 @@ import {
   TEXT_WIDTH,
 } from './utils';
 import { IFootnotes, INumbering, Mutable, SectionConfig, SerializationState } from './types';
+
+/** Row height in px as the minimum height in twips. */
+const rowHeightOption = (row: Node): Pick<ITableRowOptions, 'height'> =>
+  row.attrs.rowHeight > 0
+    ? { height: { value: row.attrs.rowHeight * 15, rule: HeightRule.ATLEAST } }
+    : {};
 
 const CELL_VERTICAL_ALIGN: Record<string, ITableCellOptions['verticalAlign']> = {
   middle: VerticalAlign.CENTER,
@@ -387,7 +394,7 @@ export class DocxSerializerState {
           }),
         );
       });
-      rows.push(new TableRow({ ...(getRowOptions?.(row) || {}), children: cells, tableHeader }));
+      rows.push(new TableRow({ ...rowHeightOption(row), ...(getRowOptions?.(row) || {}), children: cells, tableHeader }));
     });
     this.maxImageWidth = MAX_IMAGE_WIDTH;
     const table = new Table({
@@ -823,7 +830,7 @@ export class DocxSerializerStateAsync {
         );
       }
 
-      rows.push(new TableRow({ ...(getRowOptions?.(row) || {}), children: cells, tableHeader }));
+      rows.push(new TableRow({ ...rowHeightOption(row), ...(getRowOptions?.(row) || {}), children: cells, tableHeader }));
     }
 
     this.maxImageWidth = MAX_IMAGE_WIDTH;

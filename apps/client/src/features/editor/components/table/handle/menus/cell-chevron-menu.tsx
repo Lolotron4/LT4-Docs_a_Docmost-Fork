@@ -24,6 +24,7 @@ import { CustomColorSection } from "@/lt4/colors/custom-color-section";
 import { useTableClear } from "../hooks/use-table-clear";
 import { TABLE_COLORS } from "../../table-background-color";
 import { AlignmentSubmenu } from "./alignment-submenu";
+import { SizeSubmenu } from "./size-submenu";
 
 // side on which the new, empty cell appears
 const DIVIDE_ITEMS: { name: string; side: DivideSide; icon: ElementType }[] = [
@@ -119,6 +120,8 @@ export const CellChevronMenu = React.memo(function CellChevronMenu({
       </Menu.Sub>
 
       <AlignmentSubmenu editor={editor} />
+      <SizeSubmenu editor={editor} kind="row" />
+      <SizeSubmenu editor={editor} kind="column" />
 
       <Menu.Item
         leftSection={<IconBoxMargin size={16} />}

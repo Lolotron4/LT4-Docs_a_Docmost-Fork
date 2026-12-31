@@ -4,7 +4,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ElementType } from "react";
 import { findParentNode, useEditorState, type Editor } from "@tiptap/react";
 import { ActionIcon, ColorSwatch, Group, Popover, Stack, Text, TextInput, Tooltip, UnstyledButton } from "@mantine/core";
-import { currentCellPos, divideCell, getCellVerticalAlign, setCellVerticalAlign } from "@docmost/editor-ext";
+import { currentCellPos, divideCell, getCellVerticalAlign, isHeaderRowSelected, setCellVerticalAlign, toggleSelectedHeaderRows } from "@docmost/editor-ext";
 import {
   IconAlignBoxCenterBottom,
   IconAlignBoxCenterMiddle,
@@ -71,6 +71,7 @@ export function TableMenu({ editor, container }: { editor: Editor; container: HT
         canDivide: currentCellPos(e.state) !== null,
         align: e.isActive({ textAlign: "center" }) ? "center" : e.isActive({ textAlign: "right" }) ? "right" : "left",
         vertical: getCellVerticalAlign(e),
+        headerRow: isHeaderRowSelected(e.state),
       };
     },
   });
@@ -139,7 +140,7 @@ export function TableMenu({ editor, container }: { editor: Editor; container: HT
           </>
         )}
         {info.canSplit && <Btn label="Zurück in einzelne Zellen" icon={IconSquareToggle} onClick={() => run((c) => c.splitCell())} />}
-        <Btn label="Kopfzeile an/aus" icon={IconTableRow} onClick={() => run((c) => c.toggleHeaderRow())} />
+        <Btn label="Diese Zeile als Kopfzeile" icon={IconTableRow} active={info.headerRow} onClick={() => toggleSelectedHeaderRows(editor)} />
         <Btn label="Kopfspalte an/aus" icon={IconTableColumn} onClick={() => run((c) => c.toggleHeaderColumn())} />
         <div className={classes.divider} />
         <Popover opened={colorOpen} onChange={setColorOpen} withinPortal={false} position="bottom" shadow="md" width={210}>
