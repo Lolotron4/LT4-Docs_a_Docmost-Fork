@@ -9,6 +9,7 @@ import {
   IconArrowBarUp,
   IconBoxMargin,
   IconBoxMultiple,
+  IconBrush,
   IconColumnInsertRight,
   IconColumnRemove,
   IconEraser,
@@ -122,6 +123,13 @@ export const CellChevronMenu = React.memo(function CellChevronMenu({
       <AlignmentSubmenu editor={editor} />
       <SizeSubmenu editor={editor} kind="row" />
       <SizeSubmenu editor={editor} kind="column" />
+
+      <Menu.Item
+        leftSection={<IconBrush size={16} />}
+        onClick={() => editor.chain().focus().startFormatPainter().run()}
+      >
+        {t("Copy formatting")}
+      </Menu.Item>
 
       <Menu.Item
         leftSection={<IconBoxMargin size={16} />}

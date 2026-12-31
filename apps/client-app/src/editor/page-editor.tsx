@@ -53,6 +53,7 @@ import { loadDoc, saveDoc, useStore } from "../lib/store";
 import { WHITEBOARD_PAGE_KEY } from "./whiteboard-view";
 import type { PageMeta, PmDoc } from "../lib/types";
 import { errorText } from "../lib/native";
+import { FormatPainterButton } from "../../../client/src/lt4/format-painter/format-painter-button";
 import ReadAloudBar from "../../../client/src/lt4/read-aloud/read-aloud-bar";
 import { attachReadAloudHighlight } from "../../../client/src/lt4/read-aloud/read-aloud-highlight";
 import { readAloudEditor } from "../../../client/src/lt4/read-aloud/read-aloud";
@@ -218,6 +219,15 @@ function Toolbar({ editor, onImage }: { editor: Editor; onImage: () => void }) {
       <Btn label="Code" icon={IconCode} active={s.code} onClick={() => c().toggleCode().run()} />
       <ColorButton editor={editor} kind="text" />
       <ColorButton editor={editor} kind="highlight" />
+      <FormatPainterButton
+        editor={editor}
+        label="Format übertragen (Doppelklick: auf mehrere Stellen)"
+        activeLabel="Ziel anklicken oder markieren, Esc beendet"
+        variant="subtle"
+        color="gray"
+        size="md"
+        iconSize={18}
+      />
       <Popover position="bottom" withinPortal shadow="md">
         <Popover.Target>
           <ActionIcon
