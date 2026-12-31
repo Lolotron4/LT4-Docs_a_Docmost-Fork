@@ -1,8 +1,8 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 // "Sternenwacht": ein Level in festen Schritten. Der Browser spielt es und merkt sich nur die Eingaben, der
 // Server spielt sie nach. Gemeinsam gespielt rechnen alle Browser und der Server dieselben Schritte.
-// Darum gibt es hier nur + - * / und Wurzel, Winkel kommen aus der gerundeten Tabelle in runes.ts.
-import { runeAngle, runeDir } from "./runes";
+// Darum gibt es hier nur + - * / und Wurzel, Winkel kommen aus der gerundeten Tabelle in angles.ts.
+import { runeAngle, runeDir } from "./angles";
 import { STAR_FOES, STAR_LEVELS, starBoss, StarStyle } from "./starwatch-data";
 
 export const STAR_HZ = 30;

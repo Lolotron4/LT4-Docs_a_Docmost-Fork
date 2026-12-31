@@ -83,6 +83,9 @@ export const GAMES: GameEngine[] = [
 const byId = new Map(GAMES.map((g) => [g.id, g]));
 export const GAME_IDS = GAMES.map((g) => g.id);
 
+/** Test-Images hatten Spiele, die diese Version nicht kennt. Ihre Zeilen bleiben liegen und werden übergangen. */
+export const hasEngine = (id: string) => byId.has(id);
+
 export function engineOf(id: string): GameEngine {
   const e = byId.get(id);
   if (!e) throw new GameError('Unknown game');

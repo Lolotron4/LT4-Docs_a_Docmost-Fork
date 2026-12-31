@@ -21,7 +21,7 @@ import { NotificationService } from '../../core/notification/notification.servic
 import { WsGateway } from '../../ws/ws.gateway';
 import { ChatService } from '../friends/chat.service';
 import { FriendsService } from '../friends/friends.service';
-import { cleanOptions, engineOf } from './registry';
+import { cleanOptions, engineOf, GAME_IDS, hasEngine } from './registry';
 import { GameEngine, GameError, GameResult, Rng } from './types';
 import { canUndo, forgetUndo, moveWithUndo, undoCount, undoMove, undoRng } from './undo';
 import { gameInvitesOf, GameRow, gamesOf, isRound, Seat, summarize } from './game-summary';
@@ -85,7 +85,7 @@ export class GamesService implements OnModuleInit, OnModuleDestroy {
 
   private async resume() {
     try {
-      const rows = await this.db.selectFrom('lt4ChatGames').selectAll().where('status', '=', 'running').execute();
+      const rows = await this.db.selectFrom('lt4ChatGames').selectAll().where('status', '=', 'running').where('game', 'in', GAME_IDS).execute();
       for (const r of rows) this.schedule(r as unknown as GameRow);
     } catch (err) {
       this.logger.warn(`Could not resume games: ${(err as Error).message}`);
@@ -103,6 +103,7 @@ export class GamesService implements OnModuleInit, OnModuleDestroy {
       .where('workspaceId', '=', user.workspaceId)
       .executeTakeFirst();
     if (!row) throw new NotFoundException('Game not found');
+    if (!hasEngine(row.game)) throw new BadRequestException('Unknown game');
     await this.chat.access(user, row.conversationId, true);
     return row as unknown as GameRow;
   }
@@ -337,6 +338,7 @@ export class GamesService implements OnModuleInit, OnModuleDestroy {
       .select(sql<string>`count(*)`.as('n'))
       .where('conversationId', '=', conv.id)
       .where('status', 'in', ['open', 'running'])
+      .where('game', 'in', GAME_IDS)
       .executeTakeFirstOrThrow();
     if (Number(n) >= MAX_GAMES_PER_CHAT) throw new BadRequestException('Too many open games in this chat');
     return e;
@@ -360,6 +362,7 @@ export class GamesService implements OnModuleInit, OnModuleDestroy {
       .where('createdBy', '=', user.id)
       .where('messageId', 'is', null)
       .where('status', 'in', ['open', 'running'])
+      .where('game', 'in', GAME_IDS)
       .executeTakeFirstOrThrow();
     if (Number(n) >= MAX_GAMES_PER_CHAT) throw new BadRequestException('You have too many open games. Finish or give up one first.');
   }

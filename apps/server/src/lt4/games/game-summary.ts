@@ -2,7 +2,7 @@
 // Kurzfassung eines Spiels für die Chat-Nachricht und die Liste "Meine Spiele".
 import { sql } from 'kysely';
 import { KyselyDB } from '@docmost/db/types/kysely.types';
-import { engineOf } from './registry';
+import { engineOf, GAME_IDS, hasEngine } from './registry';
 import { GameOptions, GameResult } from './types';
 
 export interface Seat {
@@ -77,7 +77,7 @@ export async function summarize(db: KyselyDB, rows: GameRow[]): Promise<GameSumm
         .orderBy('u.name')
         .execute()
     : [];
-  return rows.map((r) => {
+  return rows.filter((r) => hasEngine(r.game)).map((r) => {
     const e = engineOf(r.game);
     return {
       id: r.id, conversationId: r.conversationId, messageId: r.messageId, game: r.game, options: r.options,
@@ -114,6 +114,7 @@ export async function gamesOf(db: KyselyDB, userId: string, workspaceId: string)
     .where('status', 'in', ['open', 'running'])
     .where(sql<boolean>`seats @> ${JSON.stringify([{ u: userId }])}::text::jsonb`)
     .orderBy('turnAt', 'desc')
+    .where('game', 'in', GAME_IDS)
     .limit(50)
     .execute()) as unknown as GameRow[];
 }
@@ -128,6 +129,7 @@ export async function gameInvitesOf(db: KyselyDB, userId: string, workspaceId: s
     .where('g.status', '=', 'open')
     .where('g.messageId', 'is', null)
     .where('m.userId', '=', userId)
+    .where('g.game', 'in', GAME_IDS)
     .orderBy('g.createdAt', 'desc')
     .limit(50)
     .execute()) as unknown as GameRow[];

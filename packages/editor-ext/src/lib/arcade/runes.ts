@@ -2,6 +2,7 @@
 // "Runenwerkstatt": ein Raum voller Gegner in festen Schritten. Der Browser spielt ihn und merkt sich nur
 // die Eingaben, der Server spielt sie nach. Gemeinsam gespielt rechnen alle Browser und der Server
 // dieselben Schritte. Darum gibt es hier nur + - * / und Wurzel, Winkel stehen in einer gerundeten Tabelle.
+import { runeAngle, runeDir } from "./angles";
 import { BOSSES, FOES, REGION_ROOMS, RuneBook, runeBook, RuneSpec, Wand, WANDS } from "./runes-data";
 
 export const RUNES_HZ = 30;
@@ -21,24 +22,7 @@ const MAX_SHOTS = 220;
 const MAX_BADS = 260;
 export const RUNE_AUTO = 64;
 
-const r6 = (v: number) => Math.round(v * 1e6) / 1e6;
 const r2 = (v: number) => Math.round(v * 100) / 100;
-/** Richtungen 0–255, 0 = rechts, im Uhrzeigersinn */
-const COS = Array.from({ length: 256 }, (_, i) => r6(Math.cos((i * Math.PI) / 128)));
-const SIN = Array.from({ length: 256 }, (_, i) => r6(Math.sin((i * Math.PI) / 128)));
-export const runeDir = (i: number): [number, number] => [COS[((Math.round(i) % 256) + 256) % 256], SIN[((Math.round(i) % 256) + 256) % 256]];
-/** Nächste der 256 Richtungen zu einem Vektor */
-export function runeAngle(x: number, y: number): number {
-  let best = 0;
-  let top = -Infinity;
-  for (let i = 0; i < 256; i += 16) if (COS[i] * x + SIN[i] * y > top) [top, best] = [COS[i] * x + SIN[i] * y, i];
-  for (const s of [8, 4, 2, 1]) for (const i of [best - s, best + s]) {
-    const j = (i + 256) % 256;
-    if (COS[j] * x + SIN[j] * y > top) [top, best] = [COS[j] * x + SIN[j] * y, j];
-  }
-  return best;
-}
-
 export interface RuneWand extends Wand {
   mana: number;
   /** nächster Zauber der Runde und Pause bis dahin */
