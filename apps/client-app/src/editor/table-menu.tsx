@@ -4,7 +4,11 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ElementType } from "react";
 import { findParentNode, useEditorState, type Editor } from "@tiptap/react";
 import { ActionIcon, ColorSwatch, Group, Popover, Stack, Text, TextInput, Tooltip, UnstyledButton } from "@mantine/core";
+import { getCellVerticalAlign, setCellVerticalAlign } from "@docmost/editor-ext";
 import {
+  IconAlignBoxCenterBottom,
+  IconAlignBoxCenterMiddle,
+  IconAlignBoxCenterTop,
   IconAlignCenter,
   IconAlignLeft,
   IconAlignRight,
@@ -61,6 +65,7 @@ export function TableMenu({ editor, container }: { editor: Editor; container: HT
         canMerge: e.can().mergeCells(),
         canSplit: e.can().splitCell(),
         align: e.isActive({ textAlign: "center" }) ? "center" : e.isActive({ textAlign: "right" }) ? "right" : "left",
+        vertical: getCellVerticalAlign(e),
       };
     },
   });
@@ -164,6 +169,9 @@ export function TableMenu({ editor, container }: { editor: Editor; container: HT
         <Btn label="Links ausrichten" icon={IconAlignLeft} active={info.align === "left"} onClick={() => run((c) => c.setTextAlign("left"))} />
         <Btn label="Zentrieren" icon={IconAlignCenter} active={info.align === "center"} onClick={() => run((c) => c.setTextAlign("center"))} />
         <Btn label="Rechts ausrichten" icon={IconAlignRight} active={info.align === "right"} onClick={() => run((c) => c.setTextAlign("right"))} />
+        <Btn label="Oben ausrichten" icon={IconAlignBoxCenterTop} active={info.vertical === "top"} onClick={() => setCellVerticalAlign(editor, "top")} />
+        <Btn label="Mittig ausrichten" icon={IconAlignBoxCenterMiddle} active={info.vertical === "middle"} onClick={() => setCellVerticalAlign(editor, "middle")} />
+        <Btn label="Unten ausrichten" icon={IconAlignBoxCenterBottom} active={info.vertical === "bottom"} onClick={() => setCellVerticalAlign(editor, "bottom")} />
         <div className={classes.divider} />
         <Btn label="Tabelle löschen" icon={IconTrashX} onClick={() => run((c) => c.deleteTable())} />
       </div>

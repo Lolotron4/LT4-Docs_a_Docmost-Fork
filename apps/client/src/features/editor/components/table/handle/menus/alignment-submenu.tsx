@@ -7,6 +7,8 @@ import {
   IconAlignRight,
 } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
+import { setCellVerticalAlign } from "@docmost/editor-ext";
+import { VERTICAL_ALIGN_ITEMS } from "../../cell-vertical-align";
 
 interface AlignmentSubmenuProps {
   editor: Editor;
@@ -43,6 +45,16 @@ export const AlignmentSubmenu = React.memo(function AlignmentSubmenu({
         >
           {t("Align right")}
         </Menu.Item>
+        <Menu.Divider />
+        {VERTICAL_ALIGN_ITEMS.map((item) => (
+          <Menu.Item
+            key={item.value}
+            leftSection={<item.icon size={16} />}
+            onClick={() => setCellVerticalAlign(editor, item.value)}
+          >
+            {t(item.name)}
+          </Menu.Item>
+        ))}
       </Menu.Sub.Dropdown>
     </Menu.Sub>
   );

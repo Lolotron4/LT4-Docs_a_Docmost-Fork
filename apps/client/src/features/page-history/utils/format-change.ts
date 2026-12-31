@@ -43,6 +43,12 @@ const alignLabels: Record<string, string> = {
   justify: "Justify",
 };
 
+const verticalAlignLabels: Record<string, string> = {
+  top: "Align top",
+  middle: "Align middle",
+  bottom: "Align bottom",
+};
+
 const markKeyCache = new WeakMap<readonly Mark[], Map<string, string>>();
 
 // the formatting a change differs in, or null when its text or structure changed too
@@ -141,6 +147,12 @@ export function nodeChangeLabel(
       attrsKey({ ...node.attrs, textAlign: null })
   ) {
     return t(alignLabels[node.attrs.textAlign]);
+  } else if (
+    oldNode.attrs.verticalAlign !== node.attrs.verticalAlign &&
+    attrsKey({ ...oldNode.attrs, verticalAlign: null }) ===
+      attrsKey({ ...node.attrs, verticalAlign: null })
+  ) {
+    return t(verticalAlignLabels[node.attrs.verticalAlign ?? "top"]);
   }
   return t("Formatting changed");
 }

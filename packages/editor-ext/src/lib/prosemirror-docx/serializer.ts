@@ -26,6 +26,7 @@ import {
   ITableOptions,
   ITableRowOptions,
   IPropertiesOptions,
+  VerticalAlign,
   WidthType,
 } from 'docx';
 import { imageDimensionsFromData } from 'image-dimensions';
@@ -42,6 +43,11 @@ import {
   TEXT_WIDTH,
 } from './utils';
 import { IFootnotes, INumbering, Mutable, SectionConfig, SerializationState } from './types';
+
+const CELL_VERTICAL_ALIGN: Record<string, ITableCellOptions['verticalAlign']> = {
+  middle: VerticalAlign.CENTER,
+  bottom: VerticalAlign.BOTTOM,
+};
 
 // This is duplicated from @curvenote/schema
 export type AlignOptions = 'left' | 'center' | 'right';
@@ -372,6 +378,8 @@ export class DocxSerializerState {
         const rowspan = cell.attrs.rowspan ?? 1;
         if (colspan > 1) tableCellOpts.columnSpan = colspan;
         if (rowspan > 1) tableCellOpts.rowSpan = rowspan;
+        const verticalAlign = CELL_VERTICAL_ALIGN[cell.attrs.verticalAlign];
+        if (verticalAlign) tableCellOpts.verticalAlign = verticalAlign;
         cells.push(
           new TableCell({
             ...tableCellOpts,
@@ -805,6 +813,8 @@ export class DocxSerializerStateAsync {
         const rowspan = cell.attrs.rowspan ?? 1;
         if (colspan > 1) tableCellOpts.columnSpan = colspan;
         if (rowspan > 1) tableCellOpts.rowSpan = rowspan;
+        const verticalAlign = CELL_VERTICAL_ALIGN[cell.attrs.verticalAlign];
+        if (verticalAlign) tableCellOpts.verticalAlign = verticalAlign;
         cells.push(
           new TableCell({
             ...tableCellOpts,
