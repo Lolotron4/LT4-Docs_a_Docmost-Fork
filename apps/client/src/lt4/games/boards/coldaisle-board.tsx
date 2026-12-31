@@ -6,7 +6,7 @@ import { IconArrowsMaximize, IconArrowsMinimize, IconHome, IconMinus, IconPlayer
 import { useLocalStorage } from "@mantine/hooks";
 import { useTranslation } from "react-i18next";
 import {
-  CA_CABLES, CA_DAY, CA_FEEDS, CA_HZ, CA_LEVELS, caBuildable, caCanBuild, caCopyPrice, CaDev, caDrop, caIsRack, caKind, caLink, caOver, caPlace, caScrap, caTrouble, CaWorld,
+  CA_BOXED, CA_CABLES, CA_DAY, CA_FEEDS, CA_HZ, CA_KINDS, CA_LEVELS, caBuildable, caCanBuild, caCopyPrice, CaDev, caDrop, caInStock, caIsRack, caKind, caLink, caOver, caPlace, caScrap, caTrouble, CaWorld,
 } from "@docmost/editor-ext";
 import { BoardProps } from "../board-types";
 import { SEAT_COLORS } from "../catalog";
@@ -21,7 +21,7 @@ import { AiPanel, BalancePanel, CoinPanel, CompanyPanel, DevicePanel, incomePerD
 import type { ColdScene, FrameState, Hit } from "./coldaisle-scene";
 import classes from "./coldaisle.module.css";
 
-type Tool = { t: "hand" } | { t: "remove" } | { t: "move"; id: number | null } | { t: "cable"; type: number; from: number | null } | { t: "build"; k: number; copy?: number };
+type Tool = { t: "hand" } | { t: "remove" } | { t: "move"; id: number | null } | { t: "cable"; type: number; from: number | null } | { t: "build"; k: number; copy?: number; stock?: boolean };
 const HAND: Tool = { t: "hand" };
 const BAD = /outage|Overload|tripped|failed|hung up|leaks|defective|angry|shut itself/;
 const GOOD = /reached|happy|launched|ready|back/;
@@ -124,7 +124,7 @@ function Center3d({ view, game, seat, myTurn, busy, move, nameOf }: BoardProps) 
   };
   /** Ausgebaute Module verschwinden nicht stumm: verkauft oder im Lager */
   const tell: Tell = ({ kept, sold }) => {
-    const names = (list: number[]) => [...new Set(list.map(Math.abs))].map((c) => `${list.filter((x) => Math.abs(x) === c).length} × ${t(MODULES[Math.floor(c / 10) - 1])} ${c % 10}`).join(", ");
+    const names = (list: number[]) => [...new Set(list.map(Math.abs))].map((c) => `${list.filter((x) => Math.abs(x) === c).length} × ${c >= CA_BOXED ? t(DEVICES[CA_KINDS[c - CA_BOXED].id][0]) : `${t(MODULES[Math.floor(c / 10) - 1])} ${c % 10}`}`).join(", ");
     if (kept.length) say(`📦 ${t("Into storage: {{names}}", { names: names(kept) })}`);
     if (sold.length) say(`💰 ${t("Sold: {{names}} for {{price}}", { names: names(sold), price: cents(sold.reduce((n, c) => n + caScrap(c), 0)) })}`);
   };
@@ -229,6 +229,8 @@ function Center3d({ view, game, seat, myTurn, busy, move, nameOf }: BoardProps) 
     act(["b", tool.k, ...cell, rot, ...(tool.copy ? [tool.copy] : [])]);
     const made = sim.world().s.dev;
     if (made.length > count0) playSound("place");
+    // Aus dem Lager aufgestellt: aufhören, bevor der nächste Klick eins kauft
+    if (tool.stock && !caInStock(sim.world().s, CA_BOXED + tool.k)) setTool(HAND);
   };
   const fixAt = (d?: CaDev) => {
     if (!d || !can) return;
@@ -597,7 +599,7 @@ function Center3d({ view, game, seat, myTurn, busy, move, nameOf }: BoardProps) 
             <div className={classes.row} data-scroll>
               {caBuildable(s).filter((x) => x.k.group === group).map(({ k, index, open: free }) => (
                 <Tooltip key={k.id} label={t(DEVICES[k.id][2])} withArrow multiline maw={260} zIndex={460} openDelay={400}>
-                  <span><Pick id={k.id} on={tool.t === "build" && tool.k === index && !tool.copy} icon={DEVICES[k.id][1]} name={t(DEVICES[k.id][0])} sub={free ? `${cents(k.price * 100)}${k.cap && k.group !== "rack" ? ` · ${count(k.cap / 1000)} kW` : ""}` : `🔒 ${t("from level {{n}}", { n: k.level })}`} off={!free} act={() => choose({ t: "build", k: index })} /></span>
+                  <span><Pick id={k.id} on={tool.t === "build" && tool.k === index && !tool.copy} icon={DEVICES[k.id][1]} name={t(DEVICES[k.id][0])} sub={free ? `${caInStock(s, CA_BOXED + index) ? `📦 ${caInStock(s, CA_BOXED + index)}` : cents(k.price * 100)}${k.cap && k.group !== "rack" ? ` · ${count(k.cap / 1000)} kW` : ""}` : `🔒 ${t("from level {{n}}", { n: k.level })}`} off={!free} act={() => choose({ t: "build", k: index })} /></span>
                 </Tooltip>
               ))}
               {tool.t === "build" && tool.copy && <Pick on icon="📋" name={t("Copy with modules")} sub={cents(caCopyPrice(s, tool.k, w.byId.get(tool.copy)))} act={() => {}} />}
@@ -623,7 +625,7 @@ function Center3d({ view, game, seat, myTurn, busy, move, nameOf }: BoardProps) 
             <Tabs.Tab value="balance">{t("Balance")}</Tabs.Tab>
           </Tabs.List>
           <Tabs.Panel value="jobs"><JobsPanel w={w} act={act} can={can} /></Tabs.Panel>
-          <Tabs.Panel value="company"><CompanyPanel w={w} act={act} can={can} /></Tabs.Panel>
+          <Tabs.Panel value="company"><CompanyPanel w={w} act={act} can={can} onBuild={(k) => { setGroup(CA_KINDS[k].group); choose({ t: "build", k, stock: true }); canvas.current?.scrollIntoView({ block: "center", behavior: "smooth" }); }} /></Tabs.Panel>
           <Tabs.Panel value="coin"><CoinPanel w={w} act={act} can={can} /></Tabs.Panel>
           <Tabs.Panel value="ai"><AiPanel w={w} act={act} can={can} /></Tabs.Panel>
           <Tabs.Panel value="balance"><BalancePanel w={w} /></Tabs.Panel>

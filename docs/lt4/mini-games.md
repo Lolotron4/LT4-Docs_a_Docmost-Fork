@@ -755,6 +755,8 @@ den Raum mit Strom, Kabeln, Luft und Kundschaft.
    Kabel und Module bleiben, das alte Gerät wird mit 75 % angerechnet.
    Ausgebaute Module werden für 60 % verkauft. Mit einem Lager (Reiter Firma, 12 bis 600 Plätze) bleiben sie erhalten und
    werden beim Bestücken zuerst genommen; ist es voll oder das Modul defekt, wird verkauft.
+   Auch Geräte lassen sich einlagern („Ins Lager“ im Gerätefenster) und ohne Kosten wieder aufstellen. Sie brauchen mehr Platz
+   als ein Modul: Verteiler und Switch 2, Klimaanlage 3, Rack 4, größere Modelle bis zu 12.
 2. **Strom**: Hausanschluss > Verteiler > Geräte. Ein Rack hat je Netzteil einen Stromanschluss, je Doppelnetzteil (ab Stufe 3)
    zwei. Weitere Kabel sind Reserve, ohne Netzteil hängen sie lose. Zieht zu viel Last durch einen Verteiler, springt nach drei Sekunden die Sicherung.
 3. **Netzwerk**: Router > Switch > Racks. Jedes Modul außer Netzteilen braucht einen Anschluss: ein eigenes Kabel oder einen

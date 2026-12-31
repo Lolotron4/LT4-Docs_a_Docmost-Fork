@@ -5,8 +5,8 @@ import { ActionIcon, Badge, Button, CloseButton, Group, Progress, SegmentedContr
 import { IconArrowDown, IconArrowUp, IconGripVertical, IconMinus, IconPlus, IconPower } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import {
-  CA_AI_GEN_MAX, CA_AI_MODEL, CA_AI_SIZES, CA_AI_TYPES, CA_CLIENTS, CA_CREW, CA_DAY, CA_DEPOTS, CA_DUAL_LEVEL, CA_FEEDS, CA_GEN_LEVEL, CA_HZ, CA_KINDS, CA_LEVELS, CA_LINES, CA_LOANS, CA_PLACES, CA_STAFF, CA_USES, CA_WHOLE, caBigger, caCoins, CaDev, caDrop, caFit, caFixPrice, caHasSwitch, CaInfo,
-  caJobLimit, caKind, caMix, caModule, CaOffer, caOff, caPlugs, caPorts, CaSave, caScrap, caSockets, caStored, CaTrade, caTrade, caTraining, caTrouble, caUpgrade, caUsed, caWage, CaWorld, caWorth,
+  CA_AI_GEN_MAX, CA_AI_MODEL, CA_AI_SIZES, CA_AI_TYPES, CA_BOXED, CA_CLIENTS, CA_CREW, CA_DAY, CA_DEPOTS, CA_DUAL_LEVEL, CA_FEEDS, CA_GEN_LEVEL, CA_HZ, CA_KINDS, CA_LEVELS, CA_LINES, CA_LOANS, CA_PLACES, CA_STAFF, CA_USES, CA_WHOLE, caBigger, caCoins, CaDev, caDrop, caFit, caFixPrice, caHasSwitch, CaInfo, caInStock,
+  caJobLimit, caKeep, caKind, caMix, caModule, CaOffer, caOff, caPlugs, caPorts, caRoom, CaSave, caScrap, caSockets, caStored, CaTrade, caTrade, caTraining, caTrouble, caUpgrade, caUsed, caWage, CaWorld, caWorth,
 } from "@docmost/editor-ext";
 import { formatClock } from "../parts";
 import { playSound } from "../game-sound";
@@ -41,7 +41,8 @@ export function DevicePanel({ w, act, can, d, tell, slot, setSlot, onClose, onCo
   const [name, icon, hint] = DEVICES[k.id];
   const trouble = caTrouble(d);
   const price = caFixPrice(d);
-  const up = caBigger(d);
+  const up = caBigger(s, d);
+  const keep = caKeep(s, d);
   const bigger = up && CA_KINDS[up.k];
   const generator = k.id.endsWith("generator");
   const cables = s.cab.filter((c) => c[1] === d.i || c[2] === d.i);
@@ -96,7 +97,7 @@ export function DevicePanel({ w, act, can, d, tell, slot, setSlot, onClose, onCo
         <Button fullWidth size="xs" h={42} mt={10} variant="light" data-upgrade={bigger.id} disabled={bigger.level > s.lvl || up.price > Math.max(0, s.cash)} onClick={() => { act(["e", d.i]); playSound("powerup"); }}>
           <Stack gap={0} align="center">
             <Text size="xs" fw={600}>⬆️ {t("Upgrade to: {{name}}", { name: t(DEVICES[bigger.id][0]) })}</Text>
-            <Text size="10px">{bigger.level > s.lvl ? `🔒 ${t("from level {{n}}", { n: bigger.level })}` : [cents(up.price), bigger.cap > 0 && kw(bigger.cap, count), bigger.slots && t("{{n}} slots", { n: bigger.slots })].filter(Boolean).join(" · ")}</Text>
+            <Text size="10px">{bigger.level > s.lvl ? `🔒 ${t("from level {{n}}", { n: bigger.level })}` : [`${caInStock(s, CA_BOXED + up.k) ? "📦 " : ""}${cents(up.price)}`, bigger.cap > 0 && kw(bigger.cap, count), bigger.slots && t("{{n}} slots", { n: bigger.slots })].filter(Boolean).join(" · ")}</Text>
           </Stack>
         </Button>
       )}
@@ -106,8 +107,10 @@ export function DevicePanel({ w, act, can, d, tell, slot, setSlot, onClose, onCo
           <Button size="compact-xs" variant="default" onClick={() => act(["v", d.i, d.x, d.y, (d.d + 1) % 4])}>{t("Turn")}</Button>
           {d.m && <Button size="compact-xs" variant="default" onClick={onCopy}>{t("Copy")}</Button>}
           {k.group !== "fixed" && <Button size="compact-xs" variant="light" color="red" onClick={() => { tell(caDrop(s, d)); act(["d", d.i]); onClose(); }}>{t("Sell")} · {cents(caDrop(s, d).back)}</Button>}
+          {k.group !== "fixed" && <Button size="compact-xs" variant="light" data-keep disabled={typeof keep === "string"} onClick={() => { if (typeof keep !== "string") tell(keep); act(["i", d.i]); onClose(); }}>📦 {t("Into storage")} · {t("{{n}} places", { n: caRoom(CA_BOXED + d.k) })}</Button>}
         </Group>
       )}
+      {can && k.group !== "fixed" && typeof keep === "string" && <Text size="11px" c="dimmed" mt={4}>📦 {t(keep)}</Text>}
     </div>
   );
 }
@@ -134,7 +137,7 @@ function RackPart({ w, act, can, d, x, tell, slot, setSlot }: PanelProps & { d: 
   };
   const old = slot !== null ? m[slot] : 0;
   const drop = caTrade(s, [[old, 0]]);
-  const have = (code: number) => s.stock?.find((e) => e[0] === code)?.[1] ?? 0;
+  const have = (code: number) => caInStock(s, code);
   // Verschieben: mit der Maus an der ganzen Zeile, mit dem Finger am Griff (sonst scrollt das Fenster)
   const [drag, setDrag] = useState<{ from: number; to: number; y: number } | null>(null);
   const start = useRef<{ from: number; y: number; moved: boolean } | null>(null);
@@ -410,7 +413,7 @@ function unlocks(level: number): string[] {
     ...CA_PLACES.flatMap((x, i) => (x.level === level ? [PLACES[i]] : [])), ...(CA_CREW.level === level ? ["Cable crew"] : []), ...(level > 1 && CA_DEPOTS.some((x) => x.level === level) ? ["Larger storage room"] : []),
   ];
 }
-export function CompanyPanel({ w, act, can }: PanelProps) {
+export function CompanyPanel({ w, act, can, onBuild }: PanelProps & { onBuild: (kindIndex: number) => void }) {
   const { t } = useTranslation();
   const cents = useCents();
   const count = useCount();
@@ -422,7 +425,7 @@ export function CompanyPanel({ w, act, can }: PanelProps) {
     ["Internet line", "🌐", CA_LINES[s.line + 1] ? `${count(CA_LINES[s.line].cap)} → ${count(CA_LINES[s.line + 1].cap)} ${t("units")}` : `${count(CA_LINES[s.line].cap)} ${t("units")}`],
     ["Cable crew", "👷", t("Connects new devices automatically")],
     ["Expand the building", "🏗️", CA_PLACES[s.place + 1] ? `${t(PLACES[s.place + 1])}: ${CA_PLACES[s.place + 1].w} × ${CA_PLACES[s.place + 1].h}` : t(PLACES[s.place])],
-    ["Storage room", "📦", `${CA_DEPOTS[depot + 1] ? `${CA_DEPOTS[depot].cap} → ${CA_DEPOTS[depot + 1].cap}` : CA_DEPOTS[depot].cap} ${t("places for removed modules")}`],
+    ["Storage room", "📦", `${CA_DEPOTS[depot + 1] ? `${CA_DEPOTS[depot].cap} → ${CA_DEPOTS[depot + 1].cap}` : CA_DEPOTS[depot].cap} ${t("places for modules and devices")}`],
   ];
   const limit = CA_LOANS[s.place] * 100;
   const part = Math.round(limit / 400) * 100;
@@ -454,10 +457,15 @@ export function CompanyPanel({ w, act, can }: PanelProps) {
       {depot > 0 && (
         <div className={classes.card} data-stock={caStored(s)}>
           <Text size="sm" fw={600}>📦 {t("Storage room")} {caStored(s)} / {CA_DEPOTS[depot].cap}</Text>
-          <Text size="xs" c="dimmed">{t(s.stock?.length ? "When you fill racks, modules from here are used first." : "Still empty. Removed modules come here as long as there is room.")}</Text>
+          <Text size="xs" c="dimmed">{t(s.stock?.length ? "When you build and fill racks, things from here are used first." : "Still empty. Removed modules come here as long as there is room, devices when you put them into storage.")}</Text>
           {s.stock?.map(([code, n]) => (
             <Group key={code} gap={6} mt={4} wrap="nowrap">
-              <Text size="xs" style={{ flex: 1 }}><span className={classes.dot} style={{ background: MODULE_TONES[Math.floor(code / 10) - 1], display: "inline-block", marginRight: 6 }} /><b>{n} ×</b> {t(MODULES[Math.floor(code / 10) - 1])} {code % 10}</Text>
+              {code >= CA_BOXED ? (
+                <>
+                  <Text size="xs" style={{ flex: 1 }}>{DEVICES[CA_KINDS[code - CA_BOXED].id][1]} <b>{n} ×</b> {t(DEVICES[CA_KINDS[code - CA_BOXED].id][0])} <Text span size="xs" c="dimmed">({t("{{n}} places", { n: n * caRoom(code) })})</Text></Text>
+                  <Button size="compact-xs" variant="light" data-setup={code} disabled={!can} onClick={() => onBuild(code - CA_BOXED)}>{t("Put up")}</Button>
+                </>
+              ) : <Text size="xs" style={{ flex: 1 }}><span className={classes.dot} style={{ background: MODULE_TONES[Math.floor(code / 10) - 1], display: "inline-block", marginRight: 6 }} /><b>{n} ×</b> {t(MODULES[Math.floor(code / 10) - 1])} {code % 10}</Text>}
               <Button size="compact-xs" variant="default" disabled={!can} onClick={() => act(["g", code, 1])}>{t("Sell")} · {cents(caScrap(code))}</Button>
               {n > 1 && <Button size="compact-xs" variant="default" disabled={!can} onClick={() => act(["g", code, n])}>{t("All")} · {cents(caScrap(code) * n)}</Button>}
             </Group>
