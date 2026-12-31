@@ -4,7 +4,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ElementType } from "react";
 import { findParentNode, useEditorState, type Editor } from "@tiptap/react";
 import { ActionIcon, ColorSwatch, Group, Popover, Stack, Text, TextInput, Tooltip, UnstyledButton } from "@mantine/core";
-import { getCellVerticalAlign, setCellVerticalAlign } from "@docmost/editor-ext";
+import { currentCellPos, divideCell, getCellVerticalAlign, setCellVerticalAlign } from "@docmost/editor-ext";
 import {
   IconAlignBoxCenterBottom,
   IconAlignBoxCenterMiddle,
@@ -12,6 +12,10 @@ import {
   IconAlignCenter,
   IconAlignLeft,
   IconAlignRight,
+  IconArrowBarDown,
+  IconArrowBarLeft,
+  IconArrowBarRight,
+  IconArrowBarUp,
   IconCheck,
   IconColumnInsertLeft,
   IconColumnInsertRight,
@@ -64,6 +68,7 @@ export function TableMenu({ editor, container }: { editor: Editor; container: HT
         color: (cell.backgroundColor as string) || "",
         canMerge: e.can().mergeCells(),
         canSplit: e.can().splitCell(),
+        canDivide: currentCellPos(e.state) !== null,
         align: e.isActive({ textAlign: "center" }) ? "center" : e.isActive({ textAlign: "right" }) ? "right" : "left",
         vertical: getCellVerticalAlign(e),
       };
@@ -125,7 +130,15 @@ export function TableMenu({ editor, container }: { editor: Editor; container: HT
         <Btn label="Zeile löschen" icon={IconRowRemove} onClick={() => run((c) => c.deleteRow())} />
         <div className={classes.divider} />
         {info.canMerge && <Btn label="Zellen verbinden" icon={IconSquaresDiagonal} onClick={() => run((c) => c.mergeCells())} />}
-        {info.canSplit && <Btn label="Zelle teilen" icon={IconSquareToggle} onClick={() => run((c) => c.splitCell())} />}
+        {info.canDivide && (
+          <>
+            <Btn label="Zelle nach links teilen" icon={IconArrowBarLeft} onClick={() => divideCell(editor, "left")} />
+            <Btn label="Zelle nach rechts teilen" icon={IconArrowBarRight} onClick={() => divideCell(editor, "right")} />
+            <Btn label="Zelle nach oben teilen" icon={IconArrowBarUp} onClick={() => divideCell(editor, "up")} />
+            <Btn label="Zelle nach unten teilen" icon={IconArrowBarDown} onClick={() => divideCell(editor, "down")} />
+          </>
+        )}
+        {info.canSplit && <Btn label="Zurück in einzelne Zellen" icon={IconSquareToggle} onClick={() => run((c) => c.splitCell())} />}
         <Btn label="Kopfzeile an/aus" icon={IconTableRow} onClick={() => run((c) => c.toggleHeaderRow())} />
         <Btn label="Kopfspalte an/aus" icon={IconTableColumn} onClick={() => run((c) => c.toggleHeaderColumn())} />
         <div className={classes.divider} />
