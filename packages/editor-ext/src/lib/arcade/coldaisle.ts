@@ -33,7 +33,7 @@ export interface CaDev {
   s?: number;
   /** Rack aus der Zeit vor den Netzanschlüssen je Modul: ein Kabel versorgt alle */
   g?: 1;
-  /** Von Hand ausgeschaltet: ganzes Rack; einzelne Plätze als Bits (Platz 0 = 1, Platz 1 = 2, …) */
+  /** Von Hand ausgeschaltet: ganzes Rack oder Klimagerät; einzelne Plätze als Bits (Platz 0 = 1, Platz 1 = 2, …) */
   p?: 1;
   z?: number;
 }
@@ -218,6 +218,8 @@ export const caPlugs = (d: Pick<CaDev, "m">) => (d.m ?? []).reduce((n, m) => n +
 const BIT = Array.from({ length: 10 }, (_, i) => 1 << i);
 /** Schalter "n": dieser Platz steht für das ganze Rack */
 export const CA_WHOLE = BIT.length;
+/** Racks und Klimageräte haben einen Schalter */
+export const caHasSwitch = (d: CaDev) => !!d.m || caKind(d).group === "cool";
 /** Ist das Modul auf diesem Platz ausgeschaltet? */
 export const caOff = (d: Pick<CaDev, "z">, slot: number) => !!((d.z ?? 0) & BIT[slot]);
 function turn(d: CaDev, slot: number, on: boolean) {
@@ -501,8 +503,8 @@ export function caApply(w: CaWorld, c: CaCommand) {
     return flow(w);
   }
   if (type === "n") {
-    // [Rack, Platz oder CA_WHOLE, 1 = an]
-    if (!d?.m || (b !== CA_WHOLE && !d.m[b])) return;
+    // [Rack oder Klimagerät, Platz oder CA_WHOLE, 1 = an]
+    if (!d || (b === CA_WHOLE ? !caHasSwitch(d) : !d.m?.[b])) return;
     if (b !== CA_WHOLE) turn(d, b, !!x);
     else if (x) delete d.p;
     else d.p = 1;
@@ -814,7 +816,7 @@ function flow(w: CaWorld) {
     if (x.heat > x.watt) x.why.push("Draws in hot exhaust air");
   }
   const chill = (c: CaDev, list: [CaDev, number][]) => {
-    if (!w.info.get(c.i)!.on || c.f) return;
+    if (!w.info.get(c.i)!.on || c.f) return void (w.info.get(c.i)!.cool = 0);
     let total = 0;
     const wants = list.map(([r, part]) => {
       const x = w.info.get(r.i)!;

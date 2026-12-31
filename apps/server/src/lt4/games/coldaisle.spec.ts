@@ -334,6 +334,23 @@ describe('Kaltgang', () => {
     expect([w.byId.get(4)!.p, rack.z]).toEqual([undefined, undefined]);
   });
 
+  it('Klimageräte lassen sich ausschalten und kühlen dann nicht', () => {
+    const w = garage();
+    const { load } = w.sum;
+    act(w, 'n', 6, 10, 0);
+    expect(info(w, 6)).toMatchObject({ on: false, watt: 0, cool: 0, why: ['Switched off'] });
+    expect(w.sum.load).toBe(load - 300);
+    run(w, 400);
+    expect(w.byId.get(3)!.T).toBeGreaterThan(4500);
+    expect(caLoad(caSave(w)).info.get(6)!.on).toBe(false);
+    act(w, 'n', 6, 10, 1);
+    run(w, 400);
+    expect(w.byId.get(3)!.T).toBeLessThan(3000);
+    // Einzelne Plätze gibt es nur im Rack
+    act(w, 'n', 6, 0, 0);
+    expect(w.byId.get(6)!.z).toBeUndefined();
+  });
+
   it('Aufrüsten tauscht am selben Platz gegen das größere Gerät, Kabel und Module bleiben', () => {
     const w = garage();
     act(w, 'e', 4);

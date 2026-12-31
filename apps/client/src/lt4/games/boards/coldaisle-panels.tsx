@@ -5,7 +5,7 @@ import { ActionIcon, Badge, Button, CloseButton, Group, Progress, SegmentedContr
 import { IconArrowDown, IconArrowUp, IconGripVertical, IconMinus, IconPlus, IconPower } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import {
-  CA_AI_GEN_MAX, CA_AI_MODEL, CA_AI_SIZES, CA_AI_TYPES, CA_CLIENTS, CA_CREW, CA_DAY, CA_DEPOTS, CA_DUAL_LEVEL, CA_FEEDS, CA_GEN_LEVEL, CA_HZ, CA_KINDS, CA_LEVELS, CA_LINES, CA_LOANS, CA_PLACES, CA_STAFF, CA_USES, CA_WHOLE, caBigger, caCoins, CaDev, caDrop, caFit, caFixPrice, CaInfo,
+  CA_AI_GEN_MAX, CA_AI_MODEL, CA_AI_SIZES, CA_AI_TYPES, CA_CLIENTS, CA_CREW, CA_DAY, CA_DEPOTS, CA_DUAL_LEVEL, CA_FEEDS, CA_GEN_LEVEL, CA_HZ, CA_KINDS, CA_LEVELS, CA_LINES, CA_LOANS, CA_PLACES, CA_STAFF, CA_USES, CA_WHOLE, caBigger, caCoins, CaDev, caDrop, caFit, caFixPrice, caHasSwitch, CaInfo,
   caJobLimit, caKind, caMix, caModule, CaOffer, caOff, caPlugs, caPorts, CaSave, caScrap, caSockets, caStored, CaTrade, caTrade, caTraining, caTrouble, caUpgrade, caUsed, caWage, CaWorld, caWorth,
 } from "@docmost/editor-ext";
 import { formatClock } from "../parts";
@@ -61,7 +61,7 @@ export function DevicePanel({ w, act, can, d, tell, slot, setSlot, onClose, onCo
           {trouble === 2 ? t(k.group === "net" ? "Restart" : d.m ? "Switch on again" : "Reset the fuse") : `${t("Repair")} · ${cents(price)}`}
         </Button>
       )}
-      {d.m && <Switch size="sm" mb={6} data-power label={t(d.p ? "Rack is switched off" : "Rack is switched on")} checked={!d.p} disabled={!can} onChange={(e) => act(["n", d.i, CA_WHOLE, e.currentTarget.checked ? 1 : 0])} />}
+      {caHasSwitch(d) && <Switch size="sm" mb={6} data-power label={t(d.m ? (d.p ? "Rack is switched off" : "Rack is switched on") : d.p ? "Switched off" : "Switched on")} checked={!d.p} disabled={!can} onChange={(e) => act(["n", d.i, CA_WHOLE, e.currentTarget.checked ? 1 : 0])} />}
       {can && generator && <Button fullWidth size="xs" mb={6} color={d.o ? "gray" : "green"} onClick={() => act(["r", d.i])}>{t(d.o ? "Switch off" : "Start the generator")}</Button>}
       {cap > 0 && (
         <>

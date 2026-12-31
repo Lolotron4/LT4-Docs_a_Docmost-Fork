@@ -750,7 +750,7 @@ den Raum mit Strom, Kabeln, Luft und Kundschaft.
 
 1. **Rack** aufstellen und mit Prozessoren, Grafikmodulen, Speicher und Netzteilen bestücken (6 oder 10 Plätze, fünf
    Generationen). Ein Knopf füllt es passend. Module lassen sich im Rack ziehen, belegte Plätze tauschen (Tastatur: Alt + Pfeil).
-   Das ganze Rack und jedes Modul lassen sich ausschalten: Sie ziehen dann keinen Strom, werden nicht heiß und rechnen nicht.
+   Das ganze Rack, jedes Modul und jedes Klimagerät lassen sich ausschalten: Sie ziehen dann keinen Strom, werden nicht heiß und rechnen nicht.
    „Aufrüsten“ tauscht ein Gerät am selben Platz gegen das nächstgrößere (Rack, Verteiler, USV, Generator, Switch, Klimagerät).
    Kabel und Module bleiben, das alte Gerät wird mit 75 % angerechnet.
    Ausgebaute Module werden für 60 % verkauft. Mit einem Lager (Reiter Firma, 12 bis 600 Plätze) bleiben sie erhalten und
