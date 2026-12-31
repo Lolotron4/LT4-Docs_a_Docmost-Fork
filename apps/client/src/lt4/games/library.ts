@@ -46,6 +46,7 @@ export interface Shelf {
 }
 const s = (kinds: Shelf["kinds"], length: Length, pace: Pace, more: Partial<Shelf> = {}): Shelf => ({ kinds, length, pace, ...more });
 const V1_40_1 = { since: "1.40.1" };
+const V1_40_2 = { since: "1.40.2" };
 
 export const SHELF: Record<string, Shelf> = {
   chess: s(["board", "strategy"], "medium", "turns"),
@@ -98,11 +99,26 @@ export const SHELF: Record<string, Shelf> = {
   cipher: s(["puzzle", "words"], "short", "own"),
   planets: s(["strategy"], "short", "live", { computer: true }),
   clicker: s(["build"], "open", "own", V1_40_1),
+  dataworks: s(["build", "it"], "open", "own", V1_40_2),
+  scratch: s(["build"], "open", "own", V1_40_2),
+  tycoon: s(["build", "strategy"], "long", "turns", { computer: true, ...V1_40_2 }),
+  redphone: s(["strategy"], "medium", "turns", V1_40_2),
   bitbattle: s(["it"], "short", "own"),
+  outbreak: s(["strategy"], "short", "live", V1_40_2),
   sweep: s(["action"], "open", "own", V1_40_1),
   dash: s(["action"], "short", "own", V1_40_1),
   march: s(["strategy"], "medium", "live", { computer: true, ...V1_40_1 }),
+  runes: s(["action", "strategy"], "medium", "live", V1_40_2),
+  scrap: s(["build", "action"], "long", "own", V1_40_2),
+  patterns: s(["build", "puzzle"], "open", "own", V1_40_2),
+  heap: s(["puzzle", "it"], "open", "own", V1_40_2),
+  vault: s(["build"], "open", "own", V1_40_2),
+  coldaisle: s(["build", "it"], "open", "own", V1_40_2),
+  firewall: s(["it", "strategy"], "medium", "turns", V1_40_2),
+  post: s(["it", "action"], "short", "own", V1_40_2),
   starwatch: s(["action", "strategy"], "medium", "live", V1_40_1),
+  duel: s(["cards", "strategy"], "medium", "turns", V1_40_2),
+  feud: s(["strategy"], "medium", "live", { computer: true, ...V1_40_2 }),
 };
 
 export const hasComputer = (g: GameInfo) => g.bots || !!SHELF[g.id]?.computer;

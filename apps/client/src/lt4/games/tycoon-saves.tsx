@@ -31,6 +31,13 @@ const post = async <T,>(url: string, body: object) => (await api.post<T>(`/lt4-g
 /** Hinweis beim Fortsetzen: mit Einladung aus dem Freunde-Menü, sonst im Chat */
 const RETURN_TEXT: Record<string, [string, string]> = {
   clicker: ["Friends you invite below get their factory back if they played. The others' factories stand still.", "Everyone who played and is in this chat gets their factory back. The others' factories stand still."],
+  patterns: ["Friends you invite below get their factory back if they played. The others' factories stand still.", "Everyone who played and is in this chat gets their factory back. The others' factories stand still."],
+  dataworks: ["Friends you invite below get their data center back if they played. The others' data centers stand still.", "Everyone who played and is in this chat gets their data center back. The others' data centers stand still."],
+  coldaisle: ["Friends you invite below get their data center back if they played. The others' data centers stand still.", "Everyone who played and is in this chat gets their data center back. The others' data centers stand still."],
+  scratch: ["Friends you invite below get their kiosk back if they played. The others' kiosks stay closed.", "Everyone who played and is in this chat gets their kiosk back. The others' kiosks stay closed."],
+  vault: ["Friends you invite below get their vault back if they played. The others' vaults stay closed.", "Everyone who played and is in this chat gets their vault back. The others' vaults stay closed."],
+  scrap: ["Friends you invite below get their scrapyard back if they played. The others' scrapyards close.", "Everyone who played and is in this chat gets their scrapyard back. The others' scrapyards close."],
+  heap: ["Friends you invite below are back in the hall if they played.", "Everyone who played and is in this chat is back in the hall."],
   sweep: ["Friends you invite below get their drives back if they played.", "Everyone who played and is in this chat gets their drives back."],
   dash: ["Friends you invite below get their upgrades and coins back if they played.", "Everyone who played and is in this chat gets their upgrades and coins back."],
   other: ["Friends you invite below get their place back if they played. The computer takes over for the others.", "Everyone who played and is in this chat gets their place back. The computer takes over for the others."],

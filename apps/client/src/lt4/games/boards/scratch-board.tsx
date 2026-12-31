@@ -1,0 +1,405 @@
+// LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
+// "Rubbelkiosk": links Tresen mit Los und Robotern, rechts Lose, Ausbau, Treuepunkte und Album.
+import { useEffect, useRef, useState } from "react";
+import { Alert, Button, Group, Progress, SegmentedControl, Stack, Switch, Text } from "@mantine/core";
+import { modals } from "@mantine/modals";
+import { useTranslation } from "react-i18next";
+import {
+  scratchAirMax, scratchAirMs, scratchBlowerCost, scratchBotCost, scratchBotMax, scratchBotRate, SCRATCH_CAVE, scratchCurrent, SCRATCH_GAP, ScratchGoalKind, SCRATCH_GOALS, scratchGoalValue, scratchHas, scratchLuck, scratchLuckCost,
+  SCRATCH_LUCK_MAX, scratchMotorCost, scratchNextPoint, scratchOpenCost, scratchOver, ScratchPerk, SCRATCH_PERKS, scratchPlanCost, scratchPoints, scratchPrice, scratchRate, ScratchResult, ScratchRun, scratchSeries, SCRATCH_SERIES,
+  SCRATCH_SKILL, scratchStars, ScratchStep, SCRATCH_STICKERS, scratchStreak, scratchSweep, SCRATCH_TICKETS, scratchTo, scratchToolCost, SCRATCH_TOOLS, scratchWorth,
+} from "@docmost/editor-ext";
+import { BoardProps } from "../board-types";
+import { formatBig } from "../big-number";
+import { playSound } from "../game-sound";
+import { SeatChips } from "../parts";
+import { SaveButton } from "../tycoon-saves";
+import { useScratch } from "../use-scratch";
+import { CapPicture, RobotPicture, StickerPicture, TicketPicture, ToolPicture, UpgradePicture } from "./scratch-art";
+import { GOALS, PERKS, SERIES, STICKERS, TICKETS, TOOLS } from "./scratch-names";
+import { ScratchCard } from "./scratch-ticket";
+import classes from "./scratch.module.css";
+
+const NEXT_KEY = "lt4-scratch-next";
+function clockText(ms: number) {
+  const s = Math.ceil(ms / 1000);
+  const two = (n: number) => String(n).padStart(2, "0");
+  return s >= 3600 ? `${Math.floor(s / 3600)}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}` : `${Math.floor(s / 60)}:${two(s % 60)}`;
+}
+type Big = (n: number, small?: number) => string;
+type Buy = (kind: ScratchStep[0], a?: number, b?: number) => void;
+
+export function ScratchBoard({ view, game, seat, myTurn, busy, move, nameOf, clockOffset }: BoardProps) {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language ?? "en";
+  const own = seat === null ? null : view.seats[seat];
+  const [tab, setTab] = useState("tickets");
+  const [again, setAgain] = useState(() => localStorage.getItem(NEXT_KEY) !== "off");
+  const [won, setWon] = useState<{ id: number; text: string; bad: boolean } | null>(null);
+  const [news, setNews] = useState<{ id: number; text: string } | null>(null);
+  const [greeting, setGreeting] = useState(true);
+  const ids = useRef(0);
+  const nextTimer = useRef(0);
+  const big: Big = (n, small = 0) => formatBig(n, lang, small);
+  const goalText = (i: number) => t(GOALS[SCRATCH_GOALS[i][0] as ScratchGoalKind], { n: big(SCRATCH_GOALS[i][1]) });
+
+  const onResult = (x: ScratchResult, step: ScratchStep) => {
+    const texts: string[] = [];
+    if (step[0] === "e" && !x.idle) {
+      const bad = x.got <= 0;
+      playSound(bad ? "stick" : x.gold ? "powerup" : "coin");
+      setWon({ id: ++ids.current, text: x.back ? t("Blank, but you get the price back") : x.got < 0 ? `−${big(-x.got, 1)}` : bad ? t("Blank") : `+${big(x.got, 1)}`, bad });
+      if (x.sticker >= 0) texts.push(`${t("New sticker")}: ${t(STICKERS[x.sticker])}`);
+    }
+    if (x.goals.length) texts.push(`🏅 ${x.goals.map(goalText).join(", ")}`);
+    if (!texts.length) return;
+    playSound("good");
+    setNews({ id: ++ids.current, text: texts.join(" · ") });
+  };
+  const c = useScratch({ view, own, busy, active: myTurn, others: game.seats.length > 1, clockOffset, send: move, onResult });
+  const latest = useRef(c);
+  latest.current = c;
+  useEffect(() => {
+    if (!news) return;
+    const timer = window.setTimeout(() => setNews(null), 6000);
+    return () => clearTimeout(timer);
+  }, [news]);
+  useEffect(() => {
+    if (!won) return;
+    const timer = window.setTimeout(() => setWon(null), 1300);
+    return () => clearTimeout(timer);
+  }, [won]);
+  useEffect(() => () => clearTimeout(nextTimer.current), []);
+
+  // Leertaste: einlösen oder dasselbe Los noch einmal
+  const keyed = useRef(() => {});
+  useEffect(() => {
+    const down = (e: KeyboardEvent) => {
+      if (e.key !== " " || e.repeat || (e.target as HTMLElement | null)?.closest?.("input, textarea, select, button, a, [role=button], [role=dialog] [role=dialog]")) return;
+      e.preventDefault();
+      keyed.current();
+    };
+    window.addEventListener("keydown", down);
+    return () => window.removeEventListener("keydown", down);
+  }, []);
+
+  const live = (i: number): ScratchRun => {
+    if (i === seat && c.run) return c.run;
+    const { run, done } = view.seats[i];
+    const r = { ...run };
+    if (!done) scratchTo(r, Math.min(c.now, view.limit && r.start ? r.start + view.limit : Infinity));
+    return r;
+  };
+  // Beim Zuschauen läuft die Anzeige der anderen einmal pro Sekunde weiter
+  const [, tick] = useState(0);
+  useEffect(() => {
+    if (myTurn || game.status !== "running") return;
+    const timer = setInterval(() => tick((x) => x + 1), 1000);
+    return () => clearInterval(timer);
+  }, [myTurn, game.status]);
+
+  const chips = game.seats.length > 1 && (
+    <SeatChips game={game} turn={null} nameOf={nameOf} info={(i) => `${big(live(i).total)}${view.seats[i].done ? (view.seats[i].time !== null ? ` ✓ ${clockText(view.seats[i].time)}` : " ✓") : ""}`} />
+  );
+  const r = c.run;
+  const lastKind = useRef(0);
+  if (!r) {
+    return (
+      <Stack gap="sm" align="center">
+        {chips}
+        <Text size="sm" c="dimmed">{t("Everyone runs their own kiosk. The numbers show how many bottle caps were won in total.")}</Text>
+      </Stack>
+    );
+  }
+  if (r.now) lastKind.current = r.now.i;
+  const can = myTurn && !c.over;
+  const buy: Buy = (kind, a, b) => playSound(c.act(kind, a, b) ? "coin" : "error");
+  const take = (i: number) => {
+    clearTimeout(nextTimer.current);
+    const cur = latest.current;
+    // Ein angefangenes Los wird vorher eingelöst
+    if (cur.latest()?.now?.open.length) cur.act("e");
+    if (cur.act("b", i)) playSound("card");
+    else nextTimer.current = window.setTimeout(() => latest.current.act("b", i) && playSound("card"), SCRATCH_GAP);
+  };
+  const redeem = () => {
+    const cur = latest.current;
+    const i = cur.latest()?.now?.i;
+    const touched = !!cur.latest()?.now?.open.length;
+    if (i === undefined || !cur.act("e")) return;
+    clearTimeout(nextTimer.current);
+    if (again && touched) nextTimer.current = window.setTimeout(() => { if (latest.current.act("b", i)) playSound("card"); }, SCRATCH_GAP);
+  };
+  const cards = r.now && scratchCurrent(view.seed, r.now).cells;
+  const over = !!r.now && scratchOver(r.now.i, cards!, r.now.open);
+  const worth = scratchWorth(r, view.seed);
+  keyed.current = () => {
+    if (!can) return;
+    if (!r.now) take(lastKind.current);
+    else if (r.now.open.length) redeem();
+  };
+  const cave = r.now && SCRATCH_TICKETS[r.now.i].rule === "cave" && !over ? SCRATCH_CAVE[r.now.open.length + 1] / (SCRATCH_CAVE[r.now.open.length] || 1) : 0;
+  const rate = scratchRate(r);
+  const points = scratchPoints(r);
+  const free = r.points - r.spent;
+  const airMax = scratchAirMax(r);
+
+  const reopen = () =>
+    modals.openConfirmModal({
+      title: t("Open a new kiosk?"),
+      children: <Text size="sm">{t("Bottle caps, tickets, robots and upgrades start over. In return you get loyalty points ({{n}}), which increase all prizes for good. Goals, stickers and rewards stay.", { n: big(points) })}</Text>,
+      labels: { confirm: t("New kiosk"), cancel: t("Cancel") },
+      zIndex: 450,
+      onConfirm: () => {
+        clearTimeout(nextTimer.current);
+        if (latest.current.act("g")) playSound("done");
+      },
+    });
+
+  return (
+    <Stack gap="xs">
+      {chips}
+      {greeting && c.away > 0 && (
+        <Alert color="green" p="xs" withCloseButton onClose={() => setGreeting(false)} closeButtonLabel={t("Close")}>
+          {t("While you were away your robots won {{n}} bottle caps.", { n: big(c.away) })}
+        </Alert>
+      )}
+      <div className={classes.layout}>
+        <div className={classes.kiosk}>
+          <div style={{ textAlign: "center" }}>
+            <div className={classes.bank} style={{ justifyContent: "center" }} data-caps={r.caps}><CapPicture size={30} />{big(r.caps, 1)}</div>
+            <Text size="sm">
+              {rate.net > 0 && <>{t("{{n}} per second", { n: big(rate.net, 1) })} · </>}{t("Luck")} {scratchLuck(r)}
+              {r.streak > 1 && <> · {t("Streak {{n}}: +{{p}} %", { n: r.streak, p: Math.round((scratchStreak(r) - 1) * 100) })}</>}
+            </Text>
+            {c.left !== null && <Text size="sm" fw={700}>⏱ {clockText(c.left)}</Text>}
+            {view.goal > 0 && <Progress mt={4} size="sm" color="yellow" value={Math.min(100, (r.total / view.goal) * 100)} aria-label={t("Goal")} />}
+            {view.goal > 0 && <Text size="xs">{t("Goal")}: {big(r.total)} / {big(view.goal)}</Text>}
+          </div>
+          <Text size="sm" fw={700} mih={21} ta="center" c="yellow.3" aria-live="polite">{news?.text ?? ""}</Text>
+          <div className={classes.counter}>
+            {r.now ? (
+              <>
+                <ScratchCard key={`${r.shops}/${r.now.no}/${r.now.i}`} r={r} now={r.now} seed={view.seed} can={can} big={big} onOpen={(cell) => c.act("o", cell)} />
+                <Text size="sm" ta="center" mih={21}>
+                  {r.now.open.length > 0 ? <>{t("Worth now")}: <b data-worth>{worth < 0 ? "−" : ""}{big(Math.abs(worth), 1)}</b></> : t("Hold the mouse button or use your finger to scratch.")}
+                  {cave > 0 && r.now.open.length > 0 && <> · {t("next field")}: <b>{big(worth * cave, 1)}</b></>}
+                </Text>
+                <Group gap="xs" justify="center">
+                  <Button color={over ? "yellow" : "gray"} c={over ? "dark.9" : "dark.6"} variant={over ? "filled" : "white"} disabled={!can} onClick={redeem}>
+                    {!r.now.open.length ? t("Put back (price refunded)") : worth > 0 ? t("Redeem") : t("Put away")}
+                  </Button>
+                  {airMax > 0 && (
+                    <Button
+                      variant="white" color="orange" disabled={!can || r.air < 1 || over || !scratchSweep(r.now.i, cards!, r.now.open).length} leftSection={<UpgradePicture id="blower" size={22} />}
+                      onClick={() => c.act("w") && playSound("slide")} title={r.air < airMax ? t("Next charge in {{n}} s", { n: Math.ceil(((1 - (r.air % 1)) * scratchAirMs(r)) / 1000) }) : undefined}
+                    >
+                      {t("Leaf blower")} ({Math.floor(r.air)}/{airMax})
+                    </Button>
+                  )}
+                </Group>
+              </>
+            ) : (
+              <div className={classes.empty}>
+                <Text fw={700}>{t("The counter is empty")}</Text>
+                <Text size="sm" mb="sm">{t("Choose a ticket. Trial tickets are always free.")}</Text>
+                <Button color="yellow" c="dark.9" disabled={!can} onClick={() => take(scratchPrice(r, lastKind.current) <= r.caps ? lastKind.current : 0)}>{t(TICKETS[scratchPrice(r, lastKind.current) <= r.caps ? lastKind.current : 0][0])}</Button>
+              </div>
+            )}
+            {won && <span key={won.id} className={classes.won} data-bad={won.bad || undefined} aria-live="polite">{won.text}</span>}
+          </div>
+          <div className={classes.robots} aria-hidden>
+            {r.bots.map((n, i) => n > 0 && <span key={i}><RobotPicture i={i} still={!scratchBotRate(r, i).net} /><b>{big(n)}</b></span>)}
+          </div>
+        </div>
+
+        <Stack gap={8}>
+          {can && (
+            <Group justify="space-between" mih={30}>
+              <Switch
+                size="xs" checked={again} label={t("Buy the same ticket again right away")}
+                onChange={(e) => {
+                  setAgain(e.currentTarget.checked);
+                  localStorage.setItem(NEXT_KEY, e.currentTarget.checked ? "on" : "off");
+                }}
+              />
+              {r.start > 0 && <SaveButton
+                id={game.id} game="scratch" suggestion={t("Kiosk no. {{n}}", { n: r.shops + 1 })} onOpen={c.sync}
+                hint={t("You can continue the saved kiosk from the friends menu or in any chat: Play a game. It stands still until then and stays even if the chat is deleted. While you play, it is also saved automatically every 10 minutes.")}
+              />}
+            </Group>
+          )}
+          <SegmentedControl
+            size="xs" fullWidth value={tab} onChange={(x) => setTab(String(x))}
+            data={[{ value: "tickets", label: t("Tickets") }, { value: "kiosk", label: t("Kiosk") }, { value: "robots", label: t("Robots") }, { value: "points", label: `${t("Loyalty")}${free ? ` (${big(free)})` : ""}` }, { value: "album", label: t("Album") }]}
+          />
+          {tab === "tickets" && <Tickets r={r} can={can} big={big} buy={buy} take={take} />}
+          {tab === "kiosk" && <Upgrades r={r} can={can} big={big} buy={buy} />}
+          {tab === "robots" && <Robots r={r} can={can} big={big} buy={buy} />}
+          {tab === "points" && (
+            <div className={classes.list}>
+              <div className={classes.row}>
+                <Text size="sm" fw={600}>{t("New kiosk")}</Text>
+                <Text size="xs" c="dimmed">{t("Start over and get loyalty points for everything you have ever won. Each point increases all prizes by 6 % for good.")}</Text>
+                <Text size="sm">{t("Loyalty points")}: <b>{big(r.points)}</b> (+{big(r.points * 6)} %) · {t("free")}: <b>{big(free)}</b></Text>
+                <Button size="xs" disabled={!can || !points} onClick={reopen}>{points ? t("New kiosk (loyalty points: +{{n}})", { n: big(points) }) : t("Next point at {{n}} bottle caps won", { n: big(scratchNextPoint(r)) })}</Button>
+                {points > 0 && <Text size="xs" c="dimmed">{t("Next point at {{n}} bottle caps won", { n: big(scratchNextPoint(r)) })}</Text>}
+              </div>
+              <Text size="xs" c="dimmed">{t("{{n}} of {{max}} loyalty rewards", { n: r.perks.length, max: SCRATCH_PERKS.length })}</Text>
+              {SCRATCH_PERKS.map((p, i) => (
+                <div key={p.id} className={classes.row} data-done={r.perks.includes(i) || undefined}>
+                  <Group gap={9} wrap="nowrap">
+                    <div style={{ flex: 1 }}>
+                      <Text size="sm" fw={600}>{t(PERKS[p.id as ScratchPerk][0])}</Text>
+                      <Text size="xs" c="dimmed">{t(PERKS[p.id as ScratchPerk][1])}</Text>
+                    </div>
+                    {scratchHas(r, p.id) ? <Text size="lg" c="green" fw={700} aria-label={t("Active")}>✓</Text> : <Button size="xs" w={106} px={6} color="violet" disabled={!can || free < p.cost} onClick={() => buy("x", i)}>{t("Points")}: {big(p.cost)}</Button>}
+                  </Group>
+                </div>
+              ))}
+            </div>
+          )}
+          {tab === "album" && <Album r={r} big={big} goalText={goalText} />}
+        </Stack>
+      </div>
+    </Stack>
+  );
+}
+
+function Tickets({ r, can, big, buy, take }: { r: ScratchRun; can: boolean; big: Big; buy: Buy; take: (i: number) => void }) {
+  const { t } = useTranslation();
+  const unlock = scratchOpenCost(r);
+  return (
+    <div className={classes.list}>
+      {SCRATCH_TICKETS.slice(0, r.open + 1).map((x, i) => i).reverse().map((i) => {
+        const stars = scratchStars(r, i);
+        const next = SCRATCH_SKILL[stars];
+        const price = scratchPrice(r, i);
+        const name = t(TICKETS[i][0]);
+        return (
+          <div key={i} className={classes.row} data-on={r.now?.i === i || undefined} data-kind={SCRATCH_TICKETS[i].id}>
+            <Group gap={9} wrap="nowrap">
+              <TicketPicture i={i} />
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <Text size="sm" fw={600} lh={1.25}>{name}</Text>
+                <Text size="xs" c="dimmed" lh={1.3}>{t(TICKETS[i][1])}</Text>
+              </div>
+              <Button size="xs" w={96} px={6} disabled={!can || price > r.caps + (r.now && !r.now.open.length ? r.now.price : 0)} onClick={() => take(i)} aria-label={t("Buy {{name}} for {{cost}} bottle caps", { name, cost: big(price) })}>{price ? big(price) : t("Free")}</Button>
+            </Group>
+            <Group gap={6} wrap="nowrap">
+              <Text size="10px" c="orange" style={{ letterSpacing: 1 }} aria-label={t("{{n}} stars", { n: stars })}>{"★".repeat(stars)}{"☆".repeat(SCRATCH_SKILL.length - stars)}</Text>
+              {next && <Progress size={4} color="orange" value={(r.hand[i] / next) * 100} style={{ flex: 1 }} aria-hidden />}
+              <Text size="10px" c="dimmed">{next ? `${r.hand[i]} / ${next}` : big(r.hand[i])}</Text>
+            </Group>
+          </div>
+        );
+      })}
+      {unlock !== null && (
+        <div className={classes.row} style={{ order: -1 }}>
+          <Group gap={9} wrap="nowrap">
+            <div style={{ filter: "grayscale(1)", opacity: 0.5, display: "flex" }}><TicketPicture i={r.open + 1} /></div>
+            <div style={{ flex: 1 }}>
+              <Text size="sm" fw={600}>{t("New kind of ticket")}</Text>
+              <Text size="xs" c="dimmed">{t("{{n}} per ticket", { n: big(scratchPrice(r, r.open + 1)) })}</Text>
+            </div>
+            <Button size="xs" w={112} px={6} color="orange" disabled={!can || r.caps < unlock} onClick={() => buy("f")} aria-label={t("Unlock for {{n}} bottle caps", { n: big(unlock) })}>{big(unlock)}</Button>
+          </Group>
+        </div>
+      )}
+      <Text size="xs" c="dimmed">{t("The more tickets of a kind you scratch by hand, the more stars it gets. Each star increases its prizes by 40 %.")}</Text>
+    </div>
+  );
+}
+
+function Upgrades({ r, can, big, buy }: { r: ScratchRun; can: boolean; big: Big; buy: Buy }) {
+  const { t } = useTranslation();
+  const row = (id: string, picture: React.ReactNode, name: string, text: string, cost: number | null, kind: ScratchStep[0]) => (
+    <div key={id} className={classes.row} data-upgrade={id}>
+      <Group gap={9} wrap="nowrap">
+        {picture}
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <Text size="sm" fw={600} lh={1.25}>{name}</Text>
+          <Text size="xs" c="dimmed" lh={1.3}>{text}</Text>
+        </div>
+        {cost === null ? <Text size="lg" c="green" fw={700} aria-label={t("Fully upgraded")}>✓</Text> : <Button size="xs" w={112} px={6} disabled={!can || r.caps < cost} onClick={() => buy(kind)} aria-label={t("Buy {{name}} for {{cost}} bottle caps", { name, cost: big(cost) })}>{big(cost)}</Button>}
+      </Group>
+    </div>
+  );
+  const tool = Math.min(r.tool + 1, SCRATCH_TOOLS.length - 1);
+  return (
+    <div className={classes.list}>
+      {row("tool", <ToolPicture n={tool} />, t(TOOLS[tool]), r.tool === tool ? t("The largest tool there is") : t("Scratches wider and faster than: {{name}}", { name: t(TOOLS[r.tool]) }), scratchToolCost(r), "t")}
+      {row("luck", <UpgradePicture id="luck" />, t("Lucky charm {{n}} / {{max}}", { n: r.luck, max: SCRATCH_LUCK_MAX }), t("More winning fields on all new tickets, for robots too"), scratchLuckCost(r), "l")}
+      {row("plan", <UpgradePicture id="plan" />, t("Prize plan {{n}}", { n: r.plan }), t("20 % higher prizes on all tickets"), scratchPlanCost(r), "p")}
+      {row("motor", <UpgradePicture id="motor" />, t("Robot motors {{n}} / {{max}}", { n: r.motor, max: 15 }), t("Robots work 20 % faster"), scratchMotorCost(r), "m")}
+      {row("blower", <UpgradePicture id="blower" />, t("Leaf blower {{n}} / {{max}}", { n: r.blower, max: 5 }), r.blower ? t("One more charge, and it charges faster") : t("Clears a whole ticket at once and recharges by itself"), scratchBlowerCost(r), "v")}
+    </div>
+  );
+}
+
+function Robots({ r, can, big, buy }: { r: ScratchRun; can: boolean; big: Big; buy: Buy }) {
+  const { t } = useTranslation();
+  const [amount, setAmount] = useState("1");
+  if (!r.open) return <Text size="sm" c="dimmed">{t("Unlock the first ticket, then you can buy robots for it here.")}</Text>;
+  return (
+    <>
+      <Group gap="xs" justify="space-between">
+        <Text size="xs" c="dimmed">{t("Buy at once")}</Text>
+        <SegmentedControl size="xs" value={amount} onChange={(x) => setAmount(String(x))} data={[{ value: "1", label: "1" }, { value: "10", label: "10" }, { value: "max", label: t("Maximum") }]} />
+      </Group>
+      <div className={classes.list}>
+        {SCRATCH_TICKETS.slice(1, r.open + 1).map((x, k) => k + 1).reverse().map((i) => {
+          const n = amount === "max" ? Math.max(1, scratchBotMax(r, i)) : Number(amount);
+          const cost = scratchBotCost(r, i, n);
+          const { net } = scratchBotRate(r, i);
+          const name = t(TICKETS[i][0]);
+          return (
+            <div key={i} className={classes.row} data-robots={SCRATCH_TICKETS[i].id}>
+              <Group gap={9} wrap="nowrap">
+                <RobotPicture i={i} size={40} still={!net} />
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <Text size="sm" fw={600} lh={1.25}>{name}</Text>
+                  <Text size="xs" c="dimmed">{!net ? t("Not worth it yet: prizes are too low") : r.bots[i] ? t("{{n}} per second", { n: big(net * r.bots[i], 1) }) : t("{{n}} per second each", { n: big(net, 1) })}</Text>
+                </div>
+                <Text size="xl" fw={800}>{r.bots[i]}</Text>
+                <Button size="xs" w={118} px={6} disabled={!can || r.caps < cost || !net} onClick={() => buy("a", i, n)} aria-label={t("Buy {{n}} × {{name}} for {{cost}} bottle caps", { n, name, cost: big(cost) })}>{n > 1 ? `${n} × ` : ""}{big(cost)}</Button>
+              </Group>
+            </div>
+          );
+        })}
+        <Text size="xs" c="dimmed">{t("Robots buy, scratch and redeem on their own and bring in the average of their ticket after deducting the price. They open everything, even lightning. They find no golden tickets and no stickers.")}</Text>
+      </div>
+    </>
+  );
+}
+
+function Album({ r, big, goalText }: { r: ScratchRun; big: Big; goalText: (i: number) => string }) {
+  const { t } = useTranslation();
+  const full = scratchSeries(r);
+  return (
+    <div className={classes.list}>
+      <Text size="xs" c="dimmed">{t("{{n}} of {{max}} stickers. They are sometimes hidden in tickets. Each gives 2 % more, each complete series another 10 %.", { n: r.stickers.length, max: SCRATCH_STICKERS })}</Text>
+      {SERIES.map((name, s) => (
+        <div key={name} className={classes.row} data-done={full.includes(s) || undefined}>
+          <Text size="sm" fw={600}>{t(name)}{full.includes(s) ? " ✓" : ""}</Text>
+          <div className={classes.stickers}>
+            {Array.from({ length: SCRATCH_SERIES }, (_, k) => s * SCRATCH_SERIES + k).map((n) => {
+              const has = r.stickers.includes(n);
+              return <div key={n}><StickerPicture n={n} hidden={!has} /><Text size="10px" c={has ? undefined : "dimmed"} truncate>{has ? t(STICKERS[n]) : "?"}</Text></div>;
+            })}
+          </div>
+        </div>
+      ))}
+      <Text size="xs" c="dimmed">{t("{{n}} of {{max}} goals reached, each gives 1 % more", { n: r.goals.length, max: SCRATCH_GOALS.length })}</Text>
+      <div className={classes.goals}>
+        {SCRATCH_GOALS.map(([kind, n], i) => (
+          <div key={`${kind}${n}`} data-on={r.goals.includes(i) || undefined}>
+            {r.goals.includes(i) ? "🏅 " : ""}{goalText(i)}
+            {!r.goals.includes(i) && <Progress mt={3} size={3} value={Math.min(100, (scratchGoalValue(r, kind) / n) * 100)} aria-hidden />}
+          </div>
+        ))}
+      </div>
+      <Text size="xs" c="dimmed">{t("Won in total")}: {big(r.total)} · {t("Tickets")}: {big(r.done)} · {t("Best ticket")}: {big(r.best)} · {t("Kiosk no. {{n}}", { n: r.shops + 1 })}</Text>
+    </div>
+  );
+}

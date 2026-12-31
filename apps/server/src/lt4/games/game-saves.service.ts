@@ -1,6 +1,6 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 //
-// Persönliche Ablage zu den Mini-Games: Spielstände und Konzepte (eigene Entwürfe).
+// Persönliche Ablage zu den Mini-Games: Spielstände und Konzepte (Entwürfe im Hardware-Tycoon, Decks bei Karten-Wesen).
 //
 // - Jede Person sieht nur ihre eigenen Einträge. Der Inhalt eines Spielstands geht nie an den Browser, weil
 //   darin auch Verdecktes der Mitspielenden steht; die Liste zeigt nur die Kurzangaben (info).
@@ -18,8 +18,8 @@ import { GameOptions } from './types';
 
 const MAX_SAVES = 20;
 const MAX_AUTO = 5;
-/** Spiele mit eigenen Entwürfen, zurzeit keine */
-const CONCEPT_GAMES: string[] = [];
+/** Spiele mit eigenen Entwürfen: Geräte im Hardware-Tycoon, Decks bei Karten-Wesen */
+const CONCEPT_GAMES = ['tycoon', 'duel'];
 const MAX_CONCEPTS = 100;
 const MAX_CONCEPT_SIZE = 4000;
 const json = (v: unknown) => sql`${JSON.stringify(v)}::text::jsonb` as any;

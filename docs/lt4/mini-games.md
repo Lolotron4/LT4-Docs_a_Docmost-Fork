@@ -1,6 +1,6 @@
-# Mini-Games (LT4 v1.40.1)
+# Mini-Games (LT4 v1.40.2)
 
-55 Spiele direkt im Freunde-Menü oder im Chat, mit Freunden, in Gruppen, allein oder gegen den Computer. Alles läuft auf dem
+70 Spiele direkt im Freunde-Menü oder im Chat, mit Freunden, in Gruppen, allein oder gegen den Computer. Alles läuft auf dem
 eigenen Server, es werden keine fremden Dienste aufgerufen.
 
 ## Spiele
@@ -58,10 +58,25 @@ eigenen Server, es werden keine fremden Dienste aufgerufen.
 | Geheimschrift | 1–8 | nein | Cryptogram |
 | Planetenschwarm | 1–6 | bis zu 3 | Galcon |
 | Hardware-Klicker (ab v1.40.1) | 1–8 | nein | Clicker-Spiele |
+| Datenwerk (ab v1.40.2) | 1–8 | nein | Upload Labs |
+| Hardware-Tycoon (ab v1.40.2, Solo, Versus oder Koop) | 1–6 | bis zu 15 Konkurrenzfirmen | |
+| Rotes Telefon (ab v1.40.2, USA gegen UdSSR) | 2 | ja | |
+| Sperrstunde (ab v1.40.2) | 1–6 | nein | Zombie-Apokalypse-Simulator |
 | Datenputz (ab v1.40.1) | 1–8 | nein | Defragmentier-Spiele |
 | Neonläufer (ab v1.40.1) | 1–8 | nein | Endlosläufer wie Subway Surfers |
 | Vormarsch (ab v1.40.1) | 1–8 | Computer-Reiche | Gebiete erobern in Echtzeit |
+| Runenwerkstatt (ab v1.40.2) | 1–4 | nein | Zauberstäbe selbst bauen, Raum für Raum |
 | Sternenwacht (ab v1.40.1) | 1–4 | nein | Space Invaders und Galaga, mit Aufrüstungen nach jedem Level |
+| Schrott & Schulden (ab v1.40.2) | 1–8 | nein | Bills Must Be Paid |
+| Rubbelkiosk (ab v1.40.2, nur Spielwährung) | 1–8 | nein | Rubbellos-Spiele, Scritchy Scratchy |
+| Ewige Feinde (ab v1.40.2) | 1–4 | Computer-Gegner | Age of War |
+| Musterwerk (ab v1.40.2) | 1–6 | nein | Fabrik-Spiele mit Fließbändern |
+| Strippenzieher (ab v1.40.2) | 1–6 | nein | Kabel-Entwirr-Spiele in der Ich-Perspektive (3D) |
+| Altgeld (ab v1.40.2, in 3D) | 1–6 | nein | One Million Coins, SHRED A BILLION |
+| Kaltgang (ab v1.40.2) | 1–6 | nein | Rechenzentrum-Tycoons in 3D |
+| Hacker-Abwehr (ab v1.40.2) | 1–6 | ja | Firewall-Regeln schreiben (LF5, LF9) |
+| Paketpost (ab v1.40.2, Lernfelder 3, 5 und 9) | 1–8 | nein | |
+| Karten-Wesen (ab v1.40.2) | 2 | ja | Hearthstone, Sammelkarten-Duelle |
 
 Bei Markenspielen verwendet LT4-Docs eigene Namen, eigene Grafiken und eigene Regeltexte. Die Suche in
 der Spielauswahl findet sie auch unter dem bekannten Namen.
@@ -113,13 +128,23 @@ der Spielauswahl findet sie auch unter dem bekannten Namen.
   Texte und 3, 5 oder beliebig viele Fehler.
 - **Planetenschwarm**: Computer und ihre Stärke, Zahl der Planeten, Runden. Allein braucht es mindestens einen Computer. Mehrere eigene
   Planeten wählt man mit einem Rahmen aus, den man im freien Raum aufzieht. Mit **Umschalt** kommen weitere dazu.
+- **Hardware-Tycoon**: siehe unten.
+- **Rotes Telefon**: siehe unten.
+- **Sperrstunde**: siehe unten.
 - **Datenputz**: siehe unten.
 - **Neonläufer**: siehe unten.
 - **Vormarsch**: siehe unten.
+- **Ewige Feinde**: siehe unten.
+- **Runenwerkstatt**: siehe unten.
 - **Sternenwacht**: siehe unten.
+- **Schrott & Schulden**: siehe unten.
+- **Kaltgang**: siehe unten.
+- **Hacker-Abwehr**: siehe unten.
+- **Paketpost**: siehe unten.
+- **Karten-Wesen**: siehe unten.
 
 Minensuche, Flipper, Blocksturz, Bit-Battle, Steinbrecher, 2048, Kistenschieber, Farbcode knacken, Minigolf,
-Subnetz-Rennen, Port-Alarm, Lückenfüller, Wasser sortieren, Hardware Defence, Seifenblasen, Geheimschrift, Hardware-Klicker, Datenputz und Neonläufer spielt jede Person für sich, wann sie möchte. Alle haben dasselbe Feld, dieselben Steine
+Subnetz-Rennen, Port-Alarm, Lückenfüller, Wasser sortieren, Hardware Defence, Seifenblasen, Geheimschrift, Hardware-Klicker, Datenputz, Neonläufer, Datenwerk, Schrott & Schulden, Rubbelkiosk, Paketpost und Altgeld (außer im gemeinsamen Tresor) spielt jede Person für sich, wann sie möchte. Alle haben dasselbe Feld, dieselben Steine
 oder dieselben Aufgaben. Bei Schlange, Malen und Raten, Quizduell, Tipp-Rennen, Grenzgänger und Planetenschwarm sind alle
 gleichzeitig dabei: Es geht los, wenn alle auf **Ich bin bereit** geklickt haben, spätestens nach 90 Sekunden.
 
@@ -160,6 +185,63 @@ spielen > Hardware-Klicker** oder im Freunde-Menü, auch wenn der alte Chat gel�
 auch eine Spielzeit läuft nicht weiter. Beim Spielen speichert der Server zusätzlich alle 10 Minuten automatisch, die Stände
 der letzten fünf Spiele bleiben.
 
+### Datenwerk
+
+Ein Rechenzentrum aus Modulen und Kabeln aufbauen: Dateien herunterladen, veredeln und wieder hochladen.
+
+- **Verkabeln**: vom Ausgang (rechts) zum Eingang (links) ziehen oder beide Punkte antippen. Ein Ausgang darf mehrere Ziele
+  haben, ein Eingang mehrere Quellen. Module lassen sich verschieben, die Fläche auch, das Mausrad oder zwei Finger
+  vergrößern sie. Entf entfernt das ausgewählte Modul oder Kabel, Pfeiltasten verschieben das Modul.
+- **Module** (11 Arten): Download, Upload, Labor, Virenscanner, Packer, Desinfektion, Veredelung, Studio, Mediathek,
+  Verschlüsselung und KI-Training. Alle zehn Ausbaustufen verdoppelt sich der Durchsatz. Ein oranger Balken heißt
+  ausgelastet, ein blauer wartet auf das nächste Modul.
+- **Die Reihenfolge zählt**, wie in echt: In gepackte und verschlüsselte Dateien kann kein Modul hineinsehen, und
+  Verschlüsseltes lässt sich nicht mehr packen.
+- **Dateien** (9 Arten): fünf zum Herunterladen, vier baut das Studio aus zwei anderen, etwa Spielfilme aus Musik und Videos.
+- **Forschung** (26 Projekte) kostet Wissen aus dem Labor und schaltet Dateiarten, Module und Verbesserungen frei.
+- **Aufträge**: immer drei offen, für bestimmte Dateien mit bestimmten Merkmalen. Tauschen geht alle 90 Sekunden.
+- **Strom und Stellplätze** begrenzen den Ausbau. Bei zu wenig Strom läuft alles entsprechend langsamer.
+- **Umzug**: Credits, Wissen und Stufen beginnen von vorn, Aufbau und Forschung bleiben. Dafür gibt es Rechenkerne, jeder
+  bringt dauerhaft 10 % mehr Credits. Sie lassen sich außerdem für 12 Verbesserungen einsetzen.
+
+Unter **Das Spiel endet** stehen „Nie“, 30 Minuten, 1 Stunde, 1 Tag oder ein Ziel von 1 Million, 1 Milliarde oder 1 Billion
+Credits. Zu mehreren baut jede Person ihr eigenes Rechenzentrum, über **Angezeigtes Rechenzentrum** sind die der anderen zu
+sehen. Weiterlaufen bei geschlossenem Fenster, Speichern und Fortsetzen funktionieren wie beim Hardware-Klicker.
+
+### Rubbelkiosk
+
+Lose kaufen, mit Maus oder Finger freirubbeln, einlösen und vom Gewinn den Kiosk ausbauen. Bezahlt wird mit Kronkorken, einer
+reinen Spielwährung: Es gibt kein Echtgeld, nichts zu kaufen und nichts auszuzahlen. **Probelose** kosten nie etwas, pleitegehen
+geht also nicht. Wer Rubbellose als Thema trotzdem nicht möchte, schaltet das Spiel unter **Einstellungen > Freunde und Chat** ab.
+
+| Los | Regel |
+| --- | --- |
+| Probelos, Kleewiese | alle Symbole zählen zusammen |
+| Obstkorb | drei gleiche Früchte |
+| Zahlenjagd | eigene Zahlen gegen zwei Glückszahlen |
+| Wetterbericht | Sonnen zählen, Blitze ziehen ab |
+| Würfelduell | drei Duelle, drei Siege zählen doppelt |
+| Kristallhöhle | jeder Kristall erhöht den Gewinn, ein Stein nimmt alles |
+| Drei Wünsche | nur drei von neun Feldern öffnen |
+| Backstube | Gebäck mal Ofen |
+| Aquarium | volle Reihen auf 4 × 4 Feldern |
+| Sternschnuppen | Sterne zählen, Brocken halbieren, Sonnen verdoppeln |
+| Tresorknacker | drei Schlüssel, selten, aber 25-fach |
+
+- **Einlösen** geht jederzeit und bringt, was gerade offen liegt. Ein unberührtes Los lässt sich zurücklegen oder gegen eine andere
+  Sorte tauschen, der Preis kommt zurück. Wer bei Wetterbericht und Sternschnuppen erst ein Eckchen
+  freirubbelt, kann schlechte Felder zugedeckt lassen. Bei Kristallhöhle und Drei Wünsche springen Felder darum sofort ganz auf.
+- **Goldene Lose** zählen fünffach, mehrere Gewinne hintereinander bringen je 5 % mehr (bis 50 %).
+- **Sterne**: Je öfter eine Sorte von Hand gerubbelt wurde, desto mehr bringt sie (acht Sterne, je 40 %).
+- **Kiosk**: acht Werkzeuge vom Fingernagel bis zum Schneeschieber, Glücksbringer, Gewinnplan, Robotermotoren und ein
+  Laubbläser, der ein ganzes Los auf einmal freipustet.
+- **Roboter** rubbeln eine Sorte von allein weiter und bringen deren Durchschnitt nach Abzug des Lospreises.
+- **Treue**: neu eröffnen und Treuepunkte bekommen, jeder erhöht alle Gewinne dauerhaft um 6 %. Dazu 16 Prämien.
+- **Album**: 24 Sticker in vier Serien und 36 Erfolge bleiben für immer.
+
+Spielende, Speichern, Weiterlaufen bei geschlossenem Fenster und Aufbewahrung sind wie beim Hardware-Klicker. Mit Tastatur:
+Tab und Enter öffnen einzelne Felder, die Leertaste löst ein oder kauft dasselbe Los noch einmal.
+
 ### Quizduell mit eigenen Fragen
 
 Unter **Fragen** gibt es eingebaute Themen (IT und Netzwerke, Allgemeinwissen, Mathe und Naturwissenschaft) und
@@ -172,6 +254,184 @@ Unter **Fragen** gibt es eingebaute Themen (IT und Netzwerke, Allgemeinwissen, M
 Es gelten die Rechte der einladenden Person: Seiten ohne Zugriff und Seiten einer laufenden Prüfung lassen sich nicht
 nehmen, und Fragen mit verborgener Lösung fallen weg. Die Mitspielenden sehen die Fragen im Spiel, auch wenn sie die
 Seite selbst nicht öffnen dürfen. Punkte zählen nur im Spiel, nicht in der Notenübersicht.
+
+### Hardware-Tycoon
+
+Du gründest 1975 in einer Garage eine Hardware-Firma und führst sie bis 2028. Wer am Ende die wertvollste Firma hat,
+gewinnt.
+
+- **Zu mehreren**: Bei **Versus** hat jede Person ihre eigene Firma, Geld, Forschung und Entwürfe der anderen bleiben
+  geheim. Bei **Koop** führen alle gemeinsam eine Firma gegen die Computer-Konkurrenz.
+- **Zeitraum**: 1975 bis 2028 oder nur ein Teil davon. Eine Runde dauert ein Quartal, ein halbes Jahr oder ein Jahr. Alle
+  planen gleichzeitig, die Zeit läuft weiter, wenn alle fertig sind.
+- **Schwierigkeit** und **Konkurrenzfirmen**: keine, bis zu 11, bis zu 18 oder bis zu 29. Es gibt 51 erfundene Firmen:
+  Gerätehersteller, Zulieferer für einzelne Komponenten sowie Software- und Spielefirmen. Sie kommen und gehen im Lauf der Jahrzehnte.
+- **Geräte**: Computer, Spielkonsole, Laptop, Server, Handy, Tablet und Smartwatch, jeweils ab dem Jahr, in dem
+  es sie gab. Man wählt Bauteile, verteilt Entwicklungspunkte, legt Preis und Werbung fest und sieht vorher eine Schätzung
+  der Verkäufe.
+- **Eigene Komponenten**: Prozessor, Grafikkarte, Speichermodul, Laufwerk, Display, Gehäuse, Betriebssystem, Netzteil oder
+  Akku und Peripherie. Unter **Design > Eigene Komponenten** entwirfst du sie, danach stehen sie beim passenden Bauteil
+  deiner Geräte zur Auswahl. Sie kosten in der Herstellung 40 % weniger als ein Standardteil auf demselben Stand, ihre
+  Mängel übertragen sich aber auf das Gerät. Komponenten haben eigene Entwicklungsplätze.
+- **Komponenten zukaufen**: Was die Konkurrenz an Komponenten verkauft, steht beim Entwerfen als Bauteil unter **Von der
+  Konkurrenz** zur Wahl. Das spart Forschung und Entwicklung. Zukäufe sind meist teurer als eigene Komponenten, und die
+  Lieferfirma verdient an jedem verkauften Gerät mit. Der Vertrag läuft, solange ein Gerät das Teil braucht. Wird die
+  Lieferfirma übernommen, gehören die Teile dir.
+- **An die Konkurrenz liefern**: Verkaufst du eine Komponente einzeln, können Gerätehersteller sie in neue Modelle einbauen.
+  Das tun sie, wenn sie besser ist als ihr eigenes Teil und nicht zu teuer, bekannte Firmen kommen leichter ins Geschäft. Du
+  bekommst 70 % deines Preises für jedes verkaufte Gerät, das Gerät der Konkurrenz wird dadurch aber auch besser. Der Vertrag
+  endet, wenn das Modell abgelöst wird, du die Komponente archivierst oder deutlich zu viel verlangst. Computerfirmen
+  kaufen auf dieselbe Weise auch voneinander. Welche Teile von wem stammen, steht unter **Markt > Im Handel > Details**.
+- **Leistung**: Bei jeder Komponente steht das Standardteil, mit dem sie mithält, zum Beispiel „32 Bit, 16 MHz“.
+- **Komponenten einzeln verkaufen** geht ab einem bestimmten Forschungsstand. Welcher das ist, steht beim Entwerfen und mit
+  einem Schloss im Reiter **Forschung**. Fertige Komponenten lassen sich auch später unter **Produkte** in den Handel bringen.
+- **Software & Spiele** stehen unter **Design > Eigene Komponenten**. Du wählst die Art (zum Beispiel Büro, Rollenspiel oder
+  Strategie), Technik, Schwerpunkte und Preis. Sie haben eigene Entwicklungsplätze und eigene Forschung (Spieltechnik,
+  Programmierung). Bis zu fünf eigene Programme machen deine Computer, Konsolen und Handys attraktiver.
+- **Fortsetzung und Nachfolger**: Spiele bekommen eine Fortsetzung, die vom Erfolg des letzten Teils lebt. Nachfolger gibt es
+  für alles. Bei Software und Spielen baut der Nachfolger auf der alten Fassung auf (40 % billiger) und ersetzt sie.
+- **Portierungen**: Spiele laufen auf Computern, Konsolen und als Mobil-App auf Handys und Tablets (ab 1993). Software läuft auf
+  Computern oder Servern (ab 1984), als Mobil-App, im Web (ab 1996) und auf Smartwatches (ab 2012). Server-Software läuft nicht
+  auf Computern und umgekehrt. Beim Entwerfen wählst du mindestens eine Plattform, jede weitere macht die Entwicklung 25 % teurer. Unter
+  **Produkte > Portieren** kommt später eine dazu, das dauert zwei Quartale und belegt einen Platz für Programme. Eigene
+  Geräte profitieren nur von Programmen, die auf ihnen laufen.
+- **Prozessorfamilien für Betriebssysteme**: 8-Bit-Chips (bis 1995), ix86 (ab 1978), M68 (1979 bis 2005), ARN (ab 1985), PowerRISC
+  (1991 bis 2020) und RISC-5 (ab 2014). Beim Entwerfen wählst du eine oder mehrere, jede weitere kostet 25 % mehr. Weitere
+  kommen später über **Portieren** dazu, auch bei Systemen, die nur in eigenen Geräten stecken. Handys, Tablets und
+  Smartwatches brauchen ARN oder RISC-5. Betriebssysteme aus älteren Spielständen laufen überall.
+- **Updates, Patches und DLCs**: Unter **Produkte > Updates & Patches**, bei Spielen **Updates & DLCs** (bei Betriebssystemen auch im Regal der eigenen Komponenten).
+  Ein **Patch** (ein Quartal) behebt gut die Hälfte der Mängel. Ein **Update** (zwei Quartale) macht den Technikstand bis zu
+  1,5 Jahre neuer, höchstens so weit wie die eigene Forschung, und jedes weitere bringt etwas weniger. Geräte mit dem eigenen
+  Betriebssystem bekommen beides automatisch. Spiele können bis zu vier **Erweiterungen (DLCs)** bekommen. Sie verkaufen sich an
+  alle, die das Spiel schon haben, und beleben auch das Spiel selbst. Kostenlose DLCs bringen Fans. Alles belegt so lange
+  einen Platz im Studio.
+- **Produkte filtern**: Unter **Produkte** lässt sich nach Gruppe (Geräte, Komponenten, Software & Spiele) und Art filtern
+  und nach Alter, Umsatz oder Verdienst sortieren. Der Filter gilt auch für Entwicklung, Archiv und Regal.
+- **Farben und Editionen**: 22 Farben und eine frei wählbare. Unter **Produkte > Editionen** bekommen Geräte, Gehäuse,
+  Displays, Grafikkarten und Peripherie bis zu sechs weitere Farben, jede lockt dauerhaft etwas Kundschaft an. Sondereditionen
+  gibt es auch von Software und Spielen. Sie wirken ein Jahr lang stark und bringen Fans, danach ist die nächste möglich.
+- **Open Source**: Software, Spiele und Betriebssysteme lassen sich verschenken. Die Einnahmen fallen weg, dafür kommen Fans
+  dazu. Das lässt sich nicht zurücknehmen.
+- **Plattform**: Bei Computern, Laptops, Servern, Konsolen, Handys, Tablets, Smartwatches und Betriebssystemen legst du fest,
+  wer Programme dafür anbieten darf. **Geschlossen**: nur du, lohnt sich mit etwa fünf eigenen Programmen. **Lizenzen**:
+  andere zahlen dafür. **Offen**: kaum Einnahmen, dafür mehr Käufer und Fans. Zwischen geschlossen und Lizenzen kannst du
+  jederzeit wechseln. Offen bleibt offen, erst ein Nachfolger kann wieder geschlossen sein.
+- **Später vermarkten und archivieren**: Ohne den Schalter **Gleich in den Handel bringen** wartet ein fertiges Produkt im
+  Archiv, bis du es vermarktest. Was im Handel ist, lässt sich jederzeit neu bewerben (alle vier Quartale) oder archivieren
+  und später wieder verkaufen. Archivierte Komponenten stehen beim Entwerfen nicht mehr zur Wahl, auch solche, die nur im
+  Regal lagen und dort archiviert wurden. Geräte, in denen sie schon stecken, laufen weiter. Auch
+  eigene Komponenten, die mehr als acht Jahre zurückliegen, werden nicht mehr angeboten. Das Archiv fasst zwölf Produkte, danach fällt das älteste heraus.
+- **Fans** stehen oben neben dem Ansehen und unter **Firma**. Sie greifen bei deinen Produkten eher zu. Du gewinnst sie mit
+  Ansehen, Kundendienst, offenen Plattformen und Open Source, Rückrufe und Mängel vertreiben sie.
+- **Markt**: **Im Handel** zeigt alle Geräte und Komponenten der Konkurrenz mit Preis, Verkäufen und Technikstand, nach Art
+  und Hersteller gefiltert. **Details** listet die Bauteile auf und vergleicht mit deinem eigenen Gerät. Bei gespielten Firmen
+  bleiben die Bauteile geheim. Dazu gibt es Marktanteile und eine Liste aller Firmen. Beim Entwerfen stehen die
+  Konkurrenzprodukte derselben Art gleich dabei.
+- **Forschung** bringt neue Technik früher als der Konkurrenz. Ohne Forschung kommt sie drei Jahre später als Standardteil.
+  Angezeigt wird nur, was sich gerade erforschen lässt. Technik, die mehr als vier Jahre entfernt ist, bleibt ausgeblendet.
+  Laufende Forschung lässt sich **pausieren**, ihr Platz im Labor wird sofort frei und der Fortschritt bleibt erhalten. Ist das Labor voll,
+  fragt der Startknopf, welche Forschung für die neue pausieren soll. Diese läuft von selbst weiter, sobald ein Platz frei ist.
+  Eine Forschung kann **mehrere Laborplätze** bekommen und wird dadurch schneller fertig. Jeder weitere Platz bringt 70 % des ersten.
+  Beim **Abbrechen** kommt die Hälfte vom Geld für den noch offenen Teil zurück, der Fortschritt geht verloren.
+- **Testberichte**: Jedes neue Produkt bekommt eine Note von 1 bis 100 samt Begründung (Technik, Qualität, Preis,
+  Schwerpunkte). Die voraussichtliche Note steht schon beim Entwerfen. Gute Noten ziehen anderthalb Jahre lang Kundschaft an.
+- **Produktion und Lager**: Geräte und Komponenten werden **nach Bedarf** gefertigt oder in einer **festen Menge** pro
+  Quartal. Das ist 8 % billiger, aber zu wenig heißt ausverkauft, und was liegen bleibt, kostet Lagergeld (3 % vom
+  Herstellungswert). Beim Archivieren geht der Rest zum halben Herstellungspreis weg.
+- **Kompakte Produktliste**: eine Zeile pro Produkt mit Umsatz, Verkäufen und Hinweisen (Veraltet, Update möglich, Viele
+  Mängel, Ausverkauft, Volles Lager, Verkauf mit Verlust). Ein Klick klappt alles Weitere auf.
+- **Regionen**: Europa, Amerika und Asien haben eigene Vorlieben und unterschiedlich große Märkte. Du startest in einer und
+  expandierst unter **Firma > Regionen**. Jede weitere kostet 1 % vom Umsatz. Ältere Spielstände verkaufen weiter überall.
+- **Team**: Bis zu fünf bekannte Köpfe (Technik, Qualität, Marketing, Forschung, Finanzen) mit ein bis drei Sternen.
+  Bewerbungen kommen jedes Jahr. Bei anderen gespielten Firmen lassen sie sich abwerben, frühestens nach zwei Jahren.
+- **Dienste**: Spiele-Abo (ab 2005), Cloud-Speicher (ab 2006) und App-Store (ab 2008) bringen jedes Quartal Geld von allen,
+  die deine Geräte besitzen. Der Preis ist in drei Stufen wählbar.
+- **Ereignisse mit Entscheidung**: Rückruf, Datenleck, knappe Teile, Streik, Klage und mehr. Kosten, Folgen und Risiko stehen bei
+  jeder Möglichkeit. Ohne Entscheidung gilt die letzte.
+- **Patente**: Wer eine Technik mindestens neun Monate vor ihrer Zeit fertig erforscht, bekommt sechs Jahre lang Gebühren von
+  allen, die sie einbauen.
+- **Handel zwischen Mitspielenden** (Versus): Einzeln verkaufte Komponenten können die anderen in ihre Geräte einbauen, das
+  Geld geht an die Firma, die sie herstellt. Unter **Forschung > Zusammen forschen** lädst du eine Firma auf demselben Stand
+  ein: Jede zahlt 60 %, beide bekommen die Technik.
+- **Meilensteine und Museum**: 20 Ziele wie „Erste Million Handys verkauft“ bringen Ansehen und Fans. Das Museum zeigt bis zu 40 deiner
+  Produkte mit Jahr, Verkäufen und Note.
+- **Konkurrenz reagiert**: Läuft ihr eine Firma davon, werden ihre Produkte besser, sie ahmt Ideen nach, führt Preiskämpfe
+  gegen Marktführer und schluckt schwächere Firmen. Wie stark, hängt von der Schwierigkeit ab.
+- **Große Firmen zahlen mehr**: Forschung, Entwicklung, Werbekampagnen und Updates werden mit dem Umsatz teurer, dafür werden
+  auch Aufträge größer.
+- **Firma**: Labor, Studio und Fabrik bis Stufe 10, Kundendienst bis Stufe 8 ausbauen (ab Stufe 7 halbe Wirkung), Dauerwerbung schalten, Kredite aufnehmen. Große Firmen können
+  kleinere übernehmen. Dazu kommen Aufträge, Rückrufe und Ereignisse aus der Computergeschichte.
+- Der Knopf mit den zwei Pfeilen lässt die Zeit laufen, bis etwas passiert.
+
+**Spielstände**: **Speichern** legt den Stand unter einem Namen ab, bis zu 20 pro Person. Zusätzlich wird einmal pro
+Spieljahr automatisch gespeichert, die neuesten fünf bleiben. Weiter geht es über **+ > Spiel spielen > Hardware-Tycoon**
+in jedem Chat oder über **Spiel spielen** im Freunde-Menü. Wer damals dabei war und in diesem Chat oder eingeladen ist, bekommt den alten Platz zurück, für alle anderen übernimmt der
+Computer. Gespeicherte Stände bleiben auch dann erhalten, wenn der Chat gelöscht wird.
+
+**Konzepte**: Mit **Als Konzept speichern** merkt sich die App einen Entwurf, bis zu 100 pro Person. Unter **Meine
+Konzepte** steht er in jeder Partie bereit. Gibt es ein Bauteil in der Partie noch nicht, nimmt die App das beste
+verfügbare.
+
+### Rotes Telefon
+
+USA gegen UdSSR, 1949 bis 1989, zu zweit oder gegen den Computer. Wer am Ende mehr **Ansehen** hat, gewinnt. Regeln, Karte
+und Texte sind eigene.
+
+- **Weltkarte** mit 41 Regionen. Jede hat einen Kurs in sieben Stufen von „fest bei den USA“ bis „fest bei der UdSSR“. Ab
+  der zweiten Stufe ist sie verbündet und bringt jede Runde ihr Ansehen (1 bis 3), mit Öl oder Industrie auch Geld.
+  Die Mehrheit auf einem Kontinent (mindestens die Hälfte der Regionen) bringt 4 dazu. Zwei **Brennpunkte** zählen pro Runde dreifach.
+- **Schlagzeilen** aus der Zeit verändern jede Runde die Lage, zum Beispiel Luftbrücke, Ölkrise oder Entspannung.
+- **Befehle**: Beide geben verdeckt bis zu vier Befehle, dann wird alles gleichzeitig ausgeführt.
+
+| Befehl | Preis | Wirkung | Spannung |
+| --- | --- | --- | --- |
+| Verhandeln | 3 | ein Schritt | |
+| Wirtschaftshilfe | 5 | zwei Schritte, nur in offenen oder eigenen Regionen | |
+| Geheimoperation | 3 | zwei Schritte, wenn sie gelingt, sonst −3 Ansehen | +7 |
+| Truppen stationieren | 3 | blockiert Verhandlungen und Hilfe des Gegners, schützt vor Umsturz und Krieg | +5, an der Grenze des Gegners +12 |
+| Stellvertreterkrieg | 5 | drei Schritte bei einem Sieg, braucht eine Grenze oder Truppen nebenan | +13 |
+| Raketen bauen | 3 | Überlegenheit bringt in Krisen mehr | +5 |
+| Weltraumprogramm | 3 | sieben Schritte vom Satelliten bis zur Raumfähre, die Ersten bekommen mehr | |
+| Geheimdienst | 2 | Umstürze des Gegners scheitern öfter, in der nächsten Runde sind zwei seiner Befehle zu sehen | |
+| Rotes Telefon | 1 | rufen beide an, sinkt die Spannung viel stärker | −6 |
+
+- **Krise**: Ab einer Spannung von 70 entscheiden beide verdeckt: nachgeben, hart bleiben oder eskalieren. Wer allein
+  nachgibt, verliert Ansehen und Einfluss. Gibt niemand nach, wächst in bis zu drei Stufen die Kriegsgefahr.
+- **Atomkrieg**: Dann gewinnt niemand, auch nicht, wer weit vorne lag. Mit der Einstellung „In vier Wellen ausspielen“ folgt
+  stattdessen der Rote Alarm.
+- **Roter Alarm** gibt es auch allein als kurzes Spiel: Vier Wellen lang verteilen beide Raketen auf Ziele und
+  Abfangraketen auf eigene Orte. Es gewinnt, wo mehr Menschen überleben. Bieten beide in derselben Welle einen
+  Waffenstillstand an, gewinnen beide.
+- **Einstellungen**: Kalter Krieg oder Roter Alarm, 6, 10 oder 16 Runden, welche Seite du spielst, Ausgang eines Atomkriegs,
+  Stärke des Computers.
+- Die Karte zoomt mit dem Mausrad oder zwei Fingern und lässt sich ziehen, die Knöpfe darüber springen zu den Kontinenten, Regionen findet man auch über die Suche. Verbündete erkennt man zusätzlich
+  zur Farbe an der Form: Quadrat (USA), Raute (UdSSR), Kreis (offen).
+
+### Sperrstunde
+
+Eine Stadt bei Nacht, in der jede Person einzeln simuliert wird: Sie geht ihrem Alltag nach, flieht, versteckt sich, wird
+gebissen und verwandelt sich. Du verteidigst die Stadt, bis nach fünf Minuten die Armee kommt. Leben dann noch mindestens
+50 %, ist sie gerettet.
+
+- **Befehl an alle**: Alltag, Ausgangssperre (alle verstecken sich in Häusern) oder Evakuieren (alle gehen zum nächsten
+  Landeplatz). Der Hubschrauber bringt Menschen in Sicherheit, sein Lärm lockt aber Zombies aus der ganzen Stadt an.
+- **Bauen**: Barrikade, Schleuse (nur Menschen kommen durch), Stacheldraht, Mine, Geschütz, Scharfschütze, Landeplatz und
+  Lautsprecher (lockt Zombies an).
+- **Eingreifen**: Trupps an jeden Ort schicken, Luftschlag, Gegenmittel für Gebissene, Brücken sprengen.
+- **Häuser** haben Türen und begrenzten Platz. Ist jemand Gebissenes dabei, breitet sich die Seuche innen aus. In der Nähe
+  des Krankenhauses werden viele geheilt.
+- **Verlauf der Seuche** zeigt als Diagramm, wie viele Menschen gesund, gebissen, verwandelt, ausgeflogen oder tot sind.
+
+| Art | So geht es |
+| --- | --- |
+| Gemeinsam verteidigen (oder allein) | Alle bauen an derselben Stadt, jede Person hat eigenes Geld |
+| Gegeneinander | Jede Person rettet dieselbe Stadt für sich, wann sie möchte. Die meisten Überlebenden gewinnen |
+| Eine Person gegen alle | Wer einlädt, lenkt die Zombies: neue Ausbrüche setzen, sie anlocken und weiterentwickeln. Ohne Pause |
+| Freie Simulation | Ohne Geld und Ziel ausprobieren, auch Zombies aussetzen |
+
+Einstellbar sind außerdem die Stadt (Fluss, Raster, Dorf, Insel oder Zufall, jedes Mal neu erzeugt), die Größe (350, 700
+oder 1.200 Menschen), die Schwierigkeit, die Zombie-Art und die Zeit vom Biss bis zur Verwandlung (4, 8 oder 20 Sekunden).
+Mit der **Leertaste** pausieren, 1×, 2× oder 4× stellt das Tempo ein. Bauen geht auch in der Pause.
 
 ### Datenputz
 
@@ -292,6 +552,315 @@ Wellen, die meisten Punkte gewinnen.
 
 Wer allein ein angefangenes Level verlässt, beginnt es von vorn und verliert dabei ein Leben, das letzte aber nie.
 
+### Ewige Feinde
+
+Zwei Festungen, dazwischen ein Weg. Du bildest Truppen aus, die von selbst losziehen und kämpfen, und steigst dabei durch sechs
+Zeitalter auf: Steinzeit, Antike, Mittelalter, Pulverzeit, Moderne und Zukunft. Fällt die feindliche Festung, hast du
+gewonnen. Die eigene Festung steht bei allen links.
+
+| Einheit | Stärke | Schwäche |
+| --- | --- | --- |
+| Nahkampf | billig, stark gegen Schützen und Speerträger | hält wenig aus |
+| Fernkampf | schießt über die eigenen Leute hinweg | im Nahkampf schnell besiegt |
+| Speerträger (später Panzerabwehr) | sehr stark gegen schwere Einheiten | unterliegt dem Nahkampf |
+| Schwere | hält viel aus und trifft hart | teuer, anfällig für Speerträger |
+| Koloss (nur in der Zukunft) | stärkste Einheit | sehr teuer |
+
+- **Reihenfolge zählt**: Niemand kann überholen. Fünf Einheiten passen in die Ausbildung, ein Tippen darauf bricht sie ab und
+  gibt das Gold zurück.
+- **Gold und Erfahrung** gibt es für besiegte Gegner. Auch eigene Verluste bringen etwas Erfahrung.
+- **Aufsteigen**: Mit genug Erfahrung ins nächste Zeitalter. Das bringt neue Einheiten und Türme, eine stärkere Festung und
+  einen neuen Spezialangriff. Was schon steht oder unterwegs ist, bleibt.
+- **Türme** schießen auf alles, was der Festung näher kommt. Bis zu drei weitere Turmplätze kosten Gold. Einen Platz antippen, um
+  den Turm darauf zu ersetzen oder für die Hälfte zu verkaufen.
+- **Spezialangriff**: kostet nichts, braucht danach aber 75 Sekunden Pause. Im Mittelalter heilt und schützt er die eigenen
+  Truppen, sonst trifft er die feindlichen.
+- **Zeitlimit**: Nach 25 Minuten (oder 15 oder 40) gewinnt die Festung, die prozentual weniger Schaden hat. Im letzten Viertel
+  zählen Treffer auf Festungen dreifach.
+
+Allein geht es gegen den Computer (leicht, mittel oder schwer), mit Pause und bis zu vierfachem Tempo. Wer dabei das Fenster schließt,
+hält das Spiel an. Zu mehreren spielt ihr gegeneinander, bei drei Personen füllt der Computer die kleinere Seite auf, oder
+alle gemeinsam gegen den Computer. In einem Team hat jede Person eigenes Gold und eigene Erfahrung, Festung und
+Turmplätze teilt ihr euch. Mit **Doppelt** bei Gold und Erfahrung geht es schneller durch die Zeitalter.
+
+Tasten: **1** bis **5** Einheiten, **Q**, **W**, **E** Türme, **R** aufsteigen, **F** Spezialangriff, **Leertaste** Pause,
+Pfeiltasten zum Umsehen. Am Handy das Schlachtfeld ziehen, der Knopf rechts unten folgt wieder dem Kampf.
+
+### Runenwerkstatt
+
+Baue deine Zauber selbst und kämpfe dich damit durch 5, 10 oder 15 Räume oder ohne Ende. Zwischen den Räumen steht die
+Werkstatt, im Raum läuft der Kampf in Echtzeit. Nach jedem fünften Raum wartet ein Boss.
+
+**Zauber bauen**: Jeder Stab hat Fassungen für Runen und wird von links nach rechts gelesen. Es gibt drei Arten:
+
+- **Geschosse** (rund) sind das, was herauskommt, zum Beispiel Funkenpfeil, Glutball oder Blitz.
+- **Verstärker** (eckig) wirken auf das nächste Geschoss: mehr Schaden, Abprallen, Lenken, Feuer, Gift, Teilen …
+- **Verbinder** (Blattform) fassen mehrere Geschosse zusammen. Der **Zünder** setzt das übernächste Geschoss dort frei,
+  wo das nächste trifft.
+
+Runen ziehen, oder erst die Rune und dann ihren neuen Platz antippen. Zwei gleiche Runen im Beutel lassen sich zweimal zu
+einer stärkeren verschmelzen. Der Übungsplatz darunter zeigt den Zauber sofort. Zu den 33 Runen kommen 9 Stäbe und
+18 Relikte, die den ganzen Lauf lang wirken.
+
+**Türen**: Vor jedem Raum wählst du, was dich erwartet: Rune, Stab, Relikt, starke Gegner, Laden oder Rast.
+
+| Steuerung | |
+| --- | --- |
+| Laufen | W A S D oder Pfeiltasten, am Handy das Steuerkreuz |
+| Zielen | mit der Maus oder von selbst, am Handy immer von selbst |
+| Ausweichen | Leertaste, am Handy der runde Knopf |
+| Stab wechseln | 1, 2, 3 oder Q |
+| Pausieren | P (allein und um die Wette) |
+
+| Art | So geht es |
+| --- | --- |
+| Gemeinsam (oder allein) | Alle kämpfen im selben Raum, jede Person hat eigene Stäbe. Über die Tür wird abgestimmt. Wer am Boden liegt, steht wieder auf, wenn jemand kurz danebensteht. Die Stäbe zielen dabei von selbst |
+| Um die Wette | Jede Person spielt dieselben Räume und Belohnungen für sich, wann sie möchte. Die meisten Punkte gewinnen |
+
+Wer das Fenster mitten im Kampf schließt, beginnt den Raum von vorn und verliert 10 Leben. Zwischen den Räumen kann ein
+Lauf beliebig lange liegen bleiben.
+
+### Schrott & Schulden
+
+Du schuldest der Bank viel Geld und hast nur einen Schraubenschlüssel und einen Schrottplatz voller alter Geräte.
+
+- **Schicht**: Maustaste oder Finger über einem Gerät gedrückt halten, bis es zerlegt ist. Jeder Schlag kostet Kraft, die
+  Zeit auch ein wenig. Ist die Kraft weg, ist der Tag vorbei, spätestens nach 75 Sekunden. Mit **Zuschlagen, ohne die Taste
+  zu halten** reicht es, den Zeiger über ein Gerät zu bewegen. **P** macht Pause.
+- **Geräte** (10 Arten): Drucker, Saugroboter und Geldautomaten laufen weg, Röhrenmonitore implodieren und beschädigen ihre
+  Nachbarn, Spielautomaten zahlen aus, was sie wollen. Goldene Geräte sind achtmal so viel wert.
+- **Rechnungen** (12 Arten) kommen alle ein bis zwei Tage und werden immer teurer. Pünktlich bezahlt bringt jede Art einen
+  eigenen Bonus bis zur Pleite und Vertrauenspunkte. Danach kommt jeden Tag eine Mahnung mit 25 % Aufschlag. Nach der dritten
+  holt der Gerichtsvollzieher das Geld. Reicht es nicht, bist du pleite.
+- **Pleite**: Geld, Fertigkeiten, Werkzeug und Boni sind weg, der ganze Kredit ist wieder da. Vertrauenspunkte, die davon
+  gekauften Verbesserungen und Fundstücke bleiben. **Insolvenz anmelden** geht auch freiwillig.
+- **Fertigkeiten** (13 in den Zweigen Arm, Körper und Platz) und **Werkzeug** (5) kosten Geld, **Verbesserungen** (8) kosten
+  Vertrauenspunkte. Zwölf seltene **Fundstücke** bringen dauerhaft je 4 % mehr Geld.
+- **Ziel**: den Kredit abbezahlen. Er hat keine Frist, jedes Zehntel bringt drei Vertrauenspunkte.
+
+Einstellbar sind der Kredit (20.000 €, 500.000 € oder 20 Mio. €), die Höhe der Rechnungen und das Ende: wenn der Kredit weg
+ist oder nach 15 oder 30 Tagen. Zu mehreren hat jede Person ihren eigenen Platz und spielt, wann sie möchte. Es gewinnt, wer
+in den wenigsten Tagen schuldenfrei ist. Schafft es niemand, gewinnt, wer am meisten bezahlt hat.
+
+Der Stand liegt auf dem Server, auch mitten in einer Schicht. **Speichern** funktioniert wie beim Hardware-Klicker,
+automatisch gespeichert wird alle 5 Tage im Spiel. Die Speicherdauer des Chats zählt bei einem laufenden Spiel ab dem
+letzten Zug.
+
+### Altgeld
+
+Ein Tresor in 3D mit **genau 1.000.000 Münzen und Scheinen**, zusammen **genau 1.000.000.000 Taler** wert. Die alte Währung
+muss weg: Münzen kommen in die Schmelze, Scheine in die Konfettimühle, bezahlt wird in Marken (reine Spielwährung).
+
+| Ebene | Inhalt | Taler pro Stück |
+| --- | --- | --- |
+| 1 Münzkeller | 10.000 Münzen | 1 |
+| 2 Scheinelager | 40.000 Scheine | 20 |
+| 3 Silberhalle | 120.000 Münzen | 100 |
+| 4 Bündelkammer | 280.000 Scheine | 500 |
+| 5 Schatzkammer | 252.810 Münzen, 297.190 Scheine | 1.000 und 2.000 |
+
+- **Steuerung**: ins Bild klicken, Maustaste halten greift, W A S D läuft, die Maus sieht sich um, Esc gibt sie frei. Nur mit
+  Tastatur: Pfeiltasten drehen und laufen, die Leertaste greift. **F** schaltet den **Dauergriff** ein. Am Handy läuft der
+  linke Finger, der rechte sieht sich um, Dauergriff ist dort an.
+- **Hohe Details** (Schalter neben **Speichern** oder **G**): schärferes Bild mit Schatten, spiegelndem Metall, feineren Münzen
+  und Scheinen, getäfelten Wänden und Licht aus den Deckenlampen. Jede Person stellt das für sich ein, der Browser merkt es
+  sich. Ab Werk ist es aus, weil es eine gute Grafikkarte braucht. Ruckelt es, wird das Bild von allein gröber und lässt die
+  Schatten weg.
+- **Abladen** geht von allein, sobald der Trichter in Ebene 1 oder ein **Lieferschacht** in Reichweite ist. Bezahlt wird, wenn
+  die Maschinen das Stück geschafft haben.
+- **Ausbau**: acht Werkzeuge und 13 Verbesserungen. **Drohnen** tragen von allein weiter, auch bei geschlossenem Fenster (fünf
+  Minuten voll, dann bis zu acht Stunden mit halber Kraft).
+- **Fähigkeiten**: Wirbel (Q), Überlast (E) und Drohnen-Ansporn (R).
+- **Fundstücke**: 30 im Album, 15 je Tresor.
+- **Goldene Tür**: Ist alles leer, geht es in den nächsten Tresor. Marken und Ausbau beginnen von vorn, dafür gibt es goldene
+  Schlüssel für zwölf dauerhafte Prämien.
+- Ist in allen offenen Ebenen nichts mehr zu holen, öffnet sich die nächste umsonst. Stecken bleibt also niemand.
+
+**Zu mehreren** räumt jede Person ihren eigenen Tresor (mit Zeitlimit oder Ziel ein Wettrennen) oder alle zusammen einen:
+Haufen, Marken und Ausbau gehören dann allen, jede Person trägt ihren eigenen Beutel. Speichern und Aufbewahrung sind wie beim
+Hardware-Klicker. Das 3D-Bild braucht WebGL.
+
+### Musterwerk
+
+Die Halle in der Mitte der Karte wünscht sich ein Mosaikmuster aus 3 × 3 Steinen. Die Fabrik stellt es her:
+
+| Gebäude | Taste | Wirkung | ab Auftrag |
+| --- | --- | --- | --- |
+| Band | 1 | ziehen vom Anfang bis zum Ziel; Bänder laufen zusammen, wo sie sich treffen | Start |
+| Förderer | 2 | holt Fliesen oder Farbe aus einem Vorkommen; mehrere hintereinander reichen nach vorn durch | Start |
+| Fliesensäge | 3 | linke Spalte kommt links heraus, der Rest vorn | 2 |
+| Schredder | 0 | schluckt alles Überflüssige | 2 |
+| Drehtisch | 4 | Vierteldrehung im Uhrzeigersinn | 3 |
+| Verteiler | 9 | gleichmäßig nach links, vorn und rechts | 4 |
+| Kreuzung | 8 | zwei Bänder ohne Mischen; entsteht beim Ziehen über ein Band von selbst | 5 |
+| Presse | 5 | Fliese von der Seite kommt über die von hinten | 6 |
+| Färbewerk | 6 | färbt alle Steine einer Fliese | 7 |
+| Spiegel | M | vertauscht links und rechts | 8 |
+| Farbmischer | 7 | Rot + Gelb = Orange, Gelb + Blau = Grün, Rot + Blau = Violett | 9 |
+| Sortierer | T | ein Muster geradeaus, alles andere nach links | 10 |
+
+- **Aufträge**: 24 feste Muster, danach endlos zufällige. Gebäude kosten nichts. Jede gelieferte Fliese bringt Münzen,
+  frühere Muster weiter ihren alten Preis, Unbekanntes eine Münze. Münzen machen Bänder, Förderer, Werkstatt und Farbe
+  in je sieben Schritten schneller.
+- **Bedienung**: R dreht, H verschiebt, X reißt ab, C wählt einen Bereich zum Kopieren, Strg+Z nimmt Umbauten zurück.
+  Karte: Mausrad, rechte Maustaste, Pfeiltasten oder zwei Finger. Ein Rechtsklick legt das Werkzeug weg, mit der Hand
+  reißt er ein Gebäude ab.
+- **Zu mehreren**: jede Person baut auf derselben Karte ihre eigene Fabrik oder alle zusammen an einer.
+- **Ende**: nie, nach 9 oder 24 Aufträgen (kürzeste Spielzeit gewinnt) oder nach 30 bzw. 60 Minuten Spielzeit
+  (meiste Aufträge).
+- Die Fabrik läuft und die Spielzeit zählt nur, solange das Spiel offen ist. Speichern unter einem Namen geht jederzeit,
+  dazu kommt alle 10 Minuten Spielzeit ein automatischer Stand.
+- Höchstens 3.000 Gebäude pro Fabrik.
+
+### Strippenzieher
+
+Das Internet ist ausgefallen, und mitten in der Halle liegt ein Haufen Kabel. Man läuft in 3D aus der Ich-Perspektive
+durch die Halle, zieht ein Kabel heraus und steckt beide Enden dort ein, wo sie hingehören.
+
+- **Adressen**: Jeder Stecker hat eine, zum Beispiel A2-7 = Schrank A2, Anschluss 7. Sie stehen beim Anvisieren im Bild
+  und unten bei den Kabeln in der Hand. Sind beide Enden drin, verlegt sich das Kabel von selbst an der Decke.
+- **Haufen**: Je mehr Kabel darüberliegen, desto länger dauert das Herausziehen (gedrückt halten).
+- **Bedienung**: WASD oder Pfeiltasten und Maus, linke Maustaste oder E zum Ziehen, Einstecken und Reparieren, Q legt ein
+  Kabel ab, B öffnet den Laden, Esc gibt die Maus frei, Enter führt aus einer fertigen Halle in die nächste. Auf dem
+  Handy läuft der linke Daumen, der rechte sieht sich um, dazu zwei Knöpfe. Es gibt ein Vollbild.
+
+| Halle | Kabel | Schränke |
+| --- | --- | --- |
+| Opas Garage | 20 | 4 |
+| Schulkeller | 45 | 6 |
+| Rathaus | 90 | 12 |
+| Rechenzentrum | 176 | 16 |
+| Internetknoten | 312 | 24 |
+
+- **Laden**: Handschuhe (schneller ziehen), Gürtel (bis acht Kabel), Schuhe, Scanner (Wegweiser, dann Markierung am
+  Anschluss), Magnet (nimmt Kabel zu denselben Schränken mit), Vertrag (mehr Geld), langer Arm.
+- **Dienste**: Alle 20 % einer Halle geht ein Dienst wieder ans Netz, bringt eine Prämie und macht es heller.
+- **Störungen**: Ab der zweiten Halle fällt nach je 15 Kabeln ein Schrank aus. Davorstellen und gedrückt halten.
+- **Zu mehreren**: zusammen in einer Halle mit gemeinsamer Kasse, die anderen sind als Figuren zu sehen. Oder um die Wette,
+  jede Person in ihrer eigenen, gleich aufgebauten Halle; dann gewinnt die kürzeste Spielzeit.
+- **Länge**: eine, zwei, drei oder alle fünf Hallen. Es gibt kein Zeitlimit und kein Verlieren.
+- Speichern unter einem Namen geht jederzeit, dazu kommt alle 25 Kabel ein automatischer Stand.
+- Die 3D-Ansicht braucht WebGL. Bei „Bewegung reduzieren“ im Betriebssystem wackelt und blinkt nichts.
+
+### Kaltgang
+
+Ein Rechenzentrum in 3D, angefangen in einer leeren Garage. In der Übersicht von oben baust du, im Rundgang läufst du selbst
+zwischen den Racks umher. Der Unterschied zu Datenwerk: Dort fließen Dateien durch Module auf einer Fläche, hier geht es um
+den Raum mit Strom, Kabeln, Luft und Kundschaft.
+
+1. **Rack** aufstellen und mit Prozessoren, Grafikmodulen, Speicher und Netzteilen bestücken (6 oder 10 Plätze, fünf
+   Generationen). Ein Knopf füllt es passend. Module lassen sich im Rack ziehen, belegte Plätze tauschen (Tastatur: Alt + Pfeil).
+   Die Belegung eines Racks lässt sich kopieren und in ein anderes einfügen (Knöpfe oder Strg + C und Strg + V).
+   Das ganze Rack, jedes Modul und jedes Klimagerät lassen sich ausschalten: Sie ziehen dann keinen Strom, werden nicht heiß und rechnen nicht.
+   „Aufrüsten“ tauscht ein Gerät am selben Platz gegen das nächstgrößere (Rack, Verteiler, USV, Generator, Switch, Klimagerät).
+   Kabel und Module bleiben, das alte Gerät wird mit 75 % angerechnet.
+   Ausgebaute Module werden für 60 % verkauft. Mit einem Lager (Reiter Firma, 12 bis 600 Plätze) bleiben sie erhalten und
+   werden beim Bestücken zuerst genommen; ist es voll oder das Modul defekt, wird verkauft.
+   Auch Geräte lassen sich einlagern („Ins Lager“ im Gerätefenster) und ohne Kosten wieder aufstellen. Sie brauchen mehr Platz
+   als ein Modul: Verteiler und Switch 2, Klimaanlage 3, Rack 4, größere Modelle bis zu 12.
+2. **Strom**: Hausanschluss > Verteiler > Geräte. Ein Rack hat je Netzteil einen Stromanschluss, je Doppelnetzteil (ab Stufe 3)
+   zwei. Weitere Kabel sind Reserve, ohne Netzteil hängen sie lose. Zieht zu viel Last durch einen Verteiler, springt nach drei Sekunden die Sicherung.
+3. **Netzwerk**: Router > Switch > Racks. Jedes Modul außer Netzteilen braucht einen Anschluss: ein eigenes Kabel oder einen
+   Platz an einem Rack-Switch (Modul, je nach Generation 4 bis 9 Anschlüsse, ein Kabel nach außen). Reicht es nicht, bekommen
+   die oberen Module Netz. Bestückte Racks aus älteren Spielständen kommen weiter mit einem Kabel aus. Die Internetleitung begrenzt, wie viel Leistung sich verkaufen lässt.
+4. **Kühlung**: Racks saugen vorn kalte Luft an und blasen sie hinten heiß aus. Klimaanlagen kühlen einen Gang vor sich,
+   ab Stufe 7 kühlen Schläuche bis zu acht Racks direkt. Über 35 °C wird ein Rack langsamer, ab 50 °C gehen Module
+   kaputt, über 62 °C schaltet es ab. Die Taste L zeigt Luft und Wärme.
+
+- **Einnahmen**: Aufträge (Leistung mieten, mit erlaubtem Ausfall), ab Stufe 2 Frostcoin schürfen und zum guten Kurs
+  verkaufen, ab Stufe 4 KI-Produkte trainieren und betreiben.
+- **Ansehen** aus erfüllten Aufträgen und fertigem Training schaltet in zehn Stufen Geräte, Personal und Standorte frei:
+  Garage, Werkstatt, Halle, Rechenzentrum.
+- **Störungen**: defekte Module, Staub, aufgehängte Switches und ab Stufe 3 Stromausfälle. Dagegen helfen Akkus,
+  Notstromgeneratoren (von Hand starten) und Personal, das durch den Raum läuft und repariert.
+- **Bedienung**: 1, 2, 3 = Kabelarten, M verschieben, X verkaufen, R drehen, V Übersicht oder Rundgang. Im Rundgang W A S D
+  und Maus, E öffnen, F beheben oder reinigen. Der Klick ins Bild fängt die Maus, Esc gibt sie frei, das Maustempo steht unter dem Bild. Auf dem Handy mit Steuerkreis und Wischen. Oben rechts im Bild geht es auf die ganze Seite.
+- **Zu mehreren**: gemeinsam in einem Rechenzentrum, dann siehst du die anderen beim Rundgang, oder jede Person in ihrem eigenen.
+- **Ende**: nie, bei 100.000 €, 1 Mio. € oder 100 Mio. € Verdienst (kürzeste Spielzeit gewinnt) oder nach 30 bzw. 60 Minuten Spielzeit.
+- Ein Spieltag dauert 90 Sekunden. Alles läuft nur, solange das Spiel offen ist. Wer allein spielt, kann pausieren (Knopf oder P)
+  und dabei weiterbauen. Speichern unter einem Namen geht jederzeit,
+  dazu kommt alle 10 Minuten Spielzeit ein automatischer Stand.
+- Braucht einen Browser mit WebGL. Die 3D-Bibliothek lädt erst beim Öffnen des Spiels.
+
+### Hacker-Abwehr
+
+Du verwaltest die Firewall einer kleinen Firma mit DMZ (Webserver, Mailserver, VPN-Zugang), internen Servern (Datenbank,
+Dateiserver), Büro und Gäste-WLAN. Jede Verbindung muss an der Firewall vorbei. Am ersten Tag ist noch alles offen.
+
+1. **Aufträge lesen**: Sie nennen die Verbindungen, die funktionieren müssen. Das Zeichen davor zeigt sofort, ob deine Regeln sie
+   durchlassen. Alle paar Tage kommen neue dazu. Webagentur und Steuerbüro brauchen ihren Zugang nur zwei Tage lang, danach
+   wird er missbraucht, wenn die Regel noch da ist.
+2. **Regeln schreiben**: zulassen oder blockieren, Quelle, Ziel, Dienst. Es gilt die erste passende Regel von oben, ohne
+   passende wird blockiert. Quelle und Ziel sind ein Netz, ein Server oder eine eigene Adresse mit Maske (`203.0.113.64/26`).
+3. **Tag starten**: Der Netzplan zeigt jede Verbindung, das Protokoll nennt Adressen, Dienst und die Regel, die gegriffen hat.
+
+| | Punkte | sonst |
+| --- | --- | --- |
+| gewollte Verbindung kommt durch | 3 bis 9 | 1 bis 3 Tsd. € |
+| gewollte Verbindung blockiert | | −1 bis −3 Vertrauen |
+| Angriff aufgehalten | 4 | |
+| Angriff kommt durch | | Schaden am Gerät, Vertrauen sinkt um ein Fünftel davon |
+| perfekter Tag | 20 | 5 Tsd. €, +4 Vertrauen |
+
+- **Angreifernetze**: Bis zu drei Netze greifen immer wieder an. Auf Leicht oder mit Aufklärung Stufe 2 steht ihre Maske
+  dabei, sonst findest du sie aus den Adressen. Kundschaft und Dienstleister sitzen zum Teil im selben /24.
+- **Ausbau**: mehr Plätze für Regeln (5 bis 13), Technik gegen einzelne Angriffsarten, Angriffserkennung, Sicherungen und
+  Aufklärung. Präparierte Webanfragen und gefälschte E-Mails sehen aus wie gewollte Verbindungen, dagegen hilft nur Technik.
+- **Ende**: Ohne Vertrauen wirst du entlassen. Allein gewinnst du, wenn du den letzten Tag überstehst. Jeder fünfte und der
+  letzte Tag bringt einen Großangriff.
+- **Zu mehreren**: Alle bekommen dieselben Verbindungen und planen gleichzeitig, die meisten Punkte gewinnen. Mit „Sich
+  zusätzlich Angriffe schicken“ kauft man ab Tag 2 einen Angriff für die nächste Person.
+- **Einstellungen**: 6, 10 oder 15 Tage, drei Schwierigkeiten, mit oder ohne Sabotage. Auf Leicht legt ein Knopf die passende
+  Regel zu einem Auftrag an.
+- Angefangene Regeln merkt sich der Server beim Bearbeiten. Es wird nichts ins echte Netz geschickt, alle Adressen stammen aus
+  Bereichen für Dokumentation und Tests.
+
+### Paketpost
+
+Eine Sortierhalle für Datenpakete. Auf drei Bändern kommen Pakete mit IP-Adresse und Port, unten stehen drei bis sechs Rohre
+mit Schildern. Jedes Paket gehört in das passende Rohr, bevor es rechts vom Band fällt.
+
+| Aufgabe | Worauf es ankommt |
+| --- | --- |
+| Nach Netz | /24-Netze an den ersten drei Zahlen erkennen |
+| Nach Dienst | Portnummer dem Dienst zuordnen, zum Beispiel 443 zu HTTPS |
+| Netz und Dienst | beides zusammen |
+| Geteilte Netze | /25 bis /28, die letzte Zahl entscheidet |
+| Portbereiche | bekannt bis 1023, registriert bis 49151, darüber dynamisch |
+| Privat oder Internet | 10/8, 172.16/12, 192.168/16 und alles andere |
+| Das kleinste Netz gewinnt | Longest Prefix Match mit Standardroute wie im Router |
+| TTL 0 | abgelaufene Pakete immer ins letzte Rohr |
+
+- **Bedienung**: Rohr anklicken, Ziffer drücken oder das Paket ins Rohr ziehen, auch am Handy. Pfeiltasten oder Antippen markieren
+  ein anderes Paket, **P** macht Pause (die Pakete sind dann verdeckt).
+- **Tempo**: Von Schicht zu Schicht kommen mehr Pakete in kürzerem Abstand. Vor jeder Schicht steht die Zeit.
+- **Leben**: fünf. Ein falsches Rohr oder ein heruntergefallenes Paket kostet eins, die richtige Lösung erscheint sofort und noch
+  einmal am Ende.
+- **Punkte**: 10 bis 20 je Paket, je früher desto mehr. Je fünf richtige hintereinander erhöhen den Faktor bis ×3. Eilpost ab
+  Schicht 3 zählt doppelt.
+- **Verbesserungen**: nach jeder Schicht eine von dreien, zum Beispiel langsamere Bänder, Sortierroboter, Versicherung oder klare
+  Schilder. **Not-Halt** (Leertaste) hält die Bänder fünf Sekunden an.
+
+Einstellbar sind die Aufgaben (IP und Port, nur IP, nur Ports), die Schwierigkeit und die Länge: 10 Schichten (etwa zehn Minuten), 5
+Schichten oder ohne Ende. Auf Leicht stehen Adressbereiche und Portnummern mit auf den Schildern. Zu mehreren bekommen alle dieselben
+Schilder und Pakete, die meisten Punkte gewinnen. Wer das Fenster schließt, macht später an derselben Stelle weiter.
+
+### Karten-Wesen
+
+Ein Sammelkarten-Duell für zwei, auch allein gegen den Computer. Wer das Leitwesen der anderen Seite auf 0 Leben bringt,
+gewinnt. Karten, Namen und Bilder sind eigene. Alle Karten stehen von Anfang an allen offen, es gibt nichts zu kaufen
+oder freizuspielen.
+
+- **Leitwesen**: Kohla (Glut, schneller Schaden), Borkan (Wurzel, zähe Wachen und Heilung), Nerit (Flut, erstarren lassen und
+  zurückwerfen) und Zisch (Strom, Schwarm). Jedes hat eine eigene Kraft für 2 Energie und eigene Karten.
+- **Decks**: 20 Karten, jede höchstens zweimal, goldene einmal. Zu jedem Leitwesen gibt es ein fertiges Deck. Eigene Decks baut
+  man vor dem Duell, sie bleiben unter ihrem Namen für alle weiteren Duelle gespeichert.
+- **Ablauf**: Karten antippen und dann das Ziel, oder dorthin ziehen. Grün leuchtet, was gerade geht, rot die möglichen Ziele.
+  Mit der Maus auf eine Karte zeigen vergrößert sie, am Handy hilft Antippen. Jeden Zug gibt es eine Energie mehr, höchstens 10.
+- **Einstellungen**: fertige und eigene Decks oder Karte für Karte auswählen (20-mal eine von dreien), 25 oder 15 Leben, Zeit pro
+  Zug (ohne, 60, 90 oder 120 Sekunden), Stärke des Computers.
+- Der Computer kennt die Handkarten der anderen Seite nicht und bekommt keine Vorteile.
+
 ## Spielen
 
 ### Spiel aussuchen: Ansichten und Filter
@@ -369,9 +938,9 @@ Bildschirm. Zurück geht es mit demselben Knopf oder mit **Esc**, das Spiel blei
 - Der Knopf links daneben blendet Mitspielende, Rückgängig, Aufgeben und Spielregeln ein oder aus. Bei breiten Spielen
   sind sie zuerst ausgeblendet, bei quadratischen und hohen Feldern wie Schach oder Blocksturz ist daneben Platz.
 - **Noch einmal spielen** bleibt im Vollbild.
-- Den Knopf gibt es bei den 42 Spielen, die von mehr Platz etwas haben. Ohne Vollbild bleiben Stadt Land Fluss,
+- Den Knopf gibt es bei den 55 Spielen, die von mehr Platz etwas haben. Ohne Vollbild bleiben Stadt Land Fluss,
   Galgenmännchen, Tic-Tac-Toe, Bit-Battle, Quizduell, Farbcode knacken, Fünf Würfel, Subnetz-Rennen, Port-Alarm,
-  Tipp-Rennen, Blackjack, Wasser sortieren und Geheimschrift.
+  Tipp-Rennen, Blackjack, Wasser sortieren und Geheimschrift. Strippenzieher und Kaltgang haben einen eigenen Knopf direkt im Spielfeld.
 - Safari auf dem iPhone erlaubt Webseiten kein echtes Vollbild. Dort füllt das Spiel nur das Browserfenster.
 
 ### Musik und Soundeffekte
@@ -391,12 +960,12 @@ Anhalten setzt die Spielmusik wieder ein, wenn sie eingeschaltet ist.
 
 Wer allein oder nur gegen Computer spielt, kann Züge zurücknehmen: mit **Rückgängig** im Spielfenster oder
 **Strg+Z**. Das nimmt den letzten eigenen Zug und die Computer-Züge danach zurück, bis zu 50 Züge weit und
-auch nach dem Spielende. Würfel und Karten fallen danach wieder gleich, ein Wurf lässt sich also nicht so
+auch nach dem Spielende. Beim Hardware-Tycoon sind es wegen des großen Spielstands je nach Spielstand nur etwa sechs bis zehn. Würfel und Karten fallen danach wieder gleich, ein Wurf lässt sich also nicht so
 lange wiederholen, bis er passt.
 
 Nicht möglich ist das, sobald ein zweiter Mensch mitspielt, nach dem Aufgeben und bei Spielen in Echtzeit
 (Flipper, Blocksturz, Bit-Battle, Schlange, Steinbrecher, Quizduell, Port-Alarm, Tipp-Rennen,
-Grenzgänger, Planetenschwarm, Hardware Defence, Hardware-Klicker, Datenputz, Neonläufer, Vormarsch, Sternenwacht) sowie bei Minigolf, Farbcode knacken, Subnetz-Rennen, Blackjack und
+Grenzgänger, Planetenschwarm, Hardware Defence, Hardware-Klicker, Rubbelkiosk, Datenwerk, Sperrstunde, Datenputz, Neonläufer, Vormarsch, Ewige Feinde, Runenwerkstatt, Sternenwacht, Schrott & Schulden, Musterwerk, Strippenzieher, Altgeld, Kaltgang, Paketpost) sowie bei Hacker-Abwehr, Minigolf, Farbcode knacken, Subnetz-Rennen, Blackjack und
 Geheimschrift. Kistenschieber, Wasser sortieren und Solitär haben eigene Knöpfe auf dem Spielfeld.
 
 ### Nach dem Spiel
@@ -419,7 +988,7 @@ wieder selbst spielen.
 
 Spiele hängen an ihrer Chatnachricht: Wird sie gelöscht oder läuft die Speicherdauer des Chats ab,
 verschwindet auch das Spiel. Ohne Chat gestartete Spiele verschwinden, wenn so lange niemand mehr gezogen hat, wie Nachrichten
-aufbewahrt werden. Gespeicherte Spielstände sind davon nicht betroffen. Pro Chat sind höchstens 20 offene Spiele möglich, ohne Chat 20 pro Person.
+aufbewahrt werden. Gespeicherte Spielstände vom Hardware-Tycoon sind davon nicht betroffen. Pro Chat sind höchstens 20 offene Spiele möglich, ohne Chat 20 pro Person.
 
 ## Technik
 
@@ -470,6 +1039,17 @@ aufbewahrt werden. Gespeicherte Spielstände sind davon nicht betroffen. Pro Cha
   Zeichen; der Server spielt sie nach. Auch hier gilt: kein `Math.sin`, `Math.pow` oder `Math.random`. Die Strecke hängt nur von der Startzahl
   und der Nummer des Laufs ab, das Tempo nur vom Ort, darum passen die Geister. Ansicht mit three.js: `boards/dash-scene.ts`, Körper
   `dash-models.ts`; beides lädt `dash-board.tsx` erst beim Start eines Laufs.
+- Datenwerk: gleiches Muster wie der Hardware-Klicker, Regeln in `dataworks.ts`. `dwFlow` rechnet den Durchsatz des ganzen
+  Aufbaus aus (erst rückwärts, was jeder Eingang abnimmt, dann vorwärts, was ankommt), `dwTo` die Zeit dazwischen. Oberfläche:
+  `boards/dataworks-board.tsx`, Arbeitsfläche `dataworks-canvas.tsx`, Namen und Symbole `dataworks-names.tsx`. Spielstände
+  merken sich Listennummern: Module, Dateien, Forschung und Verbesserungen nur hinten anfügen.
+- Rubbelkiosk: Was auf einem Los steht, würfelt `scratch-tickets.ts` aus Startzahl, Losnummer und Glück aus, die Wirtschaft steht in
+  `scratch.ts` (Schritte mit Uhrzeit wie beim Klicker). `scratch-foil.tsx` ist die Rubbelschicht: Messpunkte entscheiden, ab wann ein
+  Feld offen ist, gespeichert werden nur offene Felder. Neues Los: hinten an `SCRATCH_TICKETS` anfügen, dazu Regel, Bilder und Text.
+  Ein Spiel, das im Hintergrund weiterläuft, bekommt in `catalog.ts` `idle: true`.
+- Paketpost: `post.ts` leitet Schilder und Pakete jeder Schicht aus dem Startwert ab. Der Browser rechnet mit 20 Schritten pro
+  Sekunde vor und schickt alle paar Sekunden seine Handgriffe, der Server spielt sie nach. Neue Aufgaben: `PLANS`, `postGates` und
+  `KINDS` in `boards/post-names.tsx`. Der Test prüft, dass jedes Paket in genau ein Rohr passt.
 - Neue Texte für Geheimschrift: `engines/cipher-texts.ts`.
 - Rückgängig: `undo.ts` merkt sich die Stände vor jedem eigenen Zug im Spielstand (`undoLog`). Mit
   `undo: false` nimmt sich ein Spiel davon aus. Schlüssel im Spielstand dürfen keinen Unterstrich enthalten.
@@ -480,15 +1060,58 @@ aufbewahrt werden. Gespeicherte Spielstände sind davon nicht betroffen. Pro Cha
   Hintergrund in `boards/pinball-themes.ts`, Name in `catalog.ts`. `games.spec.ts` prüft, ob alles erreichbar ist.
 - Neue Karte für Weltenreich: `engines/conquest-maps.ts` und die Auswahl in `catalog.ts`.
 - Neues Spiel ergänzen: Regel-Datei, `registry.ts`, `catalog.ts`, Einordnung für die Filter in `library.ts` (`SHELF`), `rules.ts`, Brett und Übersetzungen, Stimmung der Musik, bei Bedarf eigene Klänge.
-- Spielstände liegen in `lt4_game_saves` (Migration `20261226T150000-lt4-game-saves`, Code in `game-saves.service.ts`). Ein
-  Spiel bekommt sie mit `saves: true` in der Regel-Datei und in `catalog.ts`.
-- Ein Spiel, das im Hintergrund weiterläuft, bekommt in `catalog.ts` `idle: true`.
+- Hardware-Tycoon: Zahlen, Firmen und Ereignisse stehen in `packages/editor-ext/src/lib/arcade/tycoon-data.ts`, die Formeln
+  für Server und Vorschau in `tycoon.ts` und `tycoon-extra.ts` (Regionen, Team, Dienste, Ereignisse, Patente, Ziele), der Ablauf in `engines/tycoon.ts` und `engines/tycoon-company.ts`. Spielstände und Konzepte liegen in
+  `lt4_game_saves` (Migration `20261226T150000-lt4-game-saves`, Code in `game-saves.service.ts`). Ein anderes Spiel bekommt
+  Spielstände mit `saves: true` in der Regel-Datei und in `catalog.ts`.
+- Karten-Wesen: Karten und fertige Decks stehen in `packages/editor-ext/src/lib/arcade/duel-cards.ts`, Regeln und Computer in
+  `duel.ts` (Browser und Server nutzen denselben Code), der Ablauf in `engines/duel.ts`, die Bilder in `boards/duel-art.tsx`. Eine neue
+  Karte braucht ihren Eintrag, ein Bild und Übersetzungen. Eigene Decks liegen als Konzepte in `lt4_game_saves`, keine Migration.
+  Kräfteverhältnis der Decks messen: `DUEL_BALANCE=50 DUEL_LEVEL=hard npx jest duel.spec`.
+- Rotes Telefon: Regionen, Preise, Chancen und die Prüfung der Befehle stehen in `packages/editor-ext/src/lib/arcade/redphone.ts`
+  (für Server und Anzeige), Ablauf, Schlagzeilen und Computer in `engines/redphone.ts`, Namen und Texte in
+  `boards/redphone-texts.ts`. Die Umrisse in `boards/redphone-map.ts` stammen aus Natural Earth (gemeinfrei). Tests: `redphone.spec.ts`.
+- Strippenzieher: Hallen und Kabel entstehen aus dem Startwert (`heap.ts`), gespeichert wird je Kabel eine Ziffer. Der
+  Browser führt Schritte mit Uhrzeit sofort aus und schickt sie gebündelt, der Server prüft Reihenfolge, Wege und Dauer.
+  Schritte, denen jemand anderes zuvorkam, zählen nur mit. Standorte gehen alle paar Sekunden mit. Die 3D-Ansicht
+  (`boards/heap-scene.ts`, three.js) lädt erst mit dem Spiel; alle Formen und Bilder entstehen im Code.
+- Altgeld: Regeln in `vault.ts`, jeder Schritt trägt seine Uhrzeit wie beim Hardware-Klicker. Ein Schritt, der nicht mehr geht,
+  wird übersprungen und trotzdem gezählt; der Browser (`use-vault.ts`) rechnet offene Schritte auf jede Antwort wieder drauf. So
+  funktioniert der gemeinsame Tresor. Bild: `boards/vault-scene.ts`, hohe Details: `vault-fine.ts` (three.js, lädt erst beim
+  Start), Eingaben: `vault-view.tsx`. Spielstände merken sich Listennummern: neue Einträge nur hinten anfügen.
+- Hacker-Abwehr: Netz, Regelprüfung, Aufträge, Angriffe und Preise stehen in `packages/editor-ext/src/lib/arcade/firewall.ts` (für
+  Server und Anzeige), Ablauf und Computer in `engines/firewall.ts`, Texte in `boards/firewall-texts.ts`. Die Verbindungen eines
+  Tages würfelt der Server erst beim Auswerten. Tests: `firewall.spec.ts`.
+- Musterwerk: zehn Rechenschritte pro Sekunde, nur ganze Zahlen (`patterns.ts`, `patterns-data.ts`). Der Browser rechnet
+  voraus und schickt Befehle mit Schrittnummer, der Server rechnet nach, höchstens so weit, wie Zeit vergangen ist, und
+  schickt seinen Stand zurück. Der Spielstand ist eine gepackte Zeichenkette in `lt4_chat_games`, keine Migration.
+- Kaltgang: fünf Rechenschritte pro Sekunde (`coldaisle.ts`, Geräte und Preise in `coldaisle-data.ts`), Befehle und Nachrechnen
+  wie bei Musterwerk. Spielstände merken sich Listennummern, Neues darum hinten anfügen. Das 3D-Bild steht in
+  `boards/coldaisle-scene.ts` (three.js, wie beim Redstone-Simulator nachgeladen), alle Formen sind dort aus Quadern und Zylindern
+  gebaut. Bei „gemeinsam“ verschickt der Zug nebenbei, wo die Figur steht. Tests: `coldaisle.spec.ts`, das Laufen im Rundgang
+  in `coldaisle-walk.test.ts`.
+- Sperrstunde: Der Server speichert nur Startzahl, Uhr und die Liste der Befehle. Stadt (`outbreak-city.ts`) und Simulation
+  (`outbreak.ts`, beide in `packages/editor-ext/src/lib/arcade`) rechnen Browser und Server mit demselben Code aus. Dort sind
+  darum nur Grundrechenarten und `Math.sqrt` erlaubt, kein `Math.random` und kein `Math.sin`. Kommt ein Befehl verspätet
+  an, rechnet `use-outbreak.ts` ab dem letzten gemerkten Stand neu.
 - Vormarsch: Regeln, Computer-Reiche und Kämpfe stehen in `packages/editor-ext/src/lib/arcade/march.ts`, die Karten in
   `march-map.ts` (Umrisse von Europa und der Welt in `march-shapes.ts`, aus Natural Earth, gemeinfrei). Browser und Server rechnen
-  damit dasselbe aus, darum sind dort nur Grundrechenarten und `Math.sqrt` erlaubt, kein `Math.random` und kein `Math.sin`. Der
-  Server speichert alle 30 Sekunden den gepackten Stand (`packMarch`) und danach nur die Befehle, `use-march.ts` rechnet
-  verspätete Befehle nach. Tests: `march.spec.ts`, `use-march.test.ts`.
+  damit dasselbe aus, es gilt dieselbe Einschränkung wie bei Sperrstunde. Der Server speichert alle 30 Sekunden den gepackten
+  Stand (`packMarch`) und danach nur die Befehle, `use-march.ts` rechnet verspätete Befehle nach. Tests: `march.spec.ts`,
+  `use-march.test.ts`.
+- Ewige Feinde: Regeln, Preise und Computer stehen in `packages/editor-ext/src/lib/arcade/feud.ts`. Browser und Server rechnen damit
+  dasselbe aus, erlaubt sind nur Grundrechenarten. Der Server hält den Stand von vor einer Sekunde und die Befehle seitdem,
+  so gelten auch verspätete Befehle noch. Figuren und Festungen zeichnet `boards/feud-art.ts`, das Schlachtfeld
+  `boards/feud-scene.ts`, die Namen stehen in `boards/feud-names.ts`. Tests: `feud.spec.ts`.
+- Runenwerkstatt: Zauber, Stäbe und Gegner stehen in `runes-data.ts`, der Kampf in `runes.ts` und der Lauf zwischen den Räumen
+  in `runes-run.ts` (alle in `packages/editor-ext/src/lib/arcade`). Allein und um die Wette rechnet der Browser den Raum und schickt
+  die Eingaben, der Server spielt sie nach. Gemeinsam läuft der Raum auf dem Server mit (`use-live-world.ts`). Auch hier sind nur
+  Grundrechenarten und `Math.sqrt` erlaubt. Tests: `runes.spec.ts`.
 - Sternenwacht: Werte der Gegner und Aufrüstungen stehen in `starwatch-data.ts`, das Level in `starwatch.ts` und der Aufstieg in
-  `starwatch-run.ts` (alle in `packages/editor-ext/src/lib/arcade`). Allein und um die Wette rechnet der Browser das Level und
-  schickt die Eingaben, der Server spielt sie nach. Gemeinsam läuft es auf dem Server mit (`use-live-world.ts`). Auch hier sind nur
-  Grundrechenarten und `Math.sqrt` erlaubt. Tests: `starwatch.spec.ts`.
+  `starwatch-run.ts` (alle in `packages/editor-ext/src/lib/arcade`). Der Ablauf zwischen Browser und Server ist derselbe wie bei
+  der Runenwerkstatt, ebenso die Einschränkung auf Grundrechenarten und `Math.sqrt`. Tests: `starwatch.spec.ts`.
+- Schrott & Schulden: Eine Schicht läuft in Schritten von 1/30 Sekunde. Gespeichert werden nur die Schläge (Schritt, Ort),
+  Browser und Server rechnen daraus mit `scrap.ts` dieselbe Schicht aus. Auch dort sind nur Grundrechenarten und `Math.sqrt`
+  erlaubt. Preise, Geräte, Werkzeuge und Rechnungen stehen oben in der Datei, Bilder in `boards/scrap-art.ts`, Texte in
+  `boards/scrap-names.ts`. Neue Fertigkeiten, Verbesserungen, Rechnungen und Fundstücke nur hinten anfügen: Spielstände
+  merken sich die Listennummern.
