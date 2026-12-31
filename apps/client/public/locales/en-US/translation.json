@@ -5402,6 +5402,7 @@
   "{{n}} of {{m}} sectors clean": "{{n}} of {{m}} sectors clean",
   "{{n}} sectors clean": "{{n}} sectors clean",
   "Data Sweep, sector {{n}}": "Data Sweep, sector {{n}}",
+  "The saved game stays on this device. To continue it, choose this game again from the list.": "The saved game stays on this device. To continue it, choose this game again from the list.",
   "You can continue the saved game from the friends menu or in any chat: Play a game. It stays even if the chat is deleted. The game is also saved automatically every 10 missions.": "You can continue the saved game from the friends menu or in any chat: Play a game. It stays even if the chat is deleted. The game is also saved automatically every 10 missions.",
   "Sectors": "Sectors",
   "Nodes": "Nodes",

@@ -59,7 +59,7 @@ import {
 import { DashAction, dashBuy, DASH_COSTS, dashFinish, DashGear, dashKey, DashRun, dashSeed, newDashRun, newDashSave, replayDash, stepDash } from '@docmost/editor-ext';
 import { blackjackValue } from './engines/blackjack';
 import { CIPHER_TEXTS } from './engines/cipher-texts';
-import { quizItemsOf } from './quiz-pages.service';
+import { quizItemsOf } from './quiz-items';
 
 function seeded(seed: number): Rng {
   let a = seed;

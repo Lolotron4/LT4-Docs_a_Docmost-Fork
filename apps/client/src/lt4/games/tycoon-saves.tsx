@@ -12,6 +12,7 @@ import { formattedDate } from "@/lib/time.ts";
 import { errorText } from "../friends/friends-service";
 import { formatBig } from "./big-number";
 import type { GameTarget } from "./games-service";
+import { ONE_DEVICE } from "./place";
 import { useMoney } from "./use-money";
 
 export interface GameSave {
@@ -89,7 +90,7 @@ export function SaveButton({ id, game, suggestion, hint, onOpen }: { id: string;
         <Stack gap="sm">
           <TextInput label={t("Name")} maxLength={60} value={name} onChange={(e) => setName(e.currentTarget.value)} onKeyDown={(e) => e.key === "Enter" && name.trim() && submit()} data-autofocus />
           {list.some((s) => s.name === name.trim()) && <Text size="xs" c="orange">{t("This name exists already and will be overwritten.")}</Text>}
-          <Text size="xs" c="dimmed">{hint ?? t("You can continue the saved game from the friends menu or in any chat: Play a game. It stays even if the chat is deleted. The game is also saved automatically once a year.")}</Text>
+          <Text size="xs" c="dimmed">{ONE_DEVICE ? t("The saved game stays on this device. To continue it, choose this game again from the list.") : hint ?? t("You can continue the saved game from the friends menu or in any chat: Play a game. It stays even if the chat is deleted. The game is also saved automatically once a year.")}</Text>
           <Group justify="flex-end"><Button disabled={!name.trim()} loading={save.isPending} onClick={submit}>{t("Save")}</Button></Group>
         </Stack>
       </Modal>
@@ -126,7 +127,7 @@ export function SavedGames({ game, target, onLoaded }: { game: string; target: G
         );
       })}
       {saves.length > 4 && !all && <Button size="compact-xs" variant="subtle" onClick={() => setAll(true)}>{t("Show all ({{n}})", { n: saves.length })}</Button>}
-      <Text size="xs" c="dimmed">{t((RETURN_TEXT[game] ?? RETURN_TEXT.other)["invite" in target ? 0 : 1])}</Text>
+      {!ONE_DEVICE && <Text size="xs" c="dimmed">{t((RETURN_TEXT[game] ?? RETURN_TEXT.other)["invite" in target ? 0 : 1])}</Text>}
     </Stack>
   );
 }

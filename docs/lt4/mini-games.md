@@ -1,7 +1,8 @@
 # Mini-Games (LT4 v1.40.2)
 
 70 Spiele direkt im Freunde-Menü oder im Chat, mit Freunden, in Gruppen, allein oder gegen den Computer. Alles läuft auf dem
-eigenen Server, es werden keine fremden Dienste aufgerufen.
+eigenen Server, es werden keine fremden Dienste aufgerufen. Für unterwegs gibt es 68 davon auch
+[in der Client-App ohne Internet](client-app.md#spiele).
 
 ## Spiele
 

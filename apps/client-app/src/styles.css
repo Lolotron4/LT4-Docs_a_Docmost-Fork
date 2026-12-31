@@ -78,3 +78,29 @@ html, body, #root { height: 100%; margin: 0; }
 /* "/"-Menü */
 .lt4-slash-item { display: block; width: 100%; padding: 6px 8px; border-radius: 6px; }
 .lt4-slash-item[data-active] { background: var(--mantine-color-default-hover); }
+
+/* Angefangene Spiele */
+.lt4-game-rows {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: 8px;
+}
+.lt4-game-row {
+  display: flex;
+  align-items: center;
+  padding-right: 6px;
+  min-width: 0;
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: var(--mantine-radius-md);
+}
+.lt4-game-row:hover {
+  background: var(--mantine-color-default-hover);
+}
+.lt4-game-open {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 6px 8px 12px;
+  min-width: 0;
+}

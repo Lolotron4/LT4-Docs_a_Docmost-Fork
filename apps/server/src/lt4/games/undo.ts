@@ -7,8 +7,8 @@
 // enthalten, weil das CamelCasePlugin von Kysely sie beim Lesen umbenennt.
 // Der Zufall hängt hier vom Startwert und der Nummer des Zugs ab: Wer einen Wurf zurücknimmt, würfelt
 // wieder dasselbe und kann sich kein Glück erklicken.
-import { createHash, randomBytes } from 'node:crypto';
 import { GameEngine, Rng } from './types';
+import { newSeed, seeded } from './undo-random';
 
 interface UndoLog {
   seed: string;
@@ -30,16 +30,14 @@ export const canUndo = (e: GameEngine, seats: Player[]) => {
 };
 
 function logOf(state: any): UndoLog {
-  state.undoLog ??= { seed: randomBytes(16).toString('hex'), n: 0, back: [] };
+  state.undoLog ??= { seed: newSeed(), n: 0, back: [] };
   return state.undoLog;
 }
 
 /** Zufall für den nächsten Zug; nach dem Zurücknehmen kommt wieder derselbe. */
 export function undoRng(state: any): Rng {
   const log = logOf(state);
-  const key = `${log.seed}:${log.n++}`;
-  let i = 0;
-  return { int: (n) => createHash('sha256').update(`${key}:${i++}`).digest().readUIntBE(0, 6) % n };
+  return seeded(`${log.seed}:${log.n++}`);
 }
 
 /** Führt den Zug der Person aus und merkt sich den Stand davor. */

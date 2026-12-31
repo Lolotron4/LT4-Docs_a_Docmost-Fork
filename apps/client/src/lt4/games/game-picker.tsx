@@ -14,12 +14,13 @@ import { GameInfo, isIdle, OptionDef } from "./catalog";
 import { GameTarget, openGameAtom, startGame, useCreateGame } from "./games-service";
 import { GameBrowser } from "./game-browser";
 import { NO_FILTER } from "./library";
+import { ONE_DEVICE } from "./place";
 import { SavedGames } from "./tycoon-saves";
 import classes from "./games.module.css";
 
 const SavedChessSet = lazy(() => import("./boards/chess-set-picker").then((m) => ({ default: m.SavedChessSet })));
 
-export function GamePicker({ opened, onClose, conversationId, round, disabledGames, onCreated }: {
+export function GamePicker({ opened, onClose, conversationId, round, disabledGames, onCreated, first }: {
   opened: boolean;
   onClose: () => void;
   /** fehlt im Freunde-Menü: Dann wählt man aus, wer mitspielt, und es geht ohne Chat los. */
@@ -28,17 +29,19 @@ export function GamePicker({ opened, onClose, conversationId, round, disabledGam
   round?: boolean;
   disabledGames: string[];
   onCreated: () => void;
+  /** gleich mit den Einstellungen dieses Spiels beginnen; „Zurück“ schließt dann */
+  first?: GameInfo;
 }) {
   const { t } = useTranslation();
   const small = useMediaQuery("(max-width: 48em)");
   const [filter, setFilter] = useState(NO_FILTER);
-  const [game, setGame] = useState<GameInfo | null>(null);
+  const [game, setGame] = useState<GameInfo | null>(first ?? null);
   useEffect(() => {
     if (opened) {
       setFilter(NO_FILTER);
-      setGame(null);
+      setGame(first ?? null);
     }
-  }, [opened]);
+  }, [opened, first]);
   // Zurück aus den Einstellungen: wieder zu dem Spiel, das man angeklickt hatte
   const list = useRef<HTMLDivElement>(null);
   const last = useRef<string | null>(null);
@@ -58,7 +61,7 @@ export function GamePicker({ opened, onClose, conversationId, round, disabledGam
       size={game ? "md" : 980} fullScreen={small && !game}
     >
       {game ? (
-        <Setup key={game.id} game={game} conversationId={conversationId} round={round} onBack={() => setGame(null)} onDone={() => { onCreated(); onClose(); }} />
+        <Setup key={game.id} game={game} conversationId={conversationId} round={round} onBack={first ? onClose : () => setGame(null)} onDone={() => { onCreated(); onClose(); }} />
       ) : (
         <div ref={list}>
           <GameBrowser disabledGames={disabledGames} filter={filter} onFilter={setFilter} onPick={setGame} />
@@ -120,7 +123,7 @@ function Setup({ game, conversationId, round, onBack, onDone }: { game: GameInfo
           />
         ),
       )}
-      {!conversationId && max > 1 && <InviteFriends value={invited} onChange={setInvite} max={max - 1 - bots} />}
+      {!ONE_DEVICE && !conversationId && max > 1 && <InviteFriends value={invited} onChange={setInvite} max={max - 1 - bots} />}
       {game.id === "chess" && <Suspense fallback={null}><SavedChessSet /></Suspense>}
       {game.bots && (
         <NumberInput
@@ -128,7 +131,7 @@ function Setup({ game, conversationId, round, onBack, onDone }: { game: GameInfo
           min={0} max={max - 1} clampBehavior="strict" allowDecimal={false} value={bots} onChange={(v) => setBots(Number(v) || 0)}
         />
       )}
-      {max > 1 && !isIdle(game.id) && (
+      {!ONE_DEVICE && max > 1 && !isIdle(game.id) && (
         <Select
           label={t("Thinking time per move")} description={t("After that, others may let the computer play for an absent person.")}
           allowDeselect={false} comboboxProps={{ zIndex: 500 }} value={turnMinutes} onChange={(v) => v && setTurnMinutes(v)}
@@ -139,11 +142,11 @@ function Setup({ game, conversationId, round, onBack, onDone }: { game: GameInfo
         <Button variant="subtle" color="gray" leftSection={<IconArrowLeft size={16} />} onClick={onBack}>{t("Back")}</Button>
         <Group gap="xs">
           {(min === 1 || game.bots) && (
-            <Button variant="default" loading={run.isPending} onClick={() => run.mutate(true)}>
+            <Button variant={ONE_DEVICE ? "filled" : "default"} loading={run.isPending} onClick={() => run.mutate(true)}>
               {min === 1 && !bots ? t("Play alone now") : t("Play against the computer now")}
             </Button>
           )}
-          {(conversationId || max > 1) && (
+          {!ONE_DEVICE && (conversationId || max > 1) && (
             <Button loading={run.isPending} disabled={!conversationId && !invited.length} onClick={() => run.mutate(false)}>
               {conversationId && !round ? t("Invite to the chat") : t("Invite")}
             </Button>
@@ -209,7 +212,7 @@ function PageOption({ option, value, onChange }: { option: OptionDef; value: str
       {ids.length < option.pages! && (
         <Button variant="light" size="xs" leftSection={<IconPlus size={14} />} onClick={() => setOpened(true)}>{t("Choose page")}</Button>
       )}
-      <Text size="xs" c="dimmed">{t("The others see the questions in the game, even if they cannot open the page.")}</Text>
+      {!ONE_DEVICE && <Text size="xs" c="dimmed">{t("The others see the questions in the game, even if they cannot open the page.")}</Text>}
       <PageLinkPicker
         opened={opened} onClose={() => setOpened(false)}
         onPick={(_, page) => {

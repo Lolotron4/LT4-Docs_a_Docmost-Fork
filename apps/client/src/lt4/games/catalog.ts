@@ -1,5 +1,7 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 // Spieleliste: Namen, Symbole, Suchwörter und Einstellungen. Namen und Grafiken sind eigene.
+import { ONE_DEVICE } from "./place";
+
 export interface OptionDef {
   key: string;
   label: string;
@@ -114,7 +116,7 @@ export const GAMES: GameInfo[] = [
   {
     id: "hangman", name: "Hangman", icon: "🪢", about: "Guess the word letter by letter", players: [1, 8], bots: true, search: "galgenmännchen galgenmaennchen",
     options: [
-      { key: "source", label: "Words", values: [v("players", "Players take turns choosing"), v("list", "From the word list")] },
+      { key: "source", label: "Words", values: ONE_DEVICE ? [v("list", "From the word list")] : [v("players", "Players take turns choosing"), v("list", "From the word list")] },
       { key: "lang", label: "Language of the word list", values: [v("de", "German"), v("en", "English")] },
       { key: "rounds", label: "Rounds per person", values: [v(1), v(2), v(3)] },
     ],

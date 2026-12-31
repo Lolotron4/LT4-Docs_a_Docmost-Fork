@@ -7,7 +7,7 @@
         <a href="docs/lt4"><strong>Anleitungen</strong></a> |
         <a href="https://github.com/Lolotron4/Docmost-LT4-Fork/releases/tag/client-latest"><strong>Client-App herunterladen</strong></a>
     </p>
-    <p><b>LT4-Docs v1.40.2</b> · basiert auf Docmost v0.98.0 · Client-App v0.26.1</p>
+    <p><b>LT4-Docs v1.40.2</b> · basiert auf Docmost v0.98.0 · Client-App v0.27.0</p>
 </div>
 <br />
 
@@ -25,6 +25,7 @@ Die Versionsnummer von LT4-Docs steht in den Einstellungen unter der Docmost-Ver
 
 ## Neu in v1.40.2
 
+- **Mini-Games offline in der Client-App**: 68 der 70 Spiele stecken jetzt in der App für Windows, Linux, macOS und Android, allein oder gegen den Computer, ohne Internet und ohne Konto. Angefangene Spiele bleiben verschlüsselt auf dem Gerät und halten an, sobald man sie schließt oder die App wechselt (Client-App 0.27.0, [Anleitung](docs/lt4/client-app.md#spiele))
 - **Datenwerk**: neues Mini-Game. Module aufstellen, mit Kabeln verbinden und Dateien vom Download über Virenscanner, Veredelung, Packer und Verschlüsselung zum Upload schicken. Mit 26 Forschungsprojekten, Aufträgen, KI-Training und Umzügen, allein ohne Ende oder zu mehreren auf Zeit oder bis zu einem Ziel. Das Rechenzentrum läuft weiter, wenn das Fenster zu ist ([Anleitung](docs/lt4/mini-games.md#datenwerk))
 - **Hardware-Tycoon**: neues Spiel im Freunde-Chat. Baue von 1975 bis 2028 deine eigene Hardware-Firma auf, vom Bausatz-Computer bis zur Smartwatch: Geräte und eigene Komponenten (Prozessor, Grafikkarte, Speicher, Laufwerk, Display, Gehäuse, Betriebssystem, Netzteil, Peripherie) entwerfen, Komponenten einbauen, einzeln verkaufen oder bei der Konkurrenz zukaufen, eigene Software und Spiele mit Fortsetzungen, Portierungen und Open Source, Farb- und Sondereditionen, offene oder geschlossene Plattformen, Fans gewinnen, forschen, Gebäude ausbauen, werben und Konkurrenz übernehmen. Solo, Versus (jede Person hat eine Firma) oder Koop (eine Firma für alle), gegen bis zu 29 erfundene Konkurrenzfirmen. Spielstände lassen sich speichern und in jedem Chat fortsetzen, Entwürfe als Konzept merken ([Anleitung](docs/lt4/mini-games.md#hardware-tycoon))
 - **Rotes Telefon**: neues Strategiespiel im Freunde-Chat, USA gegen UdSSR von 1949 bis 1989. Beide geben verdeckt Befehle auf einer Weltkarte mit 41 Regionen: verhandeln, helfen, Geheimoperationen, Truppen, Raketen und Weltraumprogramm. Wird die Spannung zu groß, folgt eine Krise, und einen Atomkrieg gewinnt niemand. Zu zweit oder gegen den Computer, dazu der kurze Modus „Roter Alarm“ ([Anleitung](docs/lt4/mini-games.md#rotes-telefon))

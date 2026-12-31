@@ -1,5 +1,5 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
-import { useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import {
   ActionIcon,
   Alert,
@@ -20,6 +20,7 @@ import {
 import { useDisclosure, useMediaQuery } from "@mantine/hooks";
 import { notifications } from "@mantine/notifications";
 import {
+  IconDeviceGamepad2,
   IconDownload,
   IconExternalLink,
   IconFileText,
@@ -46,6 +47,12 @@ import { forgetBaseCache } from "./base/local-base";
 import { useQueryClient } from "@tanstack/react-query";
 import { flushSecureKv, forgetSecureKv, loadSecureKv } from "./lib/secure-kv";
 import { UpdateBanner } from "./components/updates";
+import { getDefaultStore } from "jotai";
+import { closeLocalGames, forgetLocalGames } from "./games";
+import { GameHost } from "./games/game-host";
+import { openGameAtom } from "../../client/src/lt4/games/games-service";
+
+const GamesPage = lazy(() => import("./games/games-page"));
 
 const EXPORT_REMINDER_DAYS = 14;
 
@@ -95,6 +102,7 @@ function Main({
 }) {
   const store = useStore();
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [showGames, setShowGames] = useState(false);
   const [navOpen, nav] = useDisclosure(false);
   const [settingsOpen, settings] = useDisclosure(false);
   const [exportOpen, exportModal] = useDisclosure(false);
@@ -108,6 +116,7 @@ function Main({
   const page = store.state.pages.find((p) => p.id === selectedId) ?? null;
   const select = (id: string) => {
     setSelectedId(id);
+    setShowGames(false);
     if (isMobile) nav.close();
   };
 
@@ -145,7 +154,7 @@ function Main({
           <Group gap="xs" wrap="nowrap">
             <Burger opened={navOpen} onClick={nav.toggle} hiddenFrom="sm" size="sm" aria-label="Menü" />
             <Lt4Logo size={26} />
-            <Text fw={700}>LT4-Docs</Text>
+            <Text fw={700} visibleFrom="xs">LT4-Docs</Text>
           </Group>
           <Group gap={4} wrap="nowrap">
             <Menu position="bottom-end" withinPortal>
@@ -164,6 +173,20 @@ function Main({
                 <NewBaseItems onPick={newBase} />
               </Menu.Dropdown>
             </Menu>
+            <Tooltip label="Spiele">
+              <ActionIcon
+                variant={showGames ? "light" : "subtle"}
+                size="lg"
+                aria-label="Spiele"
+                aria-pressed={showGames}
+                onClick={() => {
+                  setShowGames(!showGames);
+                  nav.close();
+                }}
+              >
+                <IconDeviceGamepad2 size={18} />
+              </ActionIcon>
+            </Tooltip>
             <Tooltip label="Exportieren / Einlesen">
               <ActionIcon variant="subtle" size="lg" aria-label="Exportieren" onClick={exportModal.open}>
                 <IconDownload size={18} />
@@ -215,11 +238,11 @@ function Main({
       </AppShell.Header>
 
       <AppShell.Navbar p="xs">
-        <Sidebar selectedId={selectedId} onSelect={select} />
+        <Sidebar selectedId={showGames ? null : selectedId} onSelect={select} />
       </AppShell.Navbar>
 
       <AppShell.Main>
-        <Container size={page?.isBase ? "100%" : 900} px={0}>
+        <Container size={showGames ? 980 : page?.isBase ? "100%" : 900} px={0}>
           <UpdateBanner />
           {exportDue && (
             <Alert color="blue" mb="md" withCloseButton onClose={() => store.setSettings({ lastExportAt: new Date().toISOString() })}>
@@ -234,7 +257,11 @@ function Main({
               </Group>
             </Alert>
           )}
-          {page ? (
+          {showGames ? (
+            <Suspense fallback={<Center mih="40vh"><Loader /></Center>}>
+              <GamesPage />
+            </Suspense>
+          ) : page ? (
             <Stack gap="sm">
               <TextInput
                 key={page.id}
@@ -353,11 +380,14 @@ function LockBridge(props: {
   const store = useStore();
   const queryClient = useQueryClient();
   const lock = useCallback(async () => {
+    // Spielfenster schließen; sein letzter Zug kommt in der Wartezeit unten noch an
+    getDefaultStore().set(openGameAtom, null);
     await store.flush().catch(() => undefined);
     // Offene Eingaben (Editor speichert verzögert) kurz abwarten.
     await new Promise((r) => setTimeout(r, 700));
     await store.flush().catch(() => undefined);
     await flushSecureKv().catch(() => undefined);
+    await closeLocalGames().catch(() => undefined);
     forgetSecureKv();
     musicEngine.stop();
     clearAttachmentCache();
@@ -372,6 +402,7 @@ function LockBridge(props: {
       <Main status={props.status} setStatus={props.setStatus} onLock={lock} onWiped={props.onWiped} />
       {/* LT4: Musik läuft beim Seitenwechsel weiter */}
       <MusicMiniPlayer />
+      <GameHost />
     </>
   );
 }
@@ -415,6 +446,8 @@ export default function App() {
       setStatus={setStatus}
       onLocked={() => setSession((n) => n + 1)}
       onWiped={() => {
+        getDefaultStore().set(openGameAtom, null);
+        forgetLocalGames();
         forgetSecureKv();
         musicEngine.stop();
         clearAttachmentCache();

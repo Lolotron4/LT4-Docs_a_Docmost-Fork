@@ -4,7 +4,7 @@ Ab LT4 v1.12.0 gibt es einen eigenen Client. Er funktioniert **komplett ohne Int
 Konto** als lokales Notizbuch und kann später mit einem LT4-Server zusammenarbeiten.
 Android folgt in Phase 4, iPadOS ist vorerst nicht geplant.
 
-Stand: lokales Notizbuch, App-Sperre mit Fingerabdruck/Windows Hello, Export/Import, Server öffnen, automatische Updates (Client 0.22.0).
+Stand: lokales Notizbuch, App-Sperre mit Fingerabdruck/Windows Hello, Export/Import, Server öffnen, automatische Updates (Client 0.22.0), Mini-Games ohne Internet (Client 0.27.0).
 Plan für die weiteren Phasen: Dokument „LT4-Docs Client für Desktop und Android – Plan“.
 
 ## Installieren
@@ -203,6 +203,23 @@ und die Datei im Client über „Datei einlesen“ übernehmen (z. B. um einen B
 „Datei einlesen“ im selben Fenster übernimmt eine .lt4docs-Datei in das lokale Notizbuch
 (z. B. auf ein zweites Gerät). Dabei bekommen alle Seiten neue IDs, es wird nichts überschrieben.
 
+## Spiele
+
+Ab Client 0.27.0: Der Knopf mit dem Gamepad oben rechts öffnet die [Mini-Games](mini-games.md), ganz ohne Internet und
+ohne Konto. Man spielt allein oder gegen den Computer. Es sind dieselben Spiele wie in LT4-Docs, nur Stadt Land Fluss
+und Malen und Raten fehlen, weil sie mehrere Personen brauchen.
+
+- **Weiterspielen**: Angefangene Spiele stehen oben auf der Seite, bis sie zu Ende sind oder gelöscht werden (höchstens 50).
+- **Pause von selbst**: Wer ein Spiel schließt, die App wechselt oder das Handy sperrt, macht später an derselben Stelle
+  weiter. Zeitlimits und Computer-Gegner stehen so lange still. Spiele, die auch in LT4-Docs von allein weiterlaufen
+  (Hardware-Klicker, Datenwerk, Rubbelkiosk …), laufen auch hier weiter.
+- **Spielstände** lassen sich wie in LT4-Docs unter einem Namen speichern, wenn das Spiel das anbietet.
+- **Quizduell** nimmt auf Wunsch Auswahlfragen, Lernkarten und Vokabeln aus dem eigenen Notizbuch.
+- Alles liegt im verschlüsselten Tresor auf diesem Gerät. Spielstände wandern nicht zwischen App und Server und sind nicht
+  im .lt4docs-Export enthalten.
+
+Mit Freunden spielt man weiterhin in LT4-Docs auf dem Server.
+
 ## Server
 
 Unter **Einstellungen › Server** Server hinzufügen, umbenennen, Adresse ändern oder entfernen
@@ -227,6 +244,10 @@ Erwähnungen …) erscheinen dann als System-Meldung, solange die App läuft. De
 - Datenbanken: die Oberfläche kommt unverändert aus `apps/client/src/lt4/base`; deren Server-Aufrufe
   (`services/base-service.ts`) leitet `apps/client-app/vite.config.ts` auf
   `apps/client-app/src/base/base-service.ts` um (lokaler Tresor, gleiche Regeln wie der Server).
+- Mini-Games: Regeln aus `apps/server/src/lt4/games/engines`, Bretter aus `apps/client/src/lt4/games`, beide unverändert.
+  `src/games/local-games.ts` ersetzt Datenbank und Timer des Servers (Dateien `games`, `game-<id>`, `gamesave-<id>` im
+  Tresor), weitere Ersatzteile leitet `vite.config.ts` um. Neue Spiele sind mit dem nächsten Client-Build dabei. Regel-Dateien
+  dürfen deshalb nichts aus Node.js, Nest oder der Datenbank importieren.
 - Daten: App-Datenordner › `vault/` (`vault.json`, `data/*.bin`, `files/*.bin`, alles verschlüsselt).
   Block-Antworten über `src/lib/secure-kv.ts` (Ersatz für localStorage, Datei `kv`).
 - Fingerabdruck: `src-tauri/src/bio.rs` (Windows: `KeyCredentialManager`, Android/macOS:
