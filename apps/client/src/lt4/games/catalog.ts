@@ -331,71 +331,11 @@ export const GAMES: GameInfo[] = [
     ],
   },
   {
-    id: "dataworks", full: "wide", saves: true, idle: true, name: "Data Works", icon: "🗄️", about: "Connect modules with cables and grow a data center that keeps running on its own", players: [1, 8], bots: false,
-    search: "datenwerk upload labs idle incremental knoten kabel dateien download server rechenzentrum automatisierung",
-    options: [
-      {
-        key: "end", label: "The game ends",
-        values: [
-          v("never", "Never: your data center stays"), v("m30", "After 30 minutes"), v("m60", "After 1 hour"), v("m1440", "After 1 day"),
-          v("c6", "At 1 million credits"), v("c9", "At 1 billion credits"), v("c12", "At 1 trillion credits (long)"),
-        ],
-      },
-    ],
-  },
-  {
-    id: "scratch", full: "wide", saves: true, idle: true, name: "Scratch Kiosk", icon: "🎟️", about: "Scratch tickets, collect bottle caps and expand your kiosk", players: [1, 8], bots: false,
-    search: "rubbelkiosk rubbellos rubbellose rubbeln lose scratchcard scratch card scritchy scratchy idle incremental clicker klicker kronkorken",
-    options: [
-      {
-        key: "end", label: "The game ends",
-        values: [
-          v("never", "Never: your kiosk stays"), v("m10", "After 10 minutes"), v("m30", "After 30 minutes"), v("m60", "After 1 hour"), v("m1440", "After 1 day"),
-          v("c6", "At 1 million bottle caps"), v("c9", "At 1 billion bottle caps"), v("c12", "At 1 trillion bottle caps (long)"),
-        ],
-      },
-    ],
-  },
-  {
-    id: "tycoon", full: "wide", name: "Hardware Tycoon", icon: "🏭", about: "Build your own hardware company from 1975 to 2028", players: [1, 6], bots: false, saves: true,
-    search: "hardware tycoon firma computer konsole wirtschaft simulation wirtschaftssimulation management game dev",
-    options: [
-      { key: "mode", label: "With several people", values: [v("versus", "Versus: everyone has their own company"), v("coop", "Together: one company for all")] },
-      { key: "period", label: "Period", values: [v("full", "1975 to 2028 (long)"), v("early", "1975 to 2000"), v("middle", "1990 to 2010 (short)"), v("late", "2005 to 2028")] },
-      { key: "step", label: "One round lasts", values: [v(2, "Half a year"), v(1, "A quarter (precise)"), v(4, "A year (fast)")] },
-      { key: "level", label: "Difficulty", values: [v("medium", "Medium"), v("easy", "Easy"), v("hard", "Hard")] },
-      { key: "rivals", label: "Competing companies", values: [v("normal", "Up to 18"), v("few", "Up to 11"), v("many", "Up to 29"), v("none", "None, only you")] },
-    ],
-  },
-  {
-    id: "redphone", full: "wide", name: "Red Telephone", icon: "☎️", about: "USA against USSR: win the Cold War without a hot one", players: [2, 2], bots: true,
-    search: "rotes telefon wargames war games kalter krieg cold war usa udssr ussr sowjetunion strategie atomkrieg defcon",
-    options: [
-      { key: "mode", label: "Game mode", values: [v("cold", "Cold War from 1949 to 1989"), v("hot", "Red alert: four waves (short)")] },
-      { key: "rounds", label: "Length", when: (o) => o.mode !== "hot", values: [v(10, "10 rounds"), v(6, "6 rounds (short)"), v(16, "16 rounds (long)")] },
-      { key: "side", label: "You play", values: [v("random", "Chance decides"), v("usa", "The USA"), v("sov", "The USSR")] },
-      { key: "ending", label: "If nuclear war breaks out", when: (o) => o.mode !== "hot", values: [v("none", "Nobody wins"), v("fight", "Fight it out in four waves")] },
-      { key: "level", label: "Strength of the computer", values: [v("medium", "Medium"), v("easy", "Easy"), v("hard", "Hard")] },
-    ],
-  },
-  {
     id: "bitbattle", name: "Bit Battle", icon: "💡", about: "Binary numbers and IPv4 against the clock (LF5)", players: [1, 8], bots: false, search: "binary game cisco binär binaer ipv4 lf5 lernfeld 5 subnetz bitbattle",
     options: [
       { key: "mode", label: "Tasks", values: [v("ipv4", "IPv4: masks, networks and binary numbers"), v("binary", "Only binary numbers")] },
       { key: "level", label: "Difficulty", values: LEVELS },
       { key: "help", label: "Place values (128 64 32 …)", values: YES_NO("Show", "Do not show") },
-    ],
-  },
-  {
-    id: "outbreak", full: "wide", name: "Curfew", icon: "🧟", about: "Zombie apocalypse simulator: save the people of a city", players: [1, 6], bots: false,
-    search: "sperrstunde zombie zombies apokalypse apocalypse simulator zombies aren't real stadt verteidigen seuche ausbruch outbreak horde evakuieren tower defence",
-    options: [
-      { key: "mode", label: "Mode", values: [v("coop", "Defend together (or alone)"), v("versus", "Compete: everyone saves the same city on their own"), v("horde", "One against all: you lead the zombies"), v("free", "Free simulation: everything for free, no goal")] },
-      { key: "city", label: "City", values: [v("random", "Random"), v("river", "Old town by the river"), v("grid", "Big city"), v("village", "Village"), v("island", "Island with bridges")] },
-      { key: "size", label: "Size of the city", values: [v("medium", "Medium: 700 people"), v("small", "Small: 350 people"), v("large", "Large: 1200 people")] },
-      { key: "level", label: "Difficulty", values: [v("medium", "Medium"), v("easy", "Easy"), v("hard", "Hard")], when: (o) => o.mode !== "free" },
-      { key: "breed", label: "Zombies", values: [v("mixed", "Mixed: slow with a few runners"), v("slow", "Slow, like in old films"), v("fast", "Almost only runners")] },
-      { key: "sick", label: "From bite to zombie", values: [v(8, "About 8 seconds"), v(4, "About 4 seconds"), v(20, "About 20 seconds")] },
     ],
   },
   {
@@ -436,81 +376,6 @@ export const GAMES: GameInfo[] = [
     ],
   },
   {
-    id: "runes", full: "wide", name: "Rune Workshop", icon: "🪄", about: "Build your own spells from runes and fight your way room by room", players: [1, 4], bots: false,
-    search: "runenwerkstatt zauberhandwerk magicraft zauber zauberstab magie magic wand spell craft runen roguelike dungeon noita boss",
-    options: [
-      { key: "mode", label: "Mode", values: [v("coop", "Together through the same rooms (or alone)"), v("versus", "Compete: everyone on their own, same rooms and rewards")] },
-      { key: "level", label: "Difficulty", values: [v("medium", "Medium"), v("easy", "Easy"), v("hard", "Hard")] },
-      { key: "rooms", label: "Length", values: [v(15, "15 rooms, three bosses"), v(10, "10 rooms, two bosses"), v(5, "5 rooms, one boss (short)"), v(0, "Endless")] },
-    ],
-  },
-  {
-    id: "scrap", full: "wide", saves: true, name: "Scrap and Debt", icon: "🧾", about: "Take old devices apart, pay your bills and get rid of the loan", players: [1, 8], bots: false,
-    search: "schrott schulden bills must be paid rechnungen bezahlen kredit schrottplatz sparschwein hammer incremental roguelite pleite",
-    options: [
-      { key: "loan", label: "Loan", values: [v("medium", "€500,000"), v("short", "€20,000 (short)"), v("long", "€20 million (long)")] },
-      { key: "level", label: "Bills", values: [v("medium", "Normal"), v("easy", "Low"), v("hard", "High")] },
-      { key: "days", label: "The game ends", values: [v(0, "When the loan is paid off"), v(15, "After 15 days (short)"), v(30, "After 30 days")] },
-    ],
-  },
-  {
-    id: "patterns", full: "wide", saves: true, idle: true, name: "Pattern Works", icon: "🧩", about: "Build a factory with belts and machines that makes mosaic tiles", players: [1, 6], bots: false,
-    search: "musterwerk shapez formen fabrik factory factorio automatisierung automation fließband förderband belts muster mosaik fliesen",
-    options: [
-      { key: "mode", label: "With several people", values: [v("own", "Everyone builds their own factory"), v("coop", "Together: one factory for all")] },
-      { key: "end", label: "The game ends", values: [v("never", "Never: your factory stays"), v("o9", "After 9 orders"), v("o24", "After all 24 fixed orders (long)"), v("m30", "After 30 minutes of playing time"), v("m60", "After 1 hour of playing time")] },
-    ],
-  },
-  {
-    id: "heap", saves: true, idle: true, name: "Wire Puller", icon: "🔌", about: "Walk through a 3D hall, untangle a huge heap of cables and bring the internet back", players: [1, 6], bots: false,
-    search: "strippenzieher untangle the internet kabel kabelsalat entwirren netzwerk rechenzentrum datacenter 3d ego perspektive first person koop",
-    options: [
-      { key: "mode", label: "With several people", values: [v("coop", "Together in one hall"), v("own", "Race: everyone has their own hall")] },
-      { key: "halls", label: "Length", values: [v(5, "All five halls (long)"), v(1, "Only the garage (short)"), v(2, "Two halls"), v(3, "Three halls")] },
-    ],
-  },
-  {
-    id: "vault", full: "wide", saves: true, idle: true, name: "Old Money", icon: "🪙", about: "Empty a 3D vault with one million coins and banknotes", players: [1, 6], bots: false,
-    search: "altgeld tresor münzen muenzen scheine geld schmelze schredder konfetti drohnen one million coins shred a billion 3d vault coins money shredder idle incremental clicker klicker",
-    options: [
-      { key: "mode", label: "With several people", values: [v("own", "Everyone empties their own vault"), v("coop", "Together: one vault for all")] },
-      {
-        key: "end", label: "The game ends",
-        values: [
-          v("never", "Never: your vault stays"), v("m15", "After 15 minutes"), v("m30", "After 30 minutes"), v("m60", "After 1 hour"),
-          v("p50", "After 50,000 pieces (short)"), v("p170", "After 170,000 pieces"), v("p1000", "When the vault is empty: 1 million pieces (long)"),
-        ],
-      },
-    ],
-  },
-  {
-    id: "coldaisle", saves: true, idle: true, name: "Cold Aisle", icon: "🧊", about: "Build a data center in 3D and walk through it: racks, cables, cold air, contracts and AI", players: [1, 6], bots: false,
-    search: "kaltgang datacenter data center tycoon rechenzentrum server rack 3d first person simulator verkabeln kabel kühlung strom krypto mining ki koop",
-    options: [
-      { key: "mode", label: "With several people", values: [v("coop", "Together: one data center for all"), v("own", "Everyone runs their own data center")] },
-      { key: "level", label: "Difficulty", values: [v("medium", "Medium"), v("easy", "Easy"), v("hard", "Hard")] },
-      { key: "end", label: "The game ends", values: [v("never", "Never: your data center stays"), v("e5", "At €100,000 earned (short)"), v("e6", "At €1 million earned"), v("e8", "At €100 million earned (long)"), v("m30", "After 30 minutes of playing time"), v("m60", "After 1 hour of playing time")] },
-    ],
-  },
-  {
-    id: "firewall", full: "wide", name: "Hacker Defense", icon: "🧑‍💻", about: "Write firewall rules and stop attacks day by day (LF9)", players: [1, 6], bots: true,
-    search: "hacker abwehr firewall regeln angriffe netzwerk sicherheit security cyber dmz acl paketfilter lf5 lf9 lernfeld 9 administrator",
-    options: [
-      { key: "days", label: "Length", values: [v(10, "10 days"), v(6, "6 days (short)"), v(15, "15 days (long)")] },
-      { key: "level", label: "Difficulty", values: [v("medium", "Medium"), v("easy", "Easy"), v("hard", "Hard")] },
-      { key: "mode", label: "With several people", values: [v("same", "Same attacks for everyone"), v("raid", "Also send each other attacks")] },
-    ],
-  },
-  {
-    id: "post", full: "wide", name: "Packet Post", icon: "📮", about: "Sort data packets by IP address and port before the belt ends", players: [1, 8], bots: false,
-    search: "paketpost pakete sortieren routing router ip port subnetz subnetting netzwerk lf3 lf5 lf9 lernfeld rohrpost förderband packet sorting",
-    options: [
-      { key: "focus", label: "Sort by", values: [v("mixed", "IP address and port"), v("ip", "Only IP addresses and networks"), v("port", "Only ports and services")] },
-      { key: "level", label: "Difficulty", values: LEVELS },
-      { key: "shifts", label: "Length", values: [v(10, "10 shifts"), v(5, "5 shifts (short)"), v(0, "Endless")] },
-    ],
-  },
-  {
     id: "starwatch", full: "tall", name: "Star Watch", icon: "🛸", about: "Defend your station against swarms from space and upgrade your ship after every level", players: [1, 4], bots: false,
     search: "sternenwacht weltraum abwehr weltraumabwehr space invaders galaga galaxian shooter shoot em up schießen ballern raumschiff aliens außerirdische arcade",
     options: [
@@ -518,26 +383,6 @@ export const GAMES: GameInfo[] = [
       { key: "mode", label: "Mode", values: [v("coop", "Together in the same level (or alone)"), v("versus", "Compete: everyone on their own, same waves and upgrades")] },
       { key: "level", label: "Difficulty", values: [v("medium", "Medium"), v("easy", "Easy"), v("hard", "Hard")] },
       { key: "goal", label: "Length", values: [v(10, "10 levels, two bosses"), v(20, "20 levels, four bosses (long)"), v(5, "5 levels, one boss (short)"), v(0, "Endless")] },
-    ],
-  },
-  {
-    id: "duel", full: "wide", name: "Card Creatures", icon: "🐉", about: "Play creatures and spells and defeat the leader of the other side", players: [2, 2], bots: true,
-    search: "karten-wesen kartenwesen hearthstone sammelkarten kartenduell duell magic yugioh pokemon tcg ccg trading card game deck deckbau wesen zauber",
-    options: [
-      { key: "decks", label: "Decks", values: [v("ready", "Ready-made or your own"), v("draft", "Draft: put it together card by card")] },
-      { key: "life", label: "Life of the leaders", values: [v(25), v(15, "15 (short)")] },
-      { key: "limit", label: "Time per turn", values: [v(0, "No limit"), v(60, "1 minute"), v(90, "90 seconds"), v(120, "2 minutes")] },
-      { key: "level", label: "Strength of the computer", values: [v("medium", "Medium"), v("easy", "Easy"), v("hard", "Hard")] },
-    ],
-  },
-  {
-    id: "feud", full: "wide", name: "Eternal Enemies", icon: "🏰", about: "Two fortresses fight their way from the club to the laser: train troops, build towers, advance through six ages", players: [1, 4], bots: false,
-    search: "ewige feinde fehde age of war flash zeitalter epochen krieg steinzeit mittelalter zukunft festung basis verteidigung einheiten türme strategie echtzeit base defense",
-    options: [
-      { key: "mode", label: "With several people", values: [v("versus", "Against each other (the computer fills up the smaller side)"), v("coop", "Together against the computer")] },
-      { key: "level", label: "Strength of the computer", values: [v("medium", "Medium"), v("easy", "Easy"), v("hard", "Hard")] },
-      { key: "pace", label: "Gold and experience", values: [v(1, "Normal"), v(2, "Double (faster through the ages)")] },
-      { key: "minutes", label: "Time limit", values: [v(25, "25 minutes"), v(15, "15 minutes"), v(40, "40 minutes")] },
     ],
   },
 ];

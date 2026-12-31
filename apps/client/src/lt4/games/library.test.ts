@@ -12,7 +12,7 @@ describe("Spieleliste: Ansichten und Filter", () => {
   it("ordnet jedes Spiel ein und ist übersetzt", () => {
     expect(Object.keys(SHELF).sort()).toEqual(GAMES.map((g) => g.id).sort());
     for (const { label } of [...KINDS, ...LENGTHS, ...PACES, ...SORTS]) expect(texts[label], label).toBeTruthy();
-    for (const k of KINDS) expect(find({ kind: k.id }).length, k.id).toBeGreaterThan(3);
+    for (const k of KINDS) expect(find({ kind: k.id }).length, k.id).toBeGreaterThan(1);
   });
 
   it("zeigt ohne Filter alles", () => {
@@ -26,16 +26,16 @@ describe("Spieleliste: Ansichten und Filter", () => {
     expect(alone).not.toContain("categories");
     expect(find({ people: 3 })).not.toContain("chess");
     expect(find({ people: 8 })).toContain("ludo");
-    expect(find({ people: 8 })).not.toContain("tycoon");
+    expect(find({ people: 8 })).not.toContain("starwatch");
   });
 
   it("verbindet Filter und Suche", () => {
     expect(find({ kind: "cards", people: 2, computer: true, query: "mau" })).toEqual(["colors"]);
     expect(find({ query: "netz rennen" })).toEqual(["subnets"]);
-    expect(find({ coop: true })).toEqual(expect.arrayContaining(["sudoku", "outbreak", "coldaisle"]));
+    expect(find({ coop: true })).toEqual(expect.arrayContaining(["sudoku", "march", "starwatch"]));
     expect(find({ coop: true })).not.toContain("chess");
     expect(find({ favorite: true }, ["golf"])).toEqual(["golf"]);
-    expect(find({ fresh: true })).toHaveLength(20);
+    expect(find({ fresh: true })).toHaveLength(5);
   });
 
   it("sortiert nach Name, Dauer und zuletzt gespielt", () => {

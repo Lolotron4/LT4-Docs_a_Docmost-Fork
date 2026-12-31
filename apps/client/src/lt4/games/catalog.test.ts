@@ -4,8 +4,6 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import de from "../../../public/locales/de-DE/translation.json";
-import { DUEL_CARDS, DUEL_LEADERS, DUEL_SCHOOLS } from "@docmost/editor-ext";
-import { DUEL_ART_IDS } from "./boards/duel-art";
 import { CHESS_SETS, chessSet, ChessPiece, PIECE_KINDS } from "./boards/chess-sets";
 import { GAMES } from "./catalog";
 import { stateSounds } from "./game-sound";
@@ -106,17 +104,5 @@ describe("Schachfiguren", () => {
       expect(new Set(all).size, id).toBe(12);
       expect(all.join(""), id).not.toMatch(/NaN|undefined/);
     }
-  });
-});
-
-describe("Karten-Wesen", () => {
-  it("hat für jede Karte und jedes Leitwesen ein Bild und Übersetzungen", () => {
-    expect([...DUEL_ART_IDS].sort()).toEqual([...DUEL_CARDS.map((c) => c.id), ...DUEL_SCHOOLS].sort());
-    const keys = [...DUEL_CARDS.flatMap((c) => [c.name, c.text ?? c.name]), ...DUEL_SCHOOLS.flatMap((s) => [DUEL_LEADERS[s].name, DUEL_LEADERS[s].about, DUEL_LEADERS[s].power.name, DUEL_LEADERS[s].power.text])];
-    expect(keys.filter((k) => !texts[k])).toEqual([]);
-    expect(new Set(DUEL_CARDS.map((c) => texts[c.name])).size).toBe(DUEL_CARDS.length);
-    // Zahlen in Übersetzung und Original sind dieselben
-    const numbers = (x: string) => (x.match(/\d+/g) ?? []).join();
-    expect(keys.filter((k) => numbers(k) !== numbers(texts[k]))).toEqual([]);
   });
 });
