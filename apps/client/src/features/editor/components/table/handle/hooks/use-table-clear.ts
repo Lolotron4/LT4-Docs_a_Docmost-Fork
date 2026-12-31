@@ -3,6 +3,7 @@ import type { Editor } from "@tiptap/react";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { TableMap } from "@tiptap/pm/tables";
 import { isEditorReady } from "@docmost/editor-ext";
+import { getHandleRange } from "../lib/select-row-column";
 
 type Scope =
   | { kind: "col"; index: number }
@@ -26,11 +27,13 @@ export function useTableClear(
     const cellOffsets: number[] = [];
 
     if (scope.kind === "col") {
-      for (let row = 0; row < map.height; row++) {
+      const { from, to } = getHandleRange(map, "col", scope.index);
+      for (let row = from; row < to; row++) {
         cellOffsets.push(map.map[row * map.width + scope.index]);
       }
     } else if (scope.kind === "row") {
-      for (let col = 0; col < map.width; col++) {
+      const { from, to } = getHandleRange(map, "row", scope.index);
+      for (let col = from; col < to; col++) {
         cellOffsets.push(map.map[scope.index * map.width + col]);
       }
     }
