@@ -863,6 +863,24 @@ oder freizuspielen.
 
 ## Spielen
 
+### Spiel aussuchen: Ansichten und Filter
+
+Ab v1.40.1 hat die Spielauswahl drei Ansichten: **Kacheln**, **Liste** (eine Zeile pro Spiel mit Art, Personen und Dauer) und
+**Symbole** (viele Spiele auf einen Blick).
+
+- **Art**: Brett- und Würfelspiele, Kartenspiele, Knobeln, Wörter und Quiz, Geschick und Action, Strategie und Abwehr, Aufbau
+  und Wirtschaft, IT und Netzwerke. Ein Spiel kann zu zwei Arten gehören. Die Zahl zeigt, wie viele Spiele übrig bleiben.
+- **Wie viele spielen mit?** zeigt nur Spiele, die mit so vielen Leuten gehen. Fehlt jemand, darf der Computer einspringen.
+- **Dauer** ist ein Richtwert für eine Partie mit den Standard-Einstellungen. **Ohne festes Ende** sind Spiele, die weiterlaufen.
+- **Spielweise**: Zug um Zug, alle gleichzeitig oder jede Person, wann sie möchte.
+- **Favoriten**, **Gegen den Computer** (🤖), **Gemeinsam im Team** (🤝) und **Neu** (mit dieser Version dazugekommen) lassen
+  sich dazuschalten. Alle Filter und die Suche gelten zusammen, **Filter zurücksetzen** räumt auf.
+- **Sortieren**: nach Art, von A bis Z, zuletzt gespielt oder kürzeste zuerst.
+- Der **Stern** macht ein Spiel zum Favoriten. Favoriten und zuletzt gespielte Spiele stehen oben, solange nichts gefiltert ist.
+
+Ansicht, Sortierung, Favoriten und zuletzt gespielte Spiele merkt sich der Browser auf diesem Gerät, für jedes Konto getrennt.
+Auf dem Handy öffnet der Knopf neben der Suche die Filter.
+
 ### Ohne Chat, direkt im Freunde-Menü (ab v1.40.1)
 
 1. Im Freunde-Menü bei **Meine Spiele** auf **Spiel spielen** klicken, ein Spiel aussuchen und einstellen.
@@ -1041,7 +1059,7 @@ aufbewahrt werden. Gespeicherte Spielstände vom Hardware-Tycoon sind davon nich
 - Neuer Flippertisch: Aufbau und Aufträge in `packages/editor-ext/src/lib/arcade/pinball-tables.ts`, Farben und
   Hintergrund in `boards/pinball-themes.ts`, Name in `catalog.ts`. `games.spec.ts` prüft, ob alles erreichbar ist.
 - Neue Karte für Weltenreich: `engines/conquest-maps.ts` und die Auswahl in `catalog.ts`.
-- Neues Spiel ergänzen: Regel-Datei, `registry.ts`, `catalog.ts`, `rules.ts`, Brett und Übersetzungen, Stimmung der Musik, bei Bedarf eigene Klänge.
+- Neues Spiel ergänzen: Regel-Datei, `registry.ts`, `catalog.ts`, Einordnung für die Filter in `library.ts` (`SHELF`), `rules.ts`, Brett und Übersetzungen, Stimmung der Musik, bei Bedarf eigene Klänge.
 - Hardware-Tycoon: Zahlen, Firmen und Ereignisse stehen in `packages/editor-ext/src/lib/arcade/tycoon-data.ts`, die Formeln
   für Server und Vorschau in `tycoon.ts` und `tycoon-extra.ts` (Regionen, Team, Dienste, Ereignisse, Patente, Ziele), der Ablauf in `engines/tycoon.ts` und `engines/tycoon-company.ts`. Spielstände und Konzepte liegen in
   `lt4_game_saves` (Migration `20261226T150000-lt4-game-saves`, Code in `game-saves.service.ts`). Ein anderes Spiel bekommt
