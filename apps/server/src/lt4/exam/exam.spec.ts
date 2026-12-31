@@ -56,6 +56,12 @@ describe('exam rules', () => {
       lockScope: 'workspace',
     });
   });
+
+  it('locks the chat unless it was switched off, also for older exams', () => {
+    expect(sanitizeExamSettings({ durationMin: 30 }).lockChat).toBe(true);
+    expect(sanitizeExamSettings({ lockChat: true }).lockChat).toBe(true);
+    expect(sanitizeExamSettings({ lockChat: false }).lockChat).toBe(false);
+  });
 });
 
 describe('exam content sanitizing', () => {

@@ -68,6 +68,7 @@ export class TableView implements NodeView {
     this.cellMinWidth = cellMinWidth;
     this.dom = document.createElement('div');
     this.dom.className = 'tableWrapper';
+    this.syncPinHeader();
     this.table = this.dom.appendChild(document.createElement('table'));
 
     if (node.attrs.style) {
@@ -84,8 +85,14 @@ export class TableView implements NodeView {
 
     this.node = node;
     updateColumns(node, this.colgroup, this.table, this.cellMinWidth);
+    this.syncPinHeader();
 
     return true;
+  }
+
+  // Read by the header-pin controller
+  private syncPinHeader() {
+    this.dom.toggleAttribute('data-header-unpinned', this.node.attrs.pinHeader === false);
   }
 
   ignoreMutation(mutation: ViewMutationRecord) {

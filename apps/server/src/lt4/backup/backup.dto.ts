@@ -9,6 +9,8 @@ import {
   Max,
   MaxLength,
   Min,
+  MinLength,
+  ValidateIf,
 } from 'class-validator';
 
 export const ID_PATTERN = /^lt4-backup-[0-9A-Za-z_-]+$/;
@@ -30,10 +32,25 @@ export class RestoreDto extends IdDto {
   @IsBoolean()
   restoreFiles?: boolean;
 
+  /** Nur für verschlüsselte Sicherungen; leer = gespeichertes Passwort */
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  password?: string;
+
   /** Muss "RESTORE" sein – Schutz vor versehentlichen Aufrufen. */
   @IsString()
   @IsIn(['RESTORE'])
   confirm: string;
+}
+
+export class PasswordDto {
+  /** null = neue Sicherungen nicht mehr verschlüsseln */
+  @ValidateIf((_, v) => v !== null)
+  @IsString()
+  @MinLength(10)
+  @MaxLength(200)
+  password: string | null;
 }
 
 export class SettingsDto {

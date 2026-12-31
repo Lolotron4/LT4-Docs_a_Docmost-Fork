@@ -126,6 +126,7 @@ function TeacherBar({ pageId, state }: { pageId: string; state: IExamPageState }
             {t("{{n}} min", { n: exam.settings.durationMin })}
             {exam.settings.lockScope !== "none" &&
               ` · ${exam.settings.lockScope === "workspace" ? t("other pages locked") : t("space locked")}`}
+            {exam.settings.lockChat && ` · ${t("chat locked")}`}
           </Text>
         </Group>
         <Group gap={6}>

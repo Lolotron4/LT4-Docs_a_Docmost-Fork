@@ -60,6 +60,7 @@ import {
   Highlight,
   Color,
   Indent,
+  FormatPainter,
   ListItem,
   TaskItem,
   UniqueID,
@@ -319,6 +320,7 @@ export const mainExtensions = [
   }),
   TextAlign.configure({ types: ["heading", "paragraph"] }),
   Indent,
+  FormatPainter,
   ListItem,
   TaskList,
   TaskItem.configure({

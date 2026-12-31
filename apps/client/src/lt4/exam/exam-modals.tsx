@@ -111,6 +111,7 @@ function ExamSettingsModal({ pageId, onClose }: { pageId: string; onClose: () =>
     durationMin: 45,
     lockScope: "workspace",
     includeWriters: false,
+    lockChat: true,
     instructions: "",
   });
   const [saving, setSaving] = useState(false);
@@ -216,6 +217,18 @@ function ExamSettingsModal({ pageId, onClose }: { pageId: string; onClose: () =>
               <Radio value="none" label={t("Do not lock other pages")} />
             </Stack>
           </Radio.Group>
+
+          <Switch
+            label={t("Lock chat, calls and games")}
+            description={t(
+              "Learners cannot use the chat, voice calls or mini games while they write. New messages appear after the exam.",
+            )}
+            checked={settings.lockChat}
+            onChange={(e) => {
+              const checked = e.currentTarget.checked;
+              setSettings((s) => ({ ...s, lockChat: checked }));
+            }}
+          />
 
           <Textarea
             label={t("Notes for learners")}

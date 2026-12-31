@@ -1,4 +1,5 @@
 import { readerContent } from '../../../lt4/solution-guard/solution-guard';
+import { filterLockedPages } from '../../../lt4/common/page-locks';
 import { isDeepStrictEqual } from 'node:util';
 import {
   BadRequestException,
@@ -811,8 +812,9 @@ export class PageService {
     });
 
     // Filter to only accessible pages while maintaining tree integrity
+    // LT4: ohne Seiten, die durch Prüfung oder Lernpfad gesperrt sind (samt Unterseiten)
     const pages = await this.filterAccessibleTreePages(
-      allPages,
+      await filterLockedPages(allPages, authUser.id),
       rootPage.id,
       authUser.id,
       rootPage.spaceId,

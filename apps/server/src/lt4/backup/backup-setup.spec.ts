@@ -70,6 +70,8 @@ describe('Sicherung auf der Einrichtungsseite', () => {
     const backups = {
       find: async () => ({ id: 'lt4-backup-x' }),
       assertRestorable: async () => undefined,
+      unlock: async () => null as string | null,
+      filePath: (id: string) => `/tmp/${id}.tar.gz`,
       startRestore: jest.fn(),
       getStatus: () => ({ ...status }),
     };

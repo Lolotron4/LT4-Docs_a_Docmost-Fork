@@ -6,6 +6,8 @@ import { useTranslation } from "react-i18next";
 import { BoardProps } from "../board-types";
 import { SEAT_COLORS } from "../catalog";
 import { PauseBar } from "../parts";
+import { ChessPiece } from "./chess-sets";
+import { ChessSetBar } from "./chess-set-picker";
 import classes from "../games.module.css";
 
 const LIGHT = "#f1dcb8";
@@ -43,30 +45,6 @@ function DrawOffer({ view, seat, myTurn, move, busy }: BoardProps) {
         </Button>
       )}
     </Group>
-  );
-}
-
-/** Eigene, einfache Figuren (45×45). */
-const PIECES: Record<string, string> = {
-  p: "M22.5 9a6 6 0 0 0-3.8 10.6C15.5 21.5 14 25 14.5 29H12v0c-1 3-2 5-2 8h25c0-3-1-5-2-8h-2.5c.5-4-1-7.5-4.2-9.4A6 6 0 0 0 22.5 9z",
-  r: "M10 8h6v4h4V8h5v4h4V8h6v9l-4 3v11l4 3v4H10v-4l4-3V20l-4-3z",
-  n: "M14 38c0-9 6-11 7-17-4 1-6 4-9 4-3-1-4-4-3-6l6-7 1-5 4 3c10 0 16 7 16 17 0 5-1 8-1 11z",
-  b: "M22.5 6a3 3 0 0 0-1.8 5.4C16 15 13 19 14 24c.5 2.500 2 4 3.500 5L15 33h-4v5h23v-5h-4l-2.500-4c1.500-1 3-2.500 3.500-5 1-5-2-9-6.700-12.600A3 3 0 0 0 22.500 6z",
-  q: "M8 12l5 9 3-12 6.500 11L29 9l3 12 5-9-3 19v7H11v-7z",
-  k: "M21 5h3v3h3v3h-3v4c7-3 14 0 13 7-.5 4-4 7-5 9v7H13v-7c-1-2-4.500-5-5-9-1-7 6-10 13-7v-4h-3V8h3z",
-};
-function Piece({ p, x, y }: { p: string; x: number; y: number }) {
-  const white = p < "a";
-  return (
-    <path
-      d={PIECES[p.toLowerCase()]}
-      transform={`translate(${x},${y}) scale(1.11)`}
-      fill={white ? "#fffdf7" : "#2b2b33"}
-      stroke={white ? "#2b2b33" : "#e9ecef"}
-      strokeWidth={1.4}
-      strokeLinejoin="round"
-      pointerEvents="none"
-    />
   );
 }
 
@@ -114,8 +92,10 @@ function Squares({ flip, last, children, onSquare, marks, selected, check, label
 }
 
 export function ChessBoard(p: BoardProps) {
-  const { view, seat, move } = p;
-  const { t } = useTranslation();
+  const { view, seat, move, game } = p;
+  const { t, i18n } = useTranslation();
+  const german = !!i18n.language?.startsWith("de");
+  const lookOf = (piece: string) => game.seats[piece < "a" ? 0 : 1]?.look;
   const [from, setFrom] = useState<number | null>(null);
   const [promo, setPromo] = useState<{ from: number; to: number } | null>(null);
   useEffect(() => {
@@ -133,20 +113,24 @@ export function ChessBoard(p: BoardProps) {
   };
   return (
     <Stack gap="xs">
+      <ChessSetBar {...p} />
       <Squares
         flip={seat === 1} last={view.last} marks={targets} selected={from} check={view.check} onSquare={click}
         label={(i) => `${square(i)} ${view.board[i] === "." ? "" : view.board[i]}`}
       >
-        {(pos) => range(64).filter((i) => view.board[i] !== ".").map((i) => <Piece key={i} p={view.board[i]} x={pos(i)[0]} y={pos(i)[1]} />)}
+        {(pos) => range(64).filter((i) => view.board[i] !== ".").map((i) => <ChessPiece key={i} p={view.board[i]} set={lookOf(view.board[i])} german={german} x={pos(i)[0]} y={pos(i)[1]} />)}
       </Squares>
       {promo && (
         <Group justify="center">
           <Text size="sm">{t("Promote to")}</Text>
-          {["q", "r", "b", "n"].map((k) => (
-            <Button key={k} variant="default" px={6} h={48} onClick={() => move({ ...promo, promo: k })} aria-label={k}>
-              <svg width={40} height={40} viewBox="0 0 50 50"><Piece p={seat === 0 ? k.toUpperCase() : k} x={0} y={0} /></svg>
-            </Button>
-          ))}
+          {["q", "r", "b", "n"].map((k) => {
+            const piece = seat === 0 ? k.toUpperCase() : k;
+            return (
+              <Button key={k} variant="default" px={6} h={48} onClick={() => move({ ...promo, promo: k })} aria-label={k}>
+                <svg width={40} height={40} viewBox="0 0 50 50"><ChessPiece p={piece} set={lookOf(piece)} german={german} /></svg>
+              </Button>
+            );
+          })}
         </Group>
       )}
       <DrawOffer {...p} />

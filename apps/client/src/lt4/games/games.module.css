@@ -4,6 +4,10 @@
   gap: var(--mantine-spacing-md);
   align-items: flex-start;
 }
+/* Was unter dem Mini-Player liegt, lässt sich darüber hinaus scrollen */
+.withPlayer {
+  padding-bottom: 72px;
+}
 .board {
   flex: 1;
   min-width: 0;
@@ -25,9 +29,13 @@
   display: block;
   margin: 0 auto;
   width: 100%;
-  max-height: calc(100dvh - 250px);
+  max-height: calc(var(--game-h, 100dvh) - 250px);
   touch-action: manipulation;
   user-select: none;
+}
+/* Etwas Luft für Zeilen unter dem Brett; eigene Höhen einzelner Bretter gehen vor */
+:where(.full) .svg {
+  max-height: calc(var(--game-h) - 275px);
 }
 .hit {
   cursor: pointer;
@@ -73,20 +81,22 @@
   max-height: 220px;
   overflow-y: auto;
 }
-.tile {
-  border: 1px solid light-dark(var(--mantine-color-gray-3), var(--mantine-color-dark-4));
-  border-radius: var(--mantine-radius-md);
-  padding: 10px;
-  height: 100%;
-}
-.tile:hover,
-.tile:focus-visible {
-  background: light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-5));
-}
 .message {
   width: 250px;
 }
 
+.pairs {
+  display: grid;
+  grid-template-columns: repeat(var(--cols), 1fr);
+  gap: 6px;
+  width: 100%;
+  max-width: calc(var(--cols) * 84px);
+  margin: 0 auto;
+}
+.fleet {
+  flex: 1 1 280px;
+  max-width: 440px;
+}
 .pairCard {
   aspect-ratio: 1;
   border-radius: 12px;
@@ -144,7 +154,7 @@
 }
 .sudoku {
   display: grid;
-  width: min(100%, 520px, calc(100dvh - 290px));
+  width: min(100%, 520px, calc(var(--game-h, 100dvh) - 290px));
   min-width: 280px;
   margin: 0 auto;
   border: 3px solid var(--mantine-color-text);
@@ -161,7 +171,7 @@
   position: relative;
 }
 .sudoku[data-large] {
-  width: min(100%, 640px, calc(100dvh - 290px));
+  width: min(100%, 640px, calc(var(--game-h, 100dvh) - 290px));
 }
 .sudoku[data-large] .sudokuCell {
   font-size: clamp(9px, 2.2vw, 18px);
@@ -226,7 +236,7 @@
 /* Echtzeitspiele */
 .well {
   display: block;
-  height: min(calc(100dvh - 330px), 620px);
+  height: min(calc(var(--game-h, 100dvh) - 330px), 620px);
   min-height: 300px;
   max-width: 100%;
 }
@@ -234,7 +244,7 @@
   width: 84px;
 }
 .pinball {
-  height: min(calc(100dvh - 270px), 780px);
+  height: min(calc(var(--game-h, 100dvh) - 270px), 780px);
   min-height: 380px;
   aspect-ratio: 400 / 700;
   border-radius: 14px;
@@ -303,6 +313,7 @@
 }
 .mines {
   display: grid;
+  max-width: calc(var(--w) * 38px);
   gap: 2px;
   margin: 0 auto;
   user-select: none;
@@ -340,7 +351,7 @@
 /* Schlange, Steinbrecher, Kabelsalat, Malen und Raten, Quizduell */
 .snakeField {
   display: block;
-  width: min(100%, calc((100dvh - 260px) * 1.5));
+  width: min(100%, calc((var(--game-h, 100dvh) - 260px) * 1.5));
   min-width: min(100%, 420px);
   aspect-ratio: 30 / 20;
   border-radius: 10px;
@@ -352,7 +363,7 @@
 }
 .bricks {
   display: block;
-  height: min(calc(100dvh - 290px), 720px);
+  height: min(calc(var(--game-h, 100dvh) - 290px), 720px);
   min-height: 340px;
   max-width: 100%;
   aspect-ratio: 400 / 480;
@@ -457,7 +468,7 @@
 .easel {
   display: block;
   width: 100%;
-  max-width: calc((100dvh - 330px) * 1.43);
+  max-width: calc((var(--game-h, 100dvh) - 330px) * 1.43);
   min-width: min(100%, 320px);
   margin: 0 auto;
   aspect-ratio: 1000 / 700;
@@ -546,7 +557,7 @@
   touch-action: none;
 }
 .merge {
-  --s: min(calc((100vw - 60px) / var(--n)), calc((100dvh - 330px) / var(--n)), 96px);
+  --s: min(calc((100vw - 60px) / var(--n)), calc((var(--game-h, 100dvh) - 330px) / var(--n)), 96px);
   position: relative;
   display: grid;
   grid-template-columns: repeat(var(--n), var(--s));
@@ -607,7 +618,7 @@
 /* Kistenschieber */
 .crates {
   max-width: 560px;
-  max-height: calc(100dvh - 380px);
+  max-height: calc(var(--game-h, 100dvh) - 380px);
   min-height: 240px;
   touch-action: none;
 }
@@ -798,7 +809,7 @@ button.peg {
 .golf {
   position: relative;
   width: 100%;
-  max-width: min(820px, calc((100dvh - 330px) * 1.5));
+  max-width: min(820px, calc((var(--game-h, 100dvh) - 330px) * 1.5));
   min-width: min(100%, 320px);
 }
 .golf svg {
@@ -935,7 +946,7 @@ button.peg {
 .gapsWrap {
   position: relative;
   width: 100%;
-  max-width: min(440px, calc(100dvh - 380px));
+  max-width: min(440px, calc(var(--game-h, 100dvh) - 380px));
   min-width: min(100%, 280px);
 }
 .gapsField {
@@ -1079,7 +1090,7 @@ button.peg {
 .bubbles {
   display: block;
   width: 100%;
-  max-width: min(440px, calc((100dvh - 300px) * 0.85));
+  max-width: min(440px, calc((var(--game-h, 100dvh) - 300px) * 0.85));
   min-width: min(100%, 270px);
   border-radius: 12px;
   touch-action: none;
@@ -1182,16 +1193,16 @@ button.peg {
   touch-action: none;
 }
 .craters {
-  max-width: min(840px, calc((100dvh - 420px) * 1.785));
+  max-width: min(840px, calc((var(--game-h, 100dvh) - 420px) * 1.785));
 }
 .land {
-  max-width: min(820px, calc((100dvh - 240px) * 1.571));
+  max-width: min(820px, calc((var(--game-h, 100dvh) - 240px) * 1.571));
 }
 .planets {
-  max-width: min(840px, calc((100dvh - 270px) * 1.613));
+  max-width: min(840px, calc((var(--game-h, 100dvh) - 270px) * 1.613));
 }
 .defense {
-  max-width: min(820px, calc((100dvh - 380px) * 1.777));
+  max-width: min(820px, calc((var(--game-h, 100dvh) - 380px) * 1.777));
   touch-action: manipulation;
 }
 .craters[data-ready],
@@ -1265,4 +1276,146 @@ button.peg {
   .floatPoints {
     animation-timing-function: step-end;
   }
+}
+
+/* Schach: Figuren-Design aussuchen */
+.chessSets {
+  container-type: inline-size;
+}
+/* Neun Designs: in einer Reihe, in zwei oder am Handy in drei */
+.chessSetGrid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+@container (min-width: 390px) {
+  .chessSetGrid {
+    grid-template-columns: repeat(5, 1fr);
+  }
+}
+@container (min-width: 680px) {
+  .chessSetGrid {
+    grid-template-columns: repeat(9, 1fr);
+  }
+}
+/* Beim Aussuchen bleibt das ganze Brett sichtbar */
+.chessSetPanel + .svg {
+  max-height: max(280px, calc(var(--game-h, 100dvh) - 390px));
+}
+.chessSet {
+  padding: 4px;
+  border: 2px solid light-dark(var(--mantine-color-gray-3), var(--mantine-color-dark-4));
+  border-radius: var(--mantine-radius-md);
+}
+.chessSet svg {
+  display: block;
+  width: 100%;
+  margin-bottom: 4px;
+  border-radius: 4px;
+}
+.chessSet:hover {
+  background: light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-5));
+}
+.chessSet[aria-pressed="true"] {
+  border-color: var(--mantine-primary-color-filled);
+  background: var(--mantine-primary-color-light);
+}
+.chessSet:focus-visible {
+  outline: 3px solid var(--mantine-primary-color-filled);
+  outline-offset: 1px;
+}
+
+/* Vollbild: Das Brett bekommt den ganzen Bildschirm. --game-h ersetzt in allen Höhenformeln 100dvh; der
+   Zuschlag gleicht aus, was am Fenster wegfällt (Abstand oben und unten, höhere Kopfzeile). */
+.full {
+  --game-room: 40px;
+  --game-h: calc(100dvh + var(--game-room));
+  --game-card: clamp(56px, 10dvh, 108px);
+}
+.full.withPlayer {
+  --game-room: -32px;
+}
+.fullHeader {
+  min-height: 44px;
+  padding-block: 4px;
+}
+.full .side[data-hidden] {
+  display: none;
+}
+.full .sudoku,
+.full .sudoku[data-large] {
+  width: min(100%, calc(var(--game-h) - 290px));
+}
+.full .sudokuCell {
+  font-size: clamp(14px, 3dvh, 40px);
+}
+.full .sudoku[data-large] .sudokuCell {
+  font-size: clamp(9px, 2.2dvh, 28px);
+}
+.full .sudoku .notes {
+  font-size: clamp(7px, 1.2dvh, 15px);
+}
+.full .sudoku[data-large] .notes {
+  font-size: clamp(5px, 0.8dvh, 11px);
+}
+.full .well {
+  height: calc(var(--game-h) - 330px);
+}
+.full .pinball {
+  height: calc(var(--game-h) - 270px);
+}
+.full .cables,
+.full .crates {
+  max-width: none;
+}
+.full .merge {
+  --s: min(calc((100vw - 60px) / var(--n)), calc((var(--game-h) - 330px) / var(--n)));
+}
+.full .mergeMini .merge {
+  --s: 26px;
+}
+.full .golf {
+  max-width: calc((var(--game-h) - 360px) * 1.5);
+}
+.full .gapsWrap {
+  max-width: calc(var(--game-h) - 380px);
+}
+.full .bubbles {
+  max-width: calc((var(--game-h) - 300px) * 0.85);
+}
+.full .craters {
+  max-width: calc((var(--game-h) - 450px) * 1.785);
+}
+.full .land {
+  max-width: calc((var(--game-h) - 240px) * 1.571);
+}
+.full .planets {
+  max-width: calc((var(--game-h) - 270px) * 1.613);
+}
+.full .defense {
+  max-width: calc((var(--game-h) - 380px) * 1.777);
+}
+.full .towers {
+  max-width: 1200px;
+}
+@media (min-width: 801px) {
+  .full .bricks {
+    height: calc(var(--game-h) - 290px);
+  }
+}
+.full .mines {
+  max-width: calc((var(--game-h) - 270px) * var(--w) / var(--h));
+}
+.full .mine {
+  font-size: clamp(11px, calc((var(--game-h) - 270px) / var(--h) * 0.5), 34px);
+}
+.full .pairs {
+  max-width: calc((var(--game-h) - 230px) * var(--cols) / var(--rows));
+}
+.full .pairCard {
+  font-size: clamp(18px, 5dvh, 64px);
+}
+.full .fleet {
+  min-width: min(100%, calc(var(--game-h) - 480px));
+  max-width: calc(var(--game-h) - 300px);
 }

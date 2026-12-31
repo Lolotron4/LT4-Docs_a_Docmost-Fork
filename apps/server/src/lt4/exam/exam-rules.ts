@@ -11,6 +11,8 @@ export interface ExamSettings {
   lockScope: ExamLockScope;
   /** Gilt auch für Personen mit Schreibrecht (nur Bereichs-Admins & Co. ausgenommen) */
   includeWriters: boolean;
+  /** Chat, Anrufe und Spiele für Teilnehmende während der Prüfung sperren */
+  lockChat: boolean;
   /** Hinweistext für Lernende (erscheint vor dem Start und während der Prüfung) */
   instructions: string;
 }
@@ -24,6 +26,7 @@ export const DEFAULT_EXAM_SETTINGS: ExamSettings = {
   durationMin: 45,
   lockScope: 'workspace',
   includeWriters: false,
+  lockChat: true,
   instructions: '',
 };
 
@@ -39,6 +42,8 @@ export function sanitizeExamSettings(raw: unknown): ExamSettings {
       ? r.lockScope
       : DEFAULT_EXAM_SETTINGS.lockScope,
     includeWriters: r.includeWriters === true,
+    // Prüfungen aus älteren Versionen kennen den Schalter nicht: gesperrt
+    lockChat: r.lockChat !== false,
     instructions: typeof r.instructions === 'string' ? r.instructions.slice(0, 2000) : '',
   };
 }

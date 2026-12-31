@@ -7,7 +7,7 @@
         <a href="docs/lt4"><strong>Anleitungen</strong></a> |
         <a href="https://github.com/Lolotron4/Docmost-LT4-Fork/releases/tag/client-latest"><strong>Client-App herunterladen</strong></a>
     </p>
-    <p><b>LT4-Docs v1.40.0</b> · basiert auf Docmost v0.98.0 · Client-App v0.26.0</p>
+    <p><b>LT4-Docs v1.40.1</b> · basiert auf Docmost v0.98.0 · Client-App v0.26.1</p>
 </div>
 <br />
 
@@ -22,6 +22,28 @@ Dazu kommen eigene Funktionen, vor allem für den Einsatz in der Schule (Übunge
 für private Notizen und für kleine Teams wie ein Minecraft-Serverteam.
 
 Die Versionsnummer von LT4-Docs steht in den Einstellungen unter der Docmost-Version.
+
+## Neu in v1.40.1
+
+- **Oben, Mitte, Unten in Tabellen**: Der Inhalt von Tabellenzellen lässt sich jetzt auch senkrecht ausrichten, einzeln oder für mehrere markierte Zellen, Zeilen und Spalten. Zu finden im Ausrichten-Menü, sobald der Cursor in einer Tabelle steht, und in den Tabellen-Menüs. Bleibt beim Drucken und im Word-Export erhalten (Web + Client-App 0.26.1)
+- **Einzelne Tabellenzellen unterteilen**: „Zelle teilen“ geht jetzt bei jeder Zelle, nach links, rechts, oben oder unten. Der Rest der Tabelle behält Breiten, Farben und Ausrichtung (Web + Client-App 0.26.1)
+- **Kopfzeilen und Größen in Tabellen**: Jede Zeile lässt sich als Kopfzeile festlegen. Bis zu fünf Kopfzeilen am Tabellenanfang bleiben beim Scrollen stehen, solange die Tabelle zu sehen ist, pro Tabelle abschaltbar. Zeilenhöhe durch Ziehen am unteren Rand ändern, Zeilenhöhe und Spaltenbreite auch im Menü in Pixeln einstellen (Web, Client-App 0.26.1 ohne Fixieren und Größenmenü)
+- **Sicherungen mit Passwort verschlüsseln**: Unter Einstellungen > Sicherungen ein Passwort setzen, dann sind alle neuen Sicherungen verschlüsselt, auch geplante und Kopien auf externem Speicher. Sicherungen von anderen Servern werden beim Einspielen geprüft, übernommen werden nur ihre Daten ([Anleitung](docs/lt4/sicherungen.md#sicherungspasswort))
+- **Chat-Sperre in Prüfungen**: Chat, Anrufe und Mini-Games sind für Lernende gesperrt, solange sie eine Prüfung schreiben. Pro Prüfung abschaltbar, neue Nachrichten erscheinen danach ([Anleitung](docs/lt4/pruefungsmodus.md))
+- **Externer Speicher**: SFTP-Server werden an ihrem Schlüssel wiedererkannt, Hinweis bei Adressen ohne Verschlüsselung. Das Ziel für Sicherungen kann nur ändern, wer auch Sicherungen verwalten darf ([Anleitung](docs/lt4/externer-speicher.md#server-schlüssel-bei-sftp))
+- **Formate übertragen**: Mit dem Pinsel in der Symbolleiste das Aussehen einer Stelle auf eine andere übertragen: Schrift, Farben, Überschrift, Ausrichtung und in Tabellen die Zellfarbe. Doppelklick auf den Pinsel für mehrere Stellen ([Anleitung](docs/lt4/formate-uebertragen.md), Web + Client-App 0.26.1)
+- **Datei-Manager und Duplizieren** richten sich jetzt auch nach Prüfungen und Lernpfaden
+- **Musik-Bereich mit Playlisten und Alben**: neuer Punkt „Musik“ auf der Startseite. Playlisten gehören jeder Person selbst, Alben können alle abspielen. Titel hochladen, aus gespeicherter Musik oder als Web-Stream hinzufügen, oder direkt aus einem Musik-Player auf einer Seite übernehmen. Die Musik läuft im Mini-Player weiter. Lieblingsalben lassen sich unter „Gespeicherte Alben“ merken, das Album „Mini-Game-Musik“ mit den Stücken aller Mini-Games ist schon dabei. Neue Rollenrechte „Alben anlegen“ und „Alben verwalten“ ([Anleitung](docs/lt4/musik.md))
+- **Musik-Player in Mini-Games**: Läuft Musik im Musik-Player, bleibt die Spielmusik stumm. Der Mini-Player ist auch über dem Spiel zu sehen, Pause und Überspringen gehen ohne das Spiel zu verlassen ([Anleitung](docs/lt4/mini-games.md#musik-und-soundeffekte))
+- **Vollbild für Mini-Games**: 42 der 55 Spiele lassen sich im Spielfenster auf den ganzen Bildschirm vergrößern, das Spielfeld wächst mit ([Anleitung](docs/lt4/mini-games.md#vollbild))
+- **Spielauswahl mit Ansichten und Filtern**: Kacheln, Liste oder Symbole, Filter nach Art, Personenzahl, Dauer, Spielweise, Computer, Team und neuen Spielen, dazu Sortierung, Favoriten und zuletzt gespielte Spiele ([Anleitung](docs/lt4/mini-games.md#spiel-aussuchen-ansichten-und-filter))
+- **Mini-Games ohne Chat starten**: Im Freunde-Menü auf „Spiel spielen“ klicken und sofort allein, gegen den Computer oder mit ausgewählten Freunden loslegen. Eingeladene können im Freunde-Menü beitreten oder ablehnen ([Anleitung](docs/lt4/mini-games.md#ohne-chat-direkt-im-freunde-menü-ab-v1401))
+- **Hardware-Klicker**: neues Mini-Game im Chat. Chips anklicken, Geräte kaufen, Strukturen verkleinern, 16 Forschungsprojekte abschließen und mit jeder neuen Generation Patente für 20 Verbesserungen sammeln, allein ohne Ende oder zu mehreren auf Zeit oder bis zu einem Ziel. Die Fabrik läuft weiter, wenn das Fenster zu ist. Ein abschaltbarer Schutz bremst Auto-Klicker ([Anleitung](docs/lt4/mini-games.md#hardware-klicker))
+- **Neonläufer**: neues Mini-Game. Endloslauf in 3D durch eine Stadt bei Nacht: Spur wechseln, springen, rutschen, über Dächer laufen und mit dem Raketenrucksack fliegen. Münzen für Ausbau und sechs Figuren, Aufgaben für mehr Punkte, Spielstände. Zu mehreren auf derselben Strecke gegen die Geister der anderen ([Anleitung](docs/lt4/mini-games.md#neonläufer))
+- **Datenputz**: neues Mini-Game. Den Schreibkopf durch verseuchte Laufwerke steuern, Viren löschen, Cluster reparieren und Bosse besiegen. Mit Daten einen Baum aus 19 Knoten ausbauen, mit Kernen 10 Waffenmodule kombinieren, dazu Prüfungen, Spielstände und Laufwerke ohne Ende. Allein oder zu mehreren auf Zeit oder bis zu einem Ziel ([Anleitung](docs/lt4/mini-games.md#datenputz))
+- **Vormarsch**: neues Echtzeit-Strategiespiel im Freunde-Chat. Bis zu acht Reiche breiten sich gleichzeitig über eine Landkarte aus: Truppen einteilen, Nachbarn erobern und einkesseln, mit Booten landen, Städte, Häfen und Festungen bauen, Handel treiben, Bündnisse schließen, Kriegsschiffe und Raketen. Vier Kartenarten, die jedes Mal neu entstehen, dazu Europa und die Welt. Allein gegen den Computer, jeder gegen jeden, gemeinsam oder in zwei Teams ([Anleitung](docs/lt4/mini-games.md#vormarsch))
+- **Sternenwacht**: neues Weltraum-Abwehrspiel im Freunde-Chat mit zwei Spielarten. Formationen rücken Reihe für Reihe vor, oder ein Schwarm fliegt ein und stürzt sich herab. Nach jedem Level steigt man auf und wählt eine von drei Aufrüstungen. Mit vier Bossen, allein, gemeinsam mit bis zu vier Personen oder um die Wette, auch am Handy ([Anleitung](docs/lt4/mini-games.md#sternenwacht))
+- **Schachfiguren aussuchen**: Beim Schach wählt jede Person ihre eigenen Figuren aus neun Designs: Klassisch, Holz, Minimal, Kristall, Pixel, Hardware, Tiere, Weltraum und Buchstaben. Beide Designs sind für alle zu sehen ([Anleitung](docs/lt4/mini-games.md#schachfiguren-aussuchen))
 
 ## Neu in v1.40.0
 

@@ -52,16 +52,24 @@ import { defense } from './engines/defense';
 import { bubbles } from './engines/bubbles';
 import { cipher } from './engines/cipher';
 import { planets } from './engines/planets';
+import { clicker } from './engines/clicker';
+import { sweep } from './engines/sweep';
+import { dash } from './engines/dash';
+import { march } from './engines/march';
+import { starwatch } from './engines/starwatch';
 
 export const GAMES: GameEngine[] = [
   chess, checkers, mill, backgammon, barricade, conquest, pool, connect4, ludo, battleship,
   pairs, poker, colors, stacks, stages, solitaire, elevens, categories, hangman, sudoku,
   tictactoe, estate, mines, pinball, blocks, bitbattle, drawing, snake, bricks, quizduel, cables,
   merge, crates, codebreaker, fivedice, reversi, dots, golf, subnets, ports, typing,
-  blackjack, craters, gaps, water, land, defense, bubbles, cipher, planets,
+  blackjack, craters, gaps, water, land, defense, bubbles, cipher, planets, clicker, sweep, march, starwatch, dash,
 ];
 const byId = new Map(GAMES.map((g) => [g.id, g]));
 export const GAME_IDS = GAMES.map((g) => g.id);
+
+/** Test-Images hatten Spiele, die diese Version nicht kennt. Ihre Zeilen bleiben liegen und werden übergangen. */
+export const hasEngine = (id: string) => byId.has(id);
 
 export function engineOf(id: string): GameEngine {
   const e = byId.get(id);

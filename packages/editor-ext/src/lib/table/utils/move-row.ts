@@ -1,4 +1,4 @@
-import type { Node } from '@tiptap/pm/model'
+import { Fragment, type Node } from '@tiptap/pm/model'
 import type { Transaction } from '@tiptap/pm/state'
 import {
   CellSelection,
@@ -70,5 +70,20 @@ function moveTableRow(
 
   rows = moveRowInArrayOfRows(rows, indexesOrigin, indexesTarget, direction)
 
-  return convertArrayOfRowsToTableNode(table, rows)
+  const moved = convertArrayOfRowsToTableNode(table, rows)
+  // LT4: Die eingestellte Höhe zieht mit der Zeile um
+  const order = moveRowInArrayOfRows(
+    Array.from({ length: table.childCount }, (_, i) => i),
+    indexesOrigin,
+    indexesTarget,
+    direction,
+  )
+  return moved.copy(
+    Fragment.from(
+      order.map((from, to) => {
+        const row = moved.child(to)
+        return row.type.create(table.child(from).attrs, row.content, row.marks)
+      }),
+    ),
+  )
 }

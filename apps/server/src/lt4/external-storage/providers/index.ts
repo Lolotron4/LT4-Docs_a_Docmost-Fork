@@ -17,12 +17,13 @@ export function createProvider(
   type: StorageType,
   cfg: TargetConfig,
   onRotate?: (refreshToken: string) => void,
+  onHostKey?: (fingerprint: string) => void,
 ): ExternalProvider {
   switch (type) {
     case 'webdav':
       return new WebDavProvider(cfg);
     case 'sftp':
-      return new SftpProvider(cfg);
+      return new SftpProvider(cfg, onHostKey);
     case 's3':
       return new S3Provider(cfg);
     case 'local':

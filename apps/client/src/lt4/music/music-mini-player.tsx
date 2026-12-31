@@ -25,32 +25,36 @@ const clsx = (...c: unknown[]) => c.filter(Boolean).join(" ");
 type Props = {
   /** Zur Seite mit dem Block wechseln (ohne Neuladen, sonst stoppt die Musik) */
   onOpenSource?: (href: string) => void;
+  /** Im Spielfenster: immer sichtbar, eigener Klappzustand, eingeklappt mit Vor und Zurück */
+  inGame?: { collapsed: boolean; setCollapsed: (collapsed: boolean) => void };
 };
 
-export default function MusicMiniPlayer({ onOpenSource }: Props) {
+export default function MusicMiniPlayer({ onOpenSource, inGame }: Props) {
   const { t } = useTranslation();
   const state = useMusicState();
   const [queueOpen, setQueueOpen] = useState(false);
   const src = state.source;
   const cur = state.current;
   if (!src || !cur) return null;
-  if (state.visibleSources.includes(src.id)) return null;
+  if (!inGame && state.visibleSources.includes(src.id)) return null;
 
   const isStream = cur.kind === "stream";
   const title = isStream && state.streamTitle ? state.streamTitle : cur.name || cur.fileName || t("Track");
   const sub = isStream ? cur.name || t("Web stream") : cur.artist || src.title;
   const icon = isStream ? <IconRadio size={20} /> : <IconMusic size={20} />;
 
-  if (state.collapsed) {
+  const setCollapsed = inGame ? inGame.setCollapsed : (v: boolean) => musicEngine.setCollapsed(v);
+
+  if (inGame ? inGame.collapsed : state.collapsed) {
     return (
-      <div className={clsx(classes.mini, classes.miniCollapsed)} role="region" aria-label={t("Music player")}>
+      <div className={clsx(classes.mini, classes.miniCollapsed, inGame && classes.miniInGame)} role="region" aria-label={t("Music player")}>
         <Group gap={6} wrap="nowrap">
-          <PlayButton state={state} size={32} />
-          <Text size="sm" fw={500} className={classes.miniTitle} style={{ maxWidth: 180 }} title={title}>
+          {inGame ? <TransportButtons state={state} compact /> : <PlayButton state={state} size={32} />}
+          <Text size="sm" fw={500} className={classes.miniTitle} style={{ maxWidth: inGame ? 130 : 180 }} title={title}>
             {title}
           </Text>
           <Tooltip label={t("Expand player")} withArrow>
-            <ActionIcon size={28} variant="subtle" color="gray" onClick={() => musicEngine.setCollapsed(false)} aria-label={t("Expand player")}>
+            <ActionIcon size={28} variant="subtle" color="gray" onClick={() => setCollapsed(false)} aria-label={t("Expand player")}>
               <IconChevronUp size={16} />
             </ActionIcon>
           </Tooltip>
@@ -60,7 +64,7 @@ export default function MusicMiniPlayer({ onOpenSource }: Props) {
   }
 
   return (
-    <div className={classes.mini} role="region" aria-label={t("Music player")}>
+    <div className={clsx(classes.mini, inGame && classes.miniInGame)} role="region" aria-label={t("Music player")}>
       <Group gap={10} wrap="nowrap" align="flex-start">
         <div className={classes.miniCover}>
           <CoverArt url={musicCoverUrl(src.covers, cur.trackId)} fallback={icon} />
@@ -88,7 +92,7 @@ export default function MusicMiniPlayer({ onOpenSource }: Props) {
             </Tooltip>
           )}
           <Tooltip label={t("Collapse player")} withArrow>
-            <ActionIcon size={26} variant="subtle" color="gray" onClick={() => musicEngine.setCollapsed(true)} aria-label={t("Collapse player")}>
+            <ActionIcon size={26} variant="subtle" color="gray" onClick={() => setCollapsed(true)} aria-label={t("Collapse player")}>
               <IconChevronDown size={15} />
             </ActionIcon>
           </Tooltip>

@@ -24,6 +24,7 @@ import {
   IconPhotoSearch,
   IconPhotoStar,
   IconPlayerPlayFilled,
+  IconPlaylistAdd,
   IconPlus,
   IconRadio,
   IconSettings,
@@ -93,6 +94,8 @@ export type MusicBlockProps = NodeViewProps & {
   nowPlaying?: MusicNowPlayingFn | null;
   pageHref?: string | null;
   onError?: (message: string) => void;
+  /** Titel in eine eigene Playlist legen (nur angemeldet in der Web-Version) */
+  onAddToPlaylist?: (tracks: MusicTrack[]) => void;
   /** Uhrzeit für die gemeinsame Wiedergabe (Web: Server-Zeit) */
   now?: () => number;
 };
@@ -109,7 +112,7 @@ const titleOnly = (fileName: string): MusicFileMeta => ({ ...titleFromFileName(f
 type Pending = { id: string; name: string };
 
 export default function MusicPlayerBlock(props: MusicBlockProps) {
-  const { node, editor, getPos, updateAttributes, selected, canEdit, resolveUrl, resolveCoverUrl, downloadUrl, upload, library, imageLibrary, inspect, nowPlaying, pageHref, onError } =
+  const { node, editor, getPos, updateAttributes, selected, canEdit, resolveUrl, resolveCoverUrl, downloadUrl, upload, library, imageLibrary, inspect, nowPlaying, pageHref, onError, onAddToPlaylist } =
     props;
   const now = props.now ?? Date.now;
   const { t } = useTranslation();
@@ -671,6 +674,20 @@ export default function MusicPlayerBlock(props: MusicBlockProps) {
               </>
             )}
           </div>
+          {onAddToPlaylist && (
+            <Tooltip label={t("Add all to a playlist…")} withArrow>
+              <ActionIcon
+                size={36}
+                radius="xl"
+                variant="light"
+                onClick={() => onAddToPlaylist(tracks)}
+                aria-label={t("Add all to a playlist…")}
+                data-music-interactive
+              >
+                <IconPlaylistAdd size={18} />
+              </ActionIcon>
+            </Tooltip>
+          )}
           {callMusic && (
             <Tooltip label={t("Play for everyone in the voice chat")} withArrow>
               <ActionIcon
@@ -782,7 +799,7 @@ export default function MusicPlayerBlock(props: MusicBlockProps) {
                     {tr.durationSec ? formatMusicTime(tr.durationSec) : ""}
                   </Text>
                 )}
-                {(canEdit || dl) && (
+                {(canEdit || dl || onAddToPlaylist) && (
                   <div onClick={(e) => e.stopPropagation()}>
                     <Menu position="bottom-end" withinPortal shadow="md">
                       <Menu.Target>
@@ -791,6 +808,11 @@ export default function MusicPlayerBlock(props: MusicBlockProps) {
                         </ActionIcon>
                       </Menu.Target>
                       <Menu.Dropdown>
+                        {onAddToPlaylist && (
+                          <Menu.Item leftSection={<IconPlaylistAdd size={15} />} onClick={() => onAddToPlaylist([tr])}>
+                            {t("Add to playlist…")}
+                          </Menu.Item>
+                        )}
                         {dl && (
                           <Menu.Item component="a" href={dl} download={tr.fileName || true} leftSection={<IconDownload size={15} />}>
                             {t("Download")}

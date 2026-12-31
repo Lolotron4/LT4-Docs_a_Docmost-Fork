@@ -30,6 +30,7 @@ import { chatSettingsFromWorkspace, defaultRetentionDays } from './chat-settings
 import { isAllowedGifUrl } from './gif.service';
 import { gameSummaries } from '../games/game-summary';
 import { ChatNotificationService } from './chat-notification.service';
+import { filterExamChatOpen } from '../exam/exam-gate';
 
 export const CHAT_WS_EVENT = 'lt4:chat';
 export const MAX_MESSAGE_LENGTH = 2000;
@@ -186,8 +187,37 @@ export class ChatService implements OnModuleInit, OnModuleDestroy {
         WHERE m.workspace_id = w.id
           ${wsFilter}
           AND m.created_at < now() - make_interval(days => ${days('retentionDays')})
+          -- Spiele, die über Wochen laufen (Klicker, Fabriken, Tresor, Neonläufer ...): die Frist zählt ab dem letzten Zug
+          AND NOT EXISTS (
+            SELECT 1 FROM lt4_chat_games g
+            WHERE g.message_id = m.id AND g.game IN ('clicker', 'sweep', 'dataworks', 'scrap', 'scratch', 'patterns', 'heap', 'vault', 'coldaisle', 'dash') AND g.status = 'running'
+              AND g.turn_at >= now() - make_interval(days => ${days('retentionDays')})
+          )
       `.execute(this.db);
       messages = Number(res.numAffectedRows ?? 0);
+
+      // Spielrunden ohne Chat: die Frist zählt ab dem letzten Zug, die Spiele gehen mit
+      const rounds = await sql<{ id: string }>`
+        DELETE FROM lt4_chat_conversations c
+        USING workspaces w
+        WHERE c.workspace_id = w.id
+          ${wsFilter}
+          AND c.kind = 'game'
+          AND c.created_at < now() - make_interval(days => ${days('retentionDays')})
+          AND NOT EXISTS (
+            SELECT 1 FROM lt4_chat_games g
+            WHERE g.conversation_id = c.id
+              AND g.turn_at >= now() - make_interval(days => ${days('retentionDays')})
+          )
+        RETURNING c.id
+      `.execute(this.db);
+      if (rounds.rows.length) {
+        await this.db
+          .deleteFrom('notifications')
+          .where('type', 'in', ['lt4.game_turn', 'lt4.game_invite'])
+          .where(sql<string>`data->>'conversationId'`, 'in', rounds.rows.map((r) => r.id))
+          .execute();
+      }
 
       let allQuery = this.db.selectFrom('workspaces').select(['id', 'settings']);
       if (workspaceId) allQuery = allQuery.where('id', '=', workspaceId);
@@ -229,16 +259,19 @@ export class ChatService implements OnModuleInit, OnModuleDestroy {
   async emit(conversationId: string, payload: Record<string, unknown>, extraUserIds: string[] = []) {
     const server = this.ws.server;
     if (!server) return;
-    const ids = new Set([...(await this.memberIds(conversationId)), ...extraUserIds]);
-    if (!ids.size) return;
-    server.to([...ids].map((id) => `user-${id}`)).emit(CHAT_WS_EVENT, { conversationId, ...payload });
+    const all = new Set([...(await this.memberIds(conversationId)), ...extraUserIds]);
+    // Wer gerade eine Prüfung schreibt, lädt alles danach neu
+    const ids = await filterExamChatOpen(all);
+    if (!ids.length) return;
+    server.to(ids.map((id) => `user-${id}`)).emit(CHAT_WS_EVENT, { conversationId, ...payload });
   }
 
   /**
    * Prüft, ob die Person die Unterhaltung nutzen darf. Einzelchats nur,
-   * solange man befreundet ist.
+   * solange man befreundet ist. Spielrunden ohne Chat (kind 'game') sind nur für
+   * die Mini-Games da: kein Chat, keine Dateien, keine Anrufe.
    */
-  async access(user: User, conversationId: string) {
+  async access(user: User, conversationId: string, allowRound = false) {
     this.friends.assertCanUse(user);
     const row = await this.db
       .selectFrom('lt4ChatConversations as c')
@@ -248,7 +281,8 @@ export class ChatService implements OnModuleInit, OnModuleDestroy {
       .where('c.workspaceId', '=', user.workspaceId)
       .where('mem.userId', '=', user.id)
       .executeTakeFirst();
-    if (!row) throw new NotFoundException('Chat not found');
+    if (!row || (row.kind === 'game' && !allowRound)) throw new NotFoundException('Chat not found');
+    if (row.kind === 'game') return row;
     if (row.kind === 'direct') {
       const other = (row.pairKey ?? '').split(':').find((id) => id !== user.id);
       if (!other || !(await this.friends.contactable(user, [other], 'reply')).has(other)) {

@@ -3,6 +3,7 @@
 import { Body, Controller, HttpCode, HttpStatus, Post, UseGuards } from '@nestjs/common';
 import { IsInt, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
+import { ExamChatGuard } from '../exam/exam-chat.guard';
 import { AuthUser } from '../../common/decorators/auth-user.decorator';
 import { User } from '@docmost/db/types/entity.types';
 import { ChatService } from './chat.service';
@@ -37,7 +38,7 @@ class DeleteRoomDto extends RoomsDto {
   id: string;
 }
 
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, ExamChatGuard)
 @Controller('lt4-friends/rooms')
 export class RoomController {
   constructor(

@@ -32,6 +32,7 @@ import {
 import { LinkSelector } from "@/features/editor/components/bubble-menu/link-selector.tsx";
 import { useTranslation } from "react-i18next";
 import { useAiAssistantAllowed } from "@/lt4/ai/hooks/use-ai-allowed";
+import { FormatPainterButton } from "@/lt4/format-painter/format-painter-button";
 import { ReadAloudSelectionButton } from "@/lt4/read-aloud/read-aloud-controls";
 import {
   showAiMenuAtom,
@@ -267,6 +268,19 @@ export const EditorBubbleMenu: FC<EditorBubbleMenuProps> = (props) => {
                 setIsNodeSelectorOpen(false);
                 setIsTextAlignmentOpen(false);
               }}
+            />
+
+            {/* LT4: Formate übertragen */}
+            <FormatPainterButton
+              editor={props.editor}
+              label={t("Copy formatting (double-click for several places)")}
+              activeLabel={t("Click or select where to apply the formatting. Esc to stop.")}
+              activeClassName={classes.active}
+              withinPortal={false}
+              variant="default"
+              size="lg"
+              radius="0"
+              style={{ border: "none" }}
             />
           </>
         )}

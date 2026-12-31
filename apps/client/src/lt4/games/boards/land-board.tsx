@@ -6,6 +6,7 @@ import { IconArrowDown, IconArrowLeft, IconArrowRight, IconArrowUp } from "@tabl
 import { useTranslation } from "react-i18next";
 import { copyLand, LAND_H, LAND_W, landCounts, landOver, landPercent, landTicks, landTime, LandTurn, LandWorld, runLand } from "@docmost/editor-ext";
 import { BoardProps } from "../board-types";
+import { boardPixels } from "../full-screen";
 import { SEAT_COLORS } from "../catalog";
 import { formatClock, PauseBar, ReadyScreen, SeatDot } from "../parts";
 import { useDirections } from "../use-directions";
@@ -106,7 +107,7 @@ function Arena(p: BoardProps & { name: (i: number) => string }) {
   useEffect(() => {
     (document.activeElement as HTMLElement | null)?.blur?.();
     const el = canvas.current!;
-    const px = Math.min(2, window.devicePixelRatio || 1);
+    const px = boardPixels(LAND_H * S);
     el.width = LAND_W * S * px;
     el.height = LAND_H * S * px;
     const c = el.getContext("2d")!;

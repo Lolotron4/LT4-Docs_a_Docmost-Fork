@@ -20,6 +20,7 @@ import { useTableMoveRowColumn } from "../hooks/use-table-move-row-column";
 import { useTableClear } from "../hooks/use-table-clear";
 import { useTableSort } from "../hooks/use-table-sort";
 import { AlignmentSubmenu } from "./alignment-submenu";
+import { SizeSubmenu } from "./size-submenu";
 
 interface ColumnHandleMenuProps {
   editor: Editor;
@@ -133,6 +134,7 @@ export const ColumnHandleMenu = React.memo(function ColumnHandleMenu({
       </Menu.Sub>
 
       <AlignmentSubmenu editor={editor} />
+      <SizeSubmenu editor={editor} kind="column" index={index} />
 
       <Menu.Divider />
 

@@ -2,6 +2,8 @@
 //
 // Mini-Games im Chat: einladen, beitreten, ziehen, aufgeben, Computer-Mitspieler.
 //
+// - Aus dem Freunde-Menü geht es auch ohne Chat: Dann bekommt das Spiel eine eigene Unterhaltung der Art
+//   'game' ("Spielrunde"). Sie hat nur Mitglieder und keine Nachrichten und taucht in keiner Chatliste auf.
 // - Jeder Zug läuft in einer Transaktion mit gesperrter Zeile, der Server prüft die Regeln.
 // - Nach jeder Änderung geht "lt4:chat" / type "game" an alle Mitglieder des Chats, nur mit
 //   der Kurzfassung. Den Spielstand holt sich jede Person selbst (nur ihre eigene Sicht).
@@ -19,14 +21,24 @@ import { NotificationService } from '../../core/notification/notification.servic
 import { WsGateway } from '../../ws/ws.gateway';
 import { ChatService } from '../friends/chat.service';
 import { FriendsService } from '../friends/friends.service';
-import { cleanOptions, engineOf } from './registry';
+import { cleanOptions, engineOf, GAME_IDS, hasEngine } from './registry';
 import { GameEngine, GameError, GameResult, Rng } from './types';
 import { canUndo, forgetUndo, moveWithUndo, undoCount, undoMove, undoRng } from './undo';
-import { GameRow, gamesOf, Seat, summarize } from './game-summary';
+import { gameInvitesOf, GameRow, gamesOf, isRound, Seat, summarize } from './game-summary';
 import { QuizPagesService } from './quiz-pages.service';
+import { isExamChatLocked } from '../exam/exam-gate';
+import { GameSavesService } from './game-saves.service';
 
 export const GAME_TURN_TYPE = 'lt4.game_turn';
+export const GAME_INVITE_TYPE = 'lt4.game_invite';
 export const TURN_MINUTES = [5, 60, 1440];
+/** Höchstens so viele Personen lassen sich auf einmal einladen (größtes Spiel: acht Plätze). */
+export const MAX_INVITES = 7;
+/** Wo gespielt wird: in einem Chat oder ohne Chat mit eingeladenen Personen */
+export interface GameTarget {
+  conversationId?: string;
+  invite?: string[];
+}
 const MAX_GAMES_PER_CHAT = 20;
 const BOT_DELAY_MS = 900;
 /** Zeit für letzte Eingaben, die beim Ablauf noch unterwegs sind */
@@ -38,8 +50,10 @@ const rng: Rng = { int: (n) => randomInt(n) };
 const json = (v: unknown) => sql`${JSON.stringify(v)}::text::jsonb` as any;
 const auto = (s: Seat) => !!(s.bot || s.left || s.away);
 const human = (s: Seat) => !s.bot && !s.left;
+/** Design für einen Platz; Unbekanntes und Spiele ohne Designs ergeben den Standard. */
+const lookOf = (e: GameEngine, look?: string): Pick<Seat, 'look'> => (look && e.looks?.includes(look) ? { look } : {});
 /** Spiele, in denen jede Person für sich spielt (Solitär, Sudoku): aufgeben beendet nur das eigene. */
-const solo = (e: GameEngine) => e.min === 1 && !e.bots;
+const solo = (e: GameEngine) => e.min === 1 && !e.bots && !e.leave;
 
 @Injectable()
 export class GamesService implements OnModuleInit, OnModuleDestroy {
@@ -56,6 +70,7 @@ export class GamesService implements OnModuleInit, OnModuleDestroy {
     private readonly notifications: NotificationService,
     private readonly ws: WsGateway,
     private readonly quizPages: QuizPagesService,
+    private readonly saves: GameSavesService,
   ) {}
 
   onModuleInit() {
@@ -70,7 +85,7 @@ export class GamesService implements OnModuleInit, OnModuleDestroy {
 
   private async resume() {
     try {
-      const rows = await this.db.selectFrom('lt4ChatGames').selectAll().where('status', '=', 'running').execute();
+      const rows = await this.db.selectFrom('lt4ChatGames').selectAll().where('status', '=', 'running').where('game', 'in', GAME_IDS).execute();
       for (const r of rows) this.schedule(r as unknown as GameRow);
     } catch (err) {
       this.logger.warn(`Could not resume games: ${(err as Error).message}`);
@@ -88,7 +103,8 @@ export class GamesService implements OnModuleInit, OnModuleDestroy {
       .where('workspaceId', '=', user.workspaceId)
       .executeTakeFirst();
     if (!row) throw new NotFoundException('Game not found');
-    await this.chat.access(user, row.conversationId);
+    if (!hasEngine(row.game)) throw new BadRequestException('Unknown game');
+    await this.chat.access(user, row.conversationId, true);
     return row as unknown as GameRow;
   }
 
@@ -100,11 +116,15 @@ export class GamesService implements OnModuleInit, OnModuleDestroy {
   /** Ändert ein Spiel unter Zeilensperre. fn gibt false zurück, wenn nichts zu tun ist. */
   private async change(id: string, fn: (g: GameRow, e: GameEngine) => boolean | void, quiet = false): Promise<GameRow | null> {
     let before: number[] = [];
+    let mark: number | null = null;
+    let wasOpen = false;
     const next = await this.db.transaction().execute(async (trx) => {
       const g = (await trx.selectFrom('lt4ChatGames').selectAll().where('id', '=', id).forUpdate().executeTakeFirst()) as unknown as GameRow;
       if (!g) return null;
       const e = engineOf(g.game);
+      wasOpen = g.status === 'open';
       before = g.status === 'running' ? e.active(g.state) : [];
+      mark = g.status === 'running' ? (e.checkpoint?.(g.state) ?? null) : null;
       try {
         if (fn(g, e) === false) return null;
       } catch (err) {
@@ -129,8 +149,12 @@ export class GamesService implements OnModuleInit, OnModuleDestroy {
     });
     if (!next) return null;
     this.schedule(next);
-    if (!quiet) await this.emit(next);
+    if (wasOpen && next.status !== 'open' && isRound(next)) await this.dropInvites(next.id);
+    if (!quiet || next.status !== 'running') await this.emit(next);
     this.scheduleNotify(next, before);
+    if (mark !== null && next.status === 'running' && engineOf(next.game).checkpoint!(next.state) !== mark) {
+      await this.saves.auto(next).catch((err) => this.logger.warn(`Autosave failed: ${(err as Error).message}`));
+    }
     return next;
   }
 
@@ -215,7 +239,7 @@ export class GamesService implements OnModuleInit, OnModuleDestroy {
       .where('conversationId', '=', g.conversationId)
       .where('userId', '=', userId)
       .executeTakeFirst();
-    if (!member) return;
+    if (!member || (await isExamChatLocked(userId))) return;
     const open = await this.db
       .selectFrom('notifications')
       .select('id')
@@ -232,6 +256,29 @@ export class GamesService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
+  // --------------------------------------------- Einladungen ohne Chat
+
+  private async notifyInvited(user: User, id: string, game: string, conversationId: string) {
+    for (const userId of await this.chat.memberIds(conversationId)) {
+      if (userId === user.id || (await isExamChatLocked(userId))) continue;
+      await this.notifications
+        .create({ userId, workspaceId: user.workspaceId, type: GAME_INVITE_TYPE, actorId: user.id, data: { gameId: id, game, conversationId } as any })
+        .catch((err) => this.logger.warn(`Game invitation failed: ${(err as Error).message}`));
+    }
+  }
+
+  /** Einladung erledigt (gestartet, zurückgezogen, abgelehnt): ungelesene Hinweise verschwinden. */
+  private async dropInvites(id: string, userId?: string) {
+    let q = this.db
+      .deleteFrom('notifications')
+      .where('type', '=', GAME_INVITE_TYPE)
+      .where('readAt', 'is', null)
+      .where(sql<string>`data->>'gameId'`, '=', id);
+    if (userId) q = q.where('userId', '=', userId);
+    const rows = await q.returning('userId').execute();
+    if (rows.length) this.ws.server?.to(rows.map((r) => `user-${r.userId}`)).emit('notification', { type: GAME_INVITE_TYPE });
+  }
+
   private async markSeen(userId: string, id: string) {
     const now = Date.now();
     if (this.seen.size > 5000) {
@@ -242,7 +289,7 @@ export class GamesService implements OnModuleInit, OnModuleDestroy {
       .updateTable('notifications')
       .set({ readAt: new Date() })
       .where('userId', '=', userId)
-      .where('type', '=', GAME_TURN_TYPE)
+      .where('type', 'in', [GAME_TURN_TYPE, GAME_INVITE_TYPE])
       .where('readAt', 'is', null)
       .where(sql<string>`data->>'gameId'`, '=', id)
       .executeTakeFirst();
@@ -251,48 +298,147 @@ export class GamesService implements OnModuleInit, OnModuleDestroy {
 
   // --------------------------------------------------------------- Aktionen
 
-  async create(user: User, input: { conversationId: string; game: string; options?: unknown; bots?: number; turnMinutes?: number }) {
-    const conv = await this.chat.access(user, input.conversationId);
+  async create(user: User, input: GameTarget & { game: string; options?: unknown; bots?: number; turnMinutes?: number; look?: string; botLook?: string }) {
+    const e = await this.assertCanCreate(user, input, input.game);
+    const options = cleanOptions(e, input.options);
+    // Fragen aus Seiten jetzt laden, mit den Rechten der einladenden Person. Bis zum Start liegen sie im Spielstand.
+    const extra = e.id === 'quizduel' && options.topic === 'pages' ? await this.quizPages.questions(user, String(options.pages)) : null;
+    const bots = e.bots ? Math.min(Math.max(0, input.bots ?? 0), e.max - 1) : 0;
+    const seats: Seat[] = [
+      { u: user.id, ...lookOf(e, input.look) },
+      ...Array.from({ length: bots }, () => ({ u: null, bot: true, ...lookOf(e, input.botLook) })),
+    ];
+    const row = await this.insert(user, input, e, options, seats, input.turnMinutes, extra);
+    const members = row.round ? await this.chat.memberIds(row.conversationId) : null;
+    // Voll besetzt (nur mit Computern) oder niemand eingeladen: gleich starten
+    const g = await this.change(row.id, (x, eng) => {
+      if (x.seats.length === eng.max || (members?.length === 1 && x.seats.length >= eng.min)) this.begin(x, eng);
+    });
+    if (g?.status === 'open' && row.round) await this.notifyInvited(user, row.id, e.id, row.conversationId);
+    return { id: row.id, status: g?.status };
+  }
+
+  private async assertCanCreate(user: User, target: GameTarget, game: string): Promise<GameEngine> {
+    this.friends.assertCanUse(user);
+    const conv = target.conversationId ? await this.chat.access(user, target.conversationId, true) : null;
     let e: GameEngine;
     try {
-      e = engineOf(input.game);
+      e = engineOf(game);
     } catch {
       throw new BadRequestException('Unknown game');
     }
     await this.assertEnabled(user, e.id);
     this.chat.rateCheck(user.id);
+    if (!conv || conv.kind === 'game') {
+      await this.assertCanInvite(user, target, conv?.id);
+      return e;
+    }
     const { n } = await this.db
       .selectFrom('lt4ChatGames')
       .select(sql<string>`count(*)`.as('n'))
       .where('conversationId', '=', conv.id)
       .where('status', 'in', ['open', 'running'])
+      .where('game', 'in', GAME_IDS)
       .executeTakeFirstOrThrow();
     if (Number(n) >= MAX_GAMES_PER_CHAT) throw new BadRequestException('Too many open games in this chat');
-    const options = cleanOptions(e, input.options);
-    // Fragen aus Seiten jetzt laden, mit den Rechten der einladenden Person. Bis zum Start liegen sie im Spielstand.
-    const extra = e.id === 'quizduel' && options.topic === 'pages' ? await this.quizPages.questions(user, String(options.pages)) : null;
-    const bots = e.bots ? Math.min(Math.max(0, input.bots ?? 0), e.max - 1) : 0;
-    const seats: Seat[] = [{ u: user.id }, ...Array.from({ length: bots }, () => ({ u: null, bot: true }))];
+    return e;
+  }
+
+  /** Spiel ohne Chat: Wen darf man einladen, und sind nicht schon zu viele eigene Runden offen? */
+  private async assertCanInvite(user: User, target: GameTarget, roundId?: string) {
+    if (roundId) {
+      // Noch eine Runde mit denselben Leuten: nicht, wenn inzwischen jemand jemanden blockiert hat
+      const others = (await this.chat.memberIds(roundId)).filter((id) => id !== user.id);
+      const { iBlocked, blockedMe } = await this.friends.blockSets(user.id, others);
+      if (iBlocked.size || blockedMe.size) throw new ForbiddenException('You cannot play with everyone from this round anymore. Start a new game from the friends menu.');
+    } else {
+      const invite = this.inviteIds(user, target);
+      const allowed = await this.friends.contactable(user, invite, 'start');
+      if (invite.some((id) => !allowed.has(id))) throw new ForbiddenException('You can only invite people you are allowed to message');
+    }
+    const { n } = await this.db
+      .selectFrom('lt4ChatGames')
+      .select(sql<string>`count(*)`.as('n'))
+      .where('createdBy', '=', user.id)
+      .where('messageId', 'is', null)
+      .where('status', 'in', ['open', 'running'])
+      .where('game', 'in', GAME_IDS)
+      .executeTakeFirstOrThrow();
+    if (Number(n) >= MAX_GAMES_PER_CHAT) throw new BadRequestException('You have too many open games. Finish or give up one first.');
+  }
+
+  private inviteIds(user: User, target: GameTarget) {
+    return [...new Set(target.invite ?? [])].filter((id) => id !== user.id);
+  }
+
+  /** Neue Spielrunde ohne Chat. */
+  private async createRound(user: User, invite: string[]) {
+    return this.db.transaction().execute(async (trx) => {
+      const conv = await trx
+        .insertInto('lt4ChatConversations')
+        .values({ workspaceId: user.workspaceId, kind: 'game', createdBy: user.id })
+        .returning(['id'])
+        .executeTakeFirstOrThrow();
+      await trx
+        .insertInto('lt4ChatMembers')
+        .values([user.id, ...invite].map((userId) => ({ conversationId: conv.id, userId, role: userId === user.id ? 'owner' : 'member' })))
+        .execute();
+      return conv.id;
+    });
+  }
+
+  /** Legt das Spiel an, noch nicht gestartet: im Chat samt Nachricht, sonst in einer Spielrunde. */
+  private async insert(user: User, target: GameTarget, e: GameEngine, options: GameRow['options'], seats: Seat[], turnMinutes?: number, state?: unknown) {
+    const round = !target.conversationId || (await this.chat.access(user, target.conversationId, true)).kind === 'game';
+    const conversationId = target.conversationId ?? (await this.createRound(user, this.inviteIds(user, target)));
     const row = await this.db
       .insertInto('lt4ChatGames')
       .values({
-        workspaceId: user.workspaceId, conversationId: conv.id, game: e.id, options: json(options), ...(extra ? { state: json(extra) } : {}),
-        seats: json(seats), createdBy: user.id, turnMinutes: TURN_MINUTES.includes(input.turnMinutes!) ? input.turnMinutes! : 1440,
+        workspaceId: user.workspaceId, conversationId, game: e.id, options: json(options), ...(state ? { state: json(state) } : {}),
+        seats: json(seats), createdBy: user.id, turnMinutes: TURN_MINUTES.includes(turnMinutes!) ? turnMinutes! : 1440,
       })
       .returning(['id'])
       .executeTakeFirstOrThrow();
+    if (round) return { id: row.id, conversationId, round };
     try {
-      const message = await this.chat.insertMessage(user, conv.id, user.workspaceId, 'game', e.id, { gameId: row.id, game: e.id });
+      const message = await this.chat.insertMessage(user, conversationId, user.workspaceId, 'game', e.id, { gameId: row.id, game: e.id });
       await this.db.updateTable('lt4ChatGames').set({ messageId: message.id }).where('id', '=', row.id).execute();
     } catch (err) {
       await this.db.deleteFrom('lt4ChatGames').where('id', '=', row.id).execute();
       throw err;
     }
-    // Voll besetzt (nur mit Computern): gleich starten
-    const g = await this.change(row.id, (x, eng) => {
-      if (x.seats.length === eng.max) this.begin(x, eng);
+    return { id: row.id, conversationId, round };
+  }
+
+  /** Aktuellen Stand unter einem Namen merken. Nur wer mitspielt, darf das. */
+  async save(user: User, id: string, name: string) {
+    const g = await this.load(user, id);
+    if (!g.seats.some((s) => s.u === user.id && human(s))) throw new ForbiddenException('You are not playing in this game');
+    return this.saves.save(user, g, name);
+  }
+
+  /**
+   * Spielstand fortsetzen. Wer damals mitspielte und in diesem Chat (oder eingeladen) ist, sitzt wieder auf dem
+   * alten Platz, für alle anderen übernimmt der Computer.
+   */
+  async loadSave(user: User, saveId: string, where: GameTarget) {
+    const { game, data } = await this.saves.open(user, saveId);
+    // Ohne Chat kommen nur Eingeladene mit, die im Spielstand einen Platz haben
+    const target: GameTarget = where.conversationId
+      ? { conversationId: where.conversationId }
+      : { invite: this.inviteIds(user, where).filter((id) => data.seats.some((s) => s.u === id && !s.left)) };
+    const e = await this.assertCanCreate(user, target, game);
+    const members = target.conversationId ? await this.chat.memberIds(target.conversationId) : [user.id, ...target.invite!];
+    const seats: Seat[] = data.seats.map((s) => ({ u: s.u, ...(s.left || !members.includes(s.u!) ? { left: true } : {}) }));
+    if (!seats.some((s) => s.u === user.id && human(s))) throw new BadRequestException('You are not playing in this saved game');
+    e.reseat?.(data.state, seats.map(human));
+    if (data.at) e.shift?.(data.state, Date.now() - data.at);
+    const { id, conversationId, round } = await this.insert(user, target, e, data.options, seats, data.turnMinutes, data.state);
+    await this.change(id, (g) => {
+      g.status = 'running';
     });
-    return { id: row.id, status: g?.status };
+    if (round) await this.notifyInvited(user, id, game, conversationId);
+    return { id };
   }
 
   private begin(g: GameRow, e: GameEngine) {
@@ -301,18 +447,34 @@ export class GamesService implements OnModuleInit, OnModuleDestroy {
     g.status = 'running';
   }
 
-  async join(user: User, id: string) {
+  async join(user: User, id: string, look?: string) {
     const row = await this.load(user, id);
     await this.assertEnabled(user, row.game);
-    const direct = (await this.chat.access(user, row.conversationId)).kind === 'direct';
+    const { kind } = await this.chat.access(user, row.conversationId, true);
+    const members = kind === 'game' ? await this.chat.memberIds(row.conversationId) : null;
     await this.change(id, (g, e) => {
       if (g.status !== 'open') throw new GameError('The game has already started');
       if (g.seats.some((s) => s.u === user.id)) return false;
       if (g.seats.length >= e.max) throw new GameError('The game is full');
-      g.seats.push({ u: user.id });
-      // Voll, oder im Einzelchat sind beide da: los geht's
-      if (g.seats.length === e.max || (direct && g.seats.length >= e.min)) this.begin(g, e);
+      g.seats.push({ u: user.id, ...lookOf(e, look) });
+      // Voll, oder alle Eingeladenen (im Einzelchat beide) sind da: los geht's
+      const all = kind === 'direct' || !!members?.every((m) => g.seats.some((s) => s.u === m));
+      if (g.seats.length === e.max || (all && g.seats.length >= e.min)) this.begin(g, e);
     });
+    return { ok: true };
+  }
+
+  /** Einladung ohne Chat ablehnen: Die Person verlässt die Spielrunde. */
+  async decline(user: User, id: string) {
+    const row = await this.load(user, id);
+    const mine = await gamesOf(this.db, user.id, user.workspaceId);
+    if (!isRound(row) || row.status !== 'open' || mine.some((g) => g.conversationId === row.conversationId)) {
+      throw new BadRequestException('This is not possible right now');
+    }
+    await this.db.deleteFrom('lt4ChatMembers').where('conversationId', '=', row.conversationId).where('userId', '=', user.id).execute();
+    await this.dropInvites(id, user.id);
+    // Neue Folgenummer, damit die anderen die Absage sehen
+    await this.change(id, (x) => x.status === 'open');
     return { ok: true };
   }
 
@@ -345,6 +507,11 @@ export class GamesService implements OnModuleInit, OnModuleDestroy {
         return;
       }
       g.seats[seat].left = true;
+      if (e.leave) {
+        e.leave(g.state, seat);
+        forgetUndo(g.state);
+        return;
+      }
       const rest = g.seats.map((s, i) => ({ s, i })).filter((x) => human(x.s));
       if (g.seats.length === 2) this.finish(g, { winners: [1 - seat], reason: 'The other side gave up' });
       else if (!rest.length) g.status = 'cancelled';
@@ -366,12 +533,37 @@ export class GamesService implements OnModuleInit, OnModuleDestroy {
       }
       if (!e.active(g.state).includes(seat)) throw new GameError('This person does not have to move');
       const gone = !members.some((m) => m.userId === s.u);
+      if (!gone && e.replaceable?.(g.state) === false) throw new GameError('This is not possible right now');
       if (!gone && Date.now() - new Date(g.turnAt).getTime() < g.turnMinutes * 60_000) {
         throw new GameError('This person still has time to move');
       }
       if (solo(e)) e.move(g.state, seat, e.auto(g.state, seat, rng), rng, Date.now());
       else s.away = true;
     });
+    return { ok: true };
+  }
+
+  /**
+   * Design der eigenen Figuren oder der Figuren des Computers ändern. Das ist kein Zug: Bedenkzeit, Rückgängig
+   * und die Timer laufen unverändert weiter.
+   */
+  async setLook(user: User, id: string, seat: number, look: string) {
+    const row = await this.load(user, id);
+    this.chat.rateCheck(user.id);
+    if (!engineOf(row.game).looks?.includes(look)) throw new BadRequestException('This is not possible right now');
+    const next = await this.db.transaction().execute(async (trx) => {
+      const g = (await trx.selectFrom('lt4ChatGames').selectAll().where('id', '=', id).forUpdate().executeTakeFirst()) as unknown as GameRow;
+      const s = g?.seats[seat];
+      const mine = s?.u === user.id && !s.left;
+      const computer = !!s?.bot && g.seats.some((x) => x.u === user.id && human(x));
+      if (!['open', 'running'].includes(g?.status) || (!mine && !computer)) throw new BadRequestException('This is not possible right now');
+      if (s.look === look) return null;
+      s.look = look;
+      g.seq++;
+      await trx.updateTable('lt4ChatGames').set({ seats: json(g.seats), seq: g.seq }).where('id', '=', id).execute();
+      return g;
+    });
+    if (next) await this.emit(next);
     return { ok: true };
   }
 
@@ -399,9 +591,9 @@ export class GamesService implements OnModuleInit, OnModuleDestroy {
         if (canUndo(e, g.seats)) moveWithUndo(e, g.state, seat, m, Date.now());
         else e.move(g.state, seat, m, rng, Date.now());
       },
-      quiet,
+      quiet !== false,
     );
-    return quiet ? { ok: true } : this.get(user, id);
+    return quiet === true ? { ok: true } : this.get(user, id);
   }
 
   /** Letzten eigenen Zug zurücknehmen, samt der Computer-Züge danach. Geht auch nach dem Spielende. */
@@ -441,11 +633,12 @@ export class GamesService implements OnModuleInit, OnModuleDestroy {
   async mine(user: User) {
     this.friends.assertCanUse(user);
     const settings = await this.friends.chatSettings(user.workspaceId);
-    if (!settings.gamesEnabled) return { items: [] };
+    if (!settings.gamesEnabled) return { items: [], invites: [] };
+    const invites = await summarize(this.db, await gameInvitesOf(this.db, user.id, user.workspaceId, settings.disabledGames));
     const all = await summarize(this.db, await gamesOf(this.db, user.id, user.workspaceId));
     const items = all
       .filter((g) => g.seats.some((s) => s.userId === user.id && !s.left))
       .map((g) => ({ ...g, myTurn: g.active.some((i) => g.seats[i].userId === user.id) }));
-    return { items: [...items.filter((g) => g.myTurn), ...items.filter((g) => !g.myTurn)] };
+    return { items: [...items.filter((g) => g.myTurn), ...items.filter((g) => !g.myTurn)], invites };
   }
 }

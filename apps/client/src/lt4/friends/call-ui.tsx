@@ -67,6 +67,8 @@ function noticeText(t: T, n: CallNotice): { message: string; color?: string } | 
       return { message: t("You joined the voice chat in another tab or on another device.") };
     case "noAccess":
       return { message: t("You no longer have access to this voice chat."), color: "red" };
+    case "exam":
+      return { message: t("Your exam has started, so the call was ended.") };
     case "removed":
       return { message: t("The group owner removed you from the voice chat."), color: "red" };
     case "roomDeleted":

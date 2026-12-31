@@ -36,6 +36,8 @@ Rollen stehen von oben nach unten. Ganz oben steht immer der **Owner**.
 | Seiten löschen | Seiten direkt in den Papierkorb legen. Ohne: nur zum Löschen markieren, ein Admin bestätigt. Standardmäßig in jeder Rolle |
 | Seiten in andere Bereiche kopieren | Kopie in einen Bereich mit Schreibrecht, auch aus Bereichen mit nur Leserecht |
 | Hausaufgaben-Kalender verwalten | Für alle Gruppen eintragen, Einträge anderer ändern und sehen, wer abgehakt hat, siehe [hausaufgaben-kalender.md](hausaufgaben-kalender.md) |
+| Alben anlegen | Unter „Musik“ Alben für alle anlegen und eigene ändern. Standardmäßig in jeder Rolle, siehe [musik.md](musik.md) |
+| Alben verwalten | Alben anderer ändern und löschen |
 | KI-Assistent nutzen | KI immer nutzen, auch wenn sie auf bestimmte Personen beschränkt ist |
 | KI-Assistent verwalten | Anbieter, Schlüssel und Freigabe einrichten |
 | Alle API-Schlüssel verwalten | API-Schlüssel aller sehen und widerrufen |

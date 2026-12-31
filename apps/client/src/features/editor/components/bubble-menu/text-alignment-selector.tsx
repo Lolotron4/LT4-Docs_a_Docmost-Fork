@@ -11,7 +11,12 @@ import { Menu, Button, Tooltip, rem } from "@mantine/core";
 import type { Editor } from "@tiptap/react";
 import { useEditorState } from "@tiptap/react";
 import { useTranslation } from "react-i18next";
-import { isEditorReady } from "@docmost/editor-ext";
+import {
+  getCellVerticalAlign,
+  isEditorReady,
+  setCellVerticalAlign,
+} from "@docmost/editor-ext";
+import { VERTICAL_ALIGN_ITEMS } from "@/features/editor/components/table/cell-vertical-align";
 
 interface TextAlignmentProps {
   editor: Editor | null;
@@ -45,6 +50,7 @@ export const TextAlignmentSelector: FC<TextAlignmentProps> = ({
         isAlignCenter: ctx.editor.isActive({ textAlign: "center" }),
         isAlignRight: ctx.editor.isActive({ textAlign: "right" }),
         isAlignJustify: ctx.editor.isActive({ textAlign: "justify" }),
+        verticalAlign: getCellVerticalAlign(ctx.editor),
       };
     },
   });
@@ -129,6 +135,31 @@ export const TextAlignmentSelector: FC<TextAlignmentProps> = ({
             {t(item.name)}
           </Menu.Item>
         ))}
+        {editorState.verticalAlign && (
+          <>
+            <Menu.Divider />
+            <Menu.Label>{t("Table cell")}</Menu.Label>
+            {VERTICAL_ALIGN_ITEMS.map((item) => (
+              <Menu.Item
+                key={item.value}
+                leftSection={<item.icon size={16} />}
+                rightSection={
+                  editorState.verticalAlign === item.value ? (
+                    <IconCheck size={16} />
+                  ) : null
+                }
+                onClick={() => {
+                  if (isEditorReady(editor)) {
+                    setCellVerticalAlign(editor, item.value);
+                  }
+                  setIsOpen(false);
+                }}
+              >
+                {t(item.name)}
+              </Menu.Item>
+            ))}
+          </>
+        )}
       </Menu.Dropdown>
     </Menu>
   );

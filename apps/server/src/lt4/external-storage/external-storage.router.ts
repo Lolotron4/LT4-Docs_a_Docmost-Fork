@@ -159,10 +159,34 @@ export class ExternalStorageRouter implements Lt4StorageRouter, OnModuleInit, On
         .where('id', '=', id)
         .execute()
         .catch((err) => this.logger.warn(`Token speichern fehlgeschlagen: ${err?.message}`));
-    });
+    }, (hostKey) => void this.pinHostKey(row, cfg, hostKey));
     const entry = { row, provider, cfg };
     this.targets.set(id, entry);
     return entry;
+  }
+
+  /** Schlüssel der ersten Verbindung merken; ab dann muss er gleich bleiben. */
+  async pinHostKey(row: TargetRow, used: TargetConfig, hostKey: string) {
+    try {
+      const current = await this.db
+        .selectFrom('lt4StorageTargets')
+        .select(['config'])
+        .where('id', '=', row.id)
+        .executeTakeFirst();
+      if (!current) return;
+      const cfg = this.decryptConfig(current);
+      // Inzwischen geändert oder schon bestätigt: nichts überschreiben
+      if (cfg.hostKey || cfg.host !== used.host || (cfg.port || 22) !== (used.port || 22)) return;
+      await this.db
+        .updateTable('lt4StorageTargets')
+        .set({ config: this.encryptConfig({ ...cfg, hostKey }) })
+        .where('id', '=', row.id)
+        .where('config', '=', current.config)
+        .execute();
+      this.logger.log(`Server-Schlüssel von "${row.name}" gemerkt: ${hostKey}`);
+    } catch (err: any) {
+      this.logger.warn(`Server-Schlüssel speichern fehlgeschlagen: ${err?.message ?? err}`);
+    }
   }
 
   private async setStatus(t: CachedTarget, ok: boolean, error?: string) {

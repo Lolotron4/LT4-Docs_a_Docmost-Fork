@@ -22,6 +22,8 @@ export const LT4_PERMISSIONS = [
   "shares_unrestricted",
   "assignments",
   "homework",
+  "albums_create",
+  "albums",
   "ai_manage",
   "ai_use",
   "api_use",
@@ -80,6 +82,7 @@ export const IMPLIED_BY: Partial<Record<Lt4Permission, Lt4Permission>> = {
   groups_all: "groups",
   api_use: "api",
   files_use: "files",
+  albums_create: "albums",
 };
 
 /** Gruppen für die Anzeige im Rollen-Dialog. */
@@ -92,7 +95,7 @@ export const PERMISSION_GROUPS: {
   { label: "Workspace", items: ["settings", "announcements", "webhooks", "audit", "page_stats", "files_use", "files", "history_delete", "backups", "storage", "scim"] },
   { label: "People", items: ["members", "groups", "roles", "edit_timeouts", "presence_all", "friends", "chat_all"] },
   { label: "Pages", items: ["pages_root", "pages_delete", "pages_copy"] },
-  { label: "Content and tools", items: ["spaces", "shares_unrestricted", "assignments", "homework", "grades", "attendance", "templates_create", "templates", "ai_use", "ai_manage", "api_use", "api"] },
+  { label: "Content and tools", items: ["spaces", "shares_unrestricted", "assignments", "homework", "grades", "attendance", "albums_create", "albums", "templates_create", "templates", "ai_use", "ai_manage", "api_use", "api"] },
 ];
 
 export const PERMISSION_LABELS: Record<
@@ -209,6 +212,14 @@ export const PERMISSION_LABELS: Record<
     description:
       "Add homework, class tests and appointments for all groups, change entries of others and see who has ticked them off. Without this right entries are possible for oneself and for spaces with edit access.",
   },
+  albums_create: {
+    label: "Create albums",
+    description: "Create albums under Music that everyone can play, and change own albums. Everyone can have own playlists.",
+  },
+  albums: {
+    label: "Manage albums",
+    description: "Change and delete albums of others",
+  },
   ai_manage: {
     label: "Manage AI assistant",
     description: "Set up provider, keys and who may use the AI assistant",
@@ -305,4 +316,5 @@ export const BASIC_PERMISSIONS: Lt4Permission[] = [
   "api_use",
   "files_use",
   "friends",
+  "albums_create",
 ];

@@ -34,6 +34,7 @@ import {
   WsGateway,
 } from '../../ws/ws.gateway';
 import { hasPermission, roleKeysOf } from '../roles/role-store';
+import { gameInvitesOf } from '../games/game-summary';
 import { ChatNotificationService } from './chat-notification.service';
 import {
   ChatSettings,
@@ -668,7 +669,7 @@ export class FriendsService {
 
   /** Zähler für das Symbol in der Kopfzeile. */
   async summary(user: User) {
-    if (!hasPermission(user, 'friends')) return { enabled: false, unread: 0, incoming: 0 };
+    if (!hasPermission(user, 'friends')) return { enabled: false, unread: 0, incoming: 0, gameInvites: 0 };
     const [unreadMap, incoming] = await Promise.all([
       this.unreadByConversation(user.id),
       this.db
@@ -685,7 +686,9 @@ export class FriendsService {
     const hiddenConv = new Set<string>();
     for (const [other, info] of direct) if (!friendSet.has(other)) hiddenConv.add(info.conversationId);
     for (const [conv, n] of unreadMap) if (!hiddenConv.has(conv)) unread += n;
-    return { enabled: true, unread, incoming: Number(incoming?.n ?? 0) };
+    const { gamesEnabled, disabledGames } = await this.chatSettings(user.workspaceId);
+    const gameInvites = gamesEnabled ? (await gameInvitesOf(this.db, user.id, user.workspaceId, disabledGames)).length : 0;
+    return { enabled: true, unread, incoming: Number(incoming?.n ?? 0), gameInvites };
   }
 
   /** Freundschaften und offene Anfragen der Person (andere Person -> Zustand). */

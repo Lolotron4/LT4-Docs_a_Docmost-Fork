@@ -33,6 +33,11 @@ import {
   newBubblesRun, newCraterWorld, newDefenseRun, newGapsRun, newLandWorld, newPlanetWorld, newWater, planetsOver, planetTotals, playDefenseWave, runLand, runPlanets, runWater,
   solveWater, startDefenseWave, stepDefense, stepLand, stepPlanets, TOWERS, upgradeCost, WATER_COLORS, waterDone,
 } from '@docmost/editor-ext';
+import { clickerAway, clickerCost, clickerMax, clickerOffer, clickerNextPatent, clickerPatents, clickerPower, clickerRate, clickerRobotic, CLICKER_LABS, CLICKER_PERKS, clickerStep, ClickerStep, clickerTo, newClickerRun } from '@docmost/editor-ext';
+import {
+  newSweepRun, newSweepSave, readSweepKey, replaySweep, stepSweep, sweepAllowed, sweepBuy, sweepCombos, SWEEP_COMBOS, SWEEP_DIRS, sweepFinish, sweepKey, SWEEP_MAX_TICKS, SWEEP_MODS, sweepNodeCost, SWEEP_NODES, SweepRun, SweepSave, sweepStats,
+} from '@docmost/editor-ext';
+import { DashAction, dashBuy, DASH_COSTS, dashFinish, DashGear, dashKey, DashRun, dashSeed, newDashRun, newDashSave, replayDash, stepDash } from '@docmost/editor-ext';
 import { blackjackValue } from './engines/blackjack';
 import { CIPHER_TEXTS } from './engines/cipher-texts';
 import { quizItemsOf } from './quiz-pages.service';
@@ -96,8 +101,9 @@ describe('Mini-Games: Rückgängig', () => {
       const o = e.id === 'hangman' ? { source: 'list' } : {};
       let s = e.setup(players, cleanOptions(e, o), seeded(3), 0);
       const stack: any[] = [];
+      const most = UNDO_STEPS;
       let first: { m: any; after: any } | null = null;
-      for (let k = 0; k < 60 && !e.result(s) && stack.length < UNDO_STEPS; k++) {
+      for (let k = 0; k < 60 && !e.result(s) && stack.length < most; k++) {
         const seat = e.active(s)[0];
         if (seat !== 0) {
           const r = undoRng(s);
@@ -1149,6 +1155,190 @@ describe('Mini-Games: die neun Neuen', () => {
     expect(playDefenseWave(r, [[99_999, 'b', 0, 'firewall']])).toBe(false);
   });
 
+  it('Hardware-Klicker: Produktion hängt nicht davon ab, wie oft gerechnet wird', () => {
+    const r = newClickerRun();
+    const go = (...step: ClickerStep) => clickerStep(r, 5, step);
+    go('c', 1000, 16);
+    expect(r.start).toBe(1000);
+    expect(go('b', 1100, 0, 1)).not.toBeNull();
+    expect(go('b', 1100, 0, 5)).toBeNull();
+    r.boost = { k: 'rate', until: 21_100 };
+    const once = structuredClone(r);
+    const often = structuredClone(r);
+    clickerTo(once, 200_000);
+    for (let at = 1100; at < 200_000; at += 700) clickerTo(often, at);
+    clickerTo(often, 200_000);
+    expect(often.chips).toBeCloseTo(once.chips, 6);
+    // Lange weg: fünf Minuten voll, danach halb und höchstens acht Stunden
+    expect(clickerAway(r, 60_000)).toBe(60);
+    expect(clickerAway(r, 65 * 60_000)).toBe(300 + 1800);
+    expect(clickerAway(r, 1e12)).toBe(300 + 4 * 3600);
+    // Ein Klickprogramm bringt nicht mehr als 16 Klicks pro Sekunde
+    const auto = newClickerRun();
+    for (let k = 0; k < 100; k++) clickerStep(auto, 5, ['c', 1000 + k * 100, 100]);
+    expect(auto.clicks).toBeLessThanOrEqual(48 + 16 * 10);
+    // So viele wie angezeigt sind auch bezahlbar, eins mehr nicht
+    for (const chips of [5, 12, 1e4, 1e9, 1e40]) {
+      auto.chips = chips;
+      const n = clickerMax(auto, 0);
+      if (n) expect(clickerCost(auto, 0, n)).toBeLessThanOrEqual(chips);
+      if (n < 1000) expect(clickerCost(auto, 0, n + 1)).toBeGreaterThan(chips);
+    }
+  });
+
+  it('Hardware-Klicker: Angebote, neue Generation und Patente', () => {
+    const r = newClickerRun();
+    clickerStep(r, 9, ['c', 1000, 40]);
+    r.total = 1e12;
+    const found: number[] = [];
+    for (let at = 1000; at < 1000 + 20 * 100_000; at += 1000) {
+      const offer = clickerOffer(r, 9, at);
+      if (!offer) continue;
+      expect(clickerStep(r, 9, ['l', at, offer.slot + 1])).toBeNull();
+      expect(clickerStep(r, 9, ['l', at, offer.slot])).not.toBeNull();
+      expect(clickerStep(r, 9, ['l', at, offer.slot])).toBeNull();
+      found.push(offer.slot);
+    }
+    expect(found).toEqual(range(20));
+    const more = clickerPatents(r);
+    expect(more).toBeGreaterThan(9);
+    expect(clickerStep(r, 9, ['x', r.t, 0])).toBeNull();
+    expect(clickerStep(r, 9, ['g', r.t])).not.toBeNull();
+    expect(clickerStep(r, 9, ['g', r.t])).toBeNull();
+    expect([r.patents, r.chips, r.gens]).toEqual([more, 0, 1]);
+    expect(clickerStep(r, 9, ['x', r.t, 0])).not.toBeNull();
+    expect(r.spent).toBe(1);
+    expect(clickerStep(r, 9, ['b', r.t, 99, 1])).toBeNull();
+    expect(clickerStep(r, 9, ['z' as any, r.t])).toBeNull();
+  });
+
+  it('Hardware-Klicker: gespeicherte Fabrik steht bis zum Laden still', () => {
+    const { e, s } = make('clicker', 2, { end: 'm60' });
+    const t0 = 10_000_000;
+    e.move(s, 0, { t: 'go', from: 0, q: [['c', t0, 40], ['b', t0 + 10, 0, 1]] }, seeded(1), t0 + 10);
+    s.seats[0].run.boost = { k: 'rate', until: t0 + 5_000 };
+    const later = JSON.parse(JSON.stringify(s));
+    e.reseat!(later, [true, false]);
+    e.shift!(later, 5 * 86_400_000);
+    expect(e.active(later)).toEqual([0]);
+    expect(later.seats[1].run.start).toBe(0);
+    expect(e.deadline!(later)! - e.deadline!(s)!).toBe(5 * 86_400_000);
+    clickerTo(s.seats[0].run, t0 + 60_000);
+    clickerTo(later.seats[0].run, t0 + 60_000 + 5 * 86_400_000);
+    expect(later.seats[0].run.chips).toBeCloseTo(s.seats[0].run.chips, 6);
+    const mark = e.checkpoint!(later);
+    e.move(later, 0, { t: 'go', from: 2, q: [['h', t0 + 900_000 + 5 * 86_400_000]] }, seeded(1), t0 + 900_000 + 5 * 86_400_000);
+    expect(e.checkpoint!(later)).toBeGreaterThan(mark);
+    expect(e.info!(later, 0)).toMatchObject({ generation: 1 });
+  });
+
+  it('Hardware-Klicker: Forschungsprojekte und Patent-Verbesserungen', () => {
+    const at = 10_000_000;
+    const lab = (id: string) => CLICKER_LABS.findIndex((l) => l.id === id);
+    const perk = (id: string) => CLICKER_PERKS.findIndex((x) => x.id === id);
+    const r = newClickerRun();
+    // Alte Spielstände kennen noch keine Projekte
+    expect(r.labs).toBeUndefined();
+    clickerStep(r, 1, ['c', at, 1]);
+    r.own = r.own.map(() => 10);
+    expect(clickerStep(r, 1, ['r', at, lab('solder')])).toBeNull();
+    // Jedes Projekt und jede Verbesserung lässt sich genau einmal holen, und nichts wird dadurch schlechter
+    CLICKER_LABS.forEach((l, i) => {
+      r.chips = l.cost;
+      const before = [clickerRate(r), clickerPower(r)];
+      expect(clickerStep(r, 1, ['r', at, i])).not.toBeNull();
+      expect(r.chips).toBe(0);
+      if (l.kinds || l.all) expect(clickerRate(r)).toBeGreaterThan(before[0]);
+      if (l.click || l.all) expect(clickerPower(r)).toBeGreaterThan(before[1]);
+      r.chips = 1e40;
+      expect(clickerStep(r, 1, ['r', at, i])).toBeNull();
+    });
+    expect(clickerStep(r, 1, ['r', at, CLICKER_LABS.length])).toBeNull();
+    r.patents = 1e6;
+    CLICKER_PERKS.forEach((_, i) => i !== perk('archive') && expect(clickerStep(r, 1, ['x', at, i])).not.toBeNull());
+    // Der Preis für das nächste Patent passt zur Zahl der Patente
+    r.patents = 100;
+    r.total = clickerNextPatent(r) * 1.0001;
+    expect(clickerPatents(r)).toBe(1);
+    r.total = clickerNextPatent(r) * 0.9999;
+    expect(clickerPatents(r)).toBe(0);
+    // Neue Generation: Projekte weg, mit Archiv bleiben sie; das zweite Werk startet mit
+    r.total = 1e30;
+    const kept = { ...r, own: [...r.own], perks: [...r.perks, perk('archive')] };
+    clickerStep(r, 1, ['g', at]);
+    clickerStep(kept, 1, ['g', at]);
+    expect([r.labs, r.own.slice(0, 7)]).toEqual([[], [10, 10, 5, 10, 10, 5, 0]]);
+    expect(kept.labs).toHaveLength(CLICKER_LABS.length);
+  });
+
+  it('Hardware-Klicker: Schutz vor Auto-Klickern', () => {
+    const { e, s } = make('clicker', 2, { end: 'never', guard: 'on' });
+    const t0 = 10_000_000;
+    const send = (seat: number, ...q: any[]) => e.move(s, seat, { t: 'go', from: s.seats[seat].run.n, q }, seeded(1), q[q.length - 1][1]);
+    const run = s.seats[0].run;
+    // Zehn Klicks pro Sekunde ohne Pause überhitzen nach gut einer Minute, danach zählt nichts mehr
+    let sec = 0;
+    while (!run.hot && sec < 300) send(0, ['c', t0 + ++sec * 1000, 10]);
+    expect(sec).toBeGreaterThan(55);
+    expect(sec).toBeLessThan(70);
+    const before = run.clicks;
+    send(0, ['c', t0 + ++sec * 1000, 10]);
+    expect(run.clicks).toBe(before);
+    send(0, ['f', t0 + ++sec * 1000], ['c', t0 + sec * 1000 + 10, 10]);
+    expect(run.clicks).toBe(before + 10);
+    send(0, ['o', t0 + ++sec * 1000]);
+    expect(run.hot).toBe(true);
+    // Umschalten darf nur, wer eingeladen hat, und es gilt für alle
+    expect(() => send(1, ['s', t0, 0])).toThrow();
+    expect(e.quiet!({ t: 'go', q: [['s', t0, 0]] })).toBe(false);
+    send(0, ['s', t0 + ++sec * 1000, 0]);
+    expect(s.seats.map((x: any) => [x.run.guard, x.run.hot])).toEqual([[false, false], [false, false]]);
+    send(0, ['o', t0 + ++sec * 1000], ['c', t0 + sec * 1000, 10]);
+    expect(run.clicks).toBe(before + 20);
+  });
+
+  it('Hardware-Klicker: erkennt Auto-Klicker an gleichmäßigen Abständen', () => {
+    const rng = seeded(5);
+    const gaps = (mid: number, spread: number) => range(40).map(() => mid + (rng.int(2001) / 1000 - 1) * spread * mid);
+    expect(clickerRobotic(gaps(100, 0.05))).toBe(true);
+    expect(clickerRobotic([...gaps(500, 0.01).slice(3), 900, 30, 700])).toBe(true);
+    expect(clickerRobotic(gaps(20, 0.5))).toBe(true);
+    for (let i = 0; i < 200; i++) expect(clickerRobotic(gaps(150, 0.2))).toBe(false);
+    expect(clickerRobotic(gaps(100, 0).slice(1))).toBe(false);
+  });
+
+  it('Hardware-Klicker: Server rechnet nach, Zeitlimit, Ziel und doppelte Pakete', () => {
+    const { e, s } = make('clicker', 2, { end: 'm10' });
+    const t0 = 10_000_000;
+    const send = (seat: number, from: number, q: any[], now = t0 + 1000) => e.move(s, seat, { t: 'go', from, q }, seeded(1), now);
+    expect(e.deadline!(s)).toBeNull();
+    send(0, 0, [['c', t0, 20], ['b', t0 + 10, 0, 1]]);
+    send(0, 0, [['c', t0, 20], ['b', t0 + 10, 0, 1], ['c', t0 + 500, 2]]);
+    expect(s.seats[0].run.clicks).toBe(22);
+    for (const q of [[['c', t0 + 60_000, 1]], [['c', t0 - 5, 1]], [['c', t0 + 600, 1e9]], ['c'], [], [['b', t0 + 600, 11, 1]]]) expect(() => send(0, 3, q)).toThrow();
+    expect(() => send(0, 9, [['c', t0 + 600, 1]])).toThrow();
+    expect(e.quiet!({ t: 'go' })).toBe('own');
+    expect(e.quiet!({ t: 'giveup' })).toBe(false);
+    // Die Uhr läuft für jede Person ab dem eigenen ersten Klick
+    expect(e.deadline!(s)).toBe(t0 + 600_000);
+    expect(e.tick!(s, t0 + 601_500, seeded(1))).toBe(true);
+    expect(e.active(s)).toEqual([1]);
+    expect(s.seats[0].run.t).toBe(t0 + 600_000);
+    send(1, 0, [['c', t0 + 700_000, 5]], t0 + 700_100);
+    send(1, 1, [['c', t0 + 1_300_000, 5]], t0 + 1_300_000);
+    expect(e.result(s)!.winners).toEqual([0]);
+
+    const race = make('clicker', 2, { end: 'c6' });
+    for (const seat of [0, 1]) {
+      race.e.move(race.s, seat, { t: 'go', from: 0, q: [['c', t0, 1]] }, seeded(1), t0);
+      race.s.seats[seat].run.own[4] = 20 + seat * 20;
+      race.e.move(race.s, seat, { t: 'go', from: 1, q: [['h', t0 + 290_000 - seat * 100_000]] }, seeded(1), t0 + 290_000);
+    }
+    expect(race.e.result(race.s)).toMatchObject({ winners: [1] });
+    expect(race.e.replaceable!(race.s)).toBe(true);
+    expect(e.replaceable!(make('clicker', 2, {}).s)).toBe(false);
+  });
+
   it('Seifenblasen: Bahn endet immer auf einem freien Feld, Felder sind zu schaffen', () => {
     const cleared: Record<string, number> = { easy: 0, medium: 0, hard: 0 };
     for (const level of Object.keys(cleared)) {
@@ -1237,5 +1427,255 @@ describe('Mini-Games: die neun Neuen', () => {
     e.move(s, 1, { t: 'giveup' }, seeded(1), 6000);
     expect(planetsOver(s.base)).toBe(true);
     expect(e.result(s)!.winners).toEqual([0]);
+  });
+});
+
+describe('Datenputz', () => {
+  const make = (id: string, n: number, o: any) => {
+    const e = engineOf(id);
+    return { e, s: e.setup(n, cleanOptions(e, o), seeded(5), 1000) };
+  };
+  /** Fährt im Kreis und nimmt Daten mit; reicht für die ersten Sektoren */
+  const fly = (r: SweepRun, ticks = SWEEP_MAX_TICKS) => {
+    let keys = '';
+    while (!r.over && keys.length < ticks) {
+      const dir = Math.floor(r.t / 3) % SWEEP_DIRS;
+      keys += sweepKey(dir, r.t % 50 === 0);
+      stepSweep(r, dir, r.t % 50 === 0);
+    }
+    return keys;
+  };
+  const strong = (): SweepSave => ({ ...newSweepSave(), nodes: { power: 12, hp: 15, rate: 5, pulse: 1 } });
+
+  it('liest jede Eingabe wieder genau so ein und lehnt fremde Zeichen ab', () => {
+    for (let dir = -1; dir < SWEEP_DIRS; dir++) for (const pulse of [false, true]) expect(readSweepKey(sweepKey(dir, pulse), 0)).toEqual({ dir, pulse });
+    for (const x of ['/', '\u00b2', '€']) expect(readSweepKey(x, 0)).toBeNull();
+  });
+
+  it('kommt beim Nachspielen auf denselben Stand, mit jedem Modul und in jedem Laufwerk', () => {
+    for (let i = 0; i < SWEEP_MODS.length; i++) {
+      const save = { ...strong(), best: 27, mods: Object.fromEntries(SWEEP_MODS.map((m) => [m, 2])), slots: [0, 1, 2, 5].map((k) => SWEEP_MODS[(i + k) % SWEEP_MODS.length]) } as SweepSave;
+      const [a, b] = [0, 1].map(() => newSweepRun(save, 7, 'medium', i * 2 + 4, i % 4));
+      const keys = fly(a, 700);
+      expect(replaySweep(b, keys)).toBe(true);
+      const plain = ({ random, events, ...r }: SweepRun) => JSON.parse(JSON.stringify(r));
+      expect(plain(b)).toEqual(plain(a));
+      expect(JSON.stringify(plain(a))).not.toMatch(/null|NaN/);
+    }
+  });
+
+  it('macht jeden Knoten über andere erreichbar, und jede Stufe bringt etwas', () => {
+    const save = { ...newSweepSave(), bits: 1e30, cores: 1000 };
+    expect(sweepBuy(save, ['node', 'rate'])).toBe(false);
+    for (let round = 0; round < 10; round++) for (const n of SWEEP_NODES) sweepBuy(save, ['node', n.id]);
+    for (const n of SWEEP_NODES) {
+      expect(save.nodes[n.id]).toBeGreaterThan(0);
+      if (n.id !== 'slots') expect(sweepStats({ ...save, nodes: { ...save.nodes, [n.id]: 2 } })).not.toEqual(sweepStats({ ...save, nodes: { ...save.nodes, [n.id]: 1 } }));
+    }
+    expect(sweepNodeCost(save, 'slots')).toBeNull();
+    expect(sweepBuy(save, ['node', 'slots'])).toBe(false);
+    for (const m of SWEEP_MODS) expect(sweepBuy(save, ['mod', m])).toBe(true);
+    expect(save.slots).toHaveLength(4);
+    for (const c of SWEEP_COMBOS) {
+      expect(sweepBuy(save, ['slots', c.mods])).toBe(true);
+      expect(sweepCombos(save.slots)).toEqual([c.id]);
+    }
+    for (const bad of [['split', 'split'], ['x'], SWEEP_MODS.slice(0, 5)]) expect(sweepBuy(save, ['slots', bad as any])).toBe(false);
+    for (const bad of [['node', '__proto__'], ['mod', 'constructor'], ['x', 1], null, 'node']) expect(sweepBuy(save, bad as any)).toBe(false);
+  });
+
+  it('gibt Kerne nur beim ersten Mal und Prüfungen nur in sauberen Sektoren', () => {
+    const save = strong();
+    const won = (sector: number, trial = 0) => {
+      const r = newSweepRun(save, 3, 'easy', sector, trial);
+      Object.assign(r, { over: 'won', t: 100 });
+      return sweepFinish(save, r);
+    };
+    expect(sweepAllowed(save, 0, 1)).toBe(false);
+    expect(won(0)).toMatchObject({ cores: 1, news: true });
+    expect(won(0)).toMatchObject({ cores: 0, news: false });
+    expect(sweepAllowed(save, 0, 1)).toBe(true);
+    expect(sweepAllowed(save, 2, 0)).toBe(false);
+    expect(won(0, 2)).toMatchObject({ cores: 1 });
+    expect(won(0, 2)).toMatchObject({ cores: 0 });
+    expect(save).toMatchObject({ best: 1, trials: [2], runs: 4, ticks: 400 });
+    for (const k of [1, 2, 3]) won(k);
+    expect(won(4).cores).toBe(3);
+  });
+
+  it('spielt Einsätze auf dem Server nach und lehnt Unpassendes ab', () => {
+    const { e, s } = make('sweep', 2, { end: 'd1', level: 'easy' });
+    const go = (seat: number, m: any) => e.move(s, seat, JSON.parse(JSON.stringify(m)), seeded(1), 1000);
+    Object.assign(s.seats[0].save, { nodes: strong().nodes, bits: 100 });
+    const save = () => s.seats[0].save as SweepSave;
+    expect(() => go(0, { t: 'run', n: 0, sector: 1, trial: 0, keys: '0' })).toThrow();
+    expect(() => go(0, { t: 'run', n: 0, sector: 0, trial: 0, keys: '' })).toThrow();
+    for (let k = 0; k < 40 && !s.seats[0].done; k++) {
+      const { n, best: sector } = save();
+      const keys = fly(newSweepRun(save(), s.seed, s.level, sector));
+      expect(() => go(0, { t: 'run', n, sector, trial: 0, keys: keys + '0'.repeat(SWEEP_MAX_TICKS) })).toThrow();
+      go(0, { t: 'run', n, sector, trial: 0, keys });
+      expect(() => go(0, { t: 'run', n, sector, trial: 0, keys })).toThrow('another window');
+    }
+    expect(save().best).toBe(5);
+    expect(e.active(s)).toEqual([1]);
+    expect(e.view(s, 1).save.best).toBe(0);
+    expect(JSON.stringify(e.view(s, 1).seats)).not.toContain('nodes');
+    // Käufe: doppelt geschickte zählen einmal
+    s.seats[1].save.bits = 100;
+    go(1, { t: 'buy', from: 0, q: [['node', 'power']] });
+    go(1, { t: 'buy', from: 0, q: [['node', 'power'], ['node', 'hp']] });
+    expect(s.seats[1].save).toMatchObject({ n: 2, nodes: { power: 1, hp: 1 } });
+    expect(() => go(1, { t: 'buy', from: 5, q: [['node', 'power']] })).toThrow();
+    go(1, { t: 'giveup' });
+    expect(e.result(s)).toMatchObject({ winners: [0], scores: [5, 0] });
+  });
+
+  it('beendet Spiele auf Zeit genau nach der Einsatzzeit', () => {
+    const { e, s } = make('sweep', 1, { end: 'm10' });
+    s.seats[0].save.ticks = s.limit - 60;
+    const { save } = s.seats[0];
+    const keys = fly(newSweepRun(save, s.seed, s.level, 0, 0, 60));
+    expect(keys).toHaveLength(60);
+    expect(() => e.move(s, 0, { t: 'run', n: 0, sector: 0, trial: 0, keys: keys + '0' }, seeded(1), 1000)).toThrow();
+    e.move(s, 0, { t: 'run', n: 0, sector: 0, trial: 0, keys }, seeded(1), 1000);
+    expect(e.result(s)).toMatchObject({ winners: [], reason: 'Game finished' });
+  });
+});
+
+describe('Neonläufer', () => {
+  const make = (n: number, o: any) => {
+    const e = engineOf('dash');
+    return { e, s: e.setup(n, cleanOptions(e, o), seeded(5), 1000) };
+  };
+  const none: DashGear = { up: {}, shields: 0, set: 0 };
+  const PLANS: (DashAction | null)[][] = [
+    [null], ['left'], ['right'], ['jump'], ['roll'], ['left', 'left'], ['right', 'right'], ['left', 'jump'], ['right', 'jump'], ['left', 'roll'], ['right', 'roll'],
+    ['left', 'left', 'jump'], ['right', 'right', 'jump'], ['left', 'left', 'roll'], ['right', 'right', 'roll'], ['jump', 'roll'],
+  ];
+  /** Probiert ein paar Zugfolgen durch und nimmt die, mit der es am längsten gut geht */
+  const think = (r: DashRun): DashAction | null => {
+    let top = -1;
+    let first: DashAction | null = null;
+    for (const plan of PLANS) for (const wait of plan.length > 1 ? [8, 18, 32, 45] : [1]) {
+      const c: DashRun = structuredClone({ ...r, coins: [], events: [] });
+      let k = 0;
+      for (; !c.over && k < 110; k++) stepDash(c, k % wait === 0 ? (plan[k / wait] ?? null) : null);
+      const v = (c.over ? k - (plan[0] ? 14 : 0) : 200) - plan.filter(Boolean).length - (c.chase && !r.chase ? 60 : 0);
+      if (v > top) {
+        top = v;
+        first = plan[0];
+      }
+    }
+    return first;
+  };
+  /** Läuft bis zum Ende oder so viele Meter; ohne Denken einfach geradeaus */
+  const run = (r: DashRun, meters = 1e9, clever = false) => {
+    let keys = '';
+    let noted = 0;
+    while (!r.over && r.dist < meters) {
+      const a = clever && r.t % 6 === 0 ? think(r) : null;
+      stepDash(r, a);
+      if (!a) continue;
+      keys += dashKey(r.t - noted, a);
+      noted = r.t;
+    }
+    return r.t > noted ? keys + dashKey(r.t - noted, null) : keys;
+  };
+
+  it('baut Strecken, die auf jeder Stufe zu schaffen sind, und rechnet sie gleich nach', () => {
+    for (const [level, seed] of [['easy', 3], ['medium', 11], ['hard', 8]] as const) {
+      const r = newDashRun(none, seed, level);
+      const keys = run(r, 1200, true);
+      expect(r.over).toBe('');
+      expect(r.stats.coins).toBeGreaterThan(40);
+      const again = newDashRun(none, seed, level);
+      expect(replayDash(again, keys)).toBe(true);
+      expect({ ...again, events: [] }).toEqual({ ...r, events: [] });
+      expect(replayDash(newDashRun(none, seed, level), keys + dashKey(5, null))).toBe(true);
+    }
+  }, 60_000);
+
+  const bare = (objects: any[], gear = none) => Object.assign(newDashRun(gear, 1, 'medium'), { objects: objects.map((o, id) => ({ id, len: 0.5, lane: 1, ...o })), coins: [], items: [], next: 1e9 }) as DashRun;
+  const go = (r: DashRun, at: number, a: DashAction | null, until: number) => {
+    let used = false;
+    while (!r.over && r.dist < until) {
+      const now = !used && r.dist >= at;
+      stepDash(r, now ? a : null);
+      used ||= now;
+    }
+    return r;
+  };
+  it('unterscheidet springen, rutschen, ausweichen und Dächer', () => {
+    expect(go(bare([{ k: 'low', z: 20 }]), 0, null, 30).over).toBe('crash');
+    expect(go(bare([{ k: 'low', z: 20 }]), 17.5, 'jump', 30).over).toBe('');
+    expect(go(bare([{ k: 'high', z: 20 }]), 17.5, 'jump', 30).over).toBe('crash');
+    expect(go(bare([{ k: 'high', z: 20 }]), 17.5, 'roll', 30).over).toBe('');
+    expect(go(bare([{ k: 'wall', z: 20 }]), 17.5, 'jump', 30).over).toBe('crash');
+    expect(go(bare([{ k: 'wall', z: 20 }]), 15, 'left', 30).over).toBe('');
+    const ramp = go(bare([{ k: 'ramp', z: 20, len: 17 }]), 0, null, 33);
+    expect(ramp).toMatchObject({ over: '', y: 2.4, onRoof: true });
+    expect(go(ramp, 0, null, 50).y).toBe(0);
+    // Ein Entgegenkommender ist früher da
+    expect(go(bare([{ k: 'mover', z: 60, len: 12 }]), 0, null, 99).dist).toBeCloseTo(60, 0);
+  });
+  it('lässt einmal anstoßen, beim zweiten Mal ist Schluss', () => {
+    const truck = { k: 'truck', z: 10, len: 60, lane: 0 };
+    const r = go(bare([truck]), 20, 'left', 25);
+    expect(r).toMatchObject({ over: '', lane: 1 });
+    expect(r.chase).toBeGreaterThan(0);
+    expect(go(r, 0, 'left', 40).over).toBe('caught');
+  });
+  it('rettet mit Schutzfeld und fliegt mit dem Raketenrucksack darüber', () => {
+    const wall = [{ k: 'wall', z: 40 }, { k: 'wall', z: 41, lane: 2 }];
+    const r = go(bare(wall, { ...none, shields: 1 }), 30, 'shield', 60);
+    expect(r).toMatchObject({ over: '', used: 1, shields: 0 });
+    expect(go(bare([{ k: 'wall', z: 40 }], { ...none, up: { start: 6 } }), 0, null, 60).over).toBe('');
+    // Gesammelt wird jede Münze nur einmal
+    const c = bare([]);
+    c.coins = [{ id: 1, lane: 1, z: 10, y: 0 }, { id: 2, lane: 0, z: 10, y: 0 }];
+    c.items = [{ id: 3, k: 'magnet', lane: 1, z: 15, y: 0 }];
+    expect(go(c, 0, null, 30).stats).toMatchObject({ coins: 1, power: 1 });
+  });
+
+  it('kauft nur, was geht', () => {
+    const save = { ...newDashSave(), coins: 100_000 };
+    for (const bad of [['up', '__proto__'], ['skin', 'x'], ['wear', 'gold'], ['skin', 'volt'], ['x'], null, 'up']) expect(dashBuy(save, bad as any)).toBe(false);
+    for (let i = 0; i < DASH_COSTS.length; i++) expect(dashBuy(save, ['up', 'jet'])).toBe(true);
+    expect(dashBuy(save, ['up', 'jet'])).toBe(false);
+    expect(dashBuy(save, ['skin', 'gold'])).toBe(true);
+    expect(save).toMatchObject({ skin: 'gold', n: 7, coins: 100_000 - DASH_COSTS.reduce((a, b) => a + b, 0) - 18_000 });
+    save.coins = 0;
+    expect(dashBuy(save, ['shield'])).toBe(false);
+  });
+  it('zählt Aufgaben und erhöht danach den Punktefaktor', () => {
+    const save = newDashSave();
+    const r = newDashRun(none, 1, 'easy');
+    r.dist = 700;
+    Object.assign(r.stats, { coins: 150, jumps: 10 });
+    expect(dashFinish(save, r).up).toBe(false);
+    expect(save).toMatchObject({ done: [150, 10, 600], set: 0 });
+    r.dist = 5;
+    r.stats.jumps = 20;
+    expect(dashFinish(save, r).up).toBe(true);
+    expect(save).toMatchObject({ done: [0, 0, 0], set: 1, runs: 2, coins: 300 });
+    expect(newDashRun(save, 1, 'easy').multi).toBe(2);
+  });
+
+  it('spielt Läufe auf dem Server nach, zeigt Geister und wertet den besten Lauf', () => {
+    const { e, s } = make(2, { end: 'r1' });
+    const post = (seat: number, m: any) => e.move(s, seat, JSON.parse(JSON.stringify(m)), seeded(1), 1000);
+    const keys = run(newDashRun(none, dashSeed(s.seed, 0), s.level), 300, true);
+    for (const bad of ['', 'ab', '000', keys + dashKey(4000, null).repeat(40), 5]) expect(() => post(0, { t: 'run', n: 0, keys: bad })).toThrow();
+    expect(() => post(0, { t: 'run', n: 3, keys })).toThrow('another window');
+    post(0, { t: 'run', n: 0, keys });
+    expect(s.seats[0]).toMatchObject({ done: true, save: { runs: 1 } });
+    expect(s.seats[0].save.far).toBe(300);
+    expect(e.view(s, 1).ghosts).toMatchObject([{ seat: 0, run: 0, keys }]);
+    expect(e.view(s, 0).ghosts).toEqual([]);
+    expect(JSON.stringify(e.view(s, 1).seats)).not.toContain('coins');
+    post(1, { t: 'run', n: 0, keys: run(newDashRun(none, dashSeed(s.seed, 0), s.level)) });
+    expect(s.ghosts).toEqual([]);
+    expect(e.result(s)).toMatchObject({ winners: [0], reason: 'The best run wins' });
   });
 });

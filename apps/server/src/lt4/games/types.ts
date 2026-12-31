@@ -42,6 +42,8 @@ export interface GameEngine<S = any> {
   options?: Record<string, OptionValue[]>;
   /** Freitext-Optionen: Name -> höchste Länge */
   textOptions?: Record<string, number>;
+  /** Designs, die sich jede Person für die eigenen Figuren aussucht (nur Aussehen). Das erste ist der Standard. */
+  looks?: string[];
   /** Computer-Mitspieler möglich? */
   bots: boolean;
   /** extra = vorab geladene Daten (GameRow.state eines offenen Spiels), z. B. Fragen aus Seiten */
@@ -58,10 +60,24 @@ export interface GameEngine<S = any> {
   tick?(s: S, now: number, rng: Rng): boolean;
   /** Pause vor dem nächsten Computer-Zug in ms (Standard 900), z. B. bis der Stoß abgespielt ist. */
   botDelay?(s: S): number;
-  /** Zug ändert nur eigene Entwürfe: andere nicht benachrichtigen */
-  quiet?(m: any): boolean;
+  /** Zug ändert nur eigene Entwürfe: andere nicht benachrichtigen. 'own' = der neue Stand kommt trotzdem zurück */
+  quiet?(m: any): boolean | 'own';
+  /** false = Abwesende dürfen nicht für beendet erklärt werden, ihr Stand bleibt liegen */
+  replaceable?(s: S): boolean;
   /** false = eigene Züge lassen sich nicht zurücknehmen (Echtzeit oder eigene Lösung) */
   undo?: boolean;
+  /** Aufgeben regelt das Spiel selbst (statt „die andere Seite gewinnt“) */
+  leave?(s: S, seat: number): void;
+  /** Spielstände lassen sich speichern und in einem Chat wieder laden (game-saves.service.ts) */
+  saves?: boolean;
+  /** Ändert sich der Wert, legt der Server einen automatischen Spielstand an */
+  checkpoint?(s: S): number;
+  /** Kurzangaben für die Liste der Spielstände, seat = Platz der Person, der die Liste gehört */
+  info?(s: S, seat: number): Record<string, unknown>;
+  /** Geladenen Stand an die Plätze anpassen, die noch besetzt sind */
+  reseat?(s: S, keep: boolean[]): void;
+  /** Uhrzeiten im geladenen Stand um ms verschieben, damit die Zeit seit dem Speichern nicht zählt */
+  shift?(s: S, ms: number): void;
   /** Zug des Computers (auch für Ausgestiegene). */
   auto(s: S, seat: number, rng: Rng): any;
 }

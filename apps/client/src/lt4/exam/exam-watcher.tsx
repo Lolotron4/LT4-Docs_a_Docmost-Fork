@@ -9,6 +9,18 @@ import { useTranslation } from "react-i18next";
 import { buildPageUrl } from "@/features/page/page.utils";
 import { EXAM_ACTIVE_KEY, getMyActiveExams } from "./exam-service";
 
+/** Laufende Prüfungen der Person, alle 15 Sekunden neu. */
+export function useMyActiveExams() {
+  return useQuery({
+    queryKey: [EXAM_ACTIVE_KEY],
+    queryFn: getMyActiveExams,
+    refetchInterval: 15_000,
+    refetchOnWindowFocus: true,
+    retry: false,
+    staleTime: 5_000,
+  });
+}
+
 /**
  * Läuft für die angemeldete Person gerade eine Prüfung mit gesperrten
  * Seiten, wird sie automatisch dorthin geleitet (z. B. wenn die Lehrkraft
@@ -18,14 +30,7 @@ export function ExamWatcher() {
   const navigate = useNavigate();
   const location = useLocation();
   const { ready } = useTranslation();
-  const { data } = useQuery({
-    queryKey: [EXAM_ACTIVE_KEY],
-    queryFn: getMyActiveExams,
-    refetchInterval: 15_000,
-    refetchOnWindowFocus: true,
-    retry: false,
-    staleTime: 5_000,
-  });
+  const { data } = useMyActiveExams();
   const exam = data?.exams.find((e) => e.lockScope !== "none");
   const handled = useRef<string | null>(null);
 

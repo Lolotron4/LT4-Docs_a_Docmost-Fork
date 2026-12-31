@@ -1,69 +1,74 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 // Spiel aussuchen, einstellen und in den Chat einladen (oder allein losspielen).
-import { useEffect, useState } from "react";
-import { Button, CloseButton, Group, Modal, NumberInput, Select, SimpleGrid, Stack, Text, TextInput, UnstyledButton } from "@mantine/core";
-import { IconArrowLeft, IconPlus, IconSearch } from "@tabler/icons-react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { Button, Checkbox, CloseButton, Group, Modal, NumberInput, ScrollArea, Select, Stack, Text, TextInput } from "@mantine/core";
+import { useMediaQuery } from "@mantine/hooks";
+import { IconArrowLeft, IconPlus } from "@tabler/icons-react";
 import { useMutation } from "@tanstack/react-query";
 import { useSetAtom } from "jotai";
 import { useTranslation } from "react-i18next";
+import { useFriendsOverview } from "../friends/friends-service";
 import { PageLinkPicker } from "../friends/page-link-picker";
-import { GameInfo, GAMES, OptionDef } from "./catalog";
-import { openGameAtom, startGame, useCreateGame } from "./games-service";
+import { PresenceAvatar } from "../friends/presence-avatar";
+import { GameInfo, isIdle, OptionDef } from "./catalog";
+import { GameTarget, openGameAtom, startGame, useCreateGame } from "./games-service";
+import { GameBrowser } from "./game-browser";
+import { NO_FILTER } from "./library";
+import { SavedGames } from "./tycoon-saves";
 import classes from "./games.module.css";
 
-export function GamePicker({ opened, onClose, conversationId, disabledGames, onCreated }: {
+const SavedChessSet = lazy(() => import("./boards/chess-set-picker").then((m) => ({ default: m.SavedChessSet })));
+
+export function GamePicker({ opened, onClose, conversationId, round, disabledGames, onCreated }: {
   opened: boolean;
   onClose: () => void;
-  conversationId: string;
+  /** fehlt im Freunde-Menü: Dann wählt man aus, wer mitspielt, und es geht ohne Chat los. */
+  conversationId?: string;
+  /** die Unterhaltung ist eine Spielrunde ohne Chat */
+  round?: boolean;
   disabledGames: string[];
   onCreated: () => void;
 }) {
   const { t } = useTranslation();
-  const [query, setQuery] = useState("");
+  const small = useMediaQuery("(max-width: 48em)");
+  const [filter, setFilter] = useState(NO_FILTER);
   const [game, setGame] = useState<GameInfo | null>(null);
   useEffect(() => {
     if (opened) {
-      setQuery("");
+      setFilter(NO_FILTER);
       setGame(null);
     }
   }, [opened]);
-  const q = query.trim().toLowerCase();
-  const list = GAMES.filter(
-    (g) => !disabledGames.includes(g.id) && (!q || `${t(g.name)} ${g.name} ${g.search}`.toLowerCase().includes(q)),
-  );
+  // Zurück aus den Einstellungen: wieder zu dem Spiel, das man angeklickt hatte
+  const list = useRef<HTMLDivElement>(null);
+  const last = useRef<string | null>(null);
+  useEffect(() => {
+    if (game) last.current = game.id;
+    else if (last.current) {
+      const tiles = list.current?.querySelectorAll<HTMLElement>(`[data-game="${last.current}"]`);
+      last.current = null;
+      const tile = tiles?.[tiles.length - 1];
+      tile?.focus({ preventScroll: true });
+      tile?.scrollIntoView({ block: "center" });
+    }
+  }, [game]);
   return (
-    <Modal opened={opened} onClose={onClose} title={game ? `${game.icon} ${t(game.name)}` : t("Play a game")} zIndex={400} size={game ? "md" : "xl"}>
+    <Modal
+      opened={opened} onClose={onClose} title={game ? `${game.icon} ${t(game.name)}` : t("Play a game")} zIndex={400}
+      size={game ? "md" : 980} fullScreen={small && !game}
+    >
       {game ? (
-        <Setup key={game.id} game={game} conversationId={conversationId} onBack={() => setGame(null)} onDone={() => { onCreated(); onClose(); }} />
+        <Setup key={game.id} game={game} conversationId={conversationId} round={round} onBack={() => setGame(null)} onDone={() => { onCreated(); onClose(); }} />
       ) : (
-        <Stack gap="sm">
-          <TextInput leftSection={<IconSearch size={16} />} placeholder={t("Search games…")} value={query} onChange={(e) => setQuery(e.currentTarget.value)} data-autofocus />
-          <SimpleGrid cols={{ base: 1, xs: 2, sm: 3 }} spacing="xs">
-            {list.map((g) => (
-              <UnstyledButton key={g.id} className={classes.tile} onClick={() => setGame(g)}>
-                <Group gap="sm" wrap="nowrap" align="flex-start">
-                  <Text size="26px" lh={1} aria-hidden>{g.icon}</Text>
-                  <div>
-                    <Text size="sm" fw={600}>{t(g.name)}</Text>
-                    <Text size="xs" c="dimmed">{t(g.about)}</Text>
-                    <Text size="xs" c="dimmed">
-                      👤 {g.players[0] === g.players[1] ? g.players[0] : `${g.players[0]}–${g.players[1]}`}
-                      {g.bots ? " · 🤖" : ""}
-                    </Text>
-                  </div>
-                </Group>
-              </UnstyledButton>
-            ))}
-          </SimpleGrid>
-          {!list.length && <Text size="sm" c="dimmed" ta="center">{t("No games found")}</Text>}
-          <Text size="xs" c="dimmed">🤖 {t("= can also be played against the computer")}</Text>
-        </Stack>
+        <div ref={list}>
+          <GameBrowser disabledGames={disabledGames} filter={filter} onFilter={setFilter} onPick={setGame} />
+        </div>
       )}
     </Modal>
   );
 }
 
-function Setup({ game, conversationId, onBack, onDone }: { game: GameInfo; conversationId: string; onBack: () => void; onDone: () => void }) {
+function Setup({ game, conversationId, round, onBack, onDone }: { game: GameInfo; conversationId?: string; round?: boolean; onBack: () => void; onDone: () => void }) {
   const { t } = useTranslation();
   const open = useSetAtom(openGameAtom);
   const create = useCreateGame();
@@ -73,11 +78,15 @@ function Setup({ game, conversationId, onBack, onDone }: { game: GameInfo; conve
   const [bots, setBots] = useState(0);
   const [turnMinutes, setTurnMinutes] = useState("1440");
   const [min, max] = game.players;
+  const [invite, setInvite] = useState<string[]>([]);
+  // Mehr Computer eingestellt, als noch Plätze frei sind: Die zuletzt Gewählten fallen heraus
+  const invited = invite.slice(0, Math.max(0, max - 1 - bots));
+  const target: GameTarget = conversationId ? { conversationId } : { invite: invited };
   const run = useMutation({
     mutationFn: async (alone: boolean) => {
       const set = Object.fromEntries(Object.entries(options).filter(([, v]) => v !== ""));
       const res = await create.mutateAsync({
-        conversationId, game: game.id, options: set, bots: alone ? Math.max(bots, min - 1) : bots, turnMinutes: Number(turnMinutes),
+        ...(conversationId || !alone ? target : { invite: [] }), game: game.id, options: set, bots: alone ? Math.max(bots, min - 1) : bots, turnMinutes: Number(turnMinutes),
       });
       if (alone && res.status === "open") await startGame(res.id);
       return res.id;
@@ -90,6 +99,7 @@ function Setup({ game, conversationId, onBack, onDone }: { game: GameInfo; conve
   return (
     <Stack gap="sm">
       <Text size="sm" c="dimmed">{t(game.about)}</Text>
+      {game.saves && <SavedGames game={game.id} target={target} onLoaded={(id) => { open(id); onDone(); }} />}
       {(game.options ?? []).filter((o) => !o.when || o.when(options)).map((o) =>
         o.pages ? (
           <PageOption key={o.key} option={o} value={String(options[o.key])} onChange={(v) => setOptions((x) => ({ ...x, [o.key]: v }))} />
@@ -110,13 +120,15 @@ function Setup({ game, conversationId, onBack, onDone }: { game: GameInfo; conve
           />
         ),
       )}
+      {!conversationId && max > 1 && <InviteFriends value={invited} onChange={setInvite} max={max - 1 - bots} />}
+      {game.id === "chess" && <Suspense fallback={null}><SavedChessSet /></Suspense>}
       {game.bots && (
         <NumberInput
-          label={t("Computer players")} description={t("Free places can be taken by people from this chat.")}
+          label={t("Computer players")} description={conversationId && !round ? t("Free places can be taken by people from this chat.") : undefined}
           min={0} max={max - 1} clampBehavior="strict" allowDecimal={false} value={bots} onChange={(v) => setBots(Number(v) || 0)}
         />
       )}
-      {max > 1 && (
+      {max > 1 && !isIdle(game.id) && (
         <Select
           label={t("Thinking time per move")} description={t("After that, others may let the computer play for an absent person.")}
           allowDeselect={false} comboboxProps={{ zIndex: 500 }} value={turnMinutes} onChange={(v) => v && setTurnMinutes(v)}
@@ -131,9 +143,50 @@ function Setup({ game, conversationId, onBack, onDone }: { game: GameInfo; conve
               {min === 1 && !bots ? t("Play alone now") : t("Play against the computer now")}
             </Button>
           )}
-          <Button loading={run.isPending} onClick={() => run.mutate(false)}>{t("Invite to the chat")}</Button>
+          {(conversationId || max > 1) && (
+            <Button loading={run.isPending} disabled={!conversationId && !invited.length} onClick={() => run.mutate(false)}>
+              {conversationId && !round ? t("Invite to the chat") : t("Invite")}
+            </Button>
+          )}
         </Group>
       </Group>
+    </Stack>
+  );
+}
+
+/** Freunde aussuchen, die ohne Chat mitspielen sollen (wer online ist, steht oben) */
+function InviteFriends({ value, onChange, max }: { value: string[]; onChange: (v: string[]) => void; max: number }) {
+  const { t } = useTranslation();
+  const friends = useFriendsOverview(true).data?.friends;
+  const [filter, setFilter] = useState("");
+  const list = (friends ?? []).filter((f) => (f.name ?? "").toLowerCase().includes(filter.trim().toLowerCase()));
+  return (
+    <Stack gap={6}>
+      <Group justify="space-between">
+        <Text size="sm" fw={500}>{t("Invite friends")}</Text>
+        {!!friends?.length && <Text size="xs" c="dimmed">{t("{{n}} of max. {{max}}", { n: value.length, max })}</Text>}
+      </Group>
+      {friends && !friends.length && <Text size="xs" c="dimmed">{t("No friends yet. You can still play alone or against the computer if the game allows it.")}</Text>}
+      {(friends?.length ?? 0) > 6 && <TextInput size="xs" placeholder={t("Filter friends…")} value={filter} onChange={(e) => setFilter(e.currentTarget.value)} />}
+      <ScrollArea.Autosize mah={190}>
+        <Stack gap={6} py={4}>
+          {list.map((f) => {
+            const on = value.includes(f.userId);
+            return (
+              <Checkbox
+                key={f.userId} checked={on} disabled={!on && value.length >= max} styles={{ body: { alignItems: "center" } }}
+                onChange={() => onChange(on ? value.filter((x) => x !== f.userId) : [...value, f.userId])}
+                label={
+                  <Group gap={8} wrap="nowrap">
+                    <PresenceAvatar name={f.name} avatarUrl={f.avatarUrl} online={f.online} size={24} />
+                    <Text size="sm">{f.name}</Text>
+                  </Group>
+                }
+              />
+            );
+          })}
+        </Stack>
+      </ScrollArea.Autosize>
     </Stack>
   );
 }

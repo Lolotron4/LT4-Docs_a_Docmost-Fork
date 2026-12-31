@@ -16,6 +16,9 @@ export const EXAM_CONTENT = 'LT4_EXAM_CONTENT';
 /** Antworten nach der Abgabe bzw. nach Ablauf der Zeit ändern */
 export const EXAM_ANSWERS_LOCKED = 'LT4_EXAM_ANSWERS_LOCKED';
 
+/** Chat, Anrufe und Spiele während der eigenen Prüfung */
+export const EXAM_CHAT_LOCKED = 'Chat, calls and games are locked during your exam';
+
 export type ExamAccess =
   /** Prüfungsseite (oder Unterseite) vor dem Start bzw. vor der Freigabe */
   | { kind: 'waiting'; examId: string; examPageId: string; startsAt: string | null; subpage: boolean }
@@ -30,6 +33,8 @@ export interface ExamGate {
   lockedPageIds(userId: string, pageIds: string[]): Promise<Set<string>>;
   /** Dürfen Antworten (Lückentext, Freitext ...) auf der Seite noch geändert werden? */
   answersOpen(page: { id: string }, userId: string): Promise<boolean>;
+  /** Sind Chat, Anrufe und Spiele für die Person gerade gesperrt? */
+  chatLocked(userId: string): Promise<boolean>;
 }
 
 let gate: ExamGate | null = null;
@@ -101,4 +106,20 @@ export async function assertExamAnswersOpen(page: { id: string }, user: { id: st
   if (!(await examAnswersOpen(page, user.id))) {
     throw new ForbiddenException(EXAM_ANSWERS_LOCKED);
   }
+}
+
+export async function isExamChatLocked(userId: string | null | undefined): Promise<boolean> {
+  return !!gate && !!userId && gate.chatLocked(userId);
+}
+
+export async function assertExamChatOpen(userId: string | null | undefined): Promise<void> {
+  if (await isExamChatLocked(userId)) throw new ForbiddenException(EXAM_CHAT_LOCKED);
+}
+
+/** Personen, die gerade nicht in einer Prüfung mit gesperrtem Chat sind. */
+export async function filterExamChatOpen(userIds: Iterable<string>): Promise<string[]> {
+  const ids = [...userIds];
+  if (!gate) return ids;
+  const locked = await Promise.all(ids.map((id) => isExamChatLocked(id)));
+  return ids.filter((_, i) => !locked[i]);
 }

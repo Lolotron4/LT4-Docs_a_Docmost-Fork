@@ -46,7 +46,7 @@ import { useTaskCounts } from "@/lt4/tasks/task-service";
 import { useHomeworkCounts } from "@/lt4/homework/homework-service";
 import { useGradeSpaces } from "@/lt4/grades/grades-service";
 import { useDeleteRequestCount } from "@/lt4/page-policy/page-policy";
-import { IconTrashX } from "@tabler/icons-react";
+import { IconMusic, IconTrashX } from "@tabler/icons-react";
 
 export default function GlobalSidebar() {
   const { t } = useTranslation();
@@ -102,6 +102,8 @@ export default function GlobalSidebar() {
           ? { count: homeworkCounts.open, color: "gray" }
           : null,
     },
+    // LT4: eigene Playlisten und Alben für alle
+    { label: "Music", icon: IconMusic, path: "/music" },
     {
       label: "Spaces",
       icon: IconLayoutGrid,

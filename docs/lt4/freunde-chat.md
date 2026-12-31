@@ -110,7 +110,8 @@ Links neben dem Textfeld:
 
 ### Mini-Games
 
-Über **+ > Spiel spielen** lassen sich 21 Spiele im Chat starten, siehe [Mini-Games im Chat](mini-games.md).
+Über **+ > Spiel spielen** lassen sich 55 Spiele im Chat starten. Ohne Chat geht es im Freunde-Menü bei **Meine Spiele** über
+**Spiel spielen**: allein, gegen den Computer oder mit ausgewählten Freunden. Siehe [Mini-Games](mini-games.md).
 
 ### Links
 
@@ -200,6 +201,11 @@ gespeichert, nie wieder vollständig angezeigt (nur die letzten 4 Zeichen). Such
 laufen über den Server (`/api/lt4-friends/gif/*`), der Anbieter sieht also weder die IP
 der Schüler noch, wer chattet. Erlaubt sind nur Bilder von giphy.com/klipy.com, höchstens
 15 MB. Der Server braucht dafür Internetzugang (ggf. `HTTPS_PROXY`).
+
+### Während einer Prüfung
+
+Wer gerade eine Prüfung schreibt, kann Chat, Anrufe und Spiele nicht nutzen (abschaltbar pro Prüfung, siehe
+[Prüfungsmodus](pruefungsmodus.md)). Neue Nachrichten bleiben erhalten und erscheinen danach.
 
 ## Rechte
 

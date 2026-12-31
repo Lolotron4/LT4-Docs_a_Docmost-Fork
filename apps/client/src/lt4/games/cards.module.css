@@ -5,7 +5,7 @@
 }
 @media (min-width: 801px) {
   .board {
-    --cw: clamp(56px, 9dvh, 78px);
+    --cw: var(--game-card, clamp(56px, 9dvh, 78px));
   }
 }
 
@@ -294,4 +294,15 @@
 .column > * {
   position: absolute;
   left: 0;
+}
+
+/* Vollbild: Karten wachsen mit, das Solitär nutzt die ganze Höhe */
+[data-game-full] .solitaire {
+  max-width: max(660px, calc(var(--game-h) * 0.9));
+}
+/* Elferreihe: vier Reihen und die Handkarten zusammen */
+@media (min-width: 801px) {
+  [data-game-full] .row {
+    --cw: min(6.6cqw, calc(13dvh - 40px));
+  }
 }

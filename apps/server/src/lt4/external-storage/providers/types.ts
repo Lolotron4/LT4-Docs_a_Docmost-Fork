@@ -25,6 +25,8 @@ export interface TargetConfig {
   host?: string;
   port?: number;
   privateKey?: string;
+  /** Bestätigter Fingerabdruck des Servers, Form "SHA256:…" wie bei ssh-keygen -l */
+  hostKey?: string;
   // s3
   endpoint?: string;
   region?: string;

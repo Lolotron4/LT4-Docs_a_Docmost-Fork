@@ -1,4 +1,5 @@
 import { TableHeader as TiptapTableHeader } from "@tiptap/extension-table";
+import { verticalAlignAttribute } from "./vertical-align";
 
 export const TableHeader = TiptapTableHeader.extend({
   name: "tableHeader",
@@ -8,6 +9,7 @@ export const TableHeader = TiptapTableHeader.extend({
   addAttributes() {
     return {
       ...this.parent?.(),
+      verticalAlign: verticalAlignAttribute,
       backgroundColor: {
         default: null,
         parseHTML: (element) =>

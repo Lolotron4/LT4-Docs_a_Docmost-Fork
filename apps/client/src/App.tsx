@@ -51,6 +51,7 @@ const ReviewsPage = lazyWithPrefetch(() => import("@/lt4/page-verification/pages
 const TasksPage = lazyWithPrefetch(() => import("@/lt4/tasks/tasks-page"));
 const ConvertPage = lazyWithPrefetch(() => import("@/lt4/convert/convert-page"));
 const StalePagesPage = lazyWithPrefetch(() => import("@/lt4/page-stats/stale-pages-page"));
+const MusicPage = lazyWithPrefetch(() => import("@/lt4/music/music-page"));
 const HomeworkPage = lazyWithPrefetch(() => import("@/lt4/homework/homework-page"));
 const AssignmentsPage = lazyWithPrefetch(() => import("@/lt4/assignment/assignments-page"));
 const GradesPage = lazyWithPrefetch(() => import("@/lt4/grades/grades-page"));
@@ -204,6 +205,7 @@ export default function App() {
           <Route path={"/tasks"} element={<TasksPage />} />
           <Route path={"/convert"} element={<ConvertPage />} />
           <Route path={"/outdated-pages"} element={<StalePagesPage />} />
+          <Route path={"/music"} element={<MusicPage />} />
           <Route path={"/homework"} element={<HomeworkPage />} />
           <Route path={"/assignments"} element={<AssignmentsPage />} />
           <Route path={"/grades"} element={<GradesPage />} />

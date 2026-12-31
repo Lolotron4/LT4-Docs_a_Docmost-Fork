@@ -18,7 +18,8 @@ siehe [rollen.md](rollen.md).
 ## Was sehe ich?
 
 Nur Dateien, die man auch herunterladen dürfte: aus Bereichen, in denen man Mitglied ist (auch über
-Gruppen), und von Seiten, die man öffnen darf. Seitenrechte (eingeschränkte Seiten) werden beachtet.
+Gruppen), und von Seiten, die man öffnen darf. Seitenrechte (eingeschränkte Seiten),
+laufende Prüfungen und noch gesperrte Lernpfad-Schritte werden beachtet.
 
 Pro Datei: Vorschaubild bzw. Symbol, Name, Art, Größe, die Seite, zu der sie gehört, Verwendung,
 wer sie wann hochgeladen hat und den **Speicherort** (siehe unten).

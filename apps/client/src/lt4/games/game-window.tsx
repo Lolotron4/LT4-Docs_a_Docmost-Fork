@@ -1,9 +1,9 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 // Spielfenster: links das Brett, rechts Mitspielende, Aktionen, Verlauf und Regeln.
 import { ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import { Accordion, Avatar, Badge, Button, Center, Group, Loader, Modal, Paper, Stack, Text, Tooltip } from "@mantine/core";
+import { Accordion, ActionIcon, Avatar, Badge, Button, Center, Group, Loader, Modal, Paper, Stack, Text, Tooltip } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
-import { IconArrowBackUp } from "@tabler/icons-react";
+import { IconArrowBackUp, IconArrowsMaximize, IconArrowsMinimize, IconLayoutSidebarRight } from "@tabler/icons-react";
 import { modals } from "@mantine/modals";
 import { useAtomValue } from "jotai";
 import { useTranslation } from "react-i18next";
@@ -13,11 +13,14 @@ import { formattedDate } from "@/lib/time.ts";
 import { errorText, useFriendsOverview } from "../friends/friends-service";
 import { AudioControl } from "./audio-control";
 import { BoardProps } from "./board-types";
-import { gameInfo } from "./catalog";
+import { gameInfo, isIdle } from "./catalog";
+import { useFullScreen } from "./full-screen";
 import { GamePicker } from "./game-picker";
+import { GameMusicPlayer, useHasMusic } from "./game-music-player";
 import { useStateSounds } from "./game-sound";
 import { IGame, IGameState, useCreateGame, useGame, useGameAction, useMove, useUndo } from "./games-service";
 import { useGameLabel, useOptionText, useResultText, useSeatName } from "./game-names";
+import { useGameShelf } from "./library";
 import { SeatDot } from "./parts";
 import { RULES } from "./rules";
 import { CheckersBoard, ChessBoard, Connect4Board, MillBoard, TicTacToeBoard } from "./boards/classic-boards";
@@ -50,6 +53,12 @@ import { DefenseBoard } from "./boards/defense-board";
 import { BubblesBoard } from "./boards/bubbles-board";
 import { CipherBoard } from "./boards/cipher-board";
 import { PlanetsBoard } from "./boards/planets-board";
+import { ClickerBoard } from "./boards/clicker-board";
+import { formatBig } from "./big-number";
+import { SweepBoard } from "./boards/sweep-board";
+import { DashBoard } from "./boards/dash-board";
+import { MarchBoard } from "./boards/march-board";
+import { StarwatchBoard } from "./boards/starwatch-board";
 import classes from "./games.module.css";
 
 const BOARDS: Record<string, (p: BoardProps) => ReactNode> = {
@@ -62,7 +71,18 @@ const BOARDS: Record<string, (p: BoardProps) => ReactNode> = {
   drawing: DrawingBoard, snake: SnakeBoard, bricks: BricksBoard, quizduel: QuizBoard, cables: CablesBoard,
   merge: MergeBoard, crates: CratesBoard, codebreaker: CodebreakerBoard, fivedice: DiceBoard, reversi: ReversiBoard, dots: DotsBoard,
   golf: GolfBoard, subnets: SubnetsBoard, ports: PortsBoard, typing: TypingBoard,
-  blackjack: BlackjackBoard, craters: CratersBoard, gaps: GapsBoard, water: WaterBoard, land: LandBoard, defense: DefenseBoard, bubbles: BubblesBoard, cipher: CipherBoard, planets: PlanetsBoard,
+  blackjack: BlackjackBoard, craters: CratersBoard, gaps: GapsBoard, water: WaterBoard, land: LandBoard, defense: DefenseBoard, bubbles: BubblesBoard, cipher: CipherBoard, planets: PlanetsBoard, clicker: ClickerBoard, sweep: SweepBoard, march: MarchBoard, starwatch: StarwatchBoard, dash: DashBoard,
+};
+
+/** Punkte als große Zahl mit Kürzel */
+const BIG_SCORES = ["clicker"];
+/** Mit „Gemeinsam“ teilen sich alle einen Stand, er läuft ohne die gehende Person weiter */
+const TOGETHER: string[] = [];
+/** Rückfrage beim Aufgeben: diese Spiele laufen sonst einfach weiter */
+const CLOSE_TEXT: Record<string, string> = {
+  clicker: "Your factory closes for good and counts as it stands now. To take a break, simply close the window.",
+  dash: "Your runs end for good and count as they are now. To take a break, simply close the window.",
+  sweep: "Your drives close for good and count as they are now. To take a break, simply close the window.",
 };
 
 /** Deutsche Kürzel der Schachfiguren (Felder sind immer klein geschrieben). */
@@ -77,29 +97,44 @@ export default function GameWindow({ id, onOpen, onClose }: { id: string; onOpen
   const [picking, setPicking] = useState(false);
   const status = query.data?.game.status;
   const chat = useFriendsOverview(status === "finished" || status === "cancelled").data?.chat;
+  const music = useHasMusic();
+  const fit = gameInfo(query.data?.game.game ?? "")?.full;
+  // Beim Wechsel zum nächsten Spiel bleibt das Vollbild an, solange es noch lädt
+  const { full, toggle } = useFullScreen(!query.data || !!fit, !menu && !picking);
+  // Breite Spiele starten im Vollbild ohne die rechte Spalte, bei hohen Brettern ist daneben ohnehin Platz
+  const [side, setSide] = useState<boolean | null>(null);
+  const showSide = !full || (side ?? (fit === "tall" && !small));
   const label = useGameLabel()(query.data?.game.game ?? "");
+  const me = useAtomValue(userAtom);
+  // Allein ohne Chat gespielt: Fürs nächste Spiel lassen sich wieder Freunde auswählen
+  const last = query.data?.game;
+  const alone = !!last?.round && !last.invited.length && last.seats.every((s) => !s.userId || s.userId === me?.id);
+  // Nur "fade": eine Verschiebung (transform) würde den Mini-Player an das Fenster statt an den Bildschirm heften
   return (
-    <Modal.Root opened onClose={onClose} size={1120} yOffset="2dvh" fullScreen={small} zIndex={350} closeOnClickOutside={false} closeOnEscape={!menu && !picking}>
+    <Modal.Root transitionProps={{ transition: "fade" }} opened onClose={onClose} size={1120} yOffset="2dvh" fullScreen={small || full} zIndex={350} closeOnClickOutside={false} closeOnEscape={!menu && !picking && !full}>
       <Modal.Overlay />
-      <Modal.Content>
-        <Modal.Header>
+      <Modal.Content data-game-full={full || undefined} className={full ? `${classes.full} ${music ? classes.withPlayer : ""}` : undefined}>
+        <Modal.Header className={full ? classes.fullHeader : undefined}>
           <Modal.Title fw={600}>{query.data ? `${label.icon} ${label.name}` : t("Game")}</Modal.Title>
           <Group gap={4} wrap="nowrap" ml="auto">
             {query.data && <AudioControl game={query.data.game.game} opened={menu} setOpened={setMenu} />}
+            {full && <HeaderButton label={showSide ? t("Hide players and rules") : t("Show players and rules")} pressed={showSide} onClick={() => setSide(!showSide)}><IconLayoutSidebarRight size={18} /></HeaderButton>}
+            {fit && <HeaderButton label={full ? t("Exit full screen (Esc)") : t("Full screen")} pressed={full} onClick={toggle}>{full ? <IconArrowsMinimize size={18} /> : <IconArrowsMaximize size={18} />}</HeaderButton>}
             <Modal.CloseButton aria-label={t("Close")} />
           </Group>
         </Modal.Header>
-        <Modal.Body>
+        <Modal.Body className={music ? classes.withPlayer : undefined}>
           {query.data ? (
-            <Content key={id} state={query.data} fetchedAt={query.dataUpdatedAt} onOpen={onOpen} onPick={chat?.gamesEnabled ? () => setPicking(true) : undefined} />
+            <Content key={id} side={showSide} state={query.data} fetchedAt={query.dataUpdatedAt} onOpen={onOpen} onClose={onClose} onPick={chat?.gamesEnabled ? () => setPicking(true) : undefined} />
           ) : (
             <Center mih={200}>{query.isError ? <Text c="red">{t(errorText(query.error))}</Text> : <Loader />}</Center>
           )}
         </Modal.Body>
+        {music && <GameMusicPlayer />}
       </Modal.Content>
       {query.data && (
         <GamePicker
-          opened={picking} onClose={() => setPicking(false)} conversationId={query.data.game.conversationId}
+          opened={picking} onClose={() => setPicking(false)} conversationId={alone ? undefined : query.data.game.conversationId} round={query.data.game.round}
           disabledGames={chat?.disabledGames ?? []} onCreated={() => {}}
         />
       )}
@@ -107,10 +142,26 @@ export default function GameWindow({ id, onOpen, onClose }: { id: string; onOpen
   );
 }
 
-function Content({ state, fetchedAt, onOpen, onPick }: { state: IGameState; fetchedAt: number; onOpen: (id: string) => void; onPick?: () => void }) {
+/** Gibt den Fokus gleich zurück, sonst löst die Leertaste im Spiel den Knopf noch einmal aus */
+function HeaderButton({ label, pressed, onClick, children }: { label: string; pressed: boolean; onClick: () => void; children: ReactNode }) {
+  return (
+    <Tooltip label={label} withArrow zIndex={450}>
+      <ActionIcon variant="subtle" color="gray" aria-label={label} aria-pressed={pressed} onClick={(e) => { e.currentTarget.blur(); onClick(); }}>{children}</ActionIcon>
+    </Tooltip>
+  );
+}
+
+function Content({ state, side, fetchedAt, onOpen, onClose, onPick }: { state: IGameState; side: boolean; fetchedAt: number; onOpen: (id: string) => void; onClose: () => void; onPick?: () => void }) {
   const { t, i18n } = useTranslation();
   const { game, seat, view } = state;
   useStateSounds(state);
+  const { played } = useGameShelf();
+  const joined = seat !== null && (game.status === "open" || game.status === "running");
+  useEffect(() => {
+    if (joined) played(game.game);
+    // nur beim Öffnen oder Mitspielen merken
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [game.id, joined]);
   const me = useAtomValue(userAtom);
   const nameOf = useSeatName(game);
   const move = useMove(game.id);
@@ -134,18 +185,21 @@ function Content({ state, fetchedAt, onOpen, onPick }: { state: IGameState; fetc
   const myTurn = playing && game.status === "running" && game.active.includes(seat);
   const german = !!i18n.language?.startsWith("de");
   const rules = RULES[game.game]?.[german ? "de" : "en"] ?? [];
-  const optionText = useOptionText()(game.game, game.options);
+  const optionText = useOptionText()(game.game, game.game === "clicker" && game.status !== "open" ? { ...game.options, guard: undefined } : game.options);
 
+  const together = TOGETHER.includes(game.game) && game.options.mode === "coop";
+  const closeText = together && game.seats.length > 1 ? undefined : CLOSE_TEXT[game.game];
   const giveUp = () =>
     modals.openConfirmModal({
       title: t("Give up this game?"),
+      ...(closeText ? { children: <Text size="sm">{t(closeText)}</Text> } : {}),
       labels: { confirm: t("Give up"), cancel: t("Keep playing") },
       confirmProps: { color: "red" },
       zIndex: 450,
       onConfirm: () => action.mutate({ action: "leave" }),
     });
   const solo = gameInfo(game.game)?.players[0] === 1 && !gameInfo(game.game)?.bots;
-  const canGiveUp = playing && game.status === "running" && (!solo || myTurn);
+  const canGiveUp = playing && game.status === "running" && (!solo || myTurn || (game.game !== "clicker" && !!gameInfo(game.game)?.saves));
 
   return (
     <div className={classes.layout}>
@@ -153,7 +207,7 @@ function Content({ state, fetchedAt, onOpen, onPick }: { state: IGameState; fetc
         <Stack gap="sm">
           <Status state={state} myTurn={myTurn} nameOf={nameOf} onOpen={onOpen} onPick={onPick} />
           {game.status === "open" || !view ? (
-            <Lobby game={game} seat={seat} meId={me?.id} />
+            <Lobby game={game} seat={seat} meId={me?.id} onClose={onClose} />
           ) : Board ? (
             <Board
               view={view} game={game} seat={seat} myTurn={myTurn} busy={move.isPending} nameOf={nameOf} clockOffset={clockOffset}
@@ -164,7 +218,7 @@ function Content({ state, fetchedAt, onOpen, onPick }: { state: IGameState; fetc
           )}
         </Stack>
       </div>
-      <Stack gap="sm" className={classes.side}>
+      <Stack gap="sm" className={classes.side} data-hidden={!side || undefined}>
         <Players state={state} nameOf={nameOf} />
         {seat !== null && game.seats[seat].away && game.status === "running" && (
           <Button size="xs" loading={action.isPending} onClick={() => action.mutate({ action: "come-back" })}>{t("I am back, let me play")}</Button>
@@ -185,7 +239,7 @@ function Content({ state, fetchedAt, onOpen, onPick }: { state: IGameState; fetc
                   {[...view.log].reverse().map((e: { s: number | null; k: string; v?: Record<string, string | number> }, i: number) => (
                     <Text key={view.log.length - i} size="xs">
                       {e.s !== null && <b>{nameOf(e.s)}: </b>}
-                      {t(e.k, { ...e.v, ...(german && game.game === "chess" && e.v?.move ? { move: germanMove(String(e.v.move)) } : {}), ...(e.v?.other === undefined ? {} : { other: nameOf(Number(e.v.other)) }) })}
+                      {t(e.k, { ...e.v, ...(e.v?.tech ? { tech: t(String(e.v.tech)) } : {}), ...(e.v?.goal ? { goal: t(String(e.v.goal)) } : {}), ...(german && game.game === "chess" && e.v?.move ? { move: germanMove(String(e.v.move)) } : {}), ...(e.v?.other === undefined ? {} : { other: nameOf(Number(e.v.other)) }) })}
                     </Text>
                   ))}
                 </Stack>
@@ -249,7 +303,7 @@ function Status({ state, myTurn, nameOf, onOpen, onPick }: {
   );
 }
 
-function Lobby({ game, seat, meId }: { game: IGame; seat: number | null; meId?: string }) {
+function Lobby({ game, seat, meId, onClose }: { game: IGame; seat: number | null; meId?: string; onClose: () => void }) {
   const { t } = useTranslation();
   const action = useGameAction(game.id);
   const mine = game.createdBy === meId;
@@ -259,13 +313,21 @@ function Lobby({ game, seat, meId }: { game: IGame; seat: number | null; meId?: 
     <Paper withBorder p="xl" radius="md">
       <Stack align="center" gap="md">
         <Text fw={600}>{t("{{n}} of max. {{max}} players", { n: game.seats.length, max: game.max })}</Text>
+        {game.invited.length > 0 && (
+          <Text size="sm" ta="center">{t("Invited: {{names}}", { names: game.invited.map((p) => p.name ?? t("Former member")).join(", ") })}</Text>
+        )}
         <Text size="sm" c="dimmed" ta="center">
-          {missing > 0
+          {game.round && missing > 0
+            ? game.invited.length ? t("Waiting for others to join.") : t("Nobody is invited anymore. Withdraw the invitation and start a new game.")
+            : missing > 0
             ? t("The invitation is in the chat. Waiting for others to join.")
             : mine ? t("You can start now or wait for more people.") : t("Waiting for the start.")}
         </Text>
         <Group>
           {seat === null && game.seats.length < game.max && <Button loading={action.isPending} onClick={() => action.mutate({ action: "join" })}>{t("Join game")}</Button>}
+          {seat === null && game.round && (
+            <Button variant="default" loading={action.isPending} onClick={() => action.mutate({ action: "decline" }, { onSuccess: onClose })}>{t("Decline")}</Button>
+          )}
           {mine && <Button disabled={missing > 0} loading={action.isPending} onClick={() => action.mutate({ action: "start" })}>{t("Start game")}</Button>}
           {seat !== null && (
             <Button variant="default" loading={action.isPending} onClick={() => action.mutate({ action: "leave" })}>{mine ? t("Withdraw invitation") : t("Leave")}</Button>
@@ -277,7 +339,7 @@ function Lobby({ game, seat, meId }: { game: IGame; seat: number | null; meId?: 
 }
 
 function Players({ state, nameOf }: { state: IGameState; nameOf: (s: number) => string }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { game, seat, now } = state;
   const action = useGameAction(game.id);
   const until = new Date(game.turnAt).getTime() + game.turnMinutes * 60_000;
@@ -286,7 +348,7 @@ function Players({ state, nameOf }: { state: IGameState; nameOf: (s: number) => 
       <Text size="xs" fw={700} tt="uppercase" c="dimmed">{t("Players")}</Text>
       {game.seats.map((s, i) => {
         const turn = game.status === "running" && game.active.includes(i);
-        const canReplace = turn && seat !== null && i !== seat && !game.seats[seat].left && !s.bot && !s.away && !s.left;
+        const canReplace = turn && seat !== null && i !== seat && !game.seats[seat].left && !s.bot && !s.away && !s.left && !(isIdle(game.game) && (game.options.end === "never" || (TOGETHER.includes(game.game) && game.options.mode === "coop")));
         const winner = game.result?.winners.includes(i);
         return (
           <div key={i} className={`${classes.playerRow} ${turn ? classes.playerTurn : ""}`}>
@@ -295,7 +357,7 @@ function Players({ state, nameOf }: { state: IGameState; nameOf: (s: number) => 
               {s.bot ? <Avatar size={24} radius="xl">🤖</Avatar> : <CustomAvatar size={24} radius="xl" name={s.name ?? "?"} avatarUrl={s.avatarUrl ?? undefined} />}
               <Text size="sm" truncate style={{ flex: 1 }} td={s.left ? "line-through" : undefined} fw={i === seat ? 700 : 400}>{nameOf(i)}</Text>
               {winner && <span role="img" aria-label={t("Winner")}>🏆</span>}
-              {game.result?.scores && <Badge size="sm" variant="light" color="gray">{game.result.scores[i]}</Badge>}
+              {game.result?.scores && <Badge size="sm" variant="light" color="gray" tt="none">{BIG_SCORES.includes(game.game) ? formatBig(game.result.scores[i], i18n.language) : game.result.scores[i]}</Badge>}
             </Group>
             {(s.left || s.away) && game.status === "running" && <Text size="xs" c="dimmed">{t("The computer plays for this person.")}</Text>}
             {canReplace && (

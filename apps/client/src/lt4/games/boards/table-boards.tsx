@@ -1,6 +1,6 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 // Bretter für "Weltenreich", Billard, Schiffe versenken und "Paare finden".
-import { useEffect, useMemo, useRef, useState } from "react";
+import { CSSProperties, useEffect, useMemo, useRef, useState } from "react";
 import { Badge, Button, Checkbox, Group, NumberInput, Slider, Stack, Text } from "@mantine/core";
 import { useTranslation } from "react-i18next";
 import { BoardProps } from "../board-types";
@@ -405,7 +405,7 @@ function Sea({ ships, hits = [], misses = [], last, onCell, title, selected, val
   valid?: (i: number) => boolean;
 }) {
   return (
-    <Stack gap={4} style={{ flex: "1 1 280px", maxWidth: 440 }}>
+    <Stack gap={4} className={classes.fleet}>
       <Text size="sm" fw={600} ta="center">{title}</Text>
       <svg viewBox="0 0 330 330" className={classes.svg}>
         <rect x={28} y={28} width={300} height={300} fill="#74c0fc" />
@@ -501,7 +501,7 @@ export function PairsBoard({ view, game, myTurn, move, nameOf }: BoardProps) {
   const cols = n <= 24 ? 6 : n <= 36 ? 6 : 8;
   return (
     <Stack gap="xs">
-      <div style={{ display: "grid", gridTemplateColumns: `repeat(${cols}, 1fr)`, gap: 6, maxWidth: cols * 84, margin: "0 auto", width: "100%" }}>
+      <div className={classes.pairs} style={{ "--cols": cols, "--rows": Math.ceil(n / cols) } as CSSProperties}>
         {view.cards.map((c: number | null, i: number) => {
           const owner = view.owner[i];
           const open = c !== null;

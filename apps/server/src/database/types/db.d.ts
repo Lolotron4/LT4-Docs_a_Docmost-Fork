@@ -1002,6 +1002,20 @@ export interface Lt4ChatGames {
   turnAt: Generated<Timestamp>;
 }
 
+export interface Lt4GameSaves {
+  id: Generated<string>;
+  workspaceId: string;
+  userId: string;
+  game: string;
+  kind: string;
+  name: string;
+  info: Json;
+  data: Json;
+  sourceId: string | null;
+  createdAt: Generated<Timestamp>;
+  updatedAt: Generated<Timestamp>;
+}
+
 export interface Lt4ChatFiles {
   id: Generated<string>;
   workspaceId: string;
@@ -1012,6 +1026,42 @@ export interface Lt4ChatFiles {
   mimeType: string;
   fileSize: Int8;
   storagePath: string;
+  createdAt: Generated<Timestamp>;
+}
+
+export interface Lt4MusicFiles {
+  id: Generated<string>;
+  workspaceId: string;
+  userId: string | null;
+  fileName: string;
+  mimeType: string;
+  fileSize: Int8;
+  storagePath: string;
+  createdAt: Generated<Timestamp>;
+}
+
+export interface Lt4MusicLists {
+  id: Generated<string>;
+  workspaceId: string;
+  type: string;
+  userId: string | null;
+  title: string;
+  artist: Generated<string>;
+  coverFileId: string | null;
+  createdAt: Generated<Timestamp>;
+  updatedAt: Generated<Timestamp>;
+}
+
+export interface Lt4MusicTracks {
+  id: Generated<string>;
+  listId: string;
+  position: number;
+  fileId: string | null;
+  attachmentId: string | null;
+  streamUrl: string | null;
+  name: string;
+  artist: Generated<string>;
+  durationSec: Generated<number>;
   createdAt: Generated<Timestamp>;
 }
 
@@ -1566,8 +1616,12 @@ export interface DB {
   lt4ChatMembers: Lt4ChatMembers;
   lt4CallRooms: Lt4CallRooms;
   lt4CallSounds: Lt4CallSounds;
+  lt4MusicFiles: Lt4MusicFiles;
+  lt4MusicLists: Lt4MusicLists;
+  lt4MusicTracks: Lt4MusicTracks;
   lt4ChatFiles: Lt4ChatFiles;
   lt4ChatGames: Lt4ChatGames;
+  lt4GameSaves: Lt4GameSaves;
   lt4ChatPollVotes: Lt4ChatPollVotes;
   lt4UserBlocks: Lt4UserBlocks;
   lt4GifFavorites: Lt4GifFavorites;
