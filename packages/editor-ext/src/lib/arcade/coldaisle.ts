@@ -500,6 +500,19 @@ export function caApply(w: CaWorld, c: CaCommand) {
     if (s.crew) wire(w, d, [0, 1]);
     return again();
   }
+  if (type === "p") {
+    // [Rack, Modul je Platz]: ganze Belegung
+    const plan = c.slice(3) as number[];
+    if (!d?.m || plan.length !== d.m.length || plan.some((m) => m && caModule(m).level > s.lvl)) return;
+    const { price } = caRefit(s, d.m, plan);
+    if (price > 0 && s.cash < price) return;
+    s.cash -= price;
+    caRefit(s, d.m, plan, true);
+    plan.forEach((m, i) => m !== d.m![i] && turn(d, i, true));
+    d.m = plan;
+    if (s.crew) wire(w, d, [0, 1]);
+    return again();
+  }
   if (type === "g") {
     // [Kennung, Anzahl] aus dem Lager verkaufen
     const have = s.stock?.find((e) => e[0] === a);
@@ -616,16 +629,18 @@ export const caSell = (d: CaDev) => CA_KINDS[d.k].price * 75 + (d.m ?? []).reduc
 
 const int = (n: unknown, max: number, min = 0) => Number.isInteger(n) && (n as number) >= min && (n as number) < max;
 const ID = 1_000_000;
+const SIZES = CA_KINDS.flatMap((k) => (k.slots ? [k.slots + 3] : []));
 /** Prüft Befehle aus dem Netz auf ihre Form */
 export function caValid(c: unknown): c is CaCommand {
   if (!Array.isArray(c) || typeof c[0] !== "string" || !int(c[1], 2 ** 40)) return false;
   const [type, , a, b, x, y, z] = c;
-  const size = { b: [6, 7], v: [6], d: [3], i: [3], c: [5], x: [5], m: [5], w: [5], n: [5], g: [4], s: [4], r: [3], e: [3], k: [3], a: [3], q: [3], y: [2], z: [3], t: [4], u: [3], h: [4], l: [4] }[type as string];
+  const size = { b: [6, 7], v: [6], d: [3], i: [3], c: [5], x: [5], m: [5], p: SIZES, w: [5], n: [5], g: [4], s: [4], r: [3], e: [3], k: [3], a: [3], q: [3], y: [2], z: [3], t: [4], u: [3], h: [4], l: [4] }[type as string];
   if (!Array.isArray(size) || !size.includes(c.length)) return false;
   if (type === "b") return int(a, CA_KINDS.length) && int(b, 100) && int(x, 100) && int(y, 4) && (z === undefined || int(z, ID));
   if (type === "v") return int(a, ID) && int(b, 100) && int(x, 100) && int(y, 4);
   if (type === "c" || type === "x") return int(a, 3) && int(b, ID) && int(x, ID);
   if (type === "m") return int(a, ID) && int(b, 10) && (x === 0 || caModuleOk(x));
+  if (type === "p") return int(a, ID) && c.slice(3).every((m) => m === 0 || caModuleOk(m));
   if (type === "g") return caStockOk(a) && int(b, 1_000, 1);
   if (type === "w") return int(a, ID) && int(b, 10) && int(x, 10);
   if (type === "n") return int(a, ID) && int(b, CA_WHOLE + 1) && int(x, 2);
@@ -1108,6 +1123,18 @@ export const caWorth = (s: CaSave) => s.cash - s.loan + caCoins(s) + s.dev.reduc
 export const caBuildable = (s: Pick<CaSave, "lvl">) => CA_KINDS.filter((k) => k.group !== "fixed").map((k) => ({ k, index: caKindIndex(k.id), open: k.level <= s.lvl }));
 export const CA_AI_COUNT = CA_AI_TYPES.length;
 
+/** Kopierte Belegung auf ein Rack übertragen: Platz für Platz, was über die Vorlage hinausgeht, bleibt */
+export const caLayout = (m: number[], layout: number[]) => m.map((c, i) => (i < layout.length ? layout[i] : c));
+/** Ganze Belegung auf einmal ändern: Heile Module, die weiter gebraucht werden, ziehen nur um */
+export function caRefit(s: Depot, m: number[], plan: number[], real = false): CaTrade {
+  const fresh = plan.filter(Boolean);
+  const old = m.filter((c) => {
+    const i = c > 0 ? fresh.indexOf(c) : -1;
+    if (i >= 0) fresh.splice(i, 1);
+    return c && i < 0;
+  });
+  return caTrade(s, Array.from({ length: Math.max(old.length, fresh.length) }, (_, i) => [old[i] ?? 0, fresh[i] ?? 0]), real);
+}
 /** Verteilt eine Bestückung so auf die Plätze, dass passende Module stecken bleiben */
 export function caFit(m: number[], mix: number[]): number[] {
   // Doppelnetzteile bleiben Doppelnetzteile

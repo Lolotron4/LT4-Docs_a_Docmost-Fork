@@ -6,7 +6,7 @@ import { IconArrowDown, IconArrowUp, IconGripVertical, IconMinus, IconPlus, Icon
 import { useTranslation } from "react-i18next";
 import {
   CA_AI_GEN_MAX, CA_AI_MODEL, CA_AI_SIZES, CA_AI_TYPES, CA_BOXED, CA_CLIENTS, CA_CREW, CA_DAY, CA_DEPOTS, CA_DUAL_LEVEL, CA_FEEDS, CA_GEN_LEVEL, CA_HZ, CA_KINDS, CA_LEVELS, CA_LINES, CA_LOANS, CA_PLACES, CA_STAFF, CA_USES, CA_WHOLE, caBigger, caCoins, CaDev, caDrop, caFit, caFixPrice, caHasSwitch, CaInfo, caInStock,
-  caJobLimit, caKeep, caKind, caMix, caModule, CaOffer, caOff, caPlugs, caPorts, caRoom, CaSave, caScrap, caSockets, caStored, CaTrade, caTrade, caTraining, caTrouble, caUpgrade, caUsed, caWage, CaWorld, caWorth,
+  caJobLimit, caKeep, caKind, caLayout, caMix, caModule, CaOffer, caOff, caPlugs, caPorts, caRefit, caRoom, CaSave, caScrap, caSockets, caStored, CaTrade, caTrade, caTraining, caTrouble, caUpgrade, caUsed, caWage, CaWorld, caWorth,
 } from "@docmost/editor-ext";
 import { formatClock } from "../parts";
 import { playSound } from "../game-sound";
@@ -17,6 +17,15 @@ import classes from "./coldaisle.module.css";
 const MODULE_TONES = ["#4c8dff", "#46c46b", "#c77dff", "#ff9f43", "#ffd43b", "#22b8cf"];
 /** Meldet, was mit ausgebauten Modulen passiert ist */
 export type Tell = (r: Pick<CaTrade, "kept" | "sold">) => void;
+/** "3 × Prozessor 2, 1 × Rack" */
+export const namesOf = (t: (key: string) => string, list: number[]) =>
+  [...new Set(list.map(Math.abs))].map((c) => `${list.filter((x) => Math.abs(x) === c).length} × ${c >= CA_BOXED ? t(DEVICES[CA_KINDS[c - CA_BOXED].id][0]) : `${t(MODULES[Math.floor(c / 10) - 1])} ${c % 10}`}`).join(", ");
+/** Kopierte Belegung eines Racks und was Kopieren und Einfügen tun */
+export interface Clip {
+  layout: number[] | null;
+  copy: () => void;
+  paste: () => void;
+}
 export type Act = (...commands: [string, ...number[]][]) => void;
 interface PanelProps {
   w: CaWorld;
@@ -31,7 +40,7 @@ const kw = (watt: number, n: (x: number) => string) => `${n(Math.round(watt / 10
 const clock = (steps: number) => formatClock((Math.max(0, steps) / CA_HZ) * 1000);
 
 // ------------------------------------------------------------------ Gerät
-export function DevicePanel({ w, act, can, d, tell, slot, setSlot, onClose, onCopy, onMove }: PanelProps & { d: CaDev; tell: Tell; slot: number | null; setSlot: (n: number | null) => void; onClose: () => void; onCopy: () => void; onMove: () => void }) {
+export function DevicePanel({ w, act, can, d, tell, slot, setSlot, clip, onClose, onCopy, onMove }: PanelProps & { d: CaDev; tell: Tell; clip: Clip; slot: number | null; setSlot: (n: number | null) => void; onClose: () => void; onCopy: () => void; onMove: () => void }) {
   const { t } = useTranslation();
   const cents = useCents();
   const count = useCount();
@@ -72,7 +81,7 @@ export function DevicePanel({ w, act, can, d, tell, slot, setSlot, onClose, onCo
       )}
       {k.group === "cool" && <Text size="xs" mb={6}>{t("Takes away {{n}} of at most {{m}}", { n: kw(Math.min(x.cool, k.cap), count), m: kw(k.cap, count) })}{x.cool > k.cap && <Text span c="red" size="xs"> · {t("overloaded")}</Text>}</Text>}
       {k.secs && <Text size="xs" mb={6}>{t("Battery")}: {Math.round((d.b! / (k.cap * k.secs * CA_HZ)) * 100)} %</Text>}
-      {d.m && <RackPart {...{ w, act, can, d, x, tell, slot, setSlot }} />}
+      {d.m && <RackPart {...{ w, act, can, d, x, tell, slot, setSlot, clip }} />}
       <Text size="xs" fw={600} mt={6}>{t("Cables")}</Text>
       {CABLES.map(([cable], type) => {
         const ins = caPorts(s, d, type, false);
@@ -115,7 +124,7 @@ export function DevicePanel({ w, act, can, d, tell, slot, setSlot, onClose, onCo
   );
 }
 
-function RackPart({ w, act, can, d, x, tell, slot, setSlot }: PanelProps & { d: CaDev; x: CaInfo; tell: Tell; slot: number | null; setSlot: (n: number | null) => void }) {
+function RackPart({ w, act, can, d, x, tell, slot, setSlot, clip }: PanelProps & { d: CaDev; x: CaInfo; tell: Tell; clip: Clip; slot: number | null; setSlot: (n: number | null) => void }) {
   const { t } = useTranslation();
   const cents = useCents();
   const count = useCount();
@@ -128,13 +137,18 @@ function RackPart({ w, act, can, d, x, tell, slot, setSlot }: PanelProps & { d: 
   const need = sum(1) + sum(2);
   const watt = live.reduce((n, c) => n + (c > 0 ? caModule(c).watt : 0), 0);
   const mix = (type: 1 | 2) => caFit(m, caMix(m.length, type, gen, !d.g));
-  const trade = (type: 1 | 2) => caTrade(s, mix(type).map((c, i) => [m[i], c]));
+  const trade = (type: 1 | 2) => caRefit(s, m, mix(type));
   const fill = (type: 1 | 2) => {
     const plan = mix(type);
     tell(trade(type));
-    act(...plan.map((c, i): [string, ...number[]] => ["m", d.i, i, c]).filter((c) => m[c[2]] !== c[3]));
+    act(["p", d.i, ...plan]);
     setSlot(null);
   };
+  /** Was übrig bleibt, wenn der Verkauf mehr bringt, steht mit Plus davor */
+  const due = (price: number) => (price < 0 ? `+${cents(-price)}` : cents(price));
+  const pasted = clip.layout && caLayout(m, clip.layout);
+  const pastePrice = pasted ? caRefit(s, m, pasted).price : 0;
+  const cutOff = clip.layout?.slice(m.length).filter(Boolean).length ?? 0;
   const old = slot !== null ? m[slot] : 0;
   const drop = caTrade(s, [[old, 0]]);
   const have = (code: number) => caInStock(s, code);
@@ -246,10 +260,15 @@ function RackPart({ w, act, can, d, x, tell, slot, setSlot }: PanelProps & { d: 
           <Group gap={5} grow>
             {([1, 2] as const).map((type) => (
               <Button key={type} size="compact-sm" variant="light" data-fill={type} disabled={caModule(type * 10 + gen).level > s.lvl || trade(type).price > Math.max(0, s.cash) || mix(type).every((c, i) => c === m[i])} onClick={() => fill(type)}>
-                <Text size="11px">{t(type === 1 ? "Fill with processors" : "Fill with graphics")}<br />{cents(trade(type).price)}</Text>
+                <Text size="11px">{t(type === 1 ? "Fill with processors" : "Fill with graphics")}<br />{due(trade(type).price)}</Text>
               </Button>
             ))}
           </Group>
+          <Group gap={5} grow>
+            <Button size="compact-sm" variant="default" data-copy-layout disabled={!m.some(Boolean)} onClick={clip.copy} title={t("Ctrl + C")}><Text size="11px">📋 {t("Copy layout")}</Text></Button>
+            <Button size="compact-sm" variant="default" data-paste-layout disabled={!pasted || pastePrice > Math.max(0, s.cash) || pasted.every((c, i) => c === m[i])} onClick={clip.paste} title={t("Ctrl + V")}><Text size="11px">{t("Paste layout")}{pasted && <><br />{due(pastePrice)}</>}</Text></Button>
+          </Group>
+          {clip.layout && <Text size="11px" c="dimmed">{t("Copied: {{names}}", { names: namesOf(t, clip.layout.filter(Boolean)) })}{cutOff > 0 && <Text span size="11px" c="orange"> · {t("{{n}} of them do not fit into this rack.", { n: cutOff })}</Text>}</Text>}
           <Text size="11px" c="dimmed">{t(USES[d.s!][2])} {t("Tap a slot to choose a single module.")} {m.some(Boolean) && t("Drag a module to move it, a taken slot swaps.")}</Text>
         </>
       )}
