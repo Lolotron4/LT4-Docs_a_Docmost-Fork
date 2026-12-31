@@ -77,6 +77,19 @@
       z-index: 3;
     }
 
+    /* LT4: bottom edge of the row that can be dragged */
+    .lt4-row-resize-edge::before {
+      background-color: var(--mantine-color-blue-5);
+      bottom: -1px;
+      content: "";
+      height: 2px;
+      left: 0;
+      pointer-events: none;
+      position: absolute;
+      right: 0;
+      z-index: 3;
+    }
+
     .selectedCell:after {
       background: rgba(200, 200, 255, 0.4);
       content: "";
@@ -166,22 +179,45 @@
   overflow: visible;
 }
 
-.tableWrapper.tableHeaderPinned table tr:first-child {
+/* `data-pin-rows` = number of leading header rows (max. 5). The offset of the
+   rows below the first one is measured by the controller. */
+.tableWrapper {
+  & > table > tbody > tr:nth-child(2) {
+    --table-pin-row-top: var(--table-pin-row-2, 0px);
+  }
+  & > table > tbody > tr:nth-child(3) {
+    --table-pin-row-top: var(--table-pin-row-3, 0px);
+  }
+  & > table > tbody > tr:nth-child(4) {
+    --table-pin-row-top: var(--table-pin-row-4, 0px);
+  }
+  & > table > tbody > tr:nth-child(5) {
+    --table-pin-row-top: var(--table-pin-row-5, 0px);
+  }
+}
+
+.tableWrapper.tableHeaderPinned > table > tbody > tr:first-child,
+.tableWrapper.tableHeaderPinned[data-pin-rows="2"] > table > tbody > tr:nth-child(-n + 2),
+.tableWrapper.tableHeaderPinned[data-pin-rows="3"] > table > tbody > tr:nth-child(-n + 3),
+.tableWrapper.tableHeaderPinned[data-pin-rows="4"] > table > tbody > tr:nth-child(-n + 4),
+.tableWrapper.tableHeaderPinned[data-pin-rows="5"] > table > tbody > tr:nth-child(-n + 5) {
   z-index: 2;
-}
-
-.tableWrapper.tableWrapperNoOverflow.tableHeaderPinned table tr:first-child {
-  position: sticky;
-  top: var(--editor-pin-offset, 90px);
-}
-
-.tableWrapper.tableHeaderPinned:not(.tableWrapperNoOverflow) table tr:first-child {
   position: relative;
   transform: translateY(var(--table-pin-offset, 0px));
 }
 
+.tableWrapper.tableWrapperNoOverflow.tableHeaderPinned > table > tbody > tr:first-child,
+.tableWrapper.tableWrapperNoOverflow.tableHeaderPinned[data-pin-rows="2"] > table > tbody > tr:nth-child(-n + 2),
+.tableWrapper.tableWrapperNoOverflow.tableHeaderPinned[data-pin-rows="3"] > table > tbody > tr:nth-child(-n + 3),
+.tableWrapper.tableWrapperNoOverflow.tableHeaderPinned[data-pin-rows="4"] > table > tbody > tr:nth-child(-n + 4),
+.tableWrapper.tableWrapperNoOverflow.tableHeaderPinned[data-pin-rows="5"] > table > tbody > tr:nth-child(-n + 5) {
+  position: sticky;
+  transform: none;
+  top: calc(var(--editor-pin-offset, 90px) + var(--table-pin-row-top, 0px));
+}
+
 @media print {
-  .tableWrapper.tableHeaderPinned table tr:first-child {
+  .tableWrapper.tableHeaderPinned > table > tbody > tr:nth-child(-n + 5) {
     position: static !important;
     top: auto !important;
     transform: none !important;

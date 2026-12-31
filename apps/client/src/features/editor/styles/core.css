@@ -223,6 +223,12 @@
     cursor: col-resize;
   }
 
+  &.row-resize-cursor,
+  &.row-resize-cursor * {
+    cursor: ns-resize;
+    cursor: row-resize;
+  }
+
   .alignLeft {
     margin-left: 0;
     margin-right: auto;

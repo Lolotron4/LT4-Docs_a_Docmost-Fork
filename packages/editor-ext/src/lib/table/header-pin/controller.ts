@@ -5,13 +5,28 @@ import { computePinTop, pinOffsetWatcher } from './offset';
 const WRAPPER_NO_OVERFLOW = 'tableWrapperNoOverflow';
 const HEADER_PINNED = 'tableHeaderPinned';
 const PIN_OFFSET_VAR = '--table-pin-offset';
+const PIN_ROWS_ATTR = 'data-pin-rows';
+// Title row plus column names is common; more would hide too much of the page.
+const MAX_PINNED_ROWS = 5;
 
 type PinMode = 'off' | 'native' | 'fallback';
 
-function firstRowIsAllHeaders(row: HTMLTableRowElement | null): boolean {
-  if (!row) return false;
+function isHeaderRow(row: HTMLTableRowElement): boolean {
   const cells = Array.from(row.cells);
   return cells.length > 0 && cells.every((c) => c.tagName === 'TH');
+}
+
+// Leading header rows, without cells that reach into the rows below them.
+function countHeaderRows(table: HTMLTableElement): number {
+  const rows = Array.from(table.rows);
+  let count = 0;
+  while (count < MAX_PINNED_ROWS && rows[count] && isHeaderRow(rows[count])) count++;
+  const reachesBelow = () =>
+    rows
+      .slice(0, count)
+      .some((row, i) => Array.from(row.cells).some((c) => i + c.rowSpan > count));
+  while (count > 1 && reachesBelow()) count--;
+  return count;
 }
 
 function isNestedTable(wrapper: HTMLElement): boolean {
@@ -56,7 +71,8 @@ export class TablePinController {
   private table: HTMLTableElement;
   private fitsObserver?: IntersectionObserver;
   private mode: PinMode = 'off';
-  private cachedHeaderRow: HTMLTableRowElement | null = null;
+  private rowsObserver?: ResizeObserver;
+  private pinnedRows = 0;
 
   constructor(wrapper: HTMLElement, table: HTMLTableElement) {
     this.wrapper = wrapper;
@@ -69,14 +85,34 @@ export class TablePinController {
       { root: this.wrapper, threshold: 1 },
     );
     this.fitsObserver.observe(this.table);
+    this.measureRows();
+    this.rowsObserver = new ResizeObserver(() => this.measureRows());
+    this.rowsObserver.observe(this.table);
   }
 
-  private getHeaderRow(): HTMLTableRowElement | null {
-    if (this.cachedHeaderRow && this.table.contains(this.cachedHeaderRow)) {
-      return this.cachedHeaderRow;
+  private headerHeight(): number {
+    return Array.from(this.table.rows)
+      .slice(0, this.pinnedRows)
+      .reduce((sum, row) => sum + row.getBoundingClientRect().height, 0);
+  }
+
+  // Publishes on the wrapper, not on the rows: ProseMirror redraws rows whose attributes change.
+  private measureRows() {
+    const count = countHeaderRows(this.table);
+    this.pinnedRows = count;
+    if (this.wrapper.getAttribute(PIN_ROWS_ATTR) !== String(count)) {
+      this.wrapper.setAttribute(PIN_ROWS_ATTR, String(count));
     }
-    this.cachedHeaderRow = this.table.querySelector('tr');
-    return this.cachedHeaderRow;
+    let top = 0;
+    for (let i = 1; i < MAX_PINNED_ROWS; i++) {
+      const name = `--table-pin-row-${i + 1}`;
+      if (i >= count) {
+        this.wrapper.style.removeProperty(name);
+        continue;
+      }
+      top += this.table.rows[i - 1].getBoundingClientRect().height;
+      this.wrapper.style.setProperty(name, `${top}px`);
+    }
   }
 
   private evaluateFit(entry: IntersectionObserverEntry) {
@@ -90,7 +126,8 @@ export class TablePinController {
 
   private isEligible(): boolean {
     return (
-      !isNestedTable(this.wrapper) && firstRowIsAllHeaders(this.getHeaderRow())
+      !isNestedTable(this.wrapper) && this.pinnedRows > 0 &&
+      !this.wrapper.hasAttribute('data-header-unpinned')
     );
   }
 
@@ -127,9 +164,8 @@ export class TablePinController {
   updateFallbackOffset() {
     const pinTop = computePinTop();
     const tableRect = this.table.getBoundingClientRect();
-    const headerRow = this.getHeaderRow();
-    if (!headerRow) return;
-    const rowHeight = headerRow.getBoundingClientRect().height;
+    const rowHeight = this.headerHeight();
+    if (!rowHeight) return;
 
     const active = tableRect.top < pinTop && tableRect.bottom > pinTop + rowHeight;
 
@@ -142,9 +178,7 @@ export class TablePinController {
   }
 
   refresh() {
-    // The header <tr> may have been replaced by a PM transaction; drop
-    // the cached reference before checking eligibility.
-    this.cachedHeaderRow = null;
+    this.measureRows();
     if (!this.isEligible()) {
       this.apply('off');
       return;
@@ -160,6 +194,8 @@ export class TablePinController {
   destroy() {
     this.fitsObserver?.disconnect();
     this.fitsObserver = undefined;
+    this.rowsObserver?.disconnect();
+    this.rowsObserver = undefined;
     this.apply('off');
     pinOffsetWatcher.release();
   }

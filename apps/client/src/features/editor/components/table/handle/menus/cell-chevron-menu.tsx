@@ -1,9 +1,14 @@
-import React from "react";
+import React, { type ElementType } from "react";
 import type { Editor } from "@tiptap/react";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { ColorSwatch, Menu } from "@mantine/core";
 import {
+  IconArrowBarDown,
+  IconArrowBarLeft,
+  IconArrowBarRight,
+  IconArrowBarUp,
   IconBoxMargin,
+  IconBoxMultiple,
   IconColumnInsertRight,
   IconColumnRemove,
   IconEraser,
@@ -14,10 +19,20 @@ import {
   IconTableRow,
 } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
+import { divideCell, type DivideSide } from "@docmost/editor-ext";
 import { CustomColorSection } from "@/lt4/colors/custom-color-section";
 import { useTableClear } from "../hooks/use-table-clear";
 import { TABLE_COLORS } from "../../table-background-color";
 import { AlignmentSubmenu } from "./alignment-submenu";
+import { SizeSubmenu } from "./size-submenu";
+
+// side on which the new, empty cell appears
+const DIVIDE_ITEMS: { name: string; side: DivideSide; icon: ElementType }[] = [
+  { name: "New cell on the left", side: "left", icon: IconArrowBarLeft },
+  { name: "New cell on the right", side: "right", icon: IconArrowBarRight },
+  { name: "New cell above", side: "up", icon: IconArrowBarUp },
+  { name: "New cell below", side: "down", icon: IconArrowBarDown },
+];
 
 interface CellChevronMenuProps {
   editor: Editor;
@@ -105,6 +120,8 @@ export const CellChevronMenu = React.memo(function CellChevronMenu({
       </Menu.Sub>
 
       <AlignmentSubmenu editor={editor} />
+      <SizeSubmenu editor={editor} kind="row" />
+      <SizeSubmenu editor={editor} kind="column" />
 
       <Menu.Item
         leftSection={<IconBoxMargin size={16} />}
@@ -113,13 +130,32 @@ export const CellChevronMenu = React.memo(function CellChevronMenu({
       >
         {t("Merge cells")}
       </Menu.Item>
-      <Menu.Item
-        leftSection={<IconSquareToggle size={16} />}
-        onClick={() => editor.chain().focus().splitCell().run()}
-        disabled={!editor?.can().splitCell()}
-      >
-        {t("Split cell")}
-      </Menu.Item>
+      <Menu.Sub position="right-start">
+        <Menu.Sub.Target>
+          <Menu.Sub.Item leftSection={<IconSquareToggle size={16} />}>
+            {t("Split cell")}
+          </Menu.Sub.Item>
+        </Menu.Sub.Target>
+        <Menu.Sub.Dropdown>
+          {DIVIDE_ITEMS.map((item) => (
+            <Menu.Item
+              key={item.side}
+              leftSection={<item.icon size={16} />}
+              onClick={() => divideCell(editor, item.side, cellPos)}
+            >
+              {t(item.name)}
+            </Menu.Item>
+          ))}
+          {editor.can().splitCell() && (
+            <Menu.Item
+              leftSection={<IconBoxMultiple size={16} />}
+              onClick={() => editor.chain().focus().splitCell().run()}
+            >
+              {t("Back into single cells")}
+            </Menu.Item>
+          )}
+        </Menu.Sub.Dropdown>
+      </Menu.Sub>
       <Menu.Item
         leftSection={<IconTableRow size={16} />}
         onClick={() => editor.chain().focus().toggleHeaderCell().run()}

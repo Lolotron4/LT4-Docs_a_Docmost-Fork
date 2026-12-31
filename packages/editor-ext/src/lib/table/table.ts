@@ -9,6 +9,7 @@ import {
   getPreferredTableWidth,
   getTableColumnWidths,
 } from "./utils/column-widths";
+import { rowResizing } from "./row-resize";
 import { activeTemplatePlaceholder, hintMarks } from "../template-placeholder";
 
 function handleListIndent(editor: Editor): boolean {
@@ -47,6 +48,18 @@ function navigateToCell(direction: 1 | -1): Command {
 }
 
 export const CustomTable = Table.extend({
+  addAttributes() {
+    return {
+      ...this.parent?.(),
+      // LT4: Kopfzeile beim Scrollen stehen lassen (Standard), pro Tabelle abschaltbar
+      pinHeader: {
+        default: true,
+        parseHTML: (element) => element.getAttribute("data-pin-header") !== "false",
+        renderHTML: (attributes) =>
+          attributes.pinHeader === false ? { "data-pin-header": "false" } : {},
+      },
+    };
+  },
 
   addProseMirrorPlugins() {
     const plugins = this.parent?.() ?? [];
@@ -62,6 +75,8 @@ export const CustomTable = Table.extend({
         }),
       );
     }
+    // Vor der Zellauswahl, sonst markiert das Ziehen Zellen
+    if (this.options.resizable) plugins.unshift(rowResizing());
     return plugins;
   },
 

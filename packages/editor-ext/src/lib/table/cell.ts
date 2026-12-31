@@ -1,4 +1,5 @@
 import { TableCell as TiptapTableCell } from "@tiptap/extension-table";
+import { verticalAlignAttribute } from "./vertical-align";
 
 export const TableCell = TiptapTableCell.extend({
   name: "tableCell",
@@ -8,6 +9,7 @@ export const TableCell = TiptapTableCell.extend({
   addAttributes() {
     return {
       ...this.parent?.(),
+      verticalAlign: verticalAlignAttribute,
       backgroundColor: {
         default: null,
         parseHTML: (element) =>

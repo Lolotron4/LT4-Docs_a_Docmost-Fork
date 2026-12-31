@@ -4,10 +4,18 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ElementType } from "react";
 import { findParentNode, useEditorState, type Editor } from "@tiptap/react";
 import { ActionIcon, ColorSwatch, Group, Popover, Stack, Text, TextInput, Tooltip, UnstyledButton } from "@mantine/core";
+import { currentCellPos, divideCell, getCellVerticalAlign, isHeaderRowSelected, setCellVerticalAlign, toggleSelectedHeaderRows } from "@docmost/editor-ext";
 import {
+  IconAlignBoxCenterBottom,
+  IconAlignBoxCenterMiddle,
+  IconAlignBoxCenterTop,
   IconAlignCenter,
   IconAlignLeft,
   IconAlignRight,
+  IconArrowBarDown,
+  IconArrowBarLeft,
+  IconArrowBarRight,
+  IconArrowBarUp,
   IconCheck,
   IconColumnInsertLeft,
   IconColumnInsertRight,
@@ -60,7 +68,10 @@ export function TableMenu({ editor, container }: { editor: Editor; container: HT
         color: (cell.backgroundColor as string) || "",
         canMerge: e.can().mergeCells(),
         canSplit: e.can().splitCell(),
+        canDivide: currentCellPos(e.state) !== null,
         align: e.isActive({ textAlign: "center" }) ? "center" : e.isActive({ textAlign: "right" }) ? "right" : "left",
+        vertical: getCellVerticalAlign(e),
+        headerRow: isHeaderRowSelected(e.state),
       };
     },
   });
@@ -120,8 +131,16 @@ export function TableMenu({ editor, container }: { editor: Editor; container: HT
         <Btn label="Zeile löschen" icon={IconRowRemove} onClick={() => run((c) => c.deleteRow())} />
         <div className={classes.divider} />
         {info.canMerge && <Btn label="Zellen verbinden" icon={IconSquaresDiagonal} onClick={() => run((c) => c.mergeCells())} />}
-        {info.canSplit && <Btn label="Zelle teilen" icon={IconSquareToggle} onClick={() => run((c) => c.splitCell())} />}
-        <Btn label="Kopfzeile an/aus" icon={IconTableRow} onClick={() => run((c) => c.toggleHeaderRow())} />
+        {info.canDivide && (
+          <>
+            <Btn label="Zelle nach links teilen" icon={IconArrowBarLeft} onClick={() => divideCell(editor, "left")} />
+            <Btn label="Zelle nach rechts teilen" icon={IconArrowBarRight} onClick={() => divideCell(editor, "right")} />
+            <Btn label="Zelle nach oben teilen" icon={IconArrowBarUp} onClick={() => divideCell(editor, "up")} />
+            <Btn label="Zelle nach unten teilen" icon={IconArrowBarDown} onClick={() => divideCell(editor, "down")} />
+          </>
+        )}
+        {info.canSplit && <Btn label="Zurück in einzelne Zellen" icon={IconSquareToggle} onClick={() => run((c) => c.splitCell())} />}
+        <Btn label="Diese Zeile als Kopfzeile" icon={IconTableRow} active={info.headerRow} onClick={() => toggleSelectedHeaderRows(editor)} />
         <Btn label="Kopfspalte an/aus" icon={IconTableColumn} onClick={() => run((c) => c.toggleHeaderColumn())} />
         <div className={classes.divider} />
         <Popover opened={colorOpen} onChange={setColorOpen} withinPortal={false} position="bottom" shadow="md" width={210}>
@@ -164,6 +183,9 @@ export function TableMenu({ editor, container }: { editor: Editor; container: HT
         <Btn label="Links ausrichten" icon={IconAlignLeft} active={info.align === "left"} onClick={() => run((c) => c.setTextAlign("left"))} />
         <Btn label="Zentrieren" icon={IconAlignCenter} active={info.align === "center"} onClick={() => run((c) => c.setTextAlign("center"))} />
         <Btn label="Rechts ausrichten" icon={IconAlignRight} active={info.align === "right"} onClick={() => run((c) => c.setTextAlign("right"))} />
+        <Btn label="Oben ausrichten" icon={IconAlignBoxCenterTop} active={info.vertical === "top"} onClick={() => setCellVerticalAlign(editor, "top")} />
+        <Btn label="Mittig ausrichten" icon={IconAlignBoxCenterMiddle} active={info.vertical === "middle"} onClick={() => setCellVerticalAlign(editor, "middle")} />
+        <Btn label="Unten ausrichten" icon={IconAlignBoxCenterBottom} active={info.vertical === "bottom"} onClick={() => setCellVerticalAlign(editor, "bottom")} />
         <div className={classes.divider} />
         <Btn label="Tabelle löschen" icon={IconTrashX} onClick={() => run((c) => c.deleteTable())} />
       </div>
