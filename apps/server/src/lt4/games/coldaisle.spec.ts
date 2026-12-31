@@ -1,6 +1,6 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 import {
-  CA_DAY, CA_HZ, CA_KINDS, CA_LEVELS, caApply, CaCommand, caDay, caFit, caKindIndex, caLink, caLoad, caMix, caRun, caSave, caSell, caValid, CaWorld, newCaSave,
+  CA_DAY, CA_HZ, CA_KINDS, CA_LEVELS, caApply, CaCommand, caDay, caFit, caKeep, caKindIndex, caLayout, caLink, caLoad, caMix, caRun, caSave, caSell, caStored, caValid, CaWorld, newCaSave,
 } from '@docmost/editor-ext';
 import { cleanOptions, engineOf } from './registry';
 import { range, Rng } from './types';
@@ -334,6 +334,92 @@ describe('Kaltgang', () => {
     expect([w.byId.get(4)!.p, rack.z]).toEqual([undefined, undefined]);
   });
 
+  it('Geräte lassen sich einlagern, brauchen mehr Platz als Module und kosten beim Aufstellen nichts', () => {
+    const w = garage();
+    const code = (id: string) => 100 + kind(id);
+    expect(caKeep(w.s, w.byId.get(6)!)).toMatch(/storage room/);
+    act(w, 'i', 6);
+    expect(w.byId.has(6)).toBe(true);
+    act(w, 'u', 4);
+    let cash = w.s.cash;
+    // Defektes erst reparieren
+    w.byId.get(6)!.f = 1;
+    act(w, 'i', 6);
+    expect(w.byId.has(6)).toBe(true);
+    w.byId.get(6)!.f = 0;
+    act(w, 'i', 6);
+    expect([w.byId.has(6), w.s.cab.some((c) => c[2] === 6), w.s.cash]).toEqual([false, false, cash]);
+    expect(w.s.stock).toEqual([[code('cooler'), 1]]);
+    // Rack 4 Plätze, dann seine Module: 3 + 4 + 5 von 12, der Rest wird verkauft
+    w.byId.get(3)!.m = [11, 11, 11, 31, 41, 61];
+    act(w, 'i', 3);
+    expect(caStored(w.s)).toBe(12);
+    expect(w.s.cash).toBe(cash + 150 * 60);
+    expect(caKeep(w.s, w.byId.get(5)!)).toBe('Not enough room in storage.');
+    act(w, 'i', 5);
+    act(w, 'i', 1);
+    expect([w.byId.has(5), w.byId.has(1)]).toEqual([true, true]);
+    cash = w.s.cash;
+    act(w, 'b', kind('rack'), 3, 2, 1);
+    expect(w.s.cash).toBe(cash);
+    expect(caStored(w.s)).toBe(8);
+    act(w, 'b', kind('rack'), 4, 2, 1);
+    expect(w.s.cash).toBe(cash - 60_000);
+    // Einlagern und Aufstellen bringt kein Geld, Verkaufen aus dem Lager so viel wie sonst
+    act(w, 'g', code('cooler'), 1);
+    expect(w.s.cash).toBe(cash - 60_000 + 60_000);
+    // Aufrüsten nimmt das größere Gerät aus dem Lager
+    Object.assign(w.s, { lvl: 5, stock: [[code('bigswitch'), 1]] });
+    cash = w.s.cash;
+    act(w, 'e', 5);
+    expect([w.byId.get(5)!.k, w.s.cash, w.s.stock]).toEqual([kind('bigswitch'), cash + 18_750, []]);
+  });
+
+  it('Belegung einfügen: ein Schritt, vorhandene Module ziehen nur um', () => {
+    const w = garage();
+    w.s.lvl = 5;
+    const rack = w.byId.get(3)!;
+    const layout = [41, 61, 31, 11, 12, 0];
+    rack.m = [11, 11, -31, 41, 0, 61];
+    act(w, 'n', 3, 0, 0);
+    let cash = w.s.cash;
+    // Neu: Speicher 250 €, Prozessor 2 900 €; weg: Prozessor 1 (60 %), defekter Speicher (20 %)
+    act(w, 'p', 3, ...layout);
+    expect(rack.m).toEqual(layout);
+    expect(rack.z).toBeUndefined();
+    expect(w.s.cash).toBe(cash - 25_000 - 90_000 + 24_000 + 5_000);
+    expect(info(w).run).toBe(true);
+    // Umsortieren kostet nichts
+    cash = w.s.cash;
+    act(w, 'p', 3, 11, 12, 31, 41, 61, 0);
+    expect(w.s.cash).toBe(cash);
+    // Falsche Länge, zu hohe Stufe oder zu wenig Geld: nichts passiert
+    act(w, 'p', 3, ...Array(10).fill(0));
+    act(w, 'p', 3, 15, 0, 0, 0, 0, 0);
+    w.s.cash = 0;
+    act(w, 'p', 3, 13, 13, 13, 13, 13, 13);
+    expect(rack.m).toEqual([11, 12, 31, 41, 61, 0]);
+    expect(caLayout([11, 0, 31, 41], [21, 21])).toEqual([21, 21, 31, 41]);
+    expect(caLayout([11, 0], [21, 22, 23])).toEqual([21, 22]);
+  });
+
+  it('Klimageräte lassen sich ausschalten und kühlen dann nicht', () => {
+    const w = garage();
+    const { load } = w.sum;
+    act(w, 'n', 6, 10, 0);
+    expect(info(w, 6)).toMatchObject({ on: false, watt: 0, cool: 0, why: ['Switched off'] });
+    expect(w.sum.load).toBe(load - 300);
+    run(w, 400);
+    expect(w.byId.get(3)!.T).toBeGreaterThan(4500);
+    expect(caLoad(caSave(w)).info.get(6)!.on).toBe(false);
+    act(w, 'n', 6, 10, 1);
+    run(w, 400);
+    expect(w.byId.get(3)!.T).toBeLessThan(3000);
+    // Einzelne Plätze gibt es nur im Rack
+    act(w, 'n', 6, 0, 0);
+    expect(w.byId.get(6)!.z).toBeUndefined();
+  });
+
   it('Aufrüsten tauscht am selben Platz gegen das größere Gerät, Kabel und Module bleiben', () => {
     const w = garage();
     act(w, 'e', 4);
@@ -424,8 +510,8 @@ describe('Kaltgang', () => {
   });
 
   it('nimmt nur wohlgeformte Befehle an', () => {
-    for (const c of [['b', 0, 2, 3, 3, 0], ['b', 0, 2, 3, 3, 0, 5], ['m', 1, 3, 0, 0], ['m', 1, 3, 0, 45], ['m', 1, 3, 0, 55], ['m', 1, 3, 0, 61], ['w', 1, 3, 0, 9], ['n', 1, 3, 10, 0], ['e', 1, 3], ['g', 1, 11, 5], ['u', 1, 4], ['y', 9]]) expect(caValid(c)).toBe(true);
-    for (const c of [['b', 0, 99, 3, 3, 0], ['b', 0, 2, -1, 3, 0], ['m', 1, 3, 0, 16], ['m', 1, 3, 0, 56], ['m', 1, 3, 0, 66], ['m', 1, 3, 0, 71], ['w', 1, 3, 0, 10], ['w', 1, 3, 0], ['n', 1, 3, 11, 0], ['n', 1, 3, 1, 2], ['g', 1, 16, 1], ['g', 1, 11, 0], ['u', 1, 5], ['l', 0, -5, 1], ['l', 0, 1.5, 1], ['y'], ['?', 0], ['a', 0, '1'], null, 'b', ['constructor', 0, 1]]) expect(caValid(c)).toBe(false);
+    for (const c of [['b', 0, 2, 3, 3, 0], ['b', 0, 2, 3, 3, 0, 5], ['m', 1, 3, 0, 0], ['m', 1, 3, 0, 45], ['m', 1, 3, 0, 55], ['m', 1, 3, 0, 61], ['w', 1, 3, 0, 9], ['n', 1, 3, 10, 0], ['p', 1, 3, 11, 0, 31, 41, 61, 0], ['p', 1, 3, ...Array(10).fill(0)], ['e', 1, 3], ['i', 1, 3], ['g', 1, 102, 1], ['g', 1, 11, 5], ['u', 1, 4], ['y', 9]]) expect(caValid(c)).toBe(true);
+    for (const c of [['b', 0, 99, 3, 3, 0], ['b', 0, 2, -1, 3, 0], ['m', 1, 3, 0, 16], ['m', 1, 3, 0, 56], ['m', 1, 3, 0, 66], ['m', 1, 3, 0, 71], ['w', 1, 3, 0, 10], ['w', 1, 3, 0], ['n', 1, 3, 11, 0], ['p', 1, 3, 11], ['p', 1, 3, 11, 0, 31, 41, 61, 71], ['n', 1, 3, 1, 2], ['g', 1, 16, 1], ['g', 1, 100, 1], ['g', 1, 116, 1], ['g', 1, 11, 0], ['u', 1, 5], ['l', 0, -5, 1], ['l', 0, 1.5, 1], ['y'], ['?', 0], ['a', 0, '1'], null, 'b', ['constructor', 0, 1]]) expect(caValid(c)).toBe(false);
   });
 
   it('kein Befehl mit gültiger Form bringt die Rechnung durcheinander', () => {
@@ -435,7 +521,7 @@ describe('Kaltgang', () => {
     const mods = [0, 11, 21, 31, 41, 13, 23, 33, 43, 51, 53, 61, 63];
     const args: Record<string, () => number[]> = {
       b: () => [r.int(CA_KINDS.length), r.int(18), r.int(13), r.int(4)], v: () => [r.int(60), r.int(20), r.int(14), r.int(4)], d: () => [r.int(60)], c: () => [r.int(3), r.int(60), r.int(60)],
-      x: () => [r.int(3), r.int(60), r.int(60)], m: () => [r.int(60), r.int(10), mods[r.int(mods.length)]], w: () => [r.int(60), r.int(10), r.int(10)], n: () => [r.int(60), r.int(11), r.int(2)], g: () => [mods[1 + r.int(8)], 1 + r.int(3)], s: () => [r.int(60), r.int(3)], r: () => [r.int(60)], k: () => [r.int(60)], e: () => [r.int(60)], a: () => [r.int(90)],
+      x: () => [r.int(3), r.int(60), r.int(60)], m: () => [r.int(60), r.int(10), mods[r.int(mods.length)]], w: () => [r.int(60), r.int(10), r.int(10)], p: () => [r.int(60), ...range(r.int(2) ? 6 : 10).map(() => mods[r.int(mods.length)])], n: () => [r.int(60), r.int(11), r.int(2)], i: () => [r.int(60)], g: () => [r.int(2) ? 102 + r.int(14) : mods[1 + r.int(8)], 1 + r.int(3)], s: () => [r.int(60), r.int(3)], r: () => [r.int(60)], k: () => [r.int(60)], e: () => [r.int(60)], a: () => [r.int(90)],
       q: () => [r.int(90)], y: () => [], z: () => [r.int(2)], t: () => [r.int(7), r.int(3)], u: () => [r.int(5)], h: () => [r.int(4), r.int(2)], l: () => [1 + r.int(9000), r.int(2)],
     };
     const names = Object.keys(args).flatMap((n) => Array(n === 'b' || n === 'c' || n === 'm' ? 5 : 1).fill(n) as string[]);

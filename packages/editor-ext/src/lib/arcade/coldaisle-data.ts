@@ -76,6 +76,13 @@ export const caModule = (code: number) => {
   return { id: m.id, gen: g + 1, units: m.units[g], watt: m.watt[g], price: m.price[g], level: Math.max(m.id === "gpu" ? CA_GPU_LEVEL : m.id === "psu2" ? CA_DUAL_LEVEL : 1, CA_GEN_LEVEL[g]) };
 };
 export const caModuleOk = (code: unknown) => Number.isInteger(code) && (code as number) > 10 && (code as number) < 66 && (code as number) % 10 >= 1 && (code as number) % 10 <= 5;
+/** Geräte im Lager: Kennung = CA_BOXED + Nummer in CA_KINDS; so viele Lagerplätze belegen sie (ein Modul: 1) */
+export const CA_BOXED = 100;
+const ROOM: Record<string, number> = {
+  rack: 4, bigrack: 8, cooler: 3, bigcooler: 6, chiller: 10, pdu: 2, bigpdu: 4, busbar: 8, switch: 2, bigswitch: 3, ups: 3, bigups: 8, generator: 6, biggenerator: 12,
+};
+export const caRoom = (code: number) => (code < CA_BOXED ? 1 : ROOM[CA_KINDS[code - CA_BOXED].id]);
+export const caStockOk = (code: unknown) => caModuleOk(code) || (Number.isInteger(code) && !!ROOM[CA_KINDS[(code as number) - CA_BOXED]?.id]);
 
 /** Wofür ein Rack rechnet */
 export const CA_USES = [{ id: "host", level: 1 }, { id: "mine", level: 2 }, { id: "ai", level: 4 }] as const;

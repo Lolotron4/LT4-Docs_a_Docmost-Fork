@@ -5,8 +5,8 @@
 // selben Stand; darum nur + - * / und Math.round/floor/min/max, kein Math.random, Math.pow oder Math.sin.
 // Der Spielstand (CaSave) ist reines JSON, alles Abgeleitete steht in CaWorld daneben. Geld in Cent.
 import {
-  CA_AI_GEN_MAX, CA_AI_MODEL, CA_AI_SIZES, CA_AI_TYPES, CA_CABLES, CA_CLIENTS, CA_CREW, CA_DAY, CA_DEMAND, CA_DEPOTS, CA_FEED, CA_FEED_PORTS, CA_FEEDS, CA_HZ, CA_KINDS, CA_LEVELS, CA_LINES, CA_LOANS, CA_PLACES,
-  CA_REACH, CA_ROUTER, CA_ROUTER_PORTS, CA_STAFF, CA_USES, CA_WAGE_PLACE, CaKind, caKindIndex, caModule, caModuleOk,
+  CA_AI_GEN_MAX, CA_AI_MODEL, CA_AI_SIZES, CA_AI_TYPES, CA_BOXED, CA_CABLES, CA_CLIENTS, CA_CREW, CA_DAY, CA_DEMAND, CA_DEPOTS, CA_FEED, CA_FEED_PORTS, CA_FEEDS, CA_HZ, CA_KINDS, CA_LEVELS, CA_LINES, CA_LOANS, CA_PLACES,
+  CA_REACH, CA_ROUTER, CA_ROUTER_PORTS, CA_STAFF, CA_USES, CA_WAGE_PLACE, CaKind, caKindIndex, caModule, caModuleOk, caRoom, caStockOk,
 } from "./coldaisle-data";
 
 /** Richtungen 0 rechts, 1 vorn, 2 links, 3 hinten */
@@ -33,7 +33,7 @@ export interface CaDev {
   s?: number;
   /** Rack aus der Zeit vor den Netzanschlüssen je Modul: ein Kabel versorgt alle */
   g?: 1;
-  /** Von Hand ausgeschaltet: ganzes Rack; einzelne Plätze als Bits (Platz 0 = 1, Platz 1 = 2, …) */
+  /** Von Hand ausgeschaltet: ganzes Rack oder Klimagerät; einzelne Plätze als Bits (Platz 0 = 1, Platz 1 = 2, …) */
   p?: 1;
   z?: number;
 }
@@ -218,6 +218,8 @@ export const caPlugs = (d: Pick<CaDev, "m">) => (d.m ?? []).reduce((n, m) => n +
 const BIT = Array.from({ length: 10 }, (_, i) => 1 << i);
 /** Schalter "n": dieser Platz steht für das ganze Rack */
 export const CA_WHOLE = BIT.length;
+/** Racks und Klimageräte haben einen Schalter */
+export const caHasSwitch = (d: CaDev) => !!d.m || caKind(d).group === "cool";
 /** Ist das Modul auf diesem Platz ausgeschaltet? */
 export const caOff = (d: Pick<CaDev, "z">, slot: number) => !!((d.z ?? 0) & BIT[slot]);
 function turn(d: CaDev, slot: number, on: boolean) {
@@ -288,18 +290,19 @@ export function caCanBuild(w: CaWorld, x: number, y: number, moving?: CaDev): bo
   return caInside(w.s, x, y) && (!there || there === moving);
 }
 type Depot = Pick<CaSave, "depot" | "stock">;
-export const caStored = (s: Depot) => (s.stock ?? []).reduce((n, x) => n + x[1], 0);
-/** Erlös eines Moduls in Cent, defekte (negativ) bringen nur Schrottwert */
-export const caScrap = (code: number) => (code ? caModule(Math.abs(code)).price * (code > 0 ? 60 : 20) : 0);
+export const caStored = (s: Depot) => (s.stock ?? []).reduce((n, x) => n + x[1] * caRoom(x[0]), 0);
+export const caInStock = (s: Depot, code: number) => s.stock?.find((e) => e[0] === code)?.[1] ?? 0;
+/** Erlös eines Moduls oder Geräts in Cent, defekte Module (negativ) bringen nur Schrottwert */
+export const caScrap = (code: number) => (code >= CA_BOXED ? CA_KINDS[code - CA_BOXED].price * 75 : code ? caModule(Math.abs(code)).price * (code > 0 ? 60 : 20) : 0);
 export interface CaTrade {
   /** zu zahlen in Cent, negativ = Geld zurück */
   price: number;
-  /** ins Lager gelegte und verkaufte Module, Erlös der verkauften */
+  /** ins Lager gelegte und verkaufte Module und Geräte, Erlös der verkauften */
   kept: number[];
   sold: number[];
   back: number;
 }
-/** Tauscht Module [alt, neu]: Neue kommen zuerst aus dem Lager, alte wandern hinein, solange Platz ist, sonst werden sie verkauft */
+/** Tauscht Module oder Geräte [alt, neu]: Neue kommen zuerst aus dem Lager, alte wandern hinein, solange Platz ist, sonst werden sie verkauft */
 export function caTrade(s: Depot, swaps: [number, number][], real = false): CaTrade {
   const stock = new Map(s.stock ?? []);
   let free = CA_DEPOTS[s.depot ?? 0].cap - caStored(s);
@@ -309,11 +312,11 @@ export function caTrade(s: Depot, swaps: [number, number][], real = false): CaTr
     const n = stock.get(code) ?? 0;
     if (n > 0) {
       stock.set(code, n - 1);
-      free++;
-    } else if (code) out.price += caModule(code).price * 100;
-    if (old > 0 && free > 0) {
+      free += caRoom(code);
+    } else if (code) out.price += (code >= CA_BOXED ? CA_KINDS[code - CA_BOXED] : caModule(code)).price * 100;
+    if (old > 0 && free >= caRoom(old)) {
       stock.set(old, (stock.get(old) ?? 0) + 1);
-      free--;
+      free -= caRoom(old);
       out.kept.push(old);
     } else if (old) {
       out.back += caScrap(old);
@@ -325,15 +328,23 @@ export function caTrade(s: Depot, swaps: [number, number][], real = false): CaTr
   return out;
 }
 /** Module einer Kopie (defekte Vorlagen zählen als heile) und eines abgebauten Racks */
-const filled = (d?: CaDev) => (d?.m ?? []).map((m): [number, number] => [0, Math.abs(m)]);
+const filled = (kindIndex: number, d?: CaDev) => [CA_BOXED + kindIndex, ...(d?.m ?? [])].map((m): [number, number] => [0, Math.abs(m)]);
 const emptied = (d: CaDev) => (d.m ?? []).map((m): [number, number] => [m, 0]);
-/** Preis einer Kopie samt Modulen, in Cent */
-export const caCopyPrice = (s: Depot, kindIndex: number, model?: CaDev) => CA_KINDS[kindIndex].price * 100 + caTrade(s, filled(model)).price;
+/** Preis eines neuen Geräts oder einer Kopie samt Modulen in Cent, Eingelagertes kostet nichts */
+export const caCopyPrice = (s: Depot, kindIndex: number, model?: CaDev) => caTrade(s, filled(kindIndex, model)).price;
 /** Abbau: Erlös in Cent und was mit den Modulen passiert */
 export function caDrop(s: Depot, d: CaDev) {
   const trade = caTrade(s, emptied(d));
   return { ...trade, back: CA_KINDS[d.k].price * 75 - trade.price };
 }
+/** Gerät einlagern, erst das Gerät, dann seine Module; Text = Grund, warum es nicht geht */
+export function caKeep(s: Depot, d: CaDev): string | CaTrade {
+  if (!s.depot) return "With a storage room (Company tab) you keep it.";
+  if (!d.m && caTrouble(d) === 1) return "Repair it first.";
+  const trade = caTrade(s, packed(d));
+  return trade.kept[0] === CA_BOXED + d.k ? trade : "Not enough room in storage.";
+}
+const packed = (d: CaDev): [number, number][] => [[CA_BOXED + d.k, 0], ...emptied(d)];
 export const caFixPrice = (d: CaDev) =>
   (caIsRack(d) ? d.m!.reduce((n, m) => n + (m < 0 ? caModule(-m).price * 25 : 0), 0) : d.f && !caKind(d).id.endsWith("generator") ? CA_KINDS[d.k].price * 8 : 0);
 /** Braucht das Gerät jemanden, der es repariert (1) oder zurücksetzt (2)? */
@@ -424,7 +435,7 @@ export function caApply(w: CaWorld, c: CaCommand) {
     const price = caCopyPrice(s, a, same);
     if (k.group === "fixed" || k.level > s.lvl || s.cash < price || !caCanBuild(w, b, x)) return;
     pay(w, price);
-    caTrade(s, filled(same), true);
+    caTrade(s, filled(a, same), true);
     const n: CaDev = { i: s.next++, k: a, x: b, y: x, d: y, f: 0, o: 0 };
     if (k.slots) Object.assign(n, { T: 2200, u: 0, m: same ? same.m!.map(Math.abs) : Array(k.slots).fill(0), s: same?.s ?? 0 });
     if (k.secs) n.b = k.cap * k.secs * CA_HZ;
@@ -443,10 +454,18 @@ export function caApply(w: CaWorld, c: CaCommand) {
     s.cab = s.cab.filter((e) => (e[1] !== d.i && e[2] !== d.i) || caLength(w.byId.get(e[1])!, w.byId.get(e[2])!) <= CA_REACH);
     return again();
   }
-  if (type === "d") {
+  if (type === "d" || type === "i") {
+    // Verkaufen oder einlagern
     if (!d || caKind(d).group === "fixed") return;
-    s.cash += caDrop(s, d).back;
-    caTrade(s, emptied(d), true);
+    if (type === "i") {
+      const kept = caKeep(s, d);
+      if (typeof kept === "string") return;
+      s.cash += kept.back;
+      caTrade(s, packed(d), true);
+    } else {
+      s.cash += caDrop(s, d).back;
+      caTrade(s, emptied(d), true);
+    }
     s.dev.splice(s.dev.indexOf(d), 1);
     s.cab = s.cab.filter((e) => e[1] !== d.i && e[2] !== d.i);
     w.byId.delete(d.i);
@@ -481,6 +500,19 @@ export function caApply(w: CaWorld, c: CaCommand) {
     if (s.crew) wire(w, d, [0, 1]);
     return again();
   }
+  if (type === "p") {
+    // [Rack, Modul je Platz]: ganze Belegung
+    const plan = c.slice(3) as number[];
+    if (!d?.m || plan.length !== d.m.length || plan.some((m) => m && caModule(m).level > s.lvl)) return;
+    const { price } = caRefit(s, d.m, plan);
+    if (price > 0 && s.cash < price) return;
+    s.cash -= price;
+    caRefit(s, d.m, plan, true);
+    plan.forEach((m, i) => m !== d.m![i] && turn(d, i, true));
+    d.m = plan;
+    if (s.crew) wire(w, d, [0, 1]);
+    return again();
+  }
   if (type === "g") {
     // [Kennung, Anzahl] aus dem Lager verkaufen
     const have = s.stock?.find((e) => e[0] === a);
@@ -501,8 +533,8 @@ export function caApply(w: CaWorld, c: CaCommand) {
     return flow(w);
   }
   if (type === "n") {
-    // [Rack, Platz oder CA_WHOLE, 1 = an]
-    if (!d?.m || (b !== CA_WHOLE && !d.m[b])) return;
+    // [Rack oder Klimagerät, Platz oder CA_WHOLE, 1 = an]
+    if (!d || (b === CA_WHOLE ? !caHasSwitch(d) : !d.m?.[b])) return;
     if (b !== CA_WHOLE) turn(d, b, !!x);
     else if (x) delete d.p;
     else d.p = 1;
@@ -510,9 +542,10 @@ export function caApply(w: CaWorld, c: CaCommand) {
   }
   if (type === "e") {
     // Aufrüsten am selben Platz: Kabel und Module bleiben, Defekt und Sicherung sind mit dem alten Gerät weg
-    const up = d && caBigger(d);
+    const up = d && caBigger(s, d);
     if (!up || CA_KINDS[up.k].level > s.lvl || s.cash < up.price) return;
     pay(w, up.price);
+    caTrade(s, filled(up.k), true);
     d.k = up.k;
     if (d.m) d.m = [...d.m, ...Array(CA_KINDS[up.k].slots! - d.m.length).fill(0)];
     else if (!caKind(d).id.endsWith("generator")) Object.assign(d, { f: 0, o: 0, h: 0 });
@@ -586,27 +619,29 @@ export function caApply(w: CaWorld, c: CaCommand) {
   }
 }
 const NEXT: Record<string, string> = { rack: "bigrack", cooler: "bigcooler", pdu: "bigpdu", bigpdu: "busbar", switch: "bigswitch", ups: "bigups", generator: "biggenerator" };
-/** Nächstgrößeres Gerät und Aufpreis in Cent: Das alte wird zum üblichen Preis in Zahlung genommen */
-export function caBigger(d: CaDev) {
+/** Nächstgrößeres Gerät und Aufpreis in Cent: Das alte wird zum üblichen Preis in Zahlung genommen, ein eingelagertes neues kostet nichts */
+export function caBigger(s: Depot, d: CaDev) {
   const k = caKindIndex(NEXT[caKind(d).id]);
-  return k < 0 ? null : { k, price: CA_KINDS[k].price * 100 - CA_KINDS[d.k].price * 75 };
+  return k < 0 ? null : { k, price: caCopyPrice(s, k) - caScrap(CA_BOXED + d.k) };
 }
 /** Verkaufswert in Cent samt Modulen */
 export const caSell = (d: CaDev) => CA_KINDS[d.k].price * 75 + (d.m ?? []).reduce((n, m) => n + caScrap(m), 0);
 
 const int = (n: unknown, max: number, min = 0) => Number.isInteger(n) && (n as number) >= min && (n as number) < max;
 const ID = 1_000_000;
+const SIZES = CA_KINDS.flatMap((k) => (k.slots ? [k.slots + 3] : []));
 /** Prüft Befehle aus dem Netz auf ihre Form */
 export function caValid(c: unknown): c is CaCommand {
   if (!Array.isArray(c) || typeof c[0] !== "string" || !int(c[1], 2 ** 40)) return false;
   const [type, , a, b, x, y, z] = c;
-  const size = { b: [6, 7], v: [6], d: [3], c: [5], x: [5], m: [5], w: [5], n: [5], g: [4], s: [4], r: [3], e: [3], k: [3], a: [3], q: [3], y: [2], z: [3], t: [4], u: [3], h: [4], l: [4] }[type as string];
+  const size = { b: [6, 7], v: [6], d: [3], i: [3], c: [5], x: [5], m: [5], p: SIZES, w: [5], n: [5], g: [4], s: [4], r: [3], e: [3], k: [3], a: [3], q: [3], y: [2], z: [3], t: [4], u: [3], h: [4], l: [4] }[type as string];
   if (!Array.isArray(size) || !size.includes(c.length)) return false;
   if (type === "b") return int(a, CA_KINDS.length) && int(b, 100) && int(x, 100) && int(y, 4) && (z === undefined || int(z, ID));
   if (type === "v") return int(a, ID) && int(b, 100) && int(x, 100) && int(y, 4);
   if (type === "c" || type === "x") return int(a, 3) && int(b, ID) && int(x, ID);
   if (type === "m") return int(a, ID) && int(b, 10) && (x === 0 || caModuleOk(x));
-  if (type === "g") return caModuleOk(a) && int(b, 1_000, 1);
+  if (type === "p") return int(a, ID) && c.slice(3).every((m) => m === 0 || caModuleOk(m));
+  if (type === "g") return caStockOk(a) && int(b, 1_000, 1);
   if (type === "w") return int(a, ID) && int(b, 10) && int(x, 10);
   if (type === "n") return int(a, ID) && int(b, CA_WHOLE + 1) && int(x, 2);
   if (type === "s") return int(a, ID) && int(b, CA_USES.length);
@@ -814,7 +849,7 @@ function flow(w: CaWorld) {
     if (x.heat > x.watt) x.why.push("Draws in hot exhaust air");
   }
   const chill = (c: CaDev, list: [CaDev, number][]) => {
-    if (!w.info.get(c.i)!.on || c.f) return;
+    if (!w.info.get(c.i)!.on || c.f) return void (w.info.get(c.i)!.cool = 0);
     let total = 0;
     const wants = list.map(([r, part]) => {
       const x = w.info.get(r.i)!;
@@ -1088,6 +1123,18 @@ export const caWorth = (s: CaSave) => s.cash - s.loan + caCoins(s) + s.dev.reduc
 export const caBuildable = (s: Pick<CaSave, "lvl">) => CA_KINDS.filter((k) => k.group !== "fixed").map((k) => ({ k, index: caKindIndex(k.id), open: k.level <= s.lvl }));
 export const CA_AI_COUNT = CA_AI_TYPES.length;
 
+/** Kopierte Belegung auf ein Rack übertragen: Platz für Platz, was über die Vorlage hinausgeht, bleibt */
+export const caLayout = (m: number[], layout: number[]) => m.map((c, i) => (i < layout.length ? layout[i] : c));
+/** Ganze Belegung auf einmal ändern: Heile Module, die weiter gebraucht werden, ziehen nur um */
+export function caRefit(s: Depot, m: number[], plan: number[], real = false): CaTrade {
+  const fresh = plan.filter(Boolean);
+  const old = m.filter((c) => {
+    const i = c > 0 ? fresh.indexOf(c) : -1;
+    if (i >= 0) fresh.splice(i, 1);
+    return c && i < 0;
+  });
+  return caTrade(s, Array.from({ length: Math.max(old.length, fresh.length) }, (_, i) => [old[i] ?? 0, fresh[i] ?? 0]), real);
+}
 /** Verteilt eine Bestückung so auf die Plätze, dass passende Module stecken bleiben */
 export function caFit(m: number[], mix: number[]): number[] {
   // Doppelnetzteile bleiben Doppelnetzteile

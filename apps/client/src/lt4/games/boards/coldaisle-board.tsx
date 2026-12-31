@@ -6,7 +6,7 @@ import { IconArrowsMaximize, IconArrowsMinimize, IconHome, IconMinus, IconPlayer
 import { useLocalStorage } from "@mantine/hooks";
 import { useTranslation } from "react-i18next";
 import {
-  CA_CABLES, CA_DAY, CA_FEEDS, CA_HZ, CA_LEVELS, caBuildable, caCanBuild, caCopyPrice, CaDev, caDrop, caIsRack, caKind, caLink, caOver, caPlace, caScrap, caTrouble, CaWorld,
+  CA_BOXED, CA_CABLES, CA_DAY, CA_FEEDS, CA_HZ, CA_KINDS, CA_LEVELS, caBuildable, caCanBuild, caCopyPrice, CaDev, caDrop, caInStock, caIsRack, caKind, caLayout, caLink, caOver, caPlace, caRefit, caScrap, caTrouble, CaWorld,
 } from "@docmost/editor-ext";
 import { BoardProps } from "../board-types";
 import { SEAT_COLORS } from "../catalog";
@@ -17,11 +17,11 @@ import { useColdaisle } from "../use-coldaisle";
 import { isTyping } from "../use-directions";
 import { useCount } from "../use-money";
 import { CABLES, DEVICES, GROUPS, MODULES } from "./coldaisle-names";
-import { AiPanel, BalancePanel, CoinPanel, CompanyPanel, DevicePanel, incomePerDay, JobsPanel, Tell, useCents } from "./coldaisle-panels";
+import { AiPanel, BalancePanel, CoinPanel, CompanyPanel, DevicePanel, incomePerDay, JobsPanel, namesOf, Tell, useCents } from "./coldaisle-panels";
 import type { ColdScene, FrameState, Hit } from "./coldaisle-scene";
 import classes from "./coldaisle.module.css";
 
-type Tool = { t: "hand" } | { t: "remove" } | { t: "move"; id: number | null } | { t: "cable"; type: number; from: number | null } | { t: "build"; k: number; copy?: number };
+type Tool = { t: "hand" } | { t: "remove" } | { t: "move"; id: number | null } | { t: "cable"; type: number; from: number | null } | { t: "build"; k: number; copy?: number; stock?: boolean };
 const HAND: Tool = { t: "hand" };
 const BAD = /outage|Overload|tripped|failed|hung up|leaks|defective|angry|shut itself/;
 const GOOD = /reached|happy|launched|ready|back/;
@@ -124,9 +124,32 @@ function Center3d({ view, game, seat, myTurn, busy, move, nameOf }: BoardProps) 
   };
   /** Ausgebaute Module verschwinden nicht stumm: verkauft oder im Lager */
   const tell: Tell = ({ kept, sold }) => {
-    const names = (list: number[]) => [...new Set(list.map(Math.abs))].map((c) => `${list.filter((x) => Math.abs(x) === c).length} × ${t(MODULES[Math.floor(c / 10) - 1])} ${c % 10}`).join(", ");
+    const names = (list: number[]) => namesOf(t, list);
     if (kept.length) say(`📦 ${t("Into storage: {{names}}", { names: names(kept) })}`);
     if (sold.length) say(`💰 ${t("Sold: {{names}} for {{price}}", { names: names(sold), price: cents(sold.reduce((n, c) => n + caScrap(c), 0)) })}`);
+  };
+  // Belegung eines Racks merken und in ein anderes übernehmen
+  const [layout, setLayout] = useState<number[] | null>(null);
+  const copyLayout = () => {
+    if (!chosen?.m?.some(Boolean)) return;
+    setLayout(chosen.m.map(Math.abs));
+    say(`📋 ${t("Layout copied. Open another rack and paste it.")}`);
+    playSound("tick");
+  };
+  const pasteLayout = () => {
+    if (!chosen?.m || !can) return;
+    if (!layout) return say(t("Copy the layout of a rack first."));
+    const plan = caLayout(chosen.m, layout);
+    if (plan.every((c, i) => c === chosen.m![i])) return;
+    const trade = caRefit(s, chosen.m, plan);
+    if (trade.price > Math.max(0, s.cash)) {
+      playSound("error");
+      return say(t("Not enough money."));
+    }
+    tell(trade);
+    act(["p", chosen.i, ...plan]);
+    setSlot(null);
+    playSound("place");
   };
   const locked = () => !!canvas.current && document.pointerLockElement === canvas.current;
   /** Maus fangen: ohne die Beschleunigung des Betriebssystems, wo der Browser das kann */
@@ -229,6 +252,8 @@ function Center3d({ view, game, seat, myTurn, busy, move, nameOf }: BoardProps) 
     act(["b", tool.k, ...cell, rot, ...(tool.copy ? [tool.copy] : [])]);
     const made = sim.world().s.dev;
     if (made.length > count0) playSound("place");
+    // Aus dem Lager aufgestellt: aufhören, bevor der nächste Klick eins kauft
+    if (tool.stock && !caInStock(sim.world().s, CA_BOXED + tool.k)) setTool(HAND);
   };
   const fixAt = (d?: CaDev) => {
     if (!d || !can) return;
@@ -460,8 +485,14 @@ function Center3d({ view, game, seat, myTurn, busy, move, nameOf }: BoardProps) 
 
   const keys = useRef((_: KeyboardEvent) => {});
   keys.current = (e) => {
-    if (isTyping(e) || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (isTyping(e) || e.altKey) return;
     const key = e.key.toLowerCase();
+    if (e.ctrlKey || e.metaKey) {
+      // Markierter Text geht vor
+      if (!chosen?.m || e.shiftKey || (key !== "c" && key !== "v") || (key === "c" && !getSelection()?.isCollapsed)) return;
+      if (!e.repeat) (key === "c" ? copyLayout : pasteLayout)();
+      return e.preventDefault();
+    }
     if (walk && ["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright", "shift"].includes(key)) {
       // Pfeiltasten in den Reitern und Auswahlfeldern nicht wegnehmen
       if (key.startsWith("arrow") && (e.target as HTMLElement).closest?.("[role=tablist], [role=radiogroup], button")) return;
@@ -565,7 +596,7 @@ function Center3d({ view, game, seat, myTurn, busy, move, nameOf }: BoardProps) 
         )}
         {chosen && (
           <DevicePanel
-            key={chosen.i} w={w} act={act} can={can} d={chosen} tell={tell} slot={slot} setSlot={setSlot} onClose={() => { show(null); if (walk) grab(); }}
+            key={chosen.i} w={w} act={act} can={can} d={chosen} tell={tell} slot={slot} setSlot={setSlot} clip={{ layout, copy: copyLayout, paste: pasteLayout }} onClose={() => { show(null); if (walk) grab(); }}
             onCopy={() => { setRot(chosen.d); choose({ t: "build", k: chosen.k, copy: chosen.i }); }} onMove={() => { setRot(chosen.d); choose({ t: "move", id: chosen.i }); }}
           />
         )}
@@ -597,7 +628,7 @@ function Center3d({ view, game, seat, myTurn, busy, move, nameOf }: BoardProps) 
             <div className={classes.row} data-scroll>
               {caBuildable(s).filter((x) => x.k.group === group).map(({ k, index, open: free }) => (
                 <Tooltip key={k.id} label={t(DEVICES[k.id][2])} withArrow multiline maw={260} zIndex={460} openDelay={400}>
-                  <span><Pick id={k.id} on={tool.t === "build" && tool.k === index && !tool.copy} icon={DEVICES[k.id][1]} name={t(DEVICES[k.id][0])} sub={free ? `${cents(k.price * 100)}${k.cap && k.group !== "rack" ? ` · ${count(k.cap / 1000)} kW` : ""}` : `🔒 ${t("from level {{n}}", { n: k.level })}`} off={!free} act={() => choose({ t: "build", k: index })} /></span>
+                  <span><Pick id={k.id} on={tool.t === "build" && tool.k === index && !tool.copy} icon={DEVICES[k.id][1]} name={t(DEVICES[k.id][0])} sub={free ? `${caInStock(s, CA_BOXED + index) ? `📦 ${caInStock(s, CA_BOXED + index)}` : cents(k.price * 100)}${k.cap && k.group !== "rack" ? ` · ${count(k.cap / 1000)} kW` : ""}` : `🔒 ${t("from level {{n}}", { n: k.level })}`} off={!free} act={() => choose({ t: "build", k: index })} /></span>
                 </Tooltip>
               ))}
               {tool.t === "build" && tool.copy && <Pick on icon="📋" name={t("Copy with modules")} sub={cents(caCopyPrice(s, tool.k, w.byId.get(tool.copy)))} act={() => {}} />}
@@ -623,7 +654,7 @@ function Center3d({ view, game, seat, myTurn, busy, move, nameOf }: BoardProps) 
             <Tabs.Tab value="balance">{t("Balance")}</Tabs.Tab>
           </Tabs.List>
           <Tabs.Panel value="jobs"><JobsPanel w={w} act={act} can={can} /></Tabs.Panel>
-          <Tabs.Panel value="company"><CompanyPanel w={w} act={act} can={can} /></Tabs.Panel>
+          <Tabs.Panel value="company"><CompanyPanel w={w} act={act} can={can} onBuild={(k) => { setGroup(CA_KINDS[k].group); choose({ t: "build", k, stock: true }); canvas.current?.scrollIntoView({ block: "center", behavior: "smooth" }); }} /></Tabs.Panel>
           <Tabs.Panel value="coin"><CoinPanel w={w} act={act} can={can} /></Tabs.Panel>
           <Tabs.Panel value="ai"><AiPanel w={w} act={act} can={can} /></Tabs.Panel>
           <Tabs.Panel value="balance"><BalancePanel w={w} /></Tabs.Panel>
