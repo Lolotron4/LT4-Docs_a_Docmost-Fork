@@ -3,27 +3,29 @@
 Ab Client 0.27.0 gibt es die App auch für iPad und iPhone. Sie steht nicht im App Store, sondern kommt über
 **AltStore Classic** aufs Gerät. Ein bezahltes Apple-Entwicklerkonto ist nicht nötig, eine normale Apple-ID reicht.
 
-## Was du brauchst
+## Welcher Weg?
 
-| | |
-|---|---|
-| Ganz ohne PC | iPadOS/iOS **27**, Gerät und Apple-ID in der EU, Japan oder Brasilien |
-| Mit PC beim Einrichten | iPadOS/iOS ab 17.4, einmal ein PC oder Mac mit AltServer |
-| Danach in beiden Fällen | WLAN und die App LocalDevVPN, kein PC mehr |
+| | Mit PC (empfohlen) | Ohne PC |
+|---|---|---|
+| iPadOS/iOS | ab 17.4 | ab 27, Gerät und Apple-ID in der EU, Japan oder Brasilien |
+| Nötig | Windows-PC oder Mac mit AltServer | AltStore PAL und die App LocalDevVPN |
+| Erneuern alle 7 Tage | PC an, selbes WLAN | WLAN und LocalDevVPN an |
 
-Den Weg ohne PC beschreibt AltStore selbst: AltStore Classic aus **AltStore PAL** installieren und dann der
-eingebauten Anleitung für „Remote AltServer“ folgen.
+**LocalDevVPN fehlt seit Dezember 2026 im App Store.** Wer es schon einmal geladen hat, findet es eventuell noch unter den
+eigenen Käufen. Sonst bleibt für neue Geräte vorerst der Weg mit PC.
+
+## Einrichten mit PC
+
+1. Auf dem PC oder Mac **AltServer** von [altstore.io](https://altstore.io) installieren und starten.
+2. iPad per Kabel verbinden und über AltServer **AltStore Classic** installieren ([Anleitung von AltStore](https://faq.altstore.io)).
+3. In den iPad-Einstellungen unter **Datenschutz & Sicherheit** den **Entwicklermodus** einschalten.
 
 ## Einrichten ohne PC
 
 1. In Safari [altstore.io](https://altstore.io) öffnen und **AltStore PAL** installieren.
 2. In AltStore PAL **AltStore Classic** suchen und installieren.
 3. In AltStore Classic: **Settings › Set up Remote AltServer** und den Schritten folgen (Gerät koppeln, LocalDevVPN
-   installieren und einschalten, mit der Apple-ID anmelden).
-4. In den iPad-Einstellungen unter **Datenschutz & Sicherheit** den **Entwicklermodus** einschalten, falls iPadOS danach fragt.
-
-Mit iPadOS 17.4 bis 26 wird AltStore Classic stattdessen einmal über [AltServer am PC](https://faq.altstore.io) installiert
-bzw. gekoppelt. Schritt 3 gilt danach genauso.
+   einschalten, mit der Apple-ID anmelden).
 
 ## LT4-Docs installieren
 
@@ -40,14 +42,14 @@ Version sind für das iPad dieselbe App: Die eine ersetzt die andere, die Daten 
 ## Die 7 Tage
 
 Apple lässt Signaturen mit einer kostenlosen Apple-ID nach **7 Tagen** ablaufen. AltStore Classic erneuert sie im
-Hintergrund, wenn **Background Refresh** in den AltStore-Einstellungen an ist und WLAN und LocalDevVPN laufen. iPadOS
+Hintergrund, wenn **Background Refresh** in den AltStore-Einstellungen an ist und AltServer (oder Remote AltServer mit LocalDevVPN) erreichbar ist. iPadOS
 entscheidet, wann Apps im Hintergrund arbeiten dürfen, darum lohnt ab und zu ein Blick in **My Apps**. Dort geht es mit **Refresh All** auch von Hand.
 
 - **Abgelaufen ist nicht gelöscht:** Die App startet nur nicht mehr. Nach dem Erneuern sind alle Daten wieder da.
 - **Die App nicht löschen**, sonst sind die lokalen Daten weg. Vorher die
   [App-Daten exportieren](client-app.md#app-daten-übertragen).
 - Immer mit **derselben Apple-ID** signieren. Mit einer anderen gilt LT4-Docs als neue App.
-- Kostenlose Apple-IDs erlauben 3 solche Apps gleichzeitig, AltStore Classic kann mitzählen.
+- Kostenlose Apple-IDs erlauben 3 solche Apps gleichzeitig. AltStore Classic zählt mit, außer es kommt aus AltStore PAL.
 
 ## Unterschiede auf dem iPad
 
