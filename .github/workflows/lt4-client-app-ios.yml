@@ -24,7 +24,7 @@ jobs:
         name: ${{ fromJSON(github.event_name == 'pull_request' && '["ipa", "simulator"]' || '["ipa"]') }}
     # Intel-Mac: Für arm64 (macos-latest) hat GitHub oft keinen Runner frei. Die IPA ist trotzdem arm64.
     runs-on: macos-15-intel
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
 
@@ -88,15 +88,18 @@ jobs:
       - name: App für den Simulator bauen
         if: matrix.name == 'simulator'
         working-directory: apps/client-app
-        run: pnpm tauri ios build --ci --debug --target x86_64 --config "$RUNNER_TEMP/lt4-build.json"
+        # Tauri archiviert nach dem Simulator-Build noch für echte Geräte. Das scheitert ohne
+        # Apple-Konto, die App für den Simulator liegt dann aber schon fertig in DerivedData.
+        run: |
+          pnpm tauri ios build --ci --debug --target x86_64 --config "$RUNNER_TEMP/lt4-build.json" || true
+          ls -d ~/Library/Developer/Xcode/DerivedData/*/Build/Products/debug-iphonesimulator/*.app
 
       - name: App im iPad-Simulator starten
         if: matrix.name == 'simulator'
         working-directory: apps/client-app
         run: |
           set -euo pipefail
-          APP=$(find src-tauri/gen/apple/build -name '*.app' -type d | head -n 1)
-          test -n "$APP"
+          APP=$(ls -d ~/Library/Developer/Xcode/DerivedData/*/Build/Products/debug-iphonesimulator/*.app | head -n 1)
           UDID=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries | sort_by(.key) | reverse[] | .value[] | select(.name | startswith("iPad"))][0].udid')
           xcrun simctl bootstatus "$UDID" -b
           xcrun simctl install "$UDID" "$APP"
