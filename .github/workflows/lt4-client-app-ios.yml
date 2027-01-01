@@ -22,7 +22,8 @@ jobs:
       fail-fast: false
       matrix:
         name: ${{ fromJSON(github.event_name == 'pull_request' && '["ipa", "simulator"]' || '["ipa"]') }}
-    runs-on: macos-latest
+    # Intel-Mac: Für arm64 (macos-latest) hat GitHub oft keinen Runner frei. Die IPA ist trotzdem arm64.
+    runs-on: macos-15-intel
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -36,7 +37,7 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-apple-ios,aarch64-apple-ios-sim
+          targets: aarch64-apple-ios,x86_64-apple-ios
           components: llvm-tools
 
       - uses: swatinem/rust-cache@v2
@@ -87,7 +88,7 @@ jobs:
       - name: App für den Simulator bauen
         if: matrix.name == 'simulator'
         working-directory: apps/client-app
-        run: pnpm tauri ios build --ci --debug --target aarch64-sim --config "$RUNNER_TEMP/lt4-build.json"
+        run: pnpm tauri ios build --ci --debug --target x86_64 --config "$RUNNER_TEMP/lt4-build.json"
 
       - name: App im iPad-Simulator starten
         if: matrix.name == 'simulator'
