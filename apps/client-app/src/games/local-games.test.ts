@@ -64,6 +64,20 @@ describe("Spiele ohne Server", () => {
       expect(played.size).toBeGreaterThan(1);
     }, 60_000);
 
+  it("Endlos-Modus: geht über die übliche Länge hinaus, Aufhören beendet die Partie mit dem Stand", async () => {
+    const games = start();
+    const water = await games.handle("create", { game: "water", options: { level: "easy", count: 0 } });
+    await games.enter(water.id);
+    for (let lv = 0; lv < 7; lv++) await games.handle("move", { id: water.id, move: { t: "pass", lv } });
+    expect((await games.handle("get", { id: water.id })).view.endless).toMatchObject({ at: 7, seats: [{ solved: 0 }] });
+    await games.handle("leave", { id: water.id });
+    expect((await games.handle("get", { id: water.id })).game).toMatchObject({ status: "finished", result: { scores: [0], reason: "Endless mode ended" } });
+    const quiz = await games.handle("create", { game: "quizduel", bots: 1, options: { count: 0 } });
+    await games.enter(quiz.id);
+    await games.handle("leave", { id: quiz.id });
+    expect((await games.handle("get", { id: quiz.id })).game).toMatchObject({ status: "finished", result: { reason: "Endless mode ended" } });
+  });
+
   it("Schach zu zweit: abwechselnd ziehen, zurücknehmen, aufgeben", async () => {
     const games = start();
     const { id } = await games.handle("create", { game: "chess", local: ["Anna", "Ben"], look: "wood", botLook: "space" });
