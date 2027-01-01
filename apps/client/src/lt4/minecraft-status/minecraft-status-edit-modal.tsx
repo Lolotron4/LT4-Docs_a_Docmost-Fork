@@ -71,6 +71,8 @@ export default function MinecraftStatusEditModal({ opened, attrs, fetchStatus, o
   const [showMotd, setShowMotd] = useState(attrs.showMotd !== false);
   const [showVersion, setShowVersion] = useState(attrs.showVersion !== false);
   const [showAddress, setShowAddress] = useState(attrs.showAddress !== false);
+  const [version, setVersion] = useState(attrs.version || "");
+  const [version2, setVersion2] = useState(attrs.version2 || "");
   const [refreshSec, setRefreshSec] = useState(String(Number(attrs.refreshSec) || 0));
   const [testing, setTesting] = useState(false);
   const [test, setTest] = useState<McStatusResult | null>(null);
@@ -116,6 +118,8 @@ export default function MinecraftStatusEditModal({ opened, attrs, fetchStatus, o
       showNames,
       showMotd,
       showVersion,
+      version: version.trim(),
+      version2: both ? version2.trim() : "",
       showAddress,
       refreshSec: Number(refreshSec) || 0,
     });
@@ -130,6 +134,8 @@ export default function MinecraftStatusEditModal({ opened, attrs, fetchStatus, o
           onChange={(v) => {
             setGame(normalizeGameId(v));
             setQueryPort("");
+            setVersion("");
+            setVersion2("");
             setTest(null);
           }}
           allowDeselect={false}
@@ -261,6 +267,29 @@ export default function MinecraftStatusEditModal({ opened, attrs, fetchStatus, o
             onChange={(e) => setShowAddress(e.currentTarget.checked)}
           />
         </Stack>
+
+        {showVersion && (
+          <Group grow align="flex-start">
+            <TextInput
+              label={both ? t("Version (Java, optional)") : t("Version (optional)")}
+              description={t("Replaces the detected version. Leave empty to use the detected one.")}
+              placeholder={(test?.parts?.[0] ?? test)?.version || t("automatic")}
+              value={version}
+              onChange={(e) => setVersion(e.currentTarget.value)}
+              maxLength={60}
+            />
+            {both && (
+              <TextInput
+                label={t("Version (Bedrock, optional)")}
+                description={t("Replaces the detected version. Leave empty to use the detected one.")}
+                placeholder={test?.parts?.[1]?.version || t("automatic")}
+                value={version2}
+                onChange={(e) => setVersion2(e.currentTarget.value)}
+                maxLength={60}
+              />
+            )}
+          </Group>
+        )}
 
         <Select
           label={t("Update automatically")}

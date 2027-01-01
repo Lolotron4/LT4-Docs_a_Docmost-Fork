@@ -27,7 +27,7 @@ verraten, steht unter [Weitere Spiele](#weitere-spiele).
 | Servernachricht (MOTD) | Zeigt die Nachricht aus der Serverliste |
 | Spieleranzahl | Zeigt „3 von 20 Spielenden“ mit Balken |
 | Namen der Spielenden online | Namen als Liste; Java-Server schicken höchstens 12, Bedrock gar keine |
-| Version | Zeigt die Serverversion neben der Edition |
+| Version | Zeigt die Serverversion neben der Edition. Erkennt der Block sie falsch oder gar nicht, lässt sie sich darunter von Hand eintragen (bei „Beide“ je Edition). Sie bleibt dann auch stehen, wenn der Server aus ist, und muss nach einem Update selbst angepasst werden |
 | Adresse mit Kopier-Knopf | Zeigt die Adresse unten im Block |
 | Automatisch aktualisieren | alle 30 s, 1, 2 oder 5 Minuten, oder nur per Knopf |
 

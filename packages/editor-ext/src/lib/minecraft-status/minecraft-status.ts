@@ -33,6 +33,10 @@ export interface MinecraftStatusAttributes {
   port2: number;
   /** Andere Spiele: abweichender Port für die Abfrage, 0 = Standard */
   queryPort: number;
+  /** Von Hand eingetragene Version, ersetzt die erkannte; leer = erkannte zeigen */
+  version: string;
+  /** Nur Edition "both": das Gleiche für Bedrock */
+  version2: string;
   showPlayers: boolean;
   showNames: boolean;
   showMotd: boolean;
@@ -122,6 +126,8 @@ export const MinecraftStatus = Node.create<MinecraftStatusOptions, MinecraftStat
       host2: str('data-host2', 'host2'),
       port2: portAttr('data-port2', 'port2'),
       queryPort: portAttr('data-query-port', 'queryPort'),
+      version: str('data-version', 'version'),
+      version2: str('data-version2', 'version2'),
       game: {
         default: 'minecraft',
         parseHTML: (el: HTMLElement) => normalizeGameId(el.getAttribute('data-game')),
@@ -205,6 +211,8 @@ export const MinecraftStatus = Node.create<MinecraftStatusOptions, MinecraftStat
               host2: '',
               port2: 0,
               queryPort: 0,
+              version: '',
+              version2: '',
               showPlayers: true,
               showNames: true,
               showMotd: true,

@@ -244,6 +244,8 @@ export default function MinecraftStatusBlock(props: Props) {
   const silent = !isMc && !online && (result?.error === "timeout" || result?.error === "protocol");
   // Bedrock nennt nie Namen; bei anderen Spielen nur zeigen, wenn welche kommen
   const showsNames = isMc ? (result?.parts?.[0].online ?? edition === "java") : names.length > 0;
+  // Von Hand eingetragen gilt immer, auch wenn der Server gerade aus ist
+  const version = attrs.version?.trim() || (online ? result?.version : null);
   const countKnown = result?.playersOnline != null;
 
   let badge = (
@@ -308,9 +310,9 @@ export default function MinecraftStatusBlock(props: Props) {
                       ? "Bedrock Edition"
                       : "Java Edition"}
               </Text>
-              {attrs.showVersion !== false && online && !both && result?.version && (
+              {attrs.showVersion !== false && !both && version && (
                 <Text size="xs" c="dimmed" truncate>
-                  · {result.version}
+                  · {version}
                 </Text>
               )}
             </Group>
@@ -445,7 +447,11 @@ export default function MinecraftStatusBlock(props: Props) {
                   key={p.edition}
                   part={p}
                   showPlayers={attrs.showPlayers !== false}
-                  showVersion={attrs.showVersion !== false}
+                  version={
+                    attrs.showVersion !== false
+                      ? (p.edition === "bedrock" ? attrs.version2 : attrs.version)?.trim() || p.version
+                      : null
+                  }
                 />
               ))}
             </div>
@@ -520,8 +526,8 @@ export default function MinecraftStatusBlock(props: Props) {
 }
 
 /** Eine Edition, wenn beide abgefragt werden */
-function EditionRow(props: { part: McStatusResult; showPlayers: boolean; showVersion: boolean }) {
-  const { part, showPlayers, showVersion } = props;
+function EditionRow(props: { part: McStatusResult; showPlayers: boolean; version: string | null }) {
+  const { part, showPlayers, version } = props;
   const { t } = useTranslation();
   return (
     <div className={classes.edition} data-mc-edition={part.edition} data-mc-online={String(part.online)}>
@@ -530,16 +536,17 @@ function EditionRow(props: { part: McStatusResult; showPlayers: boolean; showVer
         {part.edition === "bedrock" ? "Bedrock Edition" : "Java Edition"}
       </Text>
       <Text size="sm" c="dimmed">
-        {part.online
+        {(part.online
           ? [
-              showVersion && part.version,
+              version,
               showPlayers &&
                 t("{{online}} of {{max}} players", { online: part.playersOnline ?? 0, max: part.playersMax ?? 0 }),
               part.latencyMs != null && `${part.latencyMs} ms`,
             ]
-              .filter(Boolean)
-              .join(" · ")
-          : errorText(t, part.error)}
+          : [version, errorText(t, part.error)]
+        )
+          .filter(Boolean)
+          .join(" · ")}
       </Text>
     </div>
   );

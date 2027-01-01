@@ -228,7 +228,7 @@ describe('Allgemein', () => {
   });
 
   it('HTML-Rundreise und Text', () => {
-    const attrs = { blockId: 'b', host: 'a.de', port: 0, game: 'minecraft', edition: 'both', host2: 'b.de', port2: 19133, queryPort: 0 };
+    const attrs = { blockId: 'b', host: 'a.de', port: 0, game: 'minecraft', edition: 'both', host2: 'b.de', port2: 19133, queryPort: 0, version: '1.21.11', version2: '1.21.130' };
     const back = (a: any) => htmlToJson(jsonToHtml({ type: 'doc', content: [{ type: 'minecraftStatus', attrs: a }] })).content[0].attrs;
     expect(back(attrs)).toMatchObject(attrs);
     expect(back({ ...attrs, game: '7dtd', queryPort: 26901 })).toMatchObject({ game: '7dtd', queryPort: 26901 });
