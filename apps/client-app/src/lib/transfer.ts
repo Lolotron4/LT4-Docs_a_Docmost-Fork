@@ -1,8 +1,8 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 // Alle App-Daten als .lt4app exportieren und einlesen: Notizbuch, Bilder, Datenbanken, Antworten in Blöcken, Spielstände
 // und Ansichts-Einstellungen. Das Ver- und Entschlüsseln macht src-tauri/src/transfer.rs.
-import { open, save } from "@tauri-apps/plugin-dialog";
-import { holdWrites, isAndroid, transfer } from "./native";
+import { open } from "@tauri-apps/plugin-dialog";
+import { holdWrites, isMobileApp, saveFile, transfer } from "./native";
 import { SECURE_PREFIX } from "./secure-kv";
 import type { NotebookState, TransferInfo } from "./types";
 
@@ -55,13 +55,15 @@ const pad = (n: number) => String(n).padStart(2, "0");
 /** null, wenn der Speicherdialog abgebrochen wurde. Offene Änderungen vorher speichern. */
 export async function exportAppData(state: NotebookState, password: string | null) {
   const d = new Date();
-  const path = await save({
-    title: "App-Daten speichern",
-    defaultPath: `LT4-Docs-App-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}.lt4app`,
-    filters: [{ name: "LT4-Docs App-Daten", extensions: ["lt4app"] }],
-  });
-  if (!path) return null;
-  return { path, ...(await transfer.export(path, password, JSON.stringify(buildMeta(state, localStorage)))) };
+  const saved = await saveFile(
+    {
+      title: "App-Daten speichern",
+      defaultPath: `LT4-Docs-App-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}.lt4app`,
+      filters: [{ name: "LT4-Docs App-Daten", extensions: ["lt4app"] }],
+    },
+    (path) => transfer.export(path, password, JSON.stringify(buildMeta(state, localStorage))),
+  );
+  return saved && { path: saved.path, ...saved.result };
 }
 
 /** Gewählte Datei; info.meta fehlt, solange das Passwort fehlt. */
@@ -75,8 +77,8 @@ export async function pickAppData(): Promise<PickedFile | null> {
   const path = await open({
     title: "App-Daten einlesen",
     multiple: false,
-    // Android kennt die Endung nicht und würde die Datei sonst ausgrauen
-    filters: isAndroid() ? undefined : [{ name: "LT4-Docs App-Daten", extensions: ["lt4app"] }],
+    // Android und iOS kennen die Endung nicht und würden die Datei sonst ausgrauen
+    filters: isMobileApp() ? undefined : [{ name: "LT4-Docs App-Daten", extensions: ["lt4app"] }],
   });
   if (!path || Array.isArray(path)) return null;
   return { path, password: null, info: await transfer.inspect(path, null) };

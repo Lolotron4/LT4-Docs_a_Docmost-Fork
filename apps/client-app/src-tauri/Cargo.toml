@@ -1,7 +1,7 @@
 [package]
 name = "lt4-docs-client"
 version = "0.27.0"
-description = "LT4-Docs Client (Desktop/Android) – eigenständig, AGPL-3.0"
+description = "LT4-Docs Client (Desktop/Android/iPad) – eigenständig, AGPL-3.0"
 authors = ["LT4"]
 license = "AGPL-3.0"
 edition = "2021"
@@ -17,7 +17,6 @@ tauri-build = { version = "2", features = [] }
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
 tauri-plugin-notification = "2"
-ureq = { version = "2", default-features = false, features = ["tls", "json", "proxy-from-env", "native-certs"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 argon2 = "0.5"
@@ -28,12 +27,19 @@ zeroize = "1"
 sha2 = "0.10"
 tauri-plugin-opener = "2"
 
+# Zertifikate: überall die des Systems, nur iOS gibt sie Apps nicht heraus (dort die von Mozilla).
+[target.'cfg(not(target_os = "ios"))'.dependencies]
+ureq = { version = "2", default-features = false, features = ["tls", "json", "proxy-from-env", "native-certs"] }
+
+[target.'cfg(target_os = "ios")'.dependencies]
+ureq = { version = "2", default-features = false, features = ["tls", "json", "proxy-from-env"] }
+
 # Android: Dateien über Inhalts-Adressen (content://) lesen/schreiben, Server im Browser öffnen.
 [target.'cfg(target_os = "android")'.dependencies]
 tauri-plugin-fs = "2"
 
-# Fingerabdruck (Android: Schlüssel im Android-Keystore, macOS: Touch ID).
-[target.'cfg(any(target_os = "android", target_os = "macos"))'.dependencies]
+# Fingerabdruck (Android: Schlüssel im Android-Keystore, macOS und iOS: Touch ID/Face ID).
+[target.'cfg(any(target_os = "android", target_os = "ios", target_os = "macos"))'.dependencies]
 tauri-plugin-biometric = "2"
 
 # Automatische Updates über GitHub Releases (nur Desktop).
@@ -51,7 +57,7 @@ windows = { version = "0.62", features = [
   "Win32_UI_WindowsAndMessaging",
 ] }
 
-[target.'cfg(any(target_os = "windows", target_os = "macos"))'.dependencies]
+[target.'cfg(any(target_os = "windows", target_os = "macos", target_os = "ios"))'.dependencies]
 keyring = { version = "3", features = ["apple-native", "windows-native"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]

@@ -13,7 +13,7 @@
 //! - **Android**: AES-Schlüssel im Android-Keystore, der nur nach starker
 //!   biometrischer Prüfung benutzt werden kann (tauri-plugin-biometric).
 //!   Neue Fingerabdrücke im System machen ihn ungültig -> wieder mit Code entsperren.
-//! - **macOS**: Touch ID-Abfrage, danach liegt der Schlüssel im Schlüsselbund.
+//! - **macOS, iPad, iPhone**: Abfrage per Touch ID oder Face ID, danach liegt der Schlüssel im Schlüsselbund.
 //! - **Linux**: nicht unterstützt.
 
 use crate::vault::BioInfo;
@@ -254,9 +254,9 @@ mod imp {
     pub fn forget(_app: &AppHandle) {}
 }
 
-// ---------------------------------------------------------------- macOS
+// ---------------------------------------------------------------- macOS, iOS
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 mod imp {
     use super::*;
     use crate::vault::{keyring_delete_named, keyring_load_named, keyring_store_named, KEYRING_BIO};
@@ -274,7 +274,7 @@ mod imp {
                 reason: if s.is_available {
                     None
                 } else {
-                    Some(s.error.unwrap_or_else(|| "Touch ID ist nicht eingerichtet.".into()))
+                    Some(s.error.unwrap_or_else(|| "Touch ID oder Face ID ist nicht eingerichtet.".into()))
                 },
             },
             Err(e) => BioStatus {
@@ -301,12 +301,12 @@ mod imp {
     }
 
     pub fn enroll(app: &AppHandle, master: &[u8; 32]) -> Result<BioInfo, String> {
-        ask(app, "Touch ID für LT4-Docs einschalten")?;
+        ask(app, "Entsperren für LT4-Docs einschalten")?;
         if !keyring_store_named(KEYRING_BIO, master) {
-            return Err("Der Schlüsselbund von macOS ist nicht erreichbar.".into());
+            return Err("Der Schlüsselbund ist nicht erreichbar.".into());
         }
         Ok(BioInfo {
-            method: "macos".into(),
+            method: std::env::consts::OS.into(),
             ..Default::default()
         })
     }
@@ -314,7 +314,7 @@ mod imp {
     pub fn unlock(app: &AppHandle, _info: &BioInfo) -> Result<[u8; 32], String> {
         ask(app, REASON)?;
         keyring_load_named(KEYRING_BIO).ok_or_else(|| {
-            "Schlüssel nicht im Schlüsselbund. Bitte mit Code entsperren und Touch ID neu einschalten.".to_string()
+            "Schlüssel nicht im Schlüsselbund. Bitte mit Code entsperren und das Entsperren per Touch ID oder Face ID neu einschalten.".to_string()
         })
     }
 
@@ -325,7 +325,7 @@ mod imp {
 
 // ---------------------------------------------------------------- Linux / Rest
 
-#[cfg(not(any(target_os = "windows", target_os = "android", target_os = "macos")))]
+#[cfg(not(any(target_os = "windows", target_os = "android", target_os = "macos", target_os = "ios")))]
 mod imp {
     use super::*;
 

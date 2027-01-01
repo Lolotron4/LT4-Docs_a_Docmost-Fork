@@ -39,7 +39,7 @@ pub struct LockInfo {
 /// Entsperren per Fingerabdruck / Windows Hello / Touch ID.
 #[derive(Serialize, Deserialize, Clone, Default)]
 pub struct BioInfo {
-    /// "windows-hello", "android" oder "macos"
+    /// "windows-hello", "android", "macos" oder "ios"
     pub method: String,
     /// Windows: zufällige Nachricht, deren Signatur den Schlüssel ergibt (Base64).
     #[serde(default)]
@@ -205,7 +205,7 @@ pub fn unwrap_key(lock: &LockInfo, secret: &str) -> Result<[u8; 32], String> {
 
 /// Eintrag für den Tresor-Schlüssel ohne Sperre.
 pub const KEYRING_VAULT: &str = "vault-key";
-/// Schlüssel für Touch ID (macOS).
+/// Schlüssel für Touch ID und Face ID (macOS, iOS).
 #[allow(dead_code)]
 pub const KEYRING_BIO: &str = "vault-bio-key";
 /// Geräteschlüssel für push.json (Tokens der gekoppelten Server).

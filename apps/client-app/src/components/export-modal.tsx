@@ -11,7 +11,7 @@ import {
   type ExportFormat,
   type ExportScope,
 } from "../lib/exporter";
-import { errorText, isAndroid, openServerWindow } from "../lib/native";
+import { errorText, isMobileApp, openServerWindow } from "../lib/native";
 
 /** Formate, die auch einzelne Seiten können (.lt4docs/Markdown exportieren immer ganze Bereiche). */
 const PAGE_FORMATS: ExportFormat[] = ["docx", "pdf", "xlsx"];
@@ -99,7 +99,7 @@ export function ExportModal({
               label="Word (.docx)"
               description="Ein Dokument, jede Seite beginnt mit ihrem Titel. Bilder und Tabellen bleiben erhalten."
             />
-            {!isAndroid() && (
+            {!isMobileApp() && (
               <Radio
                 value="pdf"
                 label="PDF (über den Druckdialog)"

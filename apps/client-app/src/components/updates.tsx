@@ -4,11 +4,14 @@ import { useCallback, useEffect, useState } from "react";
 import { Alert, Anchor, Button, Group, Progress, Stack, Switch, Text } from "@mantine/core";
 import { IconDownload, IconRefresh } from "@tabler/icons-react";
 import { listen } from "@tauri-apps/api/event";
-import { errorText, openExternal, updates } from "../lib/native";
+import { errorText, isIOS, openExternal, updates } from "../lib/native";
 import { flushSecureKv } from "../lib/secure-kv";
 import { useStore } from "../lib/store";
 import type { UpdateInfo } from "../lib/types";
 import { useAppVersion } from "../lib/use-app-version";
+
+/** iPad und iPhone: Nur AltStore kann die App dort aktualisieren. */
+const ALTSTORE_HINT = "Öffne AltStore und aktualisiere LT4-Docs unter „My Apps“. Deine Daten bleiben erhalten.";
 
 function useUpdater() {
   const store = useStore();
@@ -88,7 +91,9 @@ export function UpdateBanner() {
           Du nutzt {i.current}.{" "}
           {i.canInstall
             ? "Die App lädt die neue Version, prüft die Signatur und startet danach neu. Deine Daten bleiben erhalten."
-            : "Lade die neue Datei herunter und installiere sie über die alte. Musst du die alte App vorher deinstallieren, exportiere zuerst deine App-Daten unter Einstellungen › Daten."}
+            : isIOS()
+              ? ALTSTORE_HINT
+              : "Lade die neue Datei herunter und installiere sie über die alte. Musst du die alte App vorher deinstallieren, exportiere zuerst deine App-Daten unter Einstellungen › Daten."}
         </Text>
         {u.progress !== null && <Progress value={u.progress ?? 100} animated={u.progress == null} />}
         {u.error && (
@@ -101,7 +106,7 @@ export function UpdateBanner() {
             <Button size="xs" leftSection={<IconRefresh size={14} />} loading={u.progress !== null} onClick={u.install}>
               Jetzt aktualisieren
             </Button>
-          ) : (
+          ) : isIOS() ? null : (
             <Button size="xs" leftSection={<IconDownload size={14} />} onClick={() => u.download(i.downloadUrl)}>
               Herunterladen
             </Button>
@@ -169,28 +174,33 @@ export function UpdateSettings({ onExport }: { onExport: () => void }) {
                   Jetzt aktualisieren
                 </Button>
               )}
-              <Button
-                variant={i.canInstall ? "default" : "filled"}
-                leftSection={<IconDownload size={16} />}
-                onClick={() => u.download(i.downloadUrl)}
-              >
-                {i.canInstall ? "Datei selbst herunterladen" : "Herunterladen"}
-              </Button>
+              {isIOS() ? (
+                <Text size="sm">{ALTSTORE_HINT}</Text>
+              ) : (
+                <Button
+                  variant={i.canInstall ? "default" : "filled"}
+                  leftSection={<IconDownload size={16} />}
+                  onClick={() => u.download(i.downloadUrl)}
+                >
+                  {i.canInstall ? "Datei selbst herunterladen" : "Herunterladen"}
+                </Button>
+              )}
             </Group>
           </Stack>
         </Alert>
       )}
       <Text size="sm">
-        Lässt sich eine neue Version nicht über die alte installieren, zum Beispiel auf Android, löscht das Deinstallieren
-        alle Daten der App.{" "}
+        {isIOS()
+          ? "Ist die Signatur abgelaufen, startet die App nicht mehr. Erneuere sie dann in AltStore und lösche die App nicht, sonst sind alle Daten weg."
+          : "Lässt sich eine neue Version nicht über die alte installieren, zum Beispiel auf Android, löscht das Deinstallieren alle Daten der App."}{" "}
         <Anchor component="button" type="button" size="sm" onClick={onExport}>
-          Vorher App-Daten exportieren
+          {isIOS() ? "App-Daten sichern" : "Vorher App-Daten exportieren"}
         </Anchor>
       </Text>
       <Text size="xs" c="dimmed">
         Windows, macOS und das Linux-AppImage installieren Updates selbst. Jede neue Version ist
         signiert; die App installiert nur Dateien, deren Signatur zum Schlüssel in der App passt.
-        Android und das .deb-Paket bekommen einen Download-Link.
+        Android und das .deb-Paket bekommen einen Download-Link, iPad und iPhone aktualisieren über AltStore.
       </Text>
     </Stack>
   );

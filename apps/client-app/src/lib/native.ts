@@ -1,6 +1,7 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 // Dünne Hülle um die Rust-Befehle (src-tauri/src/lib.rs).
 import { invoke } from "@tauri-apps/api/core";
+import { save } from "@tauri-apps/plugin-dialog";
 import type { BioStatus, LockKind, TransferInfo, TransferResult, UpdateInfo, VaultStatus } from "./types";
 
 export const vault = {
@@ -31,7 +32,7 @@ export function bioLabel(kind: BioStatus["kind"] | undefined): string {
     case "touch-id":
       return "Touch ID";
     case "face":
-      return "Gesichtserkennung";
+      return isIOS() ? "Face ID" : "Gesichtserkennung";
     default:
       return "Fingerabdruck";
   }
@@ -96,8 +97,37 @@ export const importRead = (path: string) => invoke<string>("import_read", { path
 export const openServerWindow = (url: string, title: string) =>
   invoke<void>("open_server_window", { url, title });
 
-/** Läuft die App auf Android? (Kein Druckdialog, Server öffnet im Browser.) */
+/** Läuft die App auf Android? */
 export const isAndroid = () => /Android/i.test(navigator.userAgent);
+
+/** Läuft die App auf iPad oder iPhone? Das iPad meldet sich als Mac, hat aber einen Touchscreen. */
+export const isIOS = () =>
+  /iPad|iPhone/i.test(navigator.userAgent) || (/Macintosh/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+
+/** Kein Druckdialog, und der Server öffnet im Browser. */
+export const isMobileApp = () => isAndroid() || isIOS();
+
+/**
+ * Fragt, wohin die Datei soll, und lässt write sie schreiben. null, wenn der Dialog abgebrochen wurde.
+ * Auf iPad und iPhone andersherum: Der Dialog gibt dort nur eine fertige Datei weiter.
+ */
+export async function saveFile<T>(
+  options: { title: string; defaultPath: string; filters?: { name: string; extensions: string[] }[] },
+  write: (path: string) => Promise<T>,
+): Promise<{ path: string; result: T } | null> {
+  if (!isIOS()) {
+    const path = await save(options);
+    return path ? { path, result: await write(path) } : null;
+  }
+  const name = options.defaultPath;
+  try {
+    const result = await write(await invoke<string>("share_begin", { name }));
+    const path = await save(options);
+    return path ? { path, result } : null;
+  } finally {
+    await invoke<void>("share_end", { name }).catch(() => undefined);
+  }
+}
 
 /** Druckdialog des Fensters öffnen (PDF über "Als PDF speichern"). */
 export const printPage = () => invoke<void>("print_page");
@@ -165,6 +195,8 @@ export function appDeviceLabel(): string {
   const ua = navigator.userAgent || "";
   const os = /Android/i.test(ua)
     ? "Android"
+    : isIOS()
+      ? "iPad/iPhone"
     : /Windows/i.test(ua)
       ? "Windows"
       : /Mac OS X|Macintosh/i.test(ua)

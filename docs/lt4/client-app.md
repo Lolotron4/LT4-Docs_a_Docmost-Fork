@@ -1,8 +1,8 @@
-# LT4-Docs Client (Windows, Linux, macOS)
+# LT4-Docs Client (Windows, Linux, macOS, Android, iPad)
 
 Ab LT4 v1.12.0 gibt es einen eigenen Client. Er funktioniert **komplett ohne Internet und ohne
 Konto** als lokales Notizbuch und kann später mit einem LT4-Server zusammenarbeiten.
-Android folgt in Phase 4, iPadOS ist vorerst nicht geplant.
+Für iPad und iPhone gibt es ihn ab Client 0.27.0 über AltStore: [Anleitung](client-app-ipad.md).
 
 Stand: lokales Notizbuch, App-Sperre mit Fingerabdruck/Windows Hello, Export/Import, Server öffnen, automatische Updates (Client 0.22.0), Mini-Games ohne Internet (Client 0.27.0).
 Plan für die weiteren Phasen: Dokument „LT4-Docs Client für Desktop und Android – Plan“.
@@ -18,6 +18,7 @@ Plan für die weiteren Phasen: Dokument „LT4-Docs Client für Desktop und Andr
    - `lt4-docs-linux`: `.deb` (Debian/Ubuntu) oder `.AppImage` (alle Distributionen)
    - `lt4-docs-macos`: `.dmg` als Universal-App (Apple-Chip und Intel). Hat GitHub keinen arm64-Mac frei, baut automatisch ein Intel-Runner.
    - `lt4-docs-android`: `LT4-Docs_<version>.apk`
+   - iPad und iPhone: nicht von Hand laden, sondern [über AltStore](client-app-ipad.md)
 3. Die Dateien sind **nicht signiert**:
    - Windows: SmartScreen › „Weitere Informationen“ › „Trotzdem ausführen“.
    - macOS: Rechtsklick auf die App › „Öffnen“ (oder Systemeinstellungen › Datenschutz & Sicherheit › „Dennoch öffnen“).
@@ -127,6 +128,7 @@ Sperren fragt die App direkt nach dem Finger, „Code verwenden“ bricht ab.
 | Windows | Windows Hello (Gesicht, Finger oder Windows-Hello-PIN) | Windows erzeugt einen Schlüssel im TPM; dessen Signatur einer zufälligen Nachricht ergibt den Schlüssel für den Tresor. Ohne Windows Hello gibt es ihn nicht. |
 | Android | Fingerabdruck (starke Biometrie) | AES-Schlüssel im Android-Keystore, nur nach Fingerabdruck nutzbar. Neue Fingerabdrücke im System machen ihn ungültig: dann einmal mit Code entsperren und neu einschalten. |
 | macOS | Touch ID | Touch ID-Abfrage, danach kommt der Schlüssel aus dem Schlüsselbund. |
+| iPad, iPhone | Touch ID oder Face ID | wie macOS |
 | Linux | – | keine einheitliche Schnittstelle |
 
 Fehlversuche mit dem Finger zählen nicht zu den Wartezeiten (das regelt das System). Ein
@@ -153,6 +155,7 @@ einer neueren Version. Gesendet wird dabei nur die Anfrage nach `latest.json`, n
   der Installer kurz sichtbar (ohne Fragen).
 - **Android und Linux-.deb:** Knopf **Herunterladen** öffnet die neue APK bzw. .deb im Browser; einfach
   über die alte installieren, die Daten bleiben. (Android braucht dafür den festen APK-Schlüssel, siehe oben.)
+- **iPad und iPhone:** AltStore installiert die neue Version, siehe [Anleitung](client-app-ipad.md).
 - **Später** blendet den Hinweis für diese Version aus; unter Einstellungen › Updates lässt sich jederzeit
   von Hand suchen.
 - Updates kommen erst, wenn eine Version mit Update-Funktion (0.22.0 oder neuer) **einmal von Hand**
@@ -209,7 +212,7 @@ und die Datei im Client über „Datei einlesen“ übernehmen (z. B. um einen B
 ## App-Daten übertragen
 
 Ab Client 0.27.0 passt die ganze App in eine Datei (`.lt4app`), zum Beispiel für ein neues Gerät oder wenn du die App zum
-Aktualisieren deinstallieren musst. Das geht auch zwischen Windows, Linux, macOS und Android.
+Aktualisieren deinstallieren musst. Das geht auch zwischen Windows, Linux, macOS, Android und iPad.
 
 1. Alte App: **Einstellungen › Daten › App-Daten exportieren**. „Mit Passwort verschlüsseln“ ist eingeschaltet, das
    Passwort braucht mindestens 8 Zeichen. Die App liest die Datei nach dem Speichern zur Kontrolle noch einmal.

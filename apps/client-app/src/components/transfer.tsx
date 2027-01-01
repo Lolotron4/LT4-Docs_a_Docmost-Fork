@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Alert, Button, Checkbox, Group, PasswordInput, Stack, Switch, Text } from "@mantine/core";
 import { IconDownload, IconFileImport } from "@tabler/icons-react";
 import { flushLocalGames } from "../games";
-import { errorText } from "../lib/native";
+import { errorText, isMobileApp } from "../lib/native";
 import { flushSecureKv } from "../lib/secure-kv";
 import { useStore } from "../lib/store";
 import {
@@ -97,8 +97,8 @@ export function ExportAppData() {
       {done && (
         <Alert color={done.skipped || !done.verified ? "yellow" : "green"} title="App-Daten gespeichert">
           <Text size="sm" style={{ overflowWrap: "anywhere" }}>
-            {/* Android liefert nur eine interne Adresse, die niemandem hilft */}
-            {done.path.startsWith("content:") ? "Am gewählten Ort" : done.path} ({size(done.bytes)}).{" "}
+            {/* Android und iOS liefern nur eine interne Adresse, die niemandem hilft */}
+            {isMobileApp() ? "Am gewählten Ort" : done.path} ({size(done.bytes)}).{" "}
             {done.verified
               ? "Die Datei wurde zur Kontrolle gelesen und ist vollständig."
               : "Die Datei ließ sich zur Kontrolle nicht öffnen. Prüfe sie, bevor du die App deinstallierst."}
