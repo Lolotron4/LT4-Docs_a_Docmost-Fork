@@ -1,18 +1,21 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 /**
- * Minecraft-Server-Status-Block ("minecraftStatus"): zeigt live, ob ein
- * Minecraft-Server (Java oder Bedrock) läuft, wie viele spielen, wer online
+ * Server-Status-Block ("minecraftStatus", der Name stammt aus der ersten
+ * Fassung): zeigt live, ob ein Minecraft-Server (Java, Bedrock oder beide) oder
+ * der Server eines anderen Spiels (Attribut "game") läuft, wie viele spielen, wer online
  * ist, MOTD und Version. Gespeichert werden nur Adresse und Anzeige-Optionen;
  * der Status wird beim Ansehen abgefragt (LT4-Server bzw. LT4-Docs-App).
  */
 import { mergeAttributes, Node } from '@tiptap/core';
 import { ReactNodeViewRenderer } from '@tiptap/react';
 import {
+  type GameId,
   type McEdition,
   MC_REFRESH_CHOICES_SEC,
   clampMcPort,
   createMcBlockId,
   mcStatusToPlainText,
+  normalizeGameId,
   normalizeMcEdition,
 } from './minecraft-status-utils';
 import { lt4FieldDragStop } from '../lt4-field-drag';
@@ -20,10 +23,16 @@ import { lt4FieldDragStop } from '../lt4-field-drag';
 export interface MinecraftStatusAttributes {
   blockId: string | null;
   title: string;
+  game: GameId;
   host: string;
   /** 0 = Standard (Java: SRV-Eintrag oder 25565, Bedrock: 19132) */
   port: number;
   edition: McEdition;
+  /** Nur Edition "both": Adresse für Bedrock, leer = wie Java */
+  host2: string;
+  port2: number;
+  /** Andere Spiele: abweichender Port für die Abfrage, 0 = Standard */
+  queryPort: number;
   showPlayers: boolean;
   showNames: boolean;
   showMotd: boolean;
@@ -70,6 +79,13 @@ const str = (attr: string, key: string) => ({
   renderHTML: (attrs: Record<string, any>) => (attrs[key] ? { [attr]: String(attrs[key]) } : {}),
 });
 
+const portAttr = (attr: string, key: string) => ({
+  default: 0,
+  parseHTML: (el: HTMLElement) => clampMcPort(el.getAttribute(attr)),
+  renderHTML: (attrs: Record<string, any>) =>
+    attrs[key] ? { [attr]: String(clampMcPort(attrs[key])) } : {},
+});
+
 export function normalizeRefreshSec(v: unknown): number {
   const n = Math.round(Number(v));
   if (!Number.isFinite(n) || n <= 0) return 0;
@@ -102,11 +118,14 @@ export const MinecraftStatus = Node.create<MinecraftStatusOptions, MinecraftStat
       },
       title: str('data-title', 'title'),
       host: str('data-host', 'host'),
-      port: {
-        default: 0,
-        parseHTML: (el: HTMLElement) => clampMcPort(el.getAttribute('data-port')),
-        renderHTML: (attrs: Record<string, any>) =>
-          attrs.port ? { 'data-port': String(clampMcPort(attrs.port)) } : {},
+      port: portAttr('data-port', 'port'),
+      host2: str('data-host2', 'host2'),
+      port2: portAttr('data-port2', 'port2'),
+      queryPort: portAttr('data-query-port', 'queryPort'),
+      game: {
+        default: 'minecraft',
+        parseHTML: (el: HTMLElement) => normalizeGameId(el.getAttribute('data-game')),
+        renderHTML: (attrs: Record<string, any>) => ({ 'data-game': normalizeGameId(attrs.game) }),
       },
       edition: {
         default: 'java',
@@ -182,6 +201,10 @@ export const MinecraftStatus = Node.create<MinecraftStatusOptions, MinecraftStat
               host: '',
               port: 0,
               edition: 'java',
+              game: 'minecraft',
+              host2: '',
+              port2: 0,
+              queryPort: 0,
               showPlayers: true,
               showNames: true,
               showMotd: true,

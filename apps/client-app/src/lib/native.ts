@@ -2,6 +2,7 @@
 // Dünne Hülle um die Rust-Befehle (src-tauri/src/lib.rs).
 import { invoke } from "@tauri-apps/api/core";
 import { save } from "@tauri-apps/plugin-dialog";
+import type { GameIo } from "@docmost/editor-ext";
 import type { BioStatus, LockKind, TransferInfo, TransferResult, UpdateInfo, VaultStatus } from "./types";
 
 export const vault = {
@@ -167,6 +168,33 @@ export const minecraft = {
       edition,
     }),
 };
+
+/** Sendeweg für andere Spiele (game-query.ts). Rust lässt nur diese Abfragen durch. */
+export function gameIo(host: string): GameIo {
+  return {
+    tls: false,
+    udp: async (port, payload, opts = {}) => {
+      const r = await invoke<{ packets: number[][]; ms: number; localPort: number }>("game_udp", {
+        host,
+        port,
+        payload: Array.from(payload),
+        localPort: opts.localPort ?? 0,
+        timeoutMs: opts.timeoutMs ?? null,
+      });
+      return { ...r, packets: r.packets.map((p) => Uint8Array.from(p)) };
+    },
+    tcp: async (port, payload, mode, opts = {}) => {
+      const r = await invoke<{ data: number[]; ms: number }>("game_tcp", {
+        host,
+        port,
+        payload: Array.from(payload),
+        http: mode === "http",
+        timeoutMs: opts.timeoutMs ?? null,
+      });
+      return { data: Uint8Array.from(r.data), ms: r.ms };
+    },
+  };
+}
 
 /** Push: ein mit einem LT4-Server gekoppeltes Konto (Token bleibt in Rust). */
 export interface PushServer {

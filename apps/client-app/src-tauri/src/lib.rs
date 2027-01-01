@@ -3,6 +3,7 @@
 //! den Datei-Export und das Öffnen eines Servers im eigenen Fenster.
 
 mod bio;
+mod game_query;
 mod minecraft;
 mod push;
 mod transfer;
@@ -32,6 +33,34 @@ async fn minecraft_ping(host: String, port: u16, edition: String) -> Result<mine
     })
     .await
     .map_err(|_| "refused".to_string())?
+}
+
+/// Andere Spiele abfragen (Status-Block): ein UDP-Paket senden, Antwort lesen.
+#[tauri::command]
+async fn game_udp(
+    host: String,
+    port: u16,
+    payload: Vec<u8>,
+    local_port: u16,
+    timeout_ms: Option<u64>,
+) -> Result<game_query::UdpReply, String> {
+    tauri::async_runtime::spawn_blocking(move || game_query::udp(&host, port, &payload, local_port, timeout_ms))
+        .await
+        .map_err(|_| "refused".to_string())?
+}
+
+/// Andere Spiele abfragen (Status-Block): Terraria-Gruß oder HTTP-Statusseite.
+#[tauri::command]
+async fn game_tcp(
+    host: String,
+    port: u16,
+    payload: Vec<u8>,
+    http: bool,
+    timeout_ms: Option<u64>,
+) -> Result<game_query::TcpReply, String> {
+    tauri::async_runtime::spawn_blocking(move || game_query::tcp(&host, port, &payload, http, timeout_ms))
+        .await
+        .map_err(|_| "refused".to_string())?
 }
 
 /// Push: gekoppelte Server auflisten (ohne Tokens).
@@ -662,6 +691,8 @@ pub fn run() {
             transfer_import,
             open_server_window,
             minecraft_ping,
+            game_udp,
+            game_tcp,
             push_list,
             push_pair,
             push_unpair,

@@ -1,7 +1,7 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 /**
- * Minecraft-Status-Block im Seiten-Editor. Der LT4-Server fragt den
- * Minecraft-Server ab (mit Zwischenspeicher). Auf öffentlichen Freigaben
+ * Server-Status-Block im Seiten-Editor. Der LT4-Server fragt den
+ * Spielserver ab (mit Zwischenspeicher). Auf öffentlichen Freigaben
  * nennt der Browser nur Seite + Block, die Adresse liest der Server selbst.
  */
 import { useCallback, useEffect, useState } from "react";
@@ -51,6 +51,10 @@ export default function MinecraftStatusView(props: NodeViewProps) {
         host: a.host,
         port: a.port || 0,
         edition: a.edition,
+        game: a.game || "minecraft",
+        host2: a.host2 || "",
+        port2: a.port2 || 0,
+        queryPort: a.queryPort || 0,
         force,
       });
       return res.data;

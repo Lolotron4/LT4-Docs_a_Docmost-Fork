@@ -351,7 +351,7 @@ export async function pingBedrock(
 export async function queryMinecraft(opts: {
   host: string;
   port: number;
-  edition: McEdition;
+  edition: Exclude<McEdition, 'both'>;
   allowPrivate: boolean;
   timeoutMs?: number;
 }): Promise<McStatusResult> {

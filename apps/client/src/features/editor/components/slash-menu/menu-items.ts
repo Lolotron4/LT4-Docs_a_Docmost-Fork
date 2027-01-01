@@ -38,6 +38,7 @@ import {
   IconArrowsSort,
   IconHourglassHigh,
   IconBrandMinecraft,
+  IconServer2,
   IconTerminal2,
   IconPlaylist,
   IconRadio,
@@ -464,6 +465,15 @@ const CommandGroups: SlashMenuGroupedItemsType = {
       icon: IconBrandMinecraft,
       command: ({ editor, range }: CommandProps) =>
         editor.chain().focus().deleteRange(range).insertMinecraftStatus().run(),
+    },
+    {
+      // LT4: derselbe Block für andere Spiele (Auswahl im Dialog)
+      title: "Game server status",
+      description: "Shows live whether a server for Veloren, Terraria, Hytale, Palworld, 7 Days to Die or Counter-Strike is online.",
+      searchTerms: ["server", "status", "spiel", "game", "veloren", "terraria", "hytale", "palworld", "7 days to die", "7dtd", "counter-strike", "cs2", "csgo", "steam", "online", "ping"],
+      icon: IconServer2,
+      command: ({ editor, range }: CommandProps) =>
+        editor.chain().focus().deleteRange(range).insertMinecraftStatus({ game: "veloren" }).run(),
     },
     {
       // LT4: Befehlsblock-Editor (Vorschläge, Prüfung, Kette)

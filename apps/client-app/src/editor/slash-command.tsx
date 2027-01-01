@@ -9,6 +9,7 @@ import { Group, Paper, ScrollArea, Text, ThemeIcon, UnstyledButton } from "@mant
 import {
   IconBlockquote,
   IconBrandMinecraft,
+  IconServer2,
   IconTerminal2,
   IconPlaylist,
   IconRadio,
@@ -312,6 +313,8 @@ export const SLASH_ITEMS: SlashItem[] = [
     run: (e, r) => (e.chain().focus().deleteRange(r) as any).insertMusicPlayer({ open: "stream" }).run() },
   { title: "Minecraft-Server-Status", description: "Zeigt live, ob ein Minecraft-Server läuft und wer spielt", keywords: ["minecraft", "server", "status", "spieler", "online", "mc", "bedrock", "java", "motd"], icon: IconBrandMinecraft,
     run: (e, r) => (e.chain().focus().deleteRange(r) as any).insertMinecraftStatus().run() },
+  { title: "Spiele-Server-Status", description: "Zeigt live, ob ein Server für Veloren, Terraria, Hytale, Palworld, 7 Days to Die oder Counter-Strike läuft", keywords: ["server", "status", "spiel", "game", "veloren", "terraria", "hytale", "palworld", "7 days to die", "7dtd", "counter-strike", "cs2", "csgo", "steam", "online"], icon: IconServer2,
+    run: (e, r) => (e.chain().focus().deleteRange(r) as any).insertMinecraftStatus({ game: "veloren" }).run() },
   { title: "Befehlsblöcke", description: "Minecraft-Befehle mit Farben, Vorschlägen und Prüfung", keywords: ["befehlsblock", "befehl", "commandblock", "command", "minecraft", "mc", "mcfunction", "datapack"], icon: IconTerminal2,
     run: (e, r) => (e.chain().focus().deleteRange(r) as any).insertCommandBlock().run() },
   { title: "Status", description: "Farbiges Status-Label", keywords: ["status", "label", "badge"], icon: IconStatusChange,

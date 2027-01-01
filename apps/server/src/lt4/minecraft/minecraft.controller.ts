@@ -18,6 +18,7 @@ import { AuthUser } from '../../common/decorators/auth-user.decorator';
 import { AuthWorkspace } from '../../common/decorators/auth-workspace.decorator';
 import { Public } from '../../common/decorators/public.decorator';
 import { User, Workspace } from '@docmost/db/types/entity.types';
+import { GAME_IDS } from '@docmost/editor-ext';
 import { MinecraftService } from './minecraft.service';
 
 class StatusDto {
@@ -33,8 +34,30 @@ class StatusDto {
   port?: number;
 
   @IsOptional()
-  @IsIn(['java', 'bedrock'])
+  @IsIn(['java', 'bedrock', 'both'])
   edition?: string;
+
+  @IsOptional()
+  @IsIn(GAME_IDS)
+  game?: string;
+
+  /** Edition "both": Adresse für Bedrock, leer = wie Java */
+  @IsOptional()
+  @IsString()
+  @MaxLength(260)
+  host2?: string;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(65535)
+  port2?: number;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(65535)
+  queryPort?: number;
 
   @IsOptional()
   @IsBoolean()
