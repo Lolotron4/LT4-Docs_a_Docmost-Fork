@@ -298,6 +298,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TARGET_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
           set -e
           mapfile -t FILES < <(find dl -type f \( -name '*.exe' -o -name '*.msi' -o -name '*.dmg' -o -name '*.deb' -o -name '*.AppImage' -o -name '*.apk' -o -name '*.ipa' -o -name 'altstore.json' -o -name 'ipad-simulator.png' -o -name '*.app.tar.gz' -o -name 'latest.json' \))
@@ -310,11 +311,15 @@ jobs:
           else
             TITLE="LT4-Docs Client – Test PR #${LT4_PR_NUMBER}"
           fi
+          # Ändert ein Branch Dateien unter .github/workflows, darf GITHUB_TOKEN dort keinen Tag setzen (HTTP 403).
+          # Test-Releases hängen deshalb am Standard-Branch, der gebaute Stand steht im Text.
+          TAG_TARGET="$DEFAULT_BRANCH"
+          [ "$LT4_CHANNEL" != "latest" ] || TAG_TARGET="$TARGET_SHA"
           gh release delete "$LT4_RELEASE_TAG" --cleanup-tag --yes || true
           gh release create "$LT4_RELEASE_TAG" "${FILES[@]}" \
             --prerelease \
             --latest=false \
-            --target "$TARGET_SHA" \
+            --target "$TAG_TARGET" \
             --title "$TITLE" \
             --notes "Automatisch gebaut aus ${GITHUB_HEAD_REF:-$GITHUB_REF_NAME} (${TARGET_SHA::7}), Version ${LT4_APP_VERSION}.
 
