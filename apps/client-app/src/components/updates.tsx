@@ -1,7 +1,7 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 // Updates über GitHub Releases: Hinweis oben im Fenster und Bereich in den Einstellungen.
 import { useCallback, useEffect, useState } from "react";
-import { Alert, Button, Group, Progress, Stack, Switch, Text } from "@mantine/core";
+import { Alert, Anchor, Button, Group, Progress, Stack, Switch, Text } from "@mantine/core";
 import { IconDownload, IconRefresh } from "@tabler/icons-react";
 import { listen } from "@tauri-apps/api/event";
 import { errorText, openExternal, updates } from "../lib/native";
@@ -88,7 +88,7 @@ export function UpdateBanner() {
           Du nutzt {i.current}.{" "}
           {i.canInstall
             ? "Die App lädt die neue Version, prüft die Signatur und startet danach neu. Deine Daten bleiben erhalten."
-            : "Lade die neue Datei herunter und installiere sie über die alte. Deine Daten bleiben erhalten."}
+            : "Lade die neue Datei herunter und installiere sie über die alte. Musst du die alte App vorher deinstallieren, exportiere zuerst deine App-Daten unter Einstellungen › Daten."}
         </Text>
         {u.progress !== null && <Progress value={u.progress ?? 100} animated={u.progress == null} />}
         {u.error && (
@@ -122,7 +122,7 @@ export function UpdateBanner() {
 }
 
 /** Einstellungen › Updates */
-export function UpdateSettings() {
+export function UpdateSettings({ onExport }: { onExport: () => void }) {
   const store = useStore();
   const u = useUpdater();
   const i = u.info;
@@ -180,6 +180,13 @@ export function UpdateSettings() {
           </Stack>
         </Alert>
       )}
+      <Text size="sm">
+        Lässt sich eine neue Version nicht über die alte installieren, zum Beispiel auf Android, löscht das Deinstallieren
+        alle Daten der App.{" "}
+        <Anchor component="button" type="button" size="sm" onClick={onExport}>
+          Vorher App-Daten exportieren
+        </Anchor>
+      </Text>
       <Text size="xs" c="dimmed">
         Windows, macOS und das Linux-AppImage installieren Updates selbst. Jede neue Version ist
         signiert; die App installiert nur Dateien, deren Signatur zum Schlüssel in der App passt.

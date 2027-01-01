@@ -29,7 +29,9 @@ Plan für die weiteren Phasen: Dokument „LT4-Docs Client für Desktop und Andr
 
 Android installiert Updates nur, wenn jede APK mit **demselben Schlüssel** signiert ist. Ohne
 hinterlegten Schlüssel signiert der Workflow mit einem Einmal-Schlüssel (Warnung im Lauf); dann
-muss man die App vor einem Update deinstallieren, und die lokalen Daten sind weg.
+muss man die App vor jedem Update deinstallieren, und die lokalen Daten sind weg. Vorher deshalb immer die
+[App-Daten exportieren](#app-daten-übertragen). Auch nach dem Hinterlegen ist das noch einmal nötig, weil die installierte
+App noch den alten Schlüssel trägt. Ab dann lassen sich neue Versionen einfach darüber installieren.
 
 Schlüssel einmal erzeugen (Java nötig) und als Secrets hinterlegen
 (GitHub › Settings › Secrets and variables › Actions):
@@ -138,6 +140,7 @@ schaltet den Fingerabdruck mit aus; ein Wechsel zwischen Muster, PIN und Passwor
 | Seiten, Datenbanken, Bilder/Anhänge, Server-Liste, Einstellungen | `vault/data`, `vault/files` | Tresor (XChaCha20-Poly1305) |
 | Antworten in Blöcken (Lückentext, Quiz, Zuordnen, Wort-Detektiv, Rechen-/Funktions-/Chemie-Aufgaben, Freitext, Umfragen, Lernkarten, Vokabeltrainer), **Anwesenheit im Sitzplan**, eigene Schaltungs-Bausteine | `vault/data/kv.bin` | Tresor – ab 0.22.0; vorher unverschlüsselt im Speicher der WebView. Alte Einträge werden beim ersten Entsperren übernommen und dort gelöscht. |
 | Tokens der Push-Kopplung | `push.json` | eigener Geräteschlüssel im Schlüsselbund (ab 0.22.0), damit Meldungen auch bei gesperrter App kommen. Ohne Schlüsselbund (Android, Linux ohne Secret Service) lesbar, aber im privaten App-Ordner. |
+| App-Daten (.lt4app) | wo du speicherst | mit Passwort: Argon2id + XChaCha20-Poly1305. Ohne Passwort **nicht** geschützt. |
 | Exporte (.lt4docs, Word, PDF …) | wo du speicherst | **nicht** verschlüsselt (sollen ja woanders geöffnet werden) |
 
 ## Updates
@@ -190,7 +193,7 @@ dem Server wieder zu echten Datenbanken – und umgekehrt.
 
 Word, PDF und Excel gehen für ganze Bereiche oder nur für die gerade offene Seite (wahlweise mit
 Unterseiten). Mehrere Seiten landen in einem Dokument, jede beginnt mit ihrem Titel als Überschrift.
-Nur ein .lt4docs-Export zählt als Sicherung für die 14-Tage-Erinnerung.
+Nur ein .lt4docs-Export oder ein Export der [App-Daten](#app-daten-übertragen) zählt als Sicherung für die 14-Tage-Erinnerung.
 
 Exportieren geht immer ohne Login. Für den Import auf dem Server musst du dort angemeldet sein:
 Bereich öffnen › **Seiten importieren › LT4-Docs** › Datei wählen. Die Seiten landen mit
@@ -202,6 +205,31 @@ und die Datei im Client über „Datei einlesen“ übernehmen (z. B. um einen B
 
 „Datei einlesen“ im selben Fenster übernimmt eine .lt4docs-Datei in das lokale Notizbuch
 (z. B. auf ein zweites Gerät). Dabei bekommen alle Seiten neue IDs, es wird nichts überschrieben.
+
+## App-Daten übertragen
+
+Ab Client 0.27.0 passt die ganze App in eine Datei (`.lt4app`), zum Beispiel für ein neues Gerät oder wenn du die App zum
+Aktualisieren deinstallieren musst. Das geht auch zwischen Windows, Linux, macOS und Android.
+
+1. Alte App: **Einstellungen › Daten › App-Daten exportieren**. „Mit Passwort verschlüsseln“ ist eingeschaltet, das
+   Passwort braucht mindestens 8 Zeichen. Die App liest die Datei nach dem Speichern zur Kontrolle noch einmal.
+2. Datei auf das neue Gerät bringen. **Android:** Vor dem Deinstallieren an einem Ort speichern, der bleibt, etwa unter
+   Downloads oder in einer Cloud.
+3. Neue App: beim ersten Start **Daten übernehmen** wählen, Datei öffnen, Passwort eingeben und eine App-Sperre festlegen.
+   In einer schon eingerichteten App geht es unter **Einstellungen › Daten › App-Daten einlesen**. Das **ersetzt** alles,
+   was dort liegt. Wer nur Seiten dazuholen will, nimmt .lt4docs.
+
+| Dabei | Nicht dabei |
+|---|---|
+| Bereiche, Seiten, Bilder, Datenbanken | App-Sperre und Fingerabdruck (pro Gerät) |
+| Antworten in Blöcken, Anwesenheit, eigene Bausteine | Kopplung für Benachrichtigungen (neu koppeln) |
+| Spiele, Spielstände, Favoriten der Spieleliste | Anmeldung in Server-Fenstern |
+| Server-Liste, Einstellungen, Farbschema | |
+
+- **Passwort vergessen = Datei nicht mehr lesbar.** Es lässt sich nicht zurücksetzen.
+- Ohne Passwort kann jeder, der die Datei hat, alles darin lesen.
+- Ist die Datei beschädigt oder unvollständig oder das Passwort falsch, bleibt auf dem Gerät alles, wie es war.
+- Eine Datei aus einer neueren App zeigt einen Hinweis. Dann am besten zuerst die App aktualisieren.
 
 ## Spiele
 
@@ -217,7 +245,7 @@ nur Stadt Land Fluss und Malen und Raten fehlen, weil dort jede Person ein eigen
 - **Spielstände** lassen sich wie in LT4-Docs unter einem Namen speichern, wenn das Spiel das anbietet.
 - **Quizduell** nimmt auf Wunsch Auswahlfragen, Lernkarten und Vokabeln aus dem eigenen Notizbuch.
 - Alles liegt im verschlüsselten Tresor auf diesem Gerät. Spielstände wandern nicht zwischen App und Server und sind nicht
-  im .lt4docs-Export enthalten.
+  im .lt4docs-Export enthalten, wohl aber in den [App-Daten](#app-daten-übertragen).
 
 Mit Freunden spielt man weiterhin in LT4-Docs auf dem Server.
 
@@ -251,6 +279,9 @@ Erwähnungen …) erscheinen dann als System-Meldung, solange die App läuft. De
   dürfen deshalb nichts aus Node.js, Nest oder der Datenbank importieren.
 - Daten: App-Datenordner › `vault/` (`vault.json`, `data/*.bin`, `files/*.bin`, alles verschlüsselt).
   Block-Antworten über `src/lib/secure-kv.ts` (Ersatz für localStorage, Datei `kv`).
+- App-Daten (.lt4app): `src-tauri/src/transfer.rs`, Oberfläche `src/lib/transfer.ts` und `src/components/transfer.tsx`. Die
+  Datei besteht aus `LT4APP1\n`, einem kurzen Kopf (JSON mit Version, Datum und Salz) und einzeln verschlüsselten
+  Datensätzen mit laufender Nummer. Eingelesen wird erst nach `vault/import/`, getauscht wird nach vollständiger Prüfung.
 - Fingerabdruck: `src-tauri/src/bio.rs` (Windows: `KeyCredentialManager`, Android/macOS:
   `tauri-plugin-biometric`), verpackter Schlüssel in `vault.json` › `bio`.
 - Updates: `src-tauri/src/updates.rs` + `tauri-plugin-updater`; `latest.json` und Kanäle erzeugen

@@ -11,6 +11,7 @@ import {
   Group,
   Loader,
   Menu,
+  SegmentedControl,
   Stack,
   Text,
   TextInput,
@@ -47,6 +48,8 @@ import { forgetBaseCache } from "./base/local-base";
 import { useQueryClient } from "@tanstack/react-query";
 import { flushSecureKv, forgetSecureKv, loadSecureKv } from "./lib/secure-kv";
 import { UpdateBanner } from "./components/updates";
+import { PickAppData } from "./components/transfer";
+import { importAppData, type PickedFile } from "./lib/transfer";
 import { getDefaultStore } from "jotai";
 import { closeLocalGames, forgetLocalGames } from "./games";
 import { GameHost } from "./games/game-host";
@@ -58,6 +61,36 @@ const EXPORT_REMINDER_DAYS = 14;
 
 function Welcome({ onCreated }: { onCreated: (s: VaultStatus) => void }) {
   const [busy, setBusy] = useState(false);
+  const [takeOver, setTakeOver] = useState(false);
+
+  const create = async (kind: LockKind, secret?: string, file?: PickedFile) => {
+    setBusy(true);
+    let created = false;
+    try {
+      const status = await vault.create(kind, secret);
+      created = true;
+      // Lädt die App danach neu
+      if (file) await importAppData(file);
+      else onCreated(status);
+    } catch (e) {
+      // Der eben angelegte leere Speicher soll nicht übrig bleiben, sonst käme man hierher nicht zurück.
+      if (created) await vault.reset().catch(() => undefined);
+      notifications.show({ color: "red", title: "Einrichten fehlgeschlagen", message: errorText(e) });
+      setBusy(false);
+    }
+  };
+
+  const lockSetup = (file?: PickedFile) => (
+    <>
+      <Text fw={600}>Wie soll die App gesperrt werden?</Text>
+      <LockSetup
+        submitLabel={file ? "Daten übernehmen" : "Los geht's"}
+        busy={busy}
+        onDone={(kind, secret) => create(kind, secret, file)}
+      />
+    </>
+  );
+
   return (
     <Center mih="100vh" p="md">
       <Stack w={460} maw="100%" gap="lg">
@@ -69,21 +102,27 @@ function Welcome({ onCreated }: { onCreated: (s: VaultStatus) => void }) {
             und ohne Konto. Einen Server kannst du später in den Einstellungen hinzufügen.
           </Text>
         </Stack>
-        <Text fw={600}>Wie soll die App gesperrt werden?</Text>
-        <LockSetup
-          submitLabel="Los geht's"
-          busy={busy}
-          onDone={async (kind: LockKind, secret?: string) => {
-            setBusy(true);
-            try {
-              onCreated(await vault.create(kind, secret));
-            } catch (e) {
-              notifications.show({ color: "red", title: "Einrichten fehlgeschlagen", message: errorText(e) });
-            } finally {
-              setBusy(false);
-            }
-          }}
+        <SegmentedControl
+          fullWidth
+          disabled={busy}
+          value={takeOver ? "file" : "new"}
+          onChange={(v) => setTakeOver(v === "file")}
+          data={[
+            { value: "new", label: "Neu anfangen" },
+            { value: "file", label: "Daten übernehmen" },
+          ]}
         />
+        {takeOver ? (
+          <>
+            <Text size="sm">
+              Übernimm alles aus einer anderen LT4-Docs App. Exportiere es dort unter Einstellungen › Daten und wähle hier
+              die Datei (.lt4app).
+            </Text>
+            <PickAppData label="Datei wählen">{(file) => <Stack>{lockSetup(file)}</Stack>}</PickAppData>
+          </>
+        ) : (
+          lockSetup()
+        )}
       </Stack>
     </Center>
   );

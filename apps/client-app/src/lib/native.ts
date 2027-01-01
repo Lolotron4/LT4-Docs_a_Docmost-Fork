@@ -1,7 +1,7 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 // Dünne Hülle um die Rust-Befehle (src-tauri/src/lib.rs).
 import { invoke } from "@tauri-apps/api/core";
-import type { BioStatus, LockKind, UpdateInfo, VaultStatus } from "./types";
+import type { BioStatus, LockKind, TransferInfo, TransferResult, UpdateInfo, VaultStatus } from "./types";
 
 export const vault = {
   status: () => invoke<VaultStatus>("vault_status"),
@@ -47,17 +47,45 @@ export const updates = {
 /** https-Adresse im Browser des Systems öffnen. */
 export const openExternal = (url: string) => invoke<void>("open_external", { url });
 
+let writesHeld: Promise<void> | null = null;
+
+/**
+ * Hält alles Speichern an, bis die zurückgegebene Funktion aufgerufen wird. Beim Einlesen von App-Daten nötig, damit
+ * die Oberfläche ihren alten Stand nicht über die neuen Daten schreibt.
+ */
+export function holdWrites(): () => void {
+  let release = () => {};
+  writesHeld = new Promise((r) => (release = r));
+  return () => {
+    writesHeld = null;
+    release();
+  };
+}
+
+/** Schreibender Befehl an den Tresor */
+async function change(cmd: string, args: Record<string, unknown>) {
+  if (writesHeld) await writesHeld;
+  await invoke<void>(cmd, args);
+}
+
 export const data = {
   read: (name: string) => invoke<string | null>("data_read", { name }),
-  write: (name: string, content: string) =>
-    invoke<void>("data_write", { name, content }),
-  remove: (name: string) => invoke<void>("data_delete", { name }),
+  write: (name: string, content: string) => change("data_write", { name, content }),
+  remove: (name: string) => change("data_delete", { name }),
 };
 
 export const files = {
-  write: (id: string, base64: string) => invoke<void>("file_write", { id, base64 }),
+  write: (id: string, base64: string) => change("file_write", { id, base64 }),
   read: (id: string) => invoke<string | null>("file_read", { id }),
-  remove: (id: string) => invoke<void>("file_delete", { id }),
+  remove: (id: string) => change("file_delete", { id }),
+};
+
+/** Alle App-Daten in eine Datei und zurück (src-tauri/src/transfer.rs). */
+export const transfer = {
+  export: (path: string, password: string | null, meta: string) =>
+    invoke<TransferResult>("transfer_export", { path, password, meta }),
+  inspect: (path: string, password: string | null) => invoke<TransferInfo>("transfer_inspect", { path, password }),
+  import: (path: string, password: string | null) => invoke<void>("transfer_import", { path, password }),
 };
 
 export const exportWrite = (path: string, base64: string) =>

@@ -194,6 +194,10 @@ export function ExportModal({
         )}
 
         <Divider />
+        <Text size="sm" c="dimmed">
+          Neues Gerät oder App neu installieren? Alles samt Spielständen und Einstellungen sicherst du unter Einstellungen ›
+          Daten › „App-Daten exportieren“.
+        </Text>
         <Group justify="space-between">
           <Text size="sm" c="dimmed">
             Eine .lt4docs-Datei als neue Bereiche in dieses Notizbuch übernehmen.

@@ -13,6 +13,10 @@ export function localGames(): Promise<LocalGames> {
   current.catch(() => (current = null));
   return current;
 }
+/** Stände schreiben, das Spiel läuft weiter */
+export async function flushLocalGames() {
+  await (await current)?.flush();
+}
 /** Vor dem Sperren: Stände schreiben und aus dem Arbeitsspeicher entfernen */
 export async function closeLocalGames() {
   const games = current;

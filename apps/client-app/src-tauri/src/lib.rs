@@ -5,6 +5,7 @@
 mod bio;
 mod minecraft;
 mod push;
+mod transfer;
 mod updates;
 mod vault;
 
@@ -399,39 +400,104 @@ fn export_write(
     write_user_file(&app, &path, &bytes)
 }
 
-#[cfg(not(target_os = "android"))]
-fn write_user_file(_app: &AppHandle, path: &str, bytes: &[u8]) -> Result<(), String> {
-    fs::write(PathBuf::from(path), bytes).map_err(|e| e.to_string())
+fn write_user_file(app: &AppHandle, path: &str, bytes: &[u8]) -> Result<(), String> {
+    use std::io::Write;
+    let mut file = create_user_file(app, path)?;
+    file.write_all(bytes).map_err(|e| e.to_string())
+}
+
+fn read_user_file(app: &AppHandle, path: &str) -> Result<Vec<u8>, String> {
+    use std::io::Read;
+    let mut out = Vec::new();
+    open_user_file(app, path)?.read_to_end(&mut out).map_err(|e| e.to_string())?;
+    Ok(out)
 }
 
 #[cfg(not(target_os = "android"))]
-fn read_user_file(_app: &AppHandle, path: &str) -> Result<Vec<u8>, String> {
-    fs::read(PathBuf::from(path)).map_err(|e| e.to_string())
+fn create_user_file(_app: &AppHandle, path: &str) -> Result<fs::File, String> {
+    fs::File::create(path).map_err(|e| e.to_string())
+}
+
+#[cfg(not(target_os = "android"))]
+fn open_user_file(_app: &AppHandle, path: &str) -> Result<fs::File, String> {
+    fs::File::open(path).map_err(|e| e.to_string())
 }
 
 /// Android: Der Speichern-/Öffnen-Dialog liefert Inhalts-Adressen (content://…).
 #[cfg(target_os = "android")]
-fn write_user_file(app: &AppHandle, path: &str, bytes: &[u8]) -> Result<(), String> {
-    use std::io::Write;
+fn create_user_file(app: &AppHandle, path: &str) -> Result<fs::File, String> {
     use tauri_plugin_fs::{FilePath, FsExt, OpenOptions};
     let fp: FilePath = path.parse().map_err(|_| "Ungültiger Pfad".to_string())?;
     let mut opts = OpenOptions::new();
     opts.write(true).create(true).truncate(true);
-    let mut file = app.fs().open(fp, opts).map_err(|e| e.to_string())?;
-    file.write_all(bytes).map_err(|e| e.to_string())
+    app.fs().open(fp, opts).map_err(|e| e.to_string())
 }
 
 #[cfg(target_os = "android")]
-fn read_user_file(app: &AppHandle, path: &str) -> Result<Vec<u8>, String> {
-    use std::io::Read;
+fn open_user_file(app: &AppHandle, path: &str) -> Result<fs::File, String> {
     use tauri_plugin_fs::{FilePath, FsExt, OpenOptions};
     let fp: FilePath = path.parse().map_err(|_| "Ungültiger Pfad".to_string())?;
     let mut opts = OpenOptions::new();
     opts.read(true);
-    let mut file = app.fs().open(fp, opts).map_err(|e| e.to_string())?;
-    let mut out = Vec::new();
-    file.read_to_end(&mut out).map_err(|e| e.to_string())?;
-    Ok(out)
+    app.fs().open(fp, opts).map_err(|e| e.to_string())
+}
+
+// ---------- Alle App-Daten übertragen (.lt4app) ----------
+
+/// Schreibt alle App-Daten in die gewählte Datei und liest sie zur Kontrolle noch einmal.
+#[tauri::command]
+async fn transfer_export(
+    app: AppHandle,
+    path: String,
+    password: Option<String>,
+    meta: String,
+) -> Result<transfer::ExportResult, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let key = current_key(&app.state::<AppState>())?;
+        let dir = vault_dir(&app)?;
+        let version = app.package_info().version.to_string();
+        let out = std::io::BufWriter::new(create_user_file(&app, &path)?);
+        let (mut res, out) = transfer::export(&dir, &key, &version, password.as_deref(), &meta, out)?;
+        let file = out.into_inner().map_err(|e| e.to_string())?;
+        // Manche Speicherorte auf Android (Cloud) können das nicht; die Kontrolle unten zählt.
+        let _ = file.sync_all();
+        drop(file);
+        if let Ok(file) = open_user_file(&app, &path) {
+            transfer::verify(std::io::BufReader::new(file), password.as_deref())
+                .map_err(|e| format!("Die Datei wurde nicht richtig gespeichert: {e}"))?;
+            res.verified = true;
+        }
+        Ok(res)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Angaben zu einer Datei; mit Passwort auch, was drin ist. Geht auch vor dem Einrichten der App.
+#[tauri::command]
+async fn transfer_inspect(
+    app: AppHandle,
+    path: String,
+    password: Option<String>,
+) -> Result<transfer::TransferInfo, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let file = open_user_file(&app, &path)?;
+        transfer::inspect(std::io::BufReader::new(file), password.as_deref())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Ersetzt alle App-Daten durch den Inhalt der Datei. Die App-Sperre dieses Geräts bleibt.
+#[tauri::command]
+async fn transfer_import(app: AppHandle, path: String, password: Option<String>) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let key = current_key(&app.state::<AppState>())?;
+        let file = open_user_file(&app, &path)?;
+        transfer::import(&vault_dir(&app)?, &key, std::io::BufReader::new(file), password.as_deref())
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 /// Liest eine vom Nutzer gewählte Datei (z. B. .lt4docs zum Einlesen).
@@ -513,6 +579,10 @@ pub fn run() {
         .manage(AppState::default())
         .manage(push::PushState::default())
         .setup(|app| {
+            // Wurde ein Einlesen unterbrochen (App beendet), jetzt fertigstellen oder aufräumen.
+            if let Err(e) = vault_dir(app.handle()).and_then(|dir| transfer::recover(&dir)) {
+                eprintln!("Einlesen nicht abgeschlossen: {e}");
+            }
             push::start(app.handle().clone());
             Ok(())
         })
@@ -532,6 +602,9 @@ pub fn run() {
             print_page,
             export_write,
             import_read,
+            transfer_export,
+            transfer_inspect,
+            transfer_import,
             open_server_window,
             minecraft_ping,
             push_list,

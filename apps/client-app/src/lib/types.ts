@@ -101,3 +101,23 @@ export const emptyDoc = (): PmDoc => ({
   type: "doc",
   content: [{ type: "paragraph" }],
 });
+
+/** Ergebnis von "App-Daten exportieren" */
+export interface TransferResult {
+  items: number;
+  bytes: number;
+  /** Nicht mehr lesbare Einträge, die in der Datei fehlen */
+  skipped: number;
+  /** Datei wurde nach dem Schreiben noch einmal gelesen und geprüft */
+  verified: boolean;
+}
+
+/** Angaben zu einer .lt4app-Datei */
+export interface TransferInfo {
+  appVersion: string;
+  /** Unix-Sekunden */
+  createdAt: number;
+  encrypted: boolean;
+  /** Erst mit richtigem Passwort (JSON, siehe lib/transfer.ts) */
+  meta: string | null;
+}

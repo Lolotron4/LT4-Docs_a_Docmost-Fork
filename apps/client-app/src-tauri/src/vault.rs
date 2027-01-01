@@ -136,7 +136,7 @@ pub fn wait_for(failed: u32) -> u64 {
     (30u64 << exp).min(3600)
 }
 
-fn derive_key(secret: &str, salt: &[u8]) -> Result<[u8; 32], String> {
+pub fn derive_key(secret: &str, salt: &[u8]) -> Result<[u8; 32], String> {
     let params = Params::new(64 * 1024, 3, 1, Some(32)).map_err(|e| e.to_string())?;
     let argon = Argon2::new(Algorithm::Argon2id, Version::V0x13, params);
     let mut out = [0u8; 32];
