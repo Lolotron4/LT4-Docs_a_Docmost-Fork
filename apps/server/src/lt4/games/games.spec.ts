@@ -2000,7 +2000,7 @@ describe('Hardware-Tycoon', () => {
     expect(s.firms).toHaveLength(1);
     go(2, { t: 'research', line: 'ram' });
     expect(e.view(s, 0).me.jobs).toHaveLength(1);
-    e.leave!(s, 1);
+    e.leave!(s, 1, 1);
     expect(s.firms[0].auto).toBe(false);
     go(1, e.auto(s, 1, seeded(1)));
     go(0, { t: 'ready' });
@@ -2011,11 +2011,11 @@ describe('Hardware-Tycoon', () => {
   it('geht nach dem Aufgeben mit dem Computer weiter und endet, wenn alle weg sind', () => {
     const { e, s, rng, go } = start(2);
     go(1, { t: 'ready' });
-    e.leave!(s, 0);
+    e.leave!(s, 0, 1);
     go(0, e.auto(s, 0, rng));
     expect(e.active(s)).toEqual([1]);
     expect(s.firms[0].auto).toBe(true);
-    e.leave!(s, 1);
+    e.leave!(s, 1, 0);
     expect(e.result(s)!.winners).toEqual([]);
   });
 

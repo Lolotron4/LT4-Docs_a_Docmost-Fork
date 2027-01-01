@@ -1,7 +1,7 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 // "Tipp-Rennen": alle tippen gleichzeitig denselben Text ab. Der Browser schickt den getippten Text
 // stückweise, der Server vergleicht ihn und misst die Zeit.
-import { best, fail, GameEngine, log, LogEntry, newPause, Pause, pauseReady, range, Rng, shuffle, waiting } from '../types';
+import { best, fail, GameEngine, log, LogEntry, Pause, pauseEnds, pauseReady, range, Rng, roundPause, roundsOver, shuffle, waiting } from '../types';
 import { TYPING_TEXTS } from './typing-texts';
 
 const COUNTDOWN_MS = 3500;
@@ -24,6 +24,8 @@ export interface TypingState {
   length: string;
   rounds: number;
   round: number;
+  /** Hat in dieser Runde schon jemand gespielt? */
+  busy?: boolean;
   pause: Pause | null;
   start: number;
   text: string;
@@ -38,6 +40,7 @@ export interface TypingState {
 const limit = (s: TypingState) => 60_000 + s.text.length * 600;
 function begin(s: TypingState, rng: Rng, now: number) {
   s.pause = null;
+  s.busy = false;
   s.start = now + COUNTDOWN_MS;
   s.text = shuffle(TYPING_TEXTS[s.lang][s.topic], rng).slice(0, SENTENCES[s.length]).join(' ');
   s.runs = s.score.map(() => ({ n: 0, errors: 0, ms: null }));
@@ -53,8 +56,8 @@ function finish(s: TypingState, now: number) {
   s.prev.forEach((p, i) => (s.score[i] += p.points));
   s.round++;
   log(s, null, 'Round {{n}} is over', { n: s.round });
-  if (s.round >= s.rounds || s.gone.every(Boolean)) s.over = true;
-  else s.pause = newPause(s.gone, now);
+  if (roundsOver(s)) s.over = true;
+  else s.pause = roundPause(s, now);
 }
 const stillTyping = (s: TypingState) => range(s.runs.length).filter((i) => !s.gone[i] && s.runs[i].ms === null);
 
@@ -64,7 +67,7 @@ export const typing: GameEngine<TypingState> = {
   max: 8,
   bots: false,
   undo: false,
-  options: { lang: ['de', 'en'], topic: ['mixed', 'it'], length: ['medium', 'short', 'long'], rounds: [3, 1, 5] },
+  options: { lang: ['de', 'en'], topic: ['mixed', 'it'], length: ['medium', 'short', 'long'], rounds: [3, 1, 5, 0] },
   setup: (n, o, _rng, now) => ({
     lang: String(o.lang), topic: String(o.topic), length: String(o.length), rounds: Number(o.rounds), round: 0,
     pause: { ready: Array(n).fill(false), until: now + FIRST_WAIT_MS }, start: 0, text: '', runs: [], gone: Array(n).fill(false),
@@ -92,6 +95,7 @@ export const typing: GameEngine<TypingState> = {
       const ms = Math.max(now - s.start - LATE_MS, Math.min(now - s.start, Number(m.ms) || 0));
       if (s.text.slice(from, n) !== text || ms <= 0 || n > (ms / 1000) * MAX_SPEED + 10) fail();
       if (n <= r.n) return;
+      s.busy = true;
       r.n = n;
       r.errors = Math.min(9999, Math.max(r.errors, m.errors));
       if (n < s.text.length) return;
@@ -101,12 +105,12 @@ export const typing: GameEngine<TypingState> = {
       return;
     }
     if (!s.pause) fail();
-    if (pauseReady(s.pause!, seat, m)) begin(s, rng, now);
+    if (pauseReady(s.pause!, seat, m, now)) begin(s, rng, now);
   },
   deadline(s) {
     if (s.over) return null;
     // Allein wartet das Spiel vor der ersten Runde, bis jemand auf Start drückt
-    if (s.pause) return s.score.length === 1 && !s.round ? null : s.pause.until;
+    if (s.pause) return s.score.length === 1 && !s.round ? null : pauseEnds(s.pause);
     return s.start + limit(s);
   },
   tick(s, now, rng) {

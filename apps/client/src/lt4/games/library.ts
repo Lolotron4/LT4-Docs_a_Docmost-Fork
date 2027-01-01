@@ -121,9 +121,17 @@ export const SHELF: Record<string, Shelf> = {
   feud: s(["strategy"], "medium", "live", { computer: true, ...V1_40_2 }),
 };
 
+/** Ihr „Endlos“ endet von allein, wenn man verliert */
+const SELF_ENDING = ["runes", "post", "starwatch"];
 export const hasComputer = (g: GameInfo) => g.bots || !!SHELF[g.id]?.computer;
 /** Alle können an einem Strang ziehen (Spielart „zusammen“ in den Einstellungen) */
 export const hasCoop = (g: GameInfo) => !!g.options?.some((o) => o.key === "mode" && o.values?.some((v) => v.value === "coop"));
+/** Lässt sich so einstellen, dass kein Ende feststeht („Endlos…“ oder „Nie…“) */
+export const hasEndless = (g: GameInfo) => !!g.options?.some((o) => o.values?.some((v) => /^(Endless|Never)\b/.test(v.label)));
+/** Endlos-Partie, die die Person selbst beendet: Aufhören ist hier kein Aufgeben, der Stand zählt */
+export function endsByHand(g: GameInfo | undefined, options: Record<string, unknown>) {
+  return !!g && !SELF_ENDING.includes(g.id) && !!g.options?.some((o) => o.values?.some((v) => v.value === 0 && v.value === options[o.key] && v.label.startsWith("Endless")));
+}
 export const isNew = (g: GameInfo, version: string) => SHELF[g.id]?.since === version;
 
 export const VIEWS = ["tiles", "list", "icons"] as const;
@@ -147,13 +155,14 @@ export interface GameFilter {
   /** zu mehreren an einem Gerät */
   device: boolean;
   coop: boolean;
+  endless: boolean;
   fresh: boolean;
   favorite: boolean;
 }
-export const NO_FILTER: GameFilter = { query: "", kind: null, people: null, length: null, pace: null, computer: false, device: false, coop: false, fresh: false, favorite: false };
+export const NO_FILTER: GameFilter = { query: "", kind: null, people: null, length: null, pace: null, computer: false, device: false, coop: false, endless: false, fresh: false, favorite: false };
 
 /** Zahl der gesetzten Filter ohne Suche und Art */
-export const filterCount = (f: GameFilter) => [f.people, f.length, f.pace, f.computer, f.device, f.coop, f.fresh, f.favorite].filter(Boolean).length;
+export const filterCount = (f: GameFilter) => [f.people, f.length, f.pace, f.computer, f.device, f.coop, f.endless, f.fresh, f.favorite].filter(Boolean).length;
 
 export function filterGames(games: GameInfo[], f: GameFilter, ctx: { t: (key: string) => string; favorites: string[]; version: string }) {
   // Jedes Wort muss vorkommen, egal in welcher Reihenfolge
@@ -168,6 +177,7 @@ export function filterGames(games: GameInfo[], f: GameFilter, ctx: { t: (key: st
     if (f.computer && !hasComputer(g)) return false;
     if (f.device && !g.local) return false;
     if (f.coop && !hasCoop(g)) return false;
+    if (f.endless && !hasEndless(g)) return false;
     if (f.fresh && !isNew(g, ctx.version)) return false;
     if (f.favorite && !ctx.favorites.includes(g.id)) return false;
     if (!words.length) return true;

@@ -21,7 +21,7 @@ import { useStateSounds } from "./game-sound";
 import { IGame, IGameState, isShared, useCreateGame, useGame, useGameAction, useMove, useUndo } from "./games-service";
 import { useGameLabel, useOptionText, useResultText, useSeatName } from "./game-names";
 import { HandOver, LogEntry, LogLine } from "./hand-over";
-import { useGameShelf } from "./library";
+import { endsByHand, useGameShelf } from "./library";
 import { SeatDot } from "./parts";
 import { RULES } from "./rules";
 import { CheckersBoard, ChessBoard, Connect4Board, MillBoard, TicTacToeBoard } from "./boards/classic-boards";
@@ -75,6 +75,7 @@ import { PostBoard } from "./boards/post-board";
 import { StarwatchBoard } from "./boards/starwatch-board";
 import { DuelBoard } from "./boards/duel-board";
 import { FeudBoard } from "./boards/feud-board";
+import { EndlessBoard } from "./endless-board";
 import { useMoney } from "./use-money";
 import classes from "./games.module.css";
 
@@ -208,12 +209,13 @@ function Content({ state, side, fetchedAt, onOpen, onClose, onPick }: { state: I
   const optionText = useOptionText()(game.game, game.game === "clicker" && game.status !== "open" ? { ...game.options, guard: undefined } : game.options);
 
   const together = TOGETHER.includes(game.game) && game.options.mode === "coop";
-  const closeText = together && game.seats.length > 1 ? undefined : CLOSE_TEXT[game.game];
+  const endless = endsByHand(gameInfo(game.game), game.options);
+  const closeText = endless ? "Your result so far counts. To take a break, simply close the window." : together && game.seats.length > 1 ? undefined : CLOSE_TEXT[game.game];
   const giveUp = () =>
     modals.openConfirmModal({
-      title: t("Give up this game?"),
+      title: endless ? t("End the endless mode?") : t("Give up this game?"),
       ...(closeText ? { children: <Text size="sm">{t(closeText)}</Text> } : {}),
-      labels: { confirm: t("Give up"), cancel: t("Keep playing") },
+      labels: { confirm: endless ? t("End game") : t("Give up"), cancel: t("Keep playing") },
       confirmProps: { color: "red" },
       zIndex: 450,
       onConfirm: () => action.mutate({ action: "leave" }),
@@ -240,7 +242,8 @@ function Content({ state, side, fetchedAt, onOpen, onClose, onPick }: { state: I
           ) : covered ? (
             <HandOver game={game} log={view.log ?? []} name={nameOf(seat)} nameOf={nameOf} onShow={() => setLookedBy(seat)} />
           ) : Board ? (
-            <Board
+            <PlayBoard
+              Board={Board}
               view={view} game={game} seat={seat} myTurn={myTurn} busy={move.isPending} nameOf={nameOf} clockOffset={clockOffset}
               move={(m) => move.mutate(m)}
             />
@@ -259,7 +262,7 @@ function Content({ state, side, fetchedAt, onOpen, onClose, onPick }: { state: I
             <Button size="xs" variant="default" leftSection={<IconArrowBackUp size={16} />} disabled={!canUndo} loading={undo.isPending} onClick={() => undo.mutate()}>{t("Undo")}</Button>
           </Tooltip>
         )}
-        {canGiveUp && <Button size="xs" variant="subtle" color="red" onClick={giveUp}>{t("Give up")}</Button>}
+        {canGiveUp && <Button size="xs" variant="subtle" color="red" onClick={giveUp}>{endless ? t("End endless mode") : t("Give up")}</Button>}
         {optionText && <Text size="xs" c="dimmed">{optionText}</Text>}
         <Accordion multiple defaultValue={["log"]} variant="separated" chevronPosition="right" styles={{ control: { padding: "0 10px" }, label: { padding: "8px 0" }, content: { padding: "0 10px 10px" } }}>
           {view?.log?.length > 0 && (
@@ -277,13 +280,17 @@ function Content({ state, side, fetchedAt, onOpen, onClose, onPick }: { state: I
           <Accordion.Item value="rules">
             <Accordion.Control><Text size="sm" fw={600}>{t("Game rules")}</Text></Accordion.Control>
             <Accordion.Panel>
-              <Stack gap={6}>{rules.map((r) => <Text key={r} size="xs">{r}</Text>)}</Stack>
+              <Stack gap={6}>{endless && <Text size="xs" fw={600}>♾️ {t("Endless mode: it goes on until you end it yourself. Then your result counts.")}</Text>}{rules.map((r) => <Text key={r} size="xs">{r}</Text>)}</Stack>
             </Accordion.Panel>
           </Accordion.Item>
         </Accordion>
       </Stack>
     </div>
   );
+}
+
+function PlayBoard({ Board, ...p }: BoardProps & { Board: (p: BoardProps) => ReactNode }) {
+  return p.view.endless ? <EndlessBoard Board={Board} {...p} /> : <Board {...p} />;
 }
 
 function Status({ state, myTurn, nameOf, onOpen, onPick }: {

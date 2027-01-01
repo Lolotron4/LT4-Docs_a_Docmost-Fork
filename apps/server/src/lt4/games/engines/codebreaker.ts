@@ -2,6 +2,7 @@
 // "Farbcode knacken": geheime Farbfolge mit möglichst wenigen Versuchen finden. Alle haben dieselben
 // Codes und spielen im eigenen Tempo.
 import { best, fail, GameEngine, log, LogEntry, range, Rng, shuffle } from '../types';
+import { withEndless } from '../endless';
 
 export const CODE_TRIES = 10;
 interface Guess {
@@ -34,7 +35,7 @@ export function compareCode(code: number[], c: number[]): { hit: number; near: n
 const makeCode = (length: number, colors: number, repeat: boolean, rng: Rng) => (repeat ? range(length).map(() => rng.int(colors)) : shuffle(range(colors), rng).slice(0, length));
 const over = (s: CodeState, p: Seat) => p.out || p.round >= s.codes.length;
 
-export const codebreaker: GameEngine<CodeState> = {
+const plain: GameEngine<CodeState> = {
   id: 'codebreaker',
   min: 1,
   max: 8,
@@ -91,3 +92,8 @@ export const codebreaker: GameEngine<CodeState> = {
   },
   auto: () => ({ t: 'giveup' }),
 };
+export const codebreaker = withEndless(plain, {
+  key: 'rounds',
+  solved: (s) => s.seats[0].tries[0].some((g) => g.hit === s.length),
+  points: (s) => s.seats[0].score,
+});

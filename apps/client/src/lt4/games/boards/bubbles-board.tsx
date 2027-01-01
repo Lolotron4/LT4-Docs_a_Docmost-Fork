@@ -207,7 +207,7 @@ export function BubblesBoard({ view, game, seat, myTurn, busy, move, nameOf }: B
         <>
           <Group gap="lg" justify="center">
             <Text size="sm">{t("Points")}: <b>{run.score}</b></Text>
-            <Text size="sm">{t("Field")}: <b>{Math.min(run.field + 1, view.fields)}/{view.fields}</b></Text>
+            {view.fields > 1 && <Text size="sm">{t("Field")}: <b>{Math.min(run.field + 1, view.fields)}/{view.fields}</b></Text>}
             <Text size="sm">{t("New row in")}: <b>{BUBBLE_MISSES - run.misses}</b></Text>
           </Group>
           <canvas

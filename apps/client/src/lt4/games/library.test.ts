@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import de from "../../../public/locales/de-DE/translation.json";
 import { GAMES } from "./catalog";
-import { addRecent, filterGames, GameFilter, KINDS, LENGTHS, NO_FILTER, PACES, readPrefs, SHELF, SORTS, sortGames } from "./library";
+import { addRecent, endsByHand, filterGames, GameFilter, KINDS, LENGTHS, NO_FILTER, PACES, readPrefs, SHELF, SORTS, sortGames } from "./library";
 
 const texts = de as Record<string, string>;
 const t = (k: string) => texts[k] ?? k;
@@ -36,6 +36,19 @@ describe("Spieleliste: Ansichten und Filter", () => {
     expect(find({ coop: true })).not.toContain("chess");
     expect(find({ favorite: true }, ["golf"])).toEqual(["golf"]);
     expect(find({ fresh: true })).toHaveLength(15);
+  });
+
+  it("findet Spiele mit Endlos-Modus und weiß, welche Partie nur von Hand endet", () => {
+    const list = find({ endless: true });
+    expect(list).toEqual(expect.arrayContaining(["water", "crates", "codebreaker", "cipher", "subnets", "bubbles", "cables", "mines", "sudoku", "solitaire"]));
+    expect(list).toEqual(expect.arrayContaining(["bricks", "pinball", "snake", "land", "planets", "typing", "hangman", "quizduel", "blackjack", "defense", "clicker", "runes"]));
+    expect(list).not.toContain("chess");
+    const by = (id: string, o: object) => endsByHand(GAMES.find((g) => g.id === id), o as Record<string, unknown>);
+    expect(by("water", { level: "easy", count: 0 })).toBe(true);
+    expect(by("water", { level: "easy", count: 3 })).toBe(false);
+    // 0 heißt hier „beliebig viele Fehler"
+    expect(by("cipher", { errors: 0, rounds: 1 })).toBe(false);
+    expect(by("runes", { rooms: 0 })).toBe(false);
   });
 
   it("sortiert nach Name, Dauer und zuletzt gespielt", () => {

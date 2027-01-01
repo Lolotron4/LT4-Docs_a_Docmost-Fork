@@ -23,7 +23,10 @@ export interface BlackjackState {
   /** Platz und Hand am Zug, null = Einsätze oder Rundenende */
   at: [number, number] | null;
   hand: number;
+  /** 0 = endlos: Wer pleite ist, bekommt neue Chips, die am Ende abgezogen werden */
   max: number;
+  chips?: number;
+  loans?: number[];
   pause: Pause | null;
   over: boolean;
   log: LogEntry[];
@@ -40,11 +43,18 @@ const draw = (s: BlackjackState, rng: Rng) => {
   if (!s.shoe.length) s.shoe = shuffle(range(52 * DECKS).map((c) => c % 52), rng);
   return s.shoe.pop()!;
 };
+const total = (s: BlackjackState) => s.stacks.map((x, i) => x - (s.loans?.[i] ?? 0));
 const playing = (s: BlackjackState) => range(s.stacks.length).filter((i) => s.hands[i].length);
 
 function open(s: BlackjackState, rng: Rng) {
   s.pause = null;
   s.hand++;
+  s.loans?.forEach((_, i) => {
+    if (s.stacks[i] >= BLACKJACK_MIN) return;
+    s.stacks[i] += s.chips!;
+    s.loans![i] += s.chips!;
+    log(s, i, 'gets {{n}} new chips', { n: s.chips! });
+  });
   // Unter einem Viertel wird neu gemischt
   if (s.shoe.length < 13 * DECKS) s.shoe = shuffle(range(52 * DECKS).map((c) => c % 52), rng);
   s.bets = s.stacks.map((x) => (x >= BLACKJACK_MIN ? null : 0));
@@ -92,8 +102,8 @@ function next(s: BlackjackState, rng: Rng, now: number) {
     if (sum > 0) log(s, i, 'wins {{n}} chips', { n: sum });
     else if (sum < 0) log(s, i, 'loses {{n}} chips', { n: -sum });
   }
-  if (s.hand >= s.max || s.stacks.every((x) => x < BLACKJACK_MIN)) s.over = true;
-  else s.pause = newPause(s.stacks.map((x) => x < BLACKJACK_MIN), now);
+  if (s.max && (s.hand >= s.max || s.stacks.every((x) => x < BLACKJACK_MIN))) s.over = true;
+  else s.pause = newPause(s.stacks.map((x) => s.max > 0 && x < BLACKJACK_MIN), now);
 }
 /** Was in der aktuellen Hand geht */
 function can(s: BlackjackState) {
@@ -112,9 +122,9 @@ export const blackjack: GameEngine<BlackjackState> = {
   bots: true,
   // Sonst ließe sich jede verlorene Karte zurücknehmen
   undo: false,
-  options: { chips: [500, 200, 1000], hands: [10, 5, 20] },
+  options: { chips: [500, 200, 1000], hands: [10, 5, 20, 0] },
   setup(n, o, rng) {
-    const s: BlackjackState = { stacks: Array(n).fill(Number(o.chips)), shoe: [], bets: [], hands: [], dealer: [], at: null, hand: 0, max: Number(o.hands), pause: null, over: false, log: [] };
+    const s: BlackjackState = { stacks: Array(n).fill(Number(o.chips)), shoe: [], bets: [], hands: [], dealer: [], at: null, hand: 0, max: Number(o.hands), pause: null, over: false, log: [], ...(o.hands ? {} : { chips: Number(o.chips), loans: Array(n).fill(0) }) };
     open(s, rng);
     return s;
   },
@@ -125,7 +135,7 @@ export const blackjack: GameEngine<BlackjackState> = {
   },
   move(s, seat, m, rng, now) {
     if (s.pause) {
-      if (pauseReady(s.pause, seat, m)) open(s, rng);
+      if (pauseReady(s.pause, seat, m, now)) open(s, rng);
       return;
     }
     if (!s.at) {
@@ -166,14 +176,24 @@ export const blackjack: GameEngine<BlackjackState> = {
   view: (s) => {
     const shown = s.pause || s.over;
     return {
-      stacks: s.stacks, bets: s.bets, hands: s.hands, at: s.at, hand: s.hand, max: s.max, min: BLACKJACK_MIN, pause: s.pause, log: s.log,
+      stacks: s.stacks, bets: s.bets, hands: s.hands, at: s.at, hand: s.hand, max: s.max, loans: s.loans ?? null, min: BLACKJACK_MIN, pause: s.pause, log: s.log,
       dealer: s.dealer.map((c, i) => (i === 1 && !shown ? null : c)), can: can(s),
       points: s.hands.map((list) => list.map((h) => blackjackValue(h.cards))), bank: s.dealer.length ? blackjackValue(shown ? s.dealer : s.dealer.slice(0, 1)).n : 0,
     };
   },
-  result: (s) => (s.over ? { winners: s.stacks.length > 1 && s.stacks.some(Boolean) ? best(s.stacks) : [], scores: s.stacks, reason: s.stacks.length > 1 ? 'Most chips win' : 'Game finished' } : null),
+  leave(s, seat, rest) {
+    if (s.max) return false;
+    log(s, seat, 'gives up');
+    if (rest) return;
+    // Die angefangene Hand zählt nicht mehr
+    s.hands.forEach((list, i) => list.forEach((h) => (s.stacks[i] += h.won === null ? h.bet : 0)));
+    s.pause = null;
+    s.at = null;
+    s.over = true;
+  },
+  result: (s) => (s.over ? { winners: s.stacks.length > 1 && s.stacks.some(Boolean) ? best(total(s)) : [], scores: total(s), reason: s.stacks.length > 1 ? 'Most chips win' : 'Game finished' } : null),
   auto(s, seat, rng) {
-    if (s.pause) return { t: 'next' };
+    if (s.pause) return { t: 'next', auto: true };
     if (!s.at) return { t: 'bet', n: Math.max(BLACKJACK_MIN, Math.min(s.stacks[seat] - (s.stacks[seat] % 10), Math.round((s.stacks[seat] * (5 + rng.int(12))) / 1000) * 10)) };
     const h = s.hands[seat][s.at[1]];
     const { n, soft } = blackjackValue(h.cards);

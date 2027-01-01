@@ -407,8 +407,7 @@ export class LocalGames {
         return forgetUndo(x.state);
       }
       x.seats[seat].left = true;
-      if (e.leave) {
-        e.leave(x.state, seat);
+      if (e.leave && e.leave(x.state, seat, x.seats.filter(human).length) !== false) {
         return forgetUndo(x.state);
       }
       if (x.seats.length === 2) Object.assign(x, { status: "finished", result: { winners: [1 - seat], reason: "The other side gave up" } });

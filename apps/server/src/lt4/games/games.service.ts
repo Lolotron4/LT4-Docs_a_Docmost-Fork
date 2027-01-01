@@ -521,8 +521,7 @@ export class GamesService implements OnModuleInit, OnModuleDestroy {
         return;
       }
       g.seats[seat].left = true;
-      if (e.leave) {
-        e.leave(g.state, seat);
+      if (e.leave && e.leave(g.state, seat, g.seats.filter(human).length) !== false) {
         forgetUndo(g.state);
         return;
       }

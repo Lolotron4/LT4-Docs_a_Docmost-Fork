@@ -100,7 +100,7 @@ der Spielauswahl findet sie auch unter dem bekannten Namen.
   oder 120 Sekunden. Wer rät, sieht das Wort erst nach der richtigen Lösung.
 - **Schlange**: Hindernisse (keine, Steine, vier Räume, Hecken), Wände oder offener Rand, Geschwindigkeit, Runden und
   Computer-Schlangen.
-- **Steinbrecher**: 1, 3 oder 5 Leben und die Geschwindigkeit des Balls.
+- **Steinbrecher**: 1, 3 oder 5 Leben (oder [endlos](#endlos-modus)) und die Geschwindigkeit des Balls.
 - **Quizduell**: siehe unten.
 - **Kabelsalat**: 5 × 5 bis 11 × 11. Kästen mit drei Anschlüssen sind Switches.
 - **2048**: 3 × 3, 4 × 4 oder 5 × 5. Das Spiel endet, wenn nichts mehr geht, oder schon bei 512, 1024 oder 2048.
@@ -119,7 +119,7 @@ der Spielauswahl findet sie auch unter dem bekannten Namen.
 - **Kraterschlacht**: Hügel, Berge oder flaches Land, Wind (kein, mittel, stark) und Runden. Treffer sprengen Löcher ins
   Gelände. Neben der Granate gibt es fünf Waffen mit wenig Munition.
 - **Lückenfüller**: bis keine Form mehr passt, oder nach 30 bzw. 60 Formen. Alle bekommen dieselben Formen.
-- **Wasser sortieren**: 5, 8 oder 11 Farben und 1, 3 oder 5 Stufen. Jede Stufe ist lösbar. Die Farben tragen Zeichen. Ein
+- **Wasser sortieren**: 5, 8 oder 11 Farben und 1, 3 oder 5 Stufen oder [endlos](#endlos-modus). Jede Stufe ist lösbar. Die Farben tragen Zeichen. Ein
   zusätzliches Glas kostet 30 Sekunden.
 - **Grenzgänger**: Computer, Spielzeit (1 bis 5 Minuten), Geschwindigkeit und Runden.
 - **Hardware Defence**: drei Leiterbahnen (Mainboard, Serverschrank, Spirale), drei Schwierigkeiten, 10, 15 oder 25
@@ -864,6 +864,35 @@ oder freizuspielen.
 
 ## Spielen
 
+### Endlos-Modus
+
+20 Spiele haben in den Einstellungen die Auswahl **Endlos**. Die Partie hört dann nicht nach einer festen Zahl von Stufen oder
+Runden auf, sondern erst, wenn du **Endlos-Modus beenden** drückst. Dein Stand bis dahin zählt. Für eine Pause reicht es, das
+Fenster zu schließen.
+
+| Spiele | Einstellung | So geht es weiter |
+| --- | --- | --- |
+| Wasser sortieren, Kistenschieber | Anzahl der Stufen | nach jeder Stufe eine neue |
+| Farbcode knacken, Geheimschrift, Subnetz-Rennen, Seifenblasen | Codes, Texte, Aufgaben, Felder | nach jeder Aufgabe eine neue, bei Farbcode und Seifenblasen zählen die Punkte |
+| Kabelsalat, Minensuche, Sudoku, Solitär | Länge | nach jedem Rätsel ein neues, auch gemeinsam auf einem Feld (außer Solitär) |
+| Schlange, Grenzgänger, Planetenschwarm, Tipp-Rennen, Galgenmännchen | Runden | immer neue Runden, die Punkte zählen zusammen |
+| Quizduell | Anzahl der Fragen | sind alle Fragen dran gewesen, wird neu gemischt |
+| Blackjack | Spiele | wer pleite ist, bekommt neue Chips, sie werden am Ende abgezogen |
+| Flipper | Kugeln pro Person | immer noch eine Kugel |
+| Steinbrecher | Leben | ein verlorener Ball kostet 100 Punkte, nach Stufe 10 geht es schneller von vorn los |
+| Hardware Defence | Wellen | immer stärkere Wellen; fällt der Server aus, startet er neu und die Welle kommt noch einmal (−100 Punkte) |
+
+- **Zu mehreren**: Bei den Rätseln spielt jede Person in ihrem eigenen Tempo, alle bekommen dieselben Stufen in derselben
+  Reihenfolge. Das Ergebnis steht fest, wenn alle aufgehört haben. Bei den Runden spielen die Übrigen weiter, wenn jemand
+  aufhört. In Galgenmännchen, Quizduell und Blackjack übernimmt dann der Computer den Platz.
+- **Nicht weitergekommen?** Jede Stufe lässt sich überspringen, sie zählt dann nicht als gelöst.
+- **Kistenschieber** hat je Schwierigkeit 10 bis 12 Stufen. Danach kommen sie gedreht und gespiegelt wieder.
+- **Pause**: Hat in einer Runde niemand gespielt, wartet das Spiel, bis jemand weitermacht.
+
+Ohne festes Ende laufen außerdem Runenwerkstatt, Paketpost und Sternenwacht (bis zur Niederlage) und die Aufbauspiele wie der
+Hardware-Klicker. Blocksturz, 2048, Lückenfüller, Port-Alarm und Bit-Battle gehen ohnehin, bis nichts mehr geht. Alle Spiele mit
+Endlos-Modus zeigt der Filter **Endlos-Modus** (♾️).
+
 ### Spiel aussuchen: Ansichten und Filter
 
 Ab v1.40.1 hat die Spielauswahl drei Ansichten: **Kacheln**, **Liste** (eine Zeile pro Spiel mit Art, Personen und Dauer) und
@@ -1079,6 +1108,10 @@ aufbewahrt werden. Gespeicherte Spielstände vom Hardware-Tycoon sind davon nich
 - Neuer Flippertisch: Aufbau und Aufträge in `packages/editor-ext/src/lib/arcade/pinball-tables.ts`, Farben und
   Hintergrund in `boards/pinball-themes.ts`, Name in `catalog.ts`. `games.spec.ts` prüft, ob alles erreichbar ist.
 - Neue Karte für Weltenreich: `engines/conquest-maps.ts` und die Auswahl in `catalog.ts`.
+- Endlos-Modus: überall der Wert 0 einer Einstellung, in der Regel-Datei und in `catalog.ts`. Für Rätsel legt `withEndless()`
+  (`endless.ts`) eine Hülle um die Regel-Datei: Jede Stufe ist eine gewöhnliche Partie mit Anzahl 1, erzeugt aus einem gemerkten
+  Startwert, damit alle dieselbe bekommen. Im Browser zeigt `endless-board.tsx` das gewöhnliche Brett je Stufe. Spiele mit Runden
+  kennen die 0 selbst (`roundsOver`, `roundPause` in `types.ts`).
 - Neues Spiel ergänzen: Regel-Datei, `registry.ts`, `catalog.ts`, Einordnung für die Filter in `library.ts` (`SHELF`), `rules.ts`, Brett und Übersetzungen, Stimmung der Musik, bei Bedarf eigene Klänge.
 - Hardware-Tycoon: Zahlen, Firmen und Ereignisse stehen in `packages/editor-ext/src/lib/arcade/tycoon-data.ts`, die Formeln
   für Server und Vorschau in `tycoon.ts` und `tycoon-extra.ts` (Regionen, Team, Dienste, Ereignisse, Patente, Ziele), der Ablauf in `engines/tycoon.ts` und `engines/tycoon-company.ts`. Spielstände und Konzepte liegen in

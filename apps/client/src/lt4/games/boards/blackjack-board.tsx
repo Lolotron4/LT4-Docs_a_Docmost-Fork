@@ -4,7 +4,7 @@ import { Badge, Button, Group, Stack, Text } from "@mantine/core";
 import { useTranslation } from "react-i18next";
 import { BoardProps } from "../board-types";
 import { CardSlot, Chips, FrenchCard, useCardFlight, cardClasses as cards } from "../cards";
-import { PauseBar, SeatDot } from "../parts";
+import { PauseBar, SeatDot, countText } from "../parts";
 
 interface Hand { cards: number[]; bet: number; doubled: boolean; won: number | null }
 const STAKES = [10, 20, 50, 100, 200];
@@ -27,6 +27,7 @@ export function BlackjackBoard(p: BoardProps) {
         <SeatDot seat={i} />
         <Text size="xs" fw={600} maw={120} truncate>{nameOf(i)}</Text>
         <Chips n={view.stacks[i]} /><Text size="xs" fw={700}>{view.stacks[i]}</Text>
+        {view.loans?.[i] > 0 && <Text size="xs">{t("borrowed: {{n}}", { n: view.loans[i] })}</Text>}
       </Group>
       <Group gap="sm" justify="center" align="flex-start">
         {view.hands[i].map((h: Hand, k: number) => (
@@ -53,7 +54,7 @@ export function BlackjackBoard(p: BoardProps) {
       <div className={`${cards.table} ${cards.round}`}>
         <Stack gap="md">
           <Stack gap={4} align="center">
-            <Text size="xs" data-anchor="deck">{t("Hand {{n}} of {{m}}", { n: view.hand, m: view.max })}</Text>
+            <Text size="xs" data-anchor="deck">{countText(t, "Hand", view.hand, view.max)}</Text>
             <Group gap={6} wrap="nowrap" justify="center">
               <Text size="sm" fw={700}>{t("Dealer")}</Text>
               {view.bank > 0 && <Badge variant="filled" color={view.bank > 21 ? "red" : "dark"} data-bank>{view.bank}</Badge>}

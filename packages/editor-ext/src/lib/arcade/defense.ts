@@ -76,21 +76,26 @@ export const ENEMIES: Record<EnemyKind, { hp: number; speed: number; armor: numb
 /** Was in Welle n (ab 0) kommt: Schritt und Art */
 export function defenseWave(n: number): [number, EnemyKind][] {
   const out: EnemyKind[] = [];
+  // Mehr Gegner als in Welle 35 kommen nicht, stärker werden sie weiter
+  const size = Math.min(n, 35);
   const add = (k: EnemyKind, count: number) => {
     for (let i = 0; i < count; i++) out.push(k);
   };
-  add("bug", 6 + Math.floor(n * 1.1));
-  if (n >= 2) add("spam", n % 2 ? 4 + n : 2);
-  if (n >= 4) add("worm", Math.floor(n / 2));
-  if (n >= 6) add("trojan", Math.floor((n - 3) / 2));
+  add("bug", 6 + Math.floor(size * 1.1));
+  if (n >= 2) add("spam", n % 2 ? 4 + size : 2);
+  if (n >= 4) add("worm", Math.floor(size / 2));
+  if (n >= 6) add("trojan", Math.floor((size - 3) / 2));
   // Arten abwechselnd, der Boss kommt zuletzt
   const mixed = out.map((k, i) => [(i * 7) % out.length, i, k] as const).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((x) => x[2]);
-  if (n % 5 === 4) for (let i = 0; i <= Math.floor(n / 10); i++) mixed.push("ransom");
+  if (n % 5 === 4) for (let i = 0; i <= Math.floor(size / 10); i++) mixed.push("ransom");
   const gap = Math.max(8, 18 - Math.floor(n / 2));
   return mixed.map((k, i) => [i * gap, k]);
 }
 const HARD: Record<string, number> = { easy: 0.8, medium: 1.15, hard: 1.6 };
 const health = (k: EnemyKind, wave: number, level: string) => Math.round(ENEMIES[k].hp * (HARD[level] ?? 1) * (1 + wave * 0.15 + wave * wave * 0.02));
+
+/** Endlos-Modus: So viele Punkte kostet ein Ausfall */
+export const DEFENSE_FALL_POINTS = 100;
 
 export interface Tower {
   /** Feld */
@@ -115,7 +120,10 @@ export interface Enemy {
 export interface DefenseRun {
   map: string;
   level: string;
+  /** 0 = endlos */
   waves: number;
+  /** Endlos-Modus: So oft ist der Server schon ausgefallen */
+  falls?: number;
   /** geschaffte Wellen */
   wave: number;
   money: number;
@@ -224,12 +232,17 @@ export function stepDefense(r: DefenseRun, shots?: DefenseShot[]): boolean {
   }
   r.enemies = next;
   r.t++;
-  if (!r.lives) r.over = true;
+  if (!r.lives && !r.waves) {
+    // Endlos-Modus: Der Server startet neu und dieselbe Welle kommt noch einmal. Verdientes Geld bleibt
+    r.falls = (r.falls ?? 0) + 1;
+    r.lives = DEFENSE_LIVES;
+    r.score = Math.max(0, r.score - DEFENSE_FALL_POINTS);
+  } else if (!r.lives) r.over = true;
   else if (r.spawned === list.length && !next.length) {
     r.wave++;
     r.money += 25 + r.wave * 4;
     r.score += 50 + r.wave * 10;
-    if (r.wave >= r.waves) {
+    if (r.waves && r.wave >= r.waves) {
       r.over = true;
       r.score += r.lives * 25;
     }
