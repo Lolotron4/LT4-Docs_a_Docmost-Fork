@@ -50,6 +50,7 @@ export interface ChatSettings {
   maxFileSizeMb: number;
   voiceEnabled: boolean;
   pollsEnabled: boolean;
+  stickersEnabled: boolean;
   gamesEnabled: boolean;
   /** Einzelne abgeschaltete Mini-Games (IDs aus lt4/games/registry.ts) */
   disabledGames: string[];
@@ -122,6 +123,7 @@ export function normalizeChatSettings(raw: unknown): ChatSettings {
     fileSizeUnit: s.fileSizeUnit === 'GB' ? 'GB' : 'MB',
     voiceEnabled: s.voiceEnabled !== false,
     pollsEnabled: s.pollsEnabled !== false,
+    stickersEnabled: s.stickersEnabled !== false,
     gamesEnabled: s.gamesEnabled !== false,
     disabledGames: Array.isArray(s.disabledGames) ? GAME_IDS.filter((id) => (s.disabledGames as unknown[]).includes(id)) : [],
     groupsEnabled: s.groupsEnabled !== false,
@@ -166,6 +168,7 @@ export function publicChatSettings(s: ChatSettings) {
     maxFileSizeMb: s.maxFileSizeMb,
     voiceEnabled: s.voiceEnabled,
     pollsEnabled: s.pollsEnabled,
+    stickersEnabled: s.stickersEnabled,
     gamesEnabled: s.gamesEnabled,
     disabledGames: s.disabledGames,
     groupsEnabled: s.groupsEnabled,

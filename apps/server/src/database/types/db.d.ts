@@ -1245,6 +1245,29 @@ export interface Lt4CustomEmojis {
   deletedAt: Timestamp | null;
 }
 
+// LT4-Fork: Sticker im Freunde-Chat
+export interface Lt4StickerGroups {
+  id: Generated<string>;
+  workspaceId: string;
+  name: string;
+  position: number;
+  createdAt: Generated<Timestamp>;
+}
+
+export interface Lt4Stickers {
+  id: Generated<string>;
+  workspaceId: string;
+  creatorId: string | null;
+  groupId: string | null;
+  name: string;
+  mime: string;
+  width: number;
+  height: number;
+  image: Buffer;
+  hidden: Generated<boolean>;
+  createdAt: Generated<Timestamp>;
+}
+
 export interface Lt4PrintTemplates {
   id: Generated<string>;
   workspaceId: string;
@@ -1619,6 +1642,8 @@ export interface DB {
   lt4PollVotes: Lt4PollVotes;
   lt4CircuitChips: Lt4CircuitChips;
   lt4CustomEmojis: Lt4CustomEmojis;
+  lt4StickerGroups: Lt4StickerGroups;
+  lt4Stickers: Lt4Stickers;
   lt4PrintTemplates: Lt4PrintTemplates;
   lt4Attendance: Lt4Attendance;
   lt4CompetenceRatings: Lt4CompetenceRatings;

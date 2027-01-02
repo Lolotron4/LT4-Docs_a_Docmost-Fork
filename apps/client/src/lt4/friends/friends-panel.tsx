@@ -935,6 +935,8 @@ export function previewText(
   switch (kind) {
     case "gif":
       return "GIF";
+    case "sticker":
+      return `${t("Sticker")}: ${body}`;
     case "voice":
       return "🎤 " + t("Voice message");
     case "file":

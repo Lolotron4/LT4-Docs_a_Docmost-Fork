@@ -97,6 +97,7 @@ Links neben dem Textfeld:
   einen Anbieter samt API-Schlüssel eingetragen hat (siehe unten).
   Der Stern auf einem GIF (in der Suche und in Nachrichten) merkt es unter **Favoriten**, höchstens
   200 pro Person.
+- **Sticker**: Sticker des Arbeitsbereichs, nach Gruppen sortiert, Klick sendet ([Anleitung](sticker.md)).
 - **Datei anhängen** (Büroklammer): beliebige Datei bis zur eingestellten Größe. Bilder und
   Videos erscheinen als Vorschau, andere Dateien als Karte mit Download. Optional mit
   Beschreibung im Textfeld. Bilder lassen sich auch mit Strg+V einfügen.

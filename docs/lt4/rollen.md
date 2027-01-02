@@ -22,7 +22,7 @@ Rollen stehen von oben nach unten. Ganz oben steht immer der **Owner**.
 | API-Schlüssel nutzen | Eigene API-Schlüssel erstellen und nutzen (auch für MCP). Ohne: vorhandene Schlüssel funktionieren nicht mehr |
 | Arbeitsbereich-Einstellungen verwalten | Allgemein, Sicherheit, Anmeldung (SSO/LDAP), Integrationen, öffentliche Freigabe |
 | Ankündigungen verwalten | Banner erstellen, ändern, entfernen |
-| Eigene Emojis verwalten | Emojis für den Arbeitsbereich hochladen, umbenennen, ausblenden, löschen |
+| Eigene Emojis und Sticker verwalten | Emojis und [Sticker](sticker.md) für den Arbeitsbereich hochladen, umbenennen, ausblenden, löschen |
 | Webhooks verwalten | Discord- und andere Webhooks einrichten (Einstellungen > Webhooks) |
 | Audit-Log ansehen | Audit-Log |
 | Seitenverläufe löschen | Alte Versionen aus Seitenverläufen löschen: einzeln, gesammelt, automatisch (Einstellungen > Seitenverlauf) |

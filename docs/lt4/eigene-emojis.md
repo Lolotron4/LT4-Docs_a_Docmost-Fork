@@ -1,7 +1,7 @@
 # Eigene Emojis
 
 Unter **Einstellungen > Emojis** lassen sich Bilder als Emojis für den ganzen Arbeitsbereich hochladen. Das dürfen
-Rollen mit dem Recht „Eigene Emojis verwalten“. Beim Update bekommen es alle Rollen, die den Arbeitsbereich
+Rollen mit dem Recht „Eigene Emojis und Sticker verwalten“. Beim Update bekommen es alle Rollen, die den Arbeitsbereich
 einstellen dürfen.
 
 ## Hochladen

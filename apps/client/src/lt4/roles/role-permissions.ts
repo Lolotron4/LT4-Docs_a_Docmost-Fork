@@ -174,8 +174,8 @@ export const PERMISSION_LABELS: Record<
     description: "Create, change and remove banners for the workspace",
   },
   emojis: {
-    label: "Manage own emojis",
-    description: "Upload, rename, hide and delete own emojis for the workspace",
+    label: "Manage own emojis and stickers",
+    description: "Upload, rename, hide and delete own emojis and stickers for the workspace",
   },
   templates_create: {
     label: "Create templates",

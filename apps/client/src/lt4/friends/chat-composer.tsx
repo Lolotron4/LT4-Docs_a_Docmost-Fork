@@ -54,6 +54,7 @@ import { GamePicker } from "../games/game-picker";
 import { PageLinkPicker } from "./page-link-picker";
 import { formatSize } from "./chat-message";
 import { GifStar } from "./gif-star";
+import { StickerButton } from "./sticker-picker";
 import classes from "./friends.module.css";
 
 const VOICE_MAX_MS = 10 * 60 * 1000;
@@ -444,6 +445,14 @@ export function ChatComposer({
                 />
               </Popover.Dropdown>
             </Popover>
+          )}
+          {features.stickersEnabled && (
+            <StickerButton
+              onSend={(stickerId) => {
+                onSent();
+                send.mutate({ kind: "sticker", stickerId });
+              }}
+            />
           )}
           {features.filesEnabled && (
             <>
