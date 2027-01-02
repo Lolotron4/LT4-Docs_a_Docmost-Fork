@@ -227,7 +227,7 @@ export function ScratchBoard({ view, game, seat, myTurn, busy, move, nameOf, clo
           </div>
           <Text size="sm" fw={700} mih={21} ta="center" c="yellow.3" aria-live="polite">{news?.text ?? ""}</Text>
           <div className={classes.counter}>
-            {can && (
+            {can && places > 1 && (
               <Group gap="xs" justify="center">
                 <Button size="sm" color="yellow" c={ready.length ? "dark.9" : "dark.6"} variant={ready.length ? "filled" : "white"} disabled={!ready.length} onClick={redeemAll}>{t("Redeem finished tickets")}{ready.length > 0 && ` (${ready.length})`}</Button>
                 <Button size="sm" variant="white" c={gaps.length ? "dark.9" : "dark.6"} disabled={!gaps.length} onClick={fill}>{t("Fill the table: {{name}}", { name: t(TICKETS[kind][0]) })}</Button>
@@ -285,7 +285,7 @@ export function ScratchBoard({ view, game, seat, myTurn, busy, move, nameOf, clo
             <Text size="xs" ta="center" opacity={0.85}>
               {airMax > 0
                 ? <>{t("Leaf blower")} {Math.floor(r.air)}/{airMax}{r.air < airMax && <> · {t("Next charge in {{n}} s", { n: Math.ceil((1 - (r.air % 1)) * scratchAirMs(r) / 1000) })}</>}</>
-                : t("Hold the mouse button or use your finger to scratch, across several tickets too.")}
+                : places > 1 ? t("Hold the mouse button or use your finger to scratch, across several tickets too.") : t("Hold the mouse button or use your finger to scratch.")}
             </Text>
           </div>
           <div className={classes.robots} aria-hidden>
@@ -411,7 +411,7 @@ function Upgrades({ r, can, big, buy }: { r: ScratchRun; can: boolean; big: Big;
   return (
     <div className={classes.list}>
       {row("tool", <ToolPicture n={tool} />, t(TOOLS[tool]), r.tool === tool ? t("The largest tool there is") : t("Scratches wider and faster than: {{name}}", { name: t(TOOLS[r.tool]) }), scratchToolCost(r), "t")}
-      {row("table", <UpgradePicture id="table" />, t("Table for {{n}} tickets", { n: SCRATCH_TABLE[Math.min(r.table + 1, SCRATCH_TABLE.length - 1)] }), scratchTableCost(r) === null ? t("The largest table there is") : t("More tickets side by side. You have room for {{n}} now.", { n: r.desk.length }), scratchTableCost(r), "d")}
+      {row("table", <UpgradePicture id="table" />, t("Table for {{n}} tickets", { n: SCRATCH_TABLE[Math.min(r.table + 1, SCRATCH_TABLE.length - 1)] }), scratchTableCost(r) === null ? t("The largest table there is") : r.desk.length === 1 ? t("Several tickets side by side instead of just one") : t("More tickets side by side. You have room for {{n}} now.", { n: r.desk.length }), scratchTableCost(r), "d")}
       {row("luck", <UpgradePicture id="luck" />, t("Lucky charm {{n}} / {{max}}", { n: r.luck, max: SCRATCH_LUCK_MAX }), t("More winning fields on all new tickets, for robots too"), scratchLuckCost(r), "l")}
       {row("plan", <UpgradePicture id="plan" />, t("Prize plan {{n}}", { n: r.plan }), t("20 % higher prizes on all tickets"), scratchPlanCost(r), "p")}
       {row("motor", <UpgradePicture id="motor" />, t("Robot motors {{n}} / {{max}}", { n: r.motor, max: 15 }), t("Robots work 20 % faster"), scratchMotorCost(r), "m")}

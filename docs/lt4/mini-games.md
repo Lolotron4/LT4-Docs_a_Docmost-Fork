@@ -231,7 +231,7 @@ geht also nicht. Wer Rubbellose als Thema trotzdem nicht möchte, schaltet das S
 | Sternschnuppen | Sterne zählen, Brocken halbieren, Sonnen verdoppeln |
 | Tresorknacker | drei Schlüssel, selten, aber 25-fach |
 
-- **Tisch**: Mehrere Lose liegen nebeneinander, am Anfang zwei. Größere Tische im Kiosk bieten Platz für 3, 4, 6 und 9 Lose. Ein
+- **Tisch**: Am Anfang liegt ein Los darauf. Größere Tische im Kiosk bieten Platz für 2, 3, 4, 6 und 9 Lose. Ein
   Zug mit der Maus oder dem Finger rubbelt über alle hinweg. Lose, bei denen ein Feld etwas kosten kann (Kristallhöhle, Drei
   Wünsche, Wetterbericht, Sternschnuppen), gehen nur auf, wenn der Zug auf ihnen beginnt. Ein Klick auf den Namen vergrößert ein
   Los. **Tisch füllen** legt auf alle freien Plätze die zuletzt gewählte Sorte, **Fertige einlösen** räumt alles ab, was ganz

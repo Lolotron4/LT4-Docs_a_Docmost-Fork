@@ -11393,6 +11393,8 @@
   "Fill the table: {{name}}": "Tisch füllen: {{name}}",
   "Table for {{n}} tickets": "Tisch für {{n}} Lose",
   "The largest table there is": "Einen größeren Tisch gibt es nicht",
+  "Several tickets side by side instead of just one": "Mehrere Lose nebeneinander statt nur eines",
+  "Hold the mouse button or use your finger to scratch.": "Mit gedrückter Maustaste oder Finger freirubbeln",
   "More tickets side by side. You have room for {{n}} now.": "Mehr Lose nebeneinander, jetzt passen {{n}} darauf",
   "next field": "nächstes Feld",
   "Put back (price refunded)": "Zurücklegen (Geld zurück)",

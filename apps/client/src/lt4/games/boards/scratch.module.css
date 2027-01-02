@@ -71,12 +71,15 @@
   width: 100%;
   user-select: none;
 }
+.desk[data-places="1"] {
+  grid-template-columns: minmax(0, 1fr);
+}
 .desk[data-places="6"],
 .desk[data-places="9"] {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 @container (max-width: 430px) {
-  .desk[data-places] {
+  .desk:not([data-places="1"]) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
