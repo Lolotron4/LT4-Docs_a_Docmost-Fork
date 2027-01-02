@@ -197,14 +197,15 @@ const renderMicrosoftFile: NodeSerializerAsync[string] = (state, node) => {
 
 // Word's checkbox content control. docx's CheckBox writes the glyph as a w:sym, which other
 // readers misdraw, so it goes in as text the way Word writes it.
-function createCheckBox(checked: boolean) {
+// LT4: ⊟ for "partly done"; Word only knows two states, a click there ticks the box.
+function createCheckBox(checked: boolean, partial = false) {
   return new BuilderElement({
     name: 'w:sdt',
     children: [
       new BuilderElement({ name: 'w:sdtPr', children: [new CheckBoxUtil({ checked })] }),
       new BuilderElement({
         name: 'w:sdtContent',
-        children: [new TextRun({ text: checked ? '☒' : '☐', font: 'MS Gothic' })],
+        children: [new TextRun({ text: checked ? '☒' : partial ? '⊟' : '☐', font: 'MS Gothic' })],
       }),
     ],
   });
@@ -261,7 +262,7 @@ export const defaultAsyncNodes: NodeSerializerAsync = {
       state.addParagraphOptions({ numbering: state.currentNumbering });
     }
     // a checkbox content control, which the reader can tick in Word
-    state.current.push(createCheckBox(Boolean(node.attrs?.checked)));
+    state.current.push(createCheckBox(Boolean(node.attrs?.checked), Boolean(node.attrs?.partial)));
     state.text(' ');
     await state.renderContent(node);
   },

@@ -76,6 +76,7 @@ import {
   TaskItem,
   TiptapImage,
 } from "@docmost/editor-ext";
+import { taskStateHint } from "../../../client/src/lt4/tasks/task-state-hint";
 import CalloutView from "./callout-view";
 import ImageView from "./image-view";
 import DateView from "./date-view";
@@ -133,7 +134,7 @@ export function buildExtensions(opts: { placeholder?: string } = {}) {
     Heading,
     ListItem,
     TaskList,
-    TaskItem.configure({ nested: true }),
+    TaskItem.configure({ nested: true, stateHint: taskStateHint }),
     TextStyle,
     Color,
     Highlight.configure({ multicolor: true }),

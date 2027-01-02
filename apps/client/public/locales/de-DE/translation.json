@@ -12938,5 +12938,10 @@
   "Swap with previous section": "Mit vorherigem Abschnitt tauschen",
   "MM/YYYY": "MM/JJJJ",
   "The mouse is free. Click into the hall or press M to go on.": "Die Maus ist frei. Klick in die Halle oder drück M, um weiterzumachen.",
-  "Free the mouse": "Maus freigeben"
+  "Free the mouse": "Maus freigeben",
+  "Mark as partly done": "Als teilweise erledigt markieren",
+  "Partly done": "Teilweise erledigt",
+  "Done. Click again for partly done.": "Erledigt. Noch ein Klick: teilweise erledigt.",
+  "Partly done. Click to reopen.": "Teilweise erledigt. Klick: wieder offen.",
+  "Open. Click for done, right-click for partly done.": "Offen. Klick: erledigt, Rechtsklick: teilweise erledigt."
 }

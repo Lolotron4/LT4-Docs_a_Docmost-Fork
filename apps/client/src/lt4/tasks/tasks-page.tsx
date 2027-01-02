@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
+  ActionIcon,
   Badge,
   Card,
   Checkbox,
@@ -15,8 +16,9 @@ import {
   Title,
   Tooltip,
 } from "@mantine/core";
-import { IconCalendarDue, IconChecklist, IconFileText } from "@tabler/icons-react";
+import { IconCalendarDue, IconChecklist, IconCircleHalf2, IconFileText } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
+import { taskState, taskStateAttrs, type TaskState } from "@docmost/editor-ext";
 import { DocumentTitle } from "@/components/ui/document-title.tsx";
 import { CustomAvatar } from "@/components/ui/custom-avatar";
 import { buildPageUrl } from "@/features/page/page.utils.ts";
@@ -43,8 +45,18 @@ const GROUPS: { key: DueGroup; label: string; color: string }[] = [
 function TaskRow({ task, mode }: { task: ITask; mode: TaskMode }) {
   const { t, i18n } = useTranslation();
   const setChecked = useSetTaskChecked();
-  const [optimistic, setOptimistic] = useState<boolean | null>(null);
-  const checked = optimistic ?? task.checked;
+  const [optimistic, setOptimistic] = useState<TaskState | null>(null);
+  const state = optimistic ?? taskState(task);
+  const checked = state === "done";
+  const partial = state === "partial";
+  const change = (next: TaskState) => {
+    setOptimistic(next);
+    setChecked.mutate(
+      { id: task.id, ...taskStateAttrs(next) },
+      // Danach gilt wieder der Stand vom Server (die Checkbox kann auch auf der Seite geändert werden)
+      { onSettled: () => setOptimistic(null) },
+    );
+  };
   const group = dueGroup(task.dueDate);
   const meta = GROUPS.find((g) => g.key === group)!;
   const pageUrl = buildPageUrl(task.spaceSlug, task.pageSlugId, task.pageTitle ?? undefined);
@@ -56,16 +68,11 @@ function TaskRow({ task, mode }: { task: ITask; mode: TaskMode }) {
           <Checkbox
             mt={2}
             checked={checked}
+            indeterminate={partial}
+            color={partial ? "orange" : undefined}
             disabled={setChecked.isPending}
             aria-label={t("Done")}
-            onChange={(e) => {
-              const value = e.currentTarget.checked;
-              setOptimistic(value);
-              setChecked.mutate(
-                { id: task.id, checked: value },
-                { onError: () => setOptimistic(null) },
-              );
-            }}
+            onChange={() => change(checked ? "open" : "done")}
           />
         </Tooltip>
         <div style={{ flex: 1, minWidth: 0 }}>
@@ -91,8 +98,28 @@ function TaskRow({ task, mode }: { task: ITask; mode: TaskMode }) {
                 · {t("from {{name}}", { name: task.assignedByName })}
               </Text>
             )}
+            {partial && (
+              <Badge size="xs" variant="light" color="orange" style={{ textTransform: "none" }}>
+                {t("Partly done")}
+              </Badge>
+            )}
           </Group>
         </div>
+        {!checked && (
+          <Tooltip label={partial ? t("Mark as not done") : t("Mark as partly done")} withArrow>
+            <ActionIcon
+              variant={partial ? "light" : "subtle"}
+              color={partial ? "orange" : "gray"}
+              size="sm"
+              disabled={setChecked.isPending}
+              aria-label={t("Mark as partly done")}
+              aria-pressed={partial}
+              onClick={() => change(partial ? "open" : "partial")}
+            >
+              <IconCircleHalf2 size={16} stroke={1.5} />
+            </ActionIcon>
+          </Tooltip>
+        )}
         <Stack gap={6} align="flex-end">
           {task.dueDate && (
             <Badge

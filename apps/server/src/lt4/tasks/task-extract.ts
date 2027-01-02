@@ -9,6 +9,8 @@ export type ExtractedTask = {
   itemId: string;
   text: string;
   checked: boolean;
+  /** teilweise erledigt (gilt weiter als offen) */
+  partial: boolean;
   /** YYYY-MM-DD oder null */
   dueDate: string | null;
   assignees: { userId: string; mentionId: string | null; assignedById: string | null }[];
@@ -100,6 +102,7 @@ export function extractTasks(doc: unknown): ExtractedTask[] {
           itemId,
           text: out.parts.join('').replace(/\s+/g, ' ').trim().slice(0, 500),
           checked: !!node.attrs?.checked,
+          partial: !node.attrs?.checked && !!node.attrs?.partial,
           dueDate: out.dates[0] ?? null,
           assignees: [...assignees.values()],
         });

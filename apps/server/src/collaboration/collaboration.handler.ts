@@ -93,9 +93,10 @@ export class CollaborationHandler {
       // LT4: Aufgabe aus der Übersicht "Meine Aufgaben" abhaken
       lt4SetTaskChecked: async (
         documentName: string,
-        payload: { itemId: string; checked: boolean; user: User },
+        payload: { itemId: string; checked: boolean; partial?: boolean; user: User },
       ) => {
         const { itemId, checked, user } = payload;
+        const partial = !checked && !!payload.partial;
         let found = false;
         await this.withYdocConnection(
           hocuspocus,
@@ -115,6 +116,7 @@ export class CollaborationHandler {
                     first.getAttribute('id') === itemId
                   ) {
                     child.setAttribute('checked', checked as any);
+                    child.setAttribute('partial', partial as any);
                     return true;
                   }
                 }

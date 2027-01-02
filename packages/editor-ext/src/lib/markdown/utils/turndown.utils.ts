@@ -228,7 +228,8 @@ function taskList(turndownService: _TurndownService) {
       const div = node.querySelector('div');
       const text = div ? div.textContent.trim() : node.textContent.trim();
 
-      const prefix = `- ${isChecked ? '[x]' : '[ ]'} `;
+      const isPartial = node.getAttribute('data-partial') === 'true';
+      const prefix = `- ${isChecked ? '[x]' : isPartial ? '[/]' : '[ ]'} `;
 
       return (
         prefix + text + (node.nextSibling && !/\n$/.test(text) ? '\n' : '')

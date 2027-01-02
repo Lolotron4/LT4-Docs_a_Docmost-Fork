@@ -6971,5 +6971,10 @@
   "Start a new row": "Start a new row",
   "Swap with next section": "Swap with next section",
   "Swap with previous section": "Swap with previous section",
-  "MM/YYYY": "MM/YYYY"
+  "MM/YYYY": "MM/YYYY",
+  "Mark as partly done": "Mark as partly done",
+  "Partly done": "Partly done",
+  "Done. Click again for partly done.": "Done. Click again for partly done.",
+  "Partly done. Click to reopen.": "Partly done. Click to reopen.",
+  "Open. Click for done, right-click for partly done.": "Open. Click for done, right-click for partly done."
 }

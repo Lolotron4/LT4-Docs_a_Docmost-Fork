@@ -10,6 +10,7 @@ export interface ITask {
   itemId: string;
   text: string;
   checked: boolean;
+  partial: boolean;
   /** YYYY-MM-DD */
   dueDate: string | null;
   completedAt: string | null;
@@ -44,8 +45,8 @@ export async function getTaskCounts() {
   return req.data;
 }
 
-export async function setTaskChecked(id: string, checked: boolean) {
-  const req = await api.post<{ success: boolean }>("/tasks/set-checked", { id, checked });
+export async function setTaskChecked(id: string, checked: boolean, partial = false) {
+  const req = await api.post<{ success: boolean }>("/tasks/set-checked", { id, checked, partial });
   return req.data;
 }
 
@@ -69,8 +70,8 @@ export function useSetTaskChecked() {
   const qc = useQueryClient();
   const { t } = useTranslation();
   return useMutation({
-    mutationFn: ({ id, checked }: { id: string; checked: boolean }) =>
-      setTaskChecked(id, checked),
+    mutationFn: ({ id, checked, partial }: { id: string; checked: boolean; partial?: boolean }) =>
+      setTaskChecked(id, checked, partial),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: [TASKS_KEY] });
       qc.invalidateQueries({ queryKey: [TASK_COUNTS_KEY] });
