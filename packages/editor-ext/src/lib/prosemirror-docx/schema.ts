@@ -43,6 +43,7 @@ import { normalizeVocabEntries, vocabUsableEntries } from '../vocab/vocab-utils'
 import { matchingTask, matchingToPlainLines } from '../matching/matching-utils';
 import { timerToPlainText } from '../timer/timer-utils';
 import { mcStatusToPlainText } from '../minecraft-status/minecraft-status-utils';
+import { gameBlockToPlainLines } from '../game-block/game-block-utils';
 import { mcCommandLines, normalizeMcEntries } from '../command-block/command-block-utils';
 import { plotToPlainText } from '../plot/plot-utils';
 import { geometryToPlainText } from '../geometry/geometry-utils';
@@ -623,6 +624,13 @@ export const defaultAsyncNodes: NodeSerializerAsync = {
       if (l.command) state.text(l.command, { font: { name: 'Courier New' } } as any);
       state.closeBlock(node);
     }
+  },
+  // LT4: Mini-Game: Name und Hinweis, gespielt wird nur auf der Seite
+  gameBlock(state, node) {
+    gameBlockToPlainLines(node.attrs as any).forEach((line, i) => {
+      state.text(line, { bold: !i });
+      state.closeBlock(node);
+    });
   },
   pageBreak(state, node) {
     state.closeBlock(node, { pageBreakBefore: true });

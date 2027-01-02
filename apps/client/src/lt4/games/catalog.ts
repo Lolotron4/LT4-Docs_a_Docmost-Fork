@@ -561,3 +561,10 @@ export const isIdle = (id: string) => !!gameInfo(id)?.idle;
 
 /** Spielfarben der Plätze 0–7, gut unterscheidbar; dazu steht überall die Platznummer oder der Name. */
 export const SEAT_COLORS = ["#e03131", "#1971c2", "#2f9e44", "#f08c00", "#9c36b5", "#0c8599", "#e64980", "#5c4033"];
+
+export type GameOptions = Record<string, string | number | boolean>;
+/** Einstellungen aus einem Block, sonst die Standardwerte. Werte, die es nicht (mehr) gibt, fallen weg. */
+export const startOptions = (game: GameInfo, preset: GameOptions = {}): GameOptions =>
+  Object.fromEntries(
+    (game.options ?? []).map((o) => [o.key, o.values ? (o.values.find((v) => v.value === preset[o.key]) ?? o.values[0]).value : typeof preset[o.key] === "string" ? preset[o.key] : ""]),
+  );

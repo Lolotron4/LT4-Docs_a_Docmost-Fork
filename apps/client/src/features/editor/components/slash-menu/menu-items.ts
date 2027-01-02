@@ -40,6 +40,7 @@ import {
   IconBrandMinecraft,
   IconServer2,
   IconTerminal2,
+  IconDeviceGamepad2,
   IconPlaylist,
   IconRadio,
   IconTriangle,
@@ -847,6 +848,15 @@ const CommandGroups: SlashMenuGroupedItemsType = {
       icon: IconCube,
       command: ({ editor, range }: CommandProps) =>
         editor.chain().focus().deleteRange(range).insertRedstone().run(),
+    },
+    {
+      // LT4: Mini-Game zum Spielen direkt auf der Seite
+      title: "Mini-game",
+      description: "Put a game on the page that everyone can play right there.",
+      searchTerms: ["spiel", "spiele", "mini-game", "minigame", "minispiel", "game", "games", "zocken", "schach", "sudoku", "quiz", "snake", "tetris", "pause"],
+      icon: IconDeviceGamepad2,
+      command: ({ editor, range }: CommandProps) =>
+        editor.chain().focus().deleteRange(range).insertGameBlock().run(),
     },
     {
       title: "Network simulator",

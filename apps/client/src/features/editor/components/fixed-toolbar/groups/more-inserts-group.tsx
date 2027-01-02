@@ -7,6 +7,7 @@ import {
   IconCalendarMonth,
   IconChalkboard,
   IconAffiliate,
+  IconDeviceGamepad2,
   IconMusicPlus,
   IconCaretRightFilled,
   IconChevronDown,
@@ -302,6 +303,9 @@ export const MoreInsertsGroup: FC<Props> = ({ editor, templateMode }) => {
         </Menu.Item>
         <Menu.Item leftSection={<IconCube size={16} />} onClick={() => editor.chain().focus().insertRedstone().run()}>
           {t("Redstone simulator")}
+        </Menu.Item>
+        <Menu.Item leftSection={<IconDeviceGamepad2 size={16} />} onClick={() => editor.chain().focus().insertGameBlock().run()}>
+          {t("Mini-game")}
         </Menu.Item>
         <Menu.Item leftSection={<IconTopologyStar3 size={16} />} onClick={() => editor.chain().focus().insertNetwork().run()}>
           {t("Network simulator")}
