@@ -40,7 +40,7 @@ fn udp_allowed(p: &[u8]) -> bool {
         || (p.len() == 1200 && p.starts_with(&[0xc0, 0x1a, 0x2a, 0x3a, 0x4a]))
 }
 
-/// Terraria-Gruß oder einer der drei festen Statuspfade.
+/// Terraria-Gruß oder einer der festen Statuspfade.
 fn tcp_allowed(p: &[u8], http: bool) -> bool {
     if !http {
         return p.len() < 32 && p.get(2) == Some(&1) && p[4.min(p.len())..].starts_with(b"Terraria");
@@ -50,6 +50,7 @@ fn tcp_allowed(p: &[u8], http: bool) -> bool {
             &b"GET /v2/server/status?players=true HTTP/1.1\r\n"[..],
             b"GET /Nitrado/Query HTTP/1.1\r\n",
             b"GET /v1/api/info HTTP/1.1\r\n",
+            b"GET /v1/join HTTP/1.1\r\n",
         ]
         .iter()
         .any(|start| p.starts_with(start))

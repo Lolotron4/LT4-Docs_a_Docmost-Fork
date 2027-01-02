@@ -19,6 +19,7 @@ import {
 } from '@docmost/editor-ext';
 import { htmlToJson, jsonToHtml } from '../../collaboration/collaboration.util';
 import { palworldAccess, queryGameServer } from './game-io';
+import { queryMinecraft } from './minecraft-ping';
 import { MinecraftService } from './minecraft.service';
 
 const z = (s: string) => Buffer.from(s + '\0');
@@ -234,5 +235,45 @@ describe('Allgemein', () => {
     expect(back({ ...attrs, game: '7dtd', queryPort: 26901 })).toMatchObject({ game: '7dtd', queryPort: 26901 });
     expect(mcStatusToPlainText(attrs)).toBe('Minecraft-Server: a.de (Java), b.de:19133 (Bedrock)');
     expect(mcStatusToPlainText({ game: 'cs', host: 'c.de', port: 27016 })).toBe('Counter-Strike-Server: c.de:27016 (Counter-Strike)');
+  });
+});
+
+describe('Bedrock mit NetherNet', () => {
+  const body = { name: '§aLT4Craft', protocol: 2225, version: '26.62', level: 'Geyser', players: 3, maxPlayers: 100, gameType: 0 };
+  const ask = async (handler: http.RequestListener) => {
+    const server = http.createServer(handler);
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', () => r()));
+    const port = (server.address() as net.AddressInfo).port;
+    try {
+      return await queryMinecraft({ host: '127.0.0.1', port, edition: 'bedrock', allowPrivate: true, timeoutMs: 800 });
+    } finally {
+      server.closeAllConnections();
+      server.close();
+    }
+  };
+
+  it('liest den Status per HTTP, wenn UDP schweigt', async () => {
+    let url = '';
+    const r = await ask((req, res) => {
+      url = `${req.method} ${req.url}`;
+      res.setHeader('content-type', 'application/json');
+      res.end(JSON.stringify(body));
+    });
+    expect(url).toBe('GET /v1/join');
+    expect(r).toMatchObject({
+      online: true,
+      edition: 'bedrock',
+      version: '26.62',
+      playersOnline: 3,
+      playersMax: 100,
+      gameMode: 'Survival',
+      motd: '§aLT4Craft\nGeyser',
+      error: null,
+    });
+  });
+
+  it('ein fremder Webserver ist kein Minecraft-Server', async () => {
+    expect(await ask((_req, res) => res.end('{}'))).toMatchObject({ online: false, error: 'timeout' });
+    expect(await ask((_req, res) => res.writeHead(404).end())).toMatchObject({ online: false, error: 'timeout' });
   });
 });

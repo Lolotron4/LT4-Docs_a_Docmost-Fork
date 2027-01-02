@@ -10,9 +10,11 @@ import {
   MC_DEFAULT_PORT,
   combineMcEditions,
   emptyMcResult,
+  firstBedrock,
   normalizeGameId,
   parseMcBedrockPong,
   parseMcJavaStatus,
+  queryBedrockJoin,
   queryGame,
 } from "@docmost/editor-ext";
 import MinecraftStatusBlock, {
@@ -38,7 +40,8 @@ async function ping(host: string, port: number, edition: "java" | "bedrock"): Pr
     }
     result = parseMcJavaStatus(json, meta);
   }
-  return result.error ? { ...result, online: false } : result;
+  if (result.error) throw result.error;
+  return result;
 }
 
 async function cached(key: string, force: boolean, load: () => Promise<McStatusResult>) {
@@ -64,7 +67,10 @@ const status: McFetch = async (a, force) => {
   const one = (host: string, p: number, edition: "java" | "bedrock") => {
     const port = Number(p) || MC_DEFAULT_PORT[edition];
     return cached(`${edition}|${host}|${port}`, force, () =>
-      ping(host, port, edition).catch((e) => emptyMcResult(edition, host, port, errorOf(e))),
+      (edition === "bedrock"
+        ? firstBedrock(ping(host, port, edition), queryBedrockJoin(gameIo(host), host, port))
+        : ping(host, port, edition)
+      ).catch((e) => emptyMcResult(edition, host, port, errorOf(e))),
     );
   };
   if (a.edition !== "both") return one(a.host, a.port, a.edition === "bedrock" ? "bedrock" : "java");
