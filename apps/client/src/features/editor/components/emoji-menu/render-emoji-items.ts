@@ -1,4 +1,7 @@
 import { ReactRenderer, useEditor } from "@tiptap/react";
+import type { PluginKey } from "@tiptap/pm/state";
+import type { Range } from "@tiptap/core";
+import { exitSuggestion } from "@tiptap/suggestion";
 import EmojiList from "./emoji-list";
 import {
   autoUpdate,
@@ -8,7 +11,7 @@ import {
   shift,
 } from "@floating-ui/dom";
 
-const renderEmojiItems = () => {
+const renderEmojiItems = (pluginKey: PluginKey) => () => {
   let component: ReactRenderer | null = null;
   let popup: HTMLDivElement | null = null;
   let cleanup: (() => void) | null = null;
@@ -34,10 +37,17 @@ const renderEmojiItems = () => {
   return {
     onBeforeStart: (props: {
       editor: ReturnType<typeof useEditor>;
+      range: Range;
+      query: string;
       clientRect: () => DOMRect;
     }) => {
       component = new ReactRenderer(EmojiList, {
-        props: { isLoading: true, items: [] },
+        props: {
+          editor: props.editor,
+          range: props.range,
+          query: props.query,
+          close: () => exitSuggestion(props.editor.view, pluginKey),
+        },
         editor: props.editor,
       });
 
@@ -79,9 +89,11 @@ const renderEmojiItems = () => {
     },
     onStart: (props: {
       editor: ReturnType<typeof useEditor>;
+      range: Range;
+      query: string;
       clientRect: () => DOMRect;
     }) => {
-      component?.updateProps({ ...props, isLoading: false });
+      component?.updateProps({ range: props.range, query: props.query });
 
       if (props.clientRect) {
         getReferenceClientRect = props.clientRect;
@@ -89,23 +101,15 @@ const renderEmojiItems = () => {
     },
     onUpdate: (props: {
       editor: ReturnType<typeof useEditor>;
+      range: Range;
+      query: string;
       clientRect: () => DOMRect;
     }) => {
-      component?.updateProps(props);
+      component?.updateProps({ range: props.range, query: props.query });
 
       if (props.clientRect) {
         getReferenceClientRect = props.clientRect;
       }
-    },
-    onKeyDown: (props: { event: KeyboardEvent }) => {
-      if (props.event.key === "Escape") {
-        destroy();
-
-        return true;
-      }
-
-      // @ts-ignore
-      return component?.ref?.onKeyDown(props);
     },
     onExit: () => {
       destroy();

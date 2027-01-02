@@ -1,293 +1,111 @@
-import { Loader, Paper, ScrollArea, Text, UnstyledButton } from "@mantine/core";
-import clsx from "clsx";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { useTranslation } from "react-i18next";
-import { EmojiMenuItemType } from "./types";
-import {
-  EmojiCategory,
-  EmojiIndexEntry,
-  getEmojiCategories,
-  incrementEmojiUsage,
-} from "./utils";
-import classes from "./emoji-menu.module.css";
-import { CUSTOM_PREFIX } from "@/lt4/game-icons/custom-emojis";
+// LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
+// Emoji-Menü nach dem Doppelpunkt: derselbe Wähler wie im Freunde-Chat. Der Cursor
+// bleibt im Text, das Getippte landet zusätzlich in der Suche des Wählers.
+import { Suspense, useEffect, useRef } from "react";
+import type { Editor, Range } from "@tiptap/core";
+import { Loader, Paper } from "@mantine/core";
+import { EmojiPanel } from "@/components/ui/emoji-picker";
 
-const COLS = 8;
-
-/** LT4: interne Vorsilbe der eigenen Emojis nicht zeigen */
-const shownId = (id: string) => (id.startsWith(CUSTOM_PREFIX) ? id.slice(CUSTOM_PREFIX.length) : id);
-
-const CAT_ICONS: Record<string, string> = {
-  people:   "😀",
-  nature:   "🌿",
-  foods:    "🍕",
-  activity: "🎮",
-  places:   "🗺️",
-  objects:  "🔧",
-  symbols:  "💯",
-  flags:    "🚩",
-  games:    "🕹️",
-  gaming:   "⚔️",
-  custom:   "⭐",
+type Props = {
+  editor: Editor;
+  range: Range;
+  query?: string;
+  close: () => void;
 };
 
-function EmojiList({
-  items,
-  isLoading,
-  command,
-  editor,
-  range,
-  query = "",
-}: {
-  items: EmojiMenuItemType[];
-  isLoading: boolean;
-  command: (item: EmojiMenuItemType) => void;
-  editor: any;
-  range: any;
-  query?: string;
-}) {
-  const { t } = useTranslation();
-  const [idx, setIdx] = useState(0);
-  const [cats, setCats] = useState<EmojiCategory[]>([]);
-  const [activeCat, setActiveCat] = useState("");
-  const [focusZone, setFocusZone] = useState<"grid" | "tabs">("grid");
-  const [announce, setAnnounce] = useState("");
-  const listViewport = useRef<HTMLDivElement>(null);
-  const gridViewport = useRef<HTMLDivElement>(null);
-  const catBar = useRef<HTMLDivElement>(null);
-  const userInteractedRef = useRef(false);
+const MENU_KEYS = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Enter"];
 
-  const searching = query.length > 0;
-  const browseLoading = !searching && cats.length === 0;
-  const gridItems = cats.find((c) => c.id === activeCat)?.emojis ?? [];
+export default function EmojiList({ editor, range, query = "", close }: Props) {
+  const box = useRef<HTMLDivElement>(null);
+  const latest = useRef({ range, query, close });
+  latest.current = { range, query, close };
+  const picked = useRef(false);
+
+  const search = () =>
+    box.current
+      ?.querySelector("em-emoji-picker")
+      ?.shadowRoot?.querySelector<HTMLInputElement>('input[type="search"]');
+
+  // Getipptes in die Suche übernehmen, auch wenn der Wähler erst noch lädt
+  useEffect(() => {
+    let frame = 0;
+    const apply = () => {
+      const input = search();
+      if (!input) {
+        frame = requestAnimationFrame(apply);
+        return;
+      }
+      if (input.value === query) return;
+      input.value = query;
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    };
+    apply();
+    return () => cancelAnimationFrame(frame);
+  }, [query]);
 
   useEffect(() => {
-    getEmojiCategories().then((data) => {
-      setCats(data);
-      setActiveCat((prev) => prev || data[0]?.id || "");
-    });
+    const onKey = (e: KeyboardEvent) => {
+      if (e.isComposing) return;
+      const target = e.target as Node;
+      const inPicker = !!box.current?.contains(target);
+      if (!inPicker && !editor.view.dom.contains(target)) return;
+
+      if (inPicker) {
+        // Ereignisse aus dem Shadow DOM melden nur das Element <em-emoji-picker>
+        const field = e.composedPath()[0] === search();
+        if (e.key === "Escape") {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          latest.current.close();
+          editor.commands.focus();
+        } else if (!field && (e.key.length === 1 || e.key === "Backspace") && !e.ctrlKey && !e.metaKey && e.key !== " ") {
+          // Nach den Pfeiltasten weitertippen: Der Buchstabe gehört wieder in den Text
+          editor.view.focus();
+        }
+        return;
+      }
+
+      if (!MENU_KEYS.includes(e.key) || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
+      const input = search();
+      if (!input) return;
+      const copy = new KeyboardEvent("keydown", { key: e.key, bubbles: true, cancelable: true });
+      picked.current = false;
+      input.dispatchEvent(copy);
+      // Ohne Auswahl behält Enter seine normale Wirkung, ebenso Pfeile ohne Ziel
+      if (e.key === "Enter" ? picked.current : copy.defaultPrevented) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      }
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [editor]);
+
+  // Klick daneben schließt das Menü, der Doppelpunkt bleibt stehen
+  useEffect(() => {
+    const onDown = (e: PointerEvent) => {
+      if (!box.current?.contains(e.target as Node)) latest.current.close();
+    };
+    document.addEventListener("pointerdown", onDown, true);
+    return () => document.removeEventListener("pointerdown", onDown, true);
   }, []);
 
-  useEffect(() => { setIdx(0); }, [query, activeCat]);
-
-  useEffect(() => { if (searching) setFocusZone("grid"); }, [searching]);
-
-  useEffect(() => {
-    if (focusZone !== "tabs") return;
-    catBar.current?.querySelector<HTMLElement>(`[data-cat="${activeCat}"]`)?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [activeCat, focusZone]);
-
-  useEffect(() => {
-    if (focusZone === "tabs") return;
-    const vp = searching ? listViewport.current : gridViewport.current;
-    vp?.querySelector<HTMLElement>(`[data-i="${idx}"]`)?.scrollIntoView({ block: "nearest" });
-  }, [idx, searching, focusZone]);
-
-  // Announce picker open and selection changes via a live region. Focus
-  // stays in the editor, so without this the screen reader has no way to
-  // know the picker exists or that arrow keys are changing the selection.
-  // The setTimeout defers the open message past the initial render so the
-  // live region is in the DOM before its content changes (screen readers
-  // ignore content that's present at mount time).
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setAnnounce(
-        t("Emoji picker open. Use arrow keys to navigate, Enter to select."),
-      );
-    }, 100);
-    return () => clearTimeout(timer);
-  }, [t]);
-
-  useEffect(() => {
-    // Skip data-driven updates (idx reset, async cat load); only announce
-    // selection changes that come from real user navigation.
-    if (!userInteractedRef.current) return;
-
-    if (focusZone === "tabs") {
-      if (activeCat) setAnnounce(t("{{name}} category", { name: activeCat }));
-      return;
-    }
-    if (searching) {
-      const item = items[idx];
-      if (item)
-        setAnnounce(
-          t("{{name}}, {{n}} of {{total}}", {
-            name: item.id,
-            n: idx + 1,
-            total: items.length,
-          }),
-        );
-      return;
-    }
-    const entry = gridItems[idx];
-    if (entry)
-      setAnnounce(
-        t("{{name}}, {{n}} of {{total}}", {
-          name: entry.id,
-          n: idx + 1,
-          total: gridItems.length,
-        }),
-      );
-  }, [idx, activeCat, focusZone, searching, items, gridItems, t]);
-
-  const pickSearchItem = useCallback(
-    (i: number) => {
-      const item = items[i];
-      if (!item) return;
-      command(item);
-      incrementEmojiUsage(item.id);
-    },
-    [command, items],
-  );
-
-  const pickGridItem = useCallback(
-    (entry: EmojiIndexEntry) => {
-      editor.chain().focus().deleteRange(range).insertContent(entry.native + " ").run();
-      incrementEmojiUsage(entry.id);
-    },
-    [editor, range],
-  );
-
-  useEffect(() => {
-    function onKey(e: KeyboardEvent) {
-      if (
-        ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Enter"].includes(
-          e.key,
-        )
-      ) {
-        userInteractedRef.current = true;
-      }
-      if (searching) {
-        if      (e.key === "ArrowDown") { e.preventDefault(); setIdx((i) => Math.min(i + 1, items.length - 1)); }
-        else if (e.key === "ArrowUp")   { e.preventDefault(); setIdx((i) => Math.max(i - 1, 0)); }
-        else if (e.key === "Enter")     { e.preventDefault(); pickSearchItem(idx); }
-      } else if (focusZone === "tabs") {
-        const catIdx = cats.findIndex((c) => c.id === activeCat);
-        if      (e.key === "ArrowRight") { e.preventDefault(); const next = cats[Math.min(catIdx + 1, cats.length - 1)]; if (next) setActiveCat(next.id); }
-        else if (e.key === "ArrowLeft")  { e.preventDefault(); const prev = cats[Math.max(catIdx - 1, 0)]; if (prev) setActiveCat(prev.id); }
-        else if (e.key === "ArrowDown" || e.key === "Enter") { e.preventDefault(); setFocusZone("grid"); }
-        else if (e.key === "ArrowUp")    { e.preventDefault(); }
-      } else {
-        const total = gridItems.length;
-        if      (e.key === "ArrowRight") { e.preventDefault(); setIdx((i) => Math.min(i + 1, total - 1)); }
-        else if (e.key === "ArrowLeft")  { e.preventDefault(); setIdx((i) => Math.max(i - 1, 0)); }
-        else if (e.key === "ArrowDown")  { e.preventDefault(); setIdx((i) => Math.min(i + COLS, total - 1)); }
-        else if (e.key === "ArrowUp")    {
-          e.preventDefault();
-          if (idx < COLS) setFocusZone("tabs");
-          else            setIdx((i) => Math.max(i - COLS, 0));
-        }
-        else if (e.key === "Enter")      { e.preventDefault(); if (gridItems[idx]) pickGridItem(gridItems[idx]); }
-      }
-    }
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [searching, items, idx, gridItems, pickSearchItem, pickGridItem, focusZone, cats, activeCat]);
-
   return (
-    <Paper
-      id="emoji-command"
-      p={0}
-      shadow="md"
-      withBorder
-      style={{ width: 280 }}
-      role="listbox"
-      aria-label={t("Emoji picker")}
-    >
-      <div
-        role="status"
-        aria-live="polite"
-        aria-atomic="true"
-        style={{
-          position: "absolute",
-          width: 1,
-          height: 1,
-          padding: 0,
-          margin: -1,
-          overflow: "hidden",
-          clip: "rect(0,0,0,0)",
-          whiteSpace: "nowrap",
-          border: 0,
-        }}
+    <div ref={box} data-emoji-menu>
+      <Suspense
+        fallback={
+          <Paper withBorder shadow="md" p="xs">
+            <Loader size="xs" type="dots" />
+          </Paper>
+        }
       >
-        {announce}
-      </div>
-      {searching ? (
-        <>
-          {isLoading && <Loader m="xs" size="xs" color="blue" type="dots" />}
-          <ScrollArea.Autosize mah={260} scrollbarSize={6} viewportRef={listViewport}>
-            <div style={{ padding: 4 }}>
-              {items.length === 0 && !isLoading ? (
-                <Text size="sm" c="dimmed" p="xs">{t("No results")}</Text>
-              ) : items.map((item, i) => (
-                <UnstyledButton
-                  key={item.id}
-                  data-i={i}
-                  w="100%"
-                  className={clsx(classes.row, { [classes.active]: i === idx })}
-                  onClick={() => pickSearchItem(i)}
-                  onMouseEnter={() => setIdx(i)}
-                  role="option"
-                  aria-selected={i === idx}
-                >
-                  <span style={{ fontSize: 20, lineHeight: 1, minWidth: 26 }}>{item.emoji}</span>
-                  <Text size="sm" c="dimmed" ff="monospace" span>:{shownId(item.id)}:</Text>
-                </UnstyledButton>
-              ))}
-            </div>
-          </ScrollArea.Autosize>
-        </>
-      ) : browseLoading ? (
-        <Loader m="xs" size="xs" color="blue" type="dots" />
-      ) : (
-        <>
-          <div className={classes.catBar} role="tablist" ref={catBar}>
-            {cats.map((c) => {
-              const isActive = c.id === activeCat;
-              const isFocused = isActive && focusZone === "tabs";
-              return (
-                <button
-                  key={c.id}
-                  data-cat={c.id}
-                  title={c.id}
-                  role="tab"
-                  aria-selected={isActive}
-                  aria-label={t("{{name}} category", { name: c.id })}
-                  className={clsx(classes.catTab, {
-                    [classes.catTabActive]: isActive,
-                    [classes.catTabFocused]: isFocused,
-                  })}
-                  onClick={() => { setActiveCat(c.id); setFocusZone("grid"); }}
-                  onMouseEnter={() => setFocusZone("grid")}
-                >
-                  {CAT_ICONS[c.id] ?? "🔣"}
-                </button>
-              );
-            })}
-          </div>
-          <ScrollArea.Autosize mah={220} scrollbarSize={6} viewportRef={gridViewport}>
-            <div className={classes.grid} style={{ gridTemplateColumns: `repeat(${COLS}, 1fr)` }}>
-              {gridItems.map((entry, i) => (
-                <button
-                  key={entry.id}
-                  data-i={i}
-                  title={`:${shownId(entry.id)}:`}
-                  role="option"
-                  aria-selected={i === idx}
-                  aria-label={entry.id}
-                  className={clsx(classes.emojiBtn, { [classes.active]: i === idx })}
-                  onClick={() => pickGridItem(entry)}
-                  onMouseEnter={() => setIdx(i)}
-                >
-                  {entry.native}
-                </button>
-              ))}
-            </div>
-          </ScrollArea.Autosize>
-        </>
-      )}
-    </Paper>
+        <EmojiPanel
+          onEmojiSelect={(emoji: { native: string }) => {
+            picked.current = true;
+            editor.chain().focus().deleteRange(latest.current.range).insertContent(emoji.native + " ").run();
+          }}
+        />
+      </Suspense>
+    </div>
   );
 }
-
-export default EmojiList;
