@@ -688,10 +688,10 @@ Die Halle in der Mitte der Karte wünscht sich ein Mosaikmuster aus 3 × 3 Stein
 | Gebäude | Taste | Wirkung | ab Auftrag |
 | --- | --- | --- | --- |
 | Band | 1 | ziehen vom Anfang bis zum Ziel; Bänder laufen zusammen, wo sie sich treffen | Start |
-| Förderer | 2 | holt Fliesen oder Farbe aus einem Vorkommen; mehrere hintereinander reichen nach vorn durch | Start |
-| Fliesensäge | 3 | linke Spalte kommt links heraus, der Rest vorn | 2 |
+| Förderer | 2 | holt Fliesen oder Farbe aus einem Vorkommen; in einer Reihe schieben sie nach vorn durch (Ausbau) | Start |
+| Fliesensäge | 3 | das Ausgesägte kommt links heraus, der Rest vorn; am Anfang die linke Spalte | 2 |
 | Schredder | 0 | schluckt alles Überflüssige | 2 |
-| Drehtisch | 4 | Vierteldrehung im Uhrzeigersinn | 3 |
+| Drehtisch | 4 | dreht die Fliese; am Anfang eine Vierteldrehung im Uhrzeigersinn | 3 |
 | Verteiler | 9 | gleichmäßig nach links, vorn und rechts | 4 |
 | Kreuzung | 8 | zwei Bänder ohne Mischen; entsteht beim Ziehen über ein Band von selbst | 5 |
 | Presse | 5 | Fliese von der Seite kommt über die von hinten | 6 |
@@ -699,10 +699,24 @@ Die Halle in der Mitte der Karte wünscht sich ein Mosaikmuster aus 3 × 3 Stein
 | Spiegel | M | vertauscht links und rechts | 8 |
 | Farbmischer | 7 | Rot + Gelb = Orange, Gelb + Blau = Grün, Rot + Blau = Violett | 9 |
 | Sortierer | T | ein Muster geradeaus, alles andere nach links | 10 |
+| Tunnel | U | führt unter anderen Gebäuden hindurch; vom Eingang zum Ausgang ziehen oder für die volle Länge tippen | Ausbau |
 
 - **Aufträge**: 24 feste Muster, danach endlos zufällige. Gebäude kosten nichts. Jede gelieferte Fliese bringt Münzen,
   frühere Muster weiter ihren alten Preis, Unbekanntes eine Münze. Münzen machen Bänder, Förderer, Werkstatt und Farbe
   in je sieben Schritten schneller.
+- **Technik** gegen Münzen:
+
+  | Ausbau | Stufen | ab |
+  | --- | --- | --- |
+  | Größere Halle | 3 × 3, dann je Stufe ein Feld mehr bis 15 × 15; Gebäude, über die sie wächst, werden abgerissen | Start |
+  | Förderer in Reihe | 2, 3, 4, 5 Förderer schieben durch den vordersten auf ein Band | Start |
+  | Sägemuster | mittlere und rechte Spalte; Zeilen; Mitte und Ecken; Diagonalen und Schachbrett; jedes eigene Muster | 1 Auftrag |
+  | Drehwinkel | 90° links; 180°; 45° und 135° in beide Richtungen | 2 Aufträgen |
+  | Tunnel | unter 3, 5 oder 7 Feldern hindurch | 4 Aufträgen |
+
+  Sägemuster und Drehwinkel gelten je Gebäude: beim Bauen oben im Plan wählen oder später das Gebäude mit der Hand
+  antippen. Kopieren nimmt die Einstellung mit. Ein rotes Ausrufezeichen zeigt Tunnel ohne Gegenstück und Förderer, die
+  zu weit hinten in der Reihe stehen.
 - **Bedienung**: R dreht, H verschiebt, X reißt ab, C wählt einen Bereich zum Kopieren, Strg+Z nimmt Umbauten zurück.
   Karte: Mausrad, rechte Maustaste, Pfeiltasten oder zwei Finger. Ein Rechtsklick legt das Werkzeug weg, mit der Hand
   reißt er ein Gebäude ab.
@@ -1138,6 +1152,8 @@ aufbewahrt werden. Gespeicherte Spielstände vom Hardware-Tycoon sind davon nich
 - Musterwerk: zehn Rechenschritte pro Sekunde, nur ganze Zahlen (`patterns.ts`, `patterns-data.ts`). Der Browser rechnet
   voraus und schickt Befehle mit Schrittnummer, der Server rechnet nach, höchstens so weit, wie Zeit vergangen ist, und
   schickt seinen Stand zurück. Der Spielstand ist eine gepackte Zeichenkette in `lt4_chat_games`, keine Migration.
+  Gebäude, Aufträge und Ausbau stehen dort mit ihrer Nummer: Neues nur hinten anfügen. Ältere Spielstände ohne Technik
+  behalten ihre Karte, eine Halle von 4 × 4 und fünf Förderer in Reihe.
 - Kaltgang: fünf Rechenschritte pro Sekunde (`coldaisle.ts`, Geräte und Preise in `coldaisle-data.ts`), Befehle und Nachrechnen
   wie bei Musterwerk. Spielstände merken sich Listennummern, Neues darum hinten anfügen. Das 3D-Bild steht in
   `boards/coldaisle-scene.ts` (three.js, wie beim Redstone-Simulator nachgeladen), alle Formen sind dort aus Quadern und Zylindern

@@ -2,7 +2,7 @@
 // Musterwerk im Browser: Die Fabrik läuft hier sofort weiter, Befehle gehen gesammelt mit ihrer Schrittnummer an
 // den Server. Aus seiner Antwort wird der Stand neu aufgebaut und mit den offenen Befehlen bis jetzt gerechnet.
 import { useCallback, useEffect, useRef } from "react";
-import { PW_HZ, pwApply, PwCommand, pwLoad, pwOver, pwRun, PwSave, pwStep, PwWorld } from "@docmost/editor-ext";
+import { PW_HZ, pwApply, PwCommand, pwLoad, pwOver, PwPlaced, pwRun, PwSave, pwStep, PwWorld } from "@docmost/editor-ext";
 
 const TICK = 1000 / PW_HZ;
 const SEND_MS = 400;
@@ -122,7 +122,7 @@ export function usePatterns({ own, n, busy, active, coop, others, send }: {
     /** Stand jetzt; part = Bruchteil bis zum nächsten Schritt */
     advance,
     world: () => g.current!.w,
-    act: (...commands: (["b", [number, number, number][]] | ["d", number[]] | ["u", number] | ["f", number, number])[]) => {
+    act: (...commands: (["b", PwPlaced[]] | ["d", number[]] | ["u", number] | ["f", number, number])[]) => {
       const s = g.current!;
       if (!active || pwOver(s.w)) return;
       for (const [kind, ...x] of commands) {

@@ -2,12 +2,12 @@
 // Zeichnet "Musterwerk": Fliesen, Farbtropfen, Gebäude und die Fabrik. Alles selbst gezeichnet, keine Bilder.
 import { useEffect, useRef } from "react";
 import {
-  PW, PW_BELT_SPEED, PW_DX, PW_DY, PW_GROUND, PW_HALL, PW_KINDS, PW_LEN, PW_PAINT, PW_SIZE, pwCell, pwIsPaint, PwKind, pwNext, pwOrder, pwOutputs, PwWorld,
+  PW, PW_BELT_SPEED, PW_CUT, PW_DX, PW_DY, PW_GROUND, PW_KINDS, PW_LEN, PW_PAINT, PW_SIZE, PW_TECH, pwCell, pwHallAt, pwHallSize, pwIsPaint, PwKind, PwPlaced, pwNext, pwOrder, pwOutputs, pwRowMax, pwRowPlace, pwTunnelEnd, PwWorld,
 } from "@docmost/editor-ext";
 
 export const STONES = ["", "#e9dfca", "#e0444a", "#f4c20d", "#3778d8", "#ee7f22", "#37a058", "#9a55c6"];
 const BODY: Record<number, string> = {
-  [PW.miner]: "#5b6b7f", [PW.saw]: "#c8643c", [PW.turner]: "#2f8f8a", [PW.mirror]: "#4a7fa8", [PW.press]: "#8a5a9e", [PW.painter]: "#c04a78", [PW.mixer]: "#7a6bd0", [PW.splitter]: "#4f8f4a", [PW.trash]: "#5a5550", [PW.sorter]: "#a8842c",
+  [PW.miner]: "#5b6b7f", [PW.saw]: "#c8643c", [PW.turner]: "#2f8f8a", [PW.mirror]: "#4a7fa8", [PW.press]: "#8a5a9e", [PW.painter]: "#c04a78", [PW.mixer]: "#7a6bd0", [PW.splitter]: "#4f8f4a", [PW.trash]: "#5a5550", [PW.sorter]: "#a8842c", [PW.tunnel]: "#566273", [PW.exit]: "#566273",
 };
 const TAU = Math.PI * 2;
 type Ctx = CanvasRenderingContext2D;
@@ -69,6 +69,35 @@ function sprite(item: number, size: number) {
   return el;
 }
 
+/** Sägemuster als Fliese: Das Ausgesägte ist orange, der Rest roh */
+export const cutPicture = (cut: number) => Array.from({ length: 9 }, (_, i) => ((cut >> i) & 1 ? 5 : 1) * 8 ** i).reduce((a, b) => a + b, 0);
+/** Achteldrehungen als Text */
+export const turnText = (eighths: number) => (eighths === 4 ? "180°" : eighths < 4 ? `${eighths * 45}° ↻` : `${(8 - eighths) * 45}° ↺`);
+
+/** Tunnelportal: Eingang verdeckt die vordere Hälfte des Feldes, Ausgang die hintere. Das Band darunter zeichnet drawBelt */
+function drawPortal(c: Ctx, kind: number) {
+  if (kind === PW.exit) c.scale(-1, 1);
+  round(c, -0.06, -0.46, 0.54, 0.92, 0.14);
+  c.fillStyle = BODY[kind];
+  c.fill();
+  c.lineWidth = 0.04;
+  c.strokeStyle = "#0006";
+  c.stroke();
+  c.beginPath();
+  c.ellipse(-0.04, 0, 0.13, 0.33, 0, 0, TAU);
+  c.fillStyle = "#14171d";
+  c.fill();
+  if (kind === PW.exit) c.scale(-1, 1);
+  c.beginPath();
+  const x = kind === PW.exit ? -0.3 : 0.24;
+  c.moveTo(x - 0.05, -0.13);
+  c.lineTo(x + 0.08, 0);
+  c.lineTo(x - 0.05, 0.13);
+  c.lineWidth = 0.08;
+  c.strokeStyle = "#ffd34d";
+  c.stroke();
+}
+
 /** Gebäude in ein Einheitsfeld um (0, 0), Blick nach rechts; turn = Bewegung 0–1, null = steht */
 function drawBuilding(c: Ctx, kind: number, turn: number | null) {
   const spin = (turn ?? 0) * TAU;
@@ -89,6 +118,11 @@ function drawBuilding(c: Ctx, kind: number, turn: number | null) {
     }
     chevron(c, ((turn ?? 0.5) % 1) - 0.5, 0, 0);
     return;
+  }
+  if (kind === PW.tunnel || kind === PW.exit) {
+    c.fillStyle = "#5d6675";
+    c.fillRect(-0.5, -0.36, 1, 0.72);
+    return drawPortal(c, kind);
   }
   // Auslässe
   c.fillStyle = "#2b303a";
@@ -253,7 +287,7 @@ export interface Look {
   y: number;
 }
 export interface Ghost {
-  cells: [number, number, number][];
+  cells: PwPlaced[];
   ok: (cell: number, kind: number) => boolean;
 }
 /** Richtung, aus der ein Band gespeist wird: gerade, oder um die Ecke, wenn nur eine Seite liefert */
@@ -341,6 +375,7 @@ export function paintFactory({ c, width, height, px, look, w, was, part, ms, dar
   const speed = PW_BELT_SPEED[w.lvl[0]];
   const phase = (((w.t + part) * speed) / PW_LEN) % 1;
   for (const i of cells) {
+    if (w.kind[i] === PW.tunnel || w.kind[i] === PW.exit) at(i, () => drawBelt(c, w.dir[i], w.dir[i], phase));
     if (w.kind[i] === PW.belt) at(i, () => drawBelt(c, w.dir[i], beltEntry(w, i), phase));
     if (w.kind[i] === PW.cross) at(i, () => drawBuilding(c, PW.cross, null));
   }
@@ -351,40 +386,90 @@ export function paintFactory({ c, width, height, px, look, w, was, part, ms, dar
     put(item[i], (i % PW_SIZE) + 0.5 + dx, Math.floor(i / PW_SIZE) + 0.5 + dy);
   };
   if (z >= 6) for (const i of cells) {
-    if (w.kind[i] === PW.belt) moving(i, w.a, w.w, was.a, was.w, w.f[i], w.dir[i]);
+    if (w.kind[i] === PW.belt || w.kind[i] === PW.tunnel || w.kind[i] === PW.exit) moving(i, w.a, w.w, was.a, was.w, w.f[i], w.dir[i]);
     if (w.kind[i] === PW.cross) {
       moving(i, w.a, w.w, was.a, was.w, w.f[i] & 3, w.f[i] & 3);
       moving(i, w.b, w.d, was.b, was.d, (w.f[i] >> 2) & 3, (w.f[i] >> 2) & 3);
     }
   }
+  /** Ohne Wirkung: Tunnel ohne Gegenstück, Förderer zu weit hinten in der Reihe */
+  const warn: number[] = [];
+  const tunnels: [number, number][] = [];
+  const rowMax = pwRowMax(w.lvl[PW_TECH.row]);
   for (const i of cells) {
     const kind = w.kind[i];
     if (kind === PW.belt || kind === PW.cross) continue;
+    if (kind === PW.tunnel || kind === PW.exit) {
+      const end = pwTunnelEnd(w, i);
+      at(i, () => {
+        c.rotate((w.dir[i] * Math.PI) / 2);
+        drawPortal(c, kind);
+      });
+      if (end < 0) warn.push(i);
+      else if (kind === PW.tunnel) tunnels.push([i, end]);
+      continue;
+    }
     // Bewegt sich nur, solange die Maschine arbeitet
     const works = w.w[i] !== was.w[i];
     at(i, () => {
       c.rotate((w.dir[i] * Math.PI) / 2);
       drawBuilding(c, kind, works && kind !== PW.splitter && kind !== PW.sorter ? (ms / 900) % 1 : null);
     });
-    if (kind === PW.sorter && w.b[i] && z >= 14) put(w.b[i], (i % PW_SIZE) + 0.5, Math.floor(i / PW_SIZE) + 0.5, z * 0.46);
+    if (kind === PW.miner && pwRowPlace(w, i) > rowMax) warn.push(i);
+    const [mx, my] = [(i % PW_SIZE) + 0.5, Math.floor(i / PW_SIZE) + 0.5];
+    if (kind === PW.sorter && w.b[i] && z >= 14) put(w.b[i], mx, my, z * 0.46);
+    if (kind === PW.saw && w.b[i] && w.b[i] !== PW_CUT && z >= 14) put(cutPicture(w.b[i]), mx, my, z * 0.46);
+    if (kind === PW.turner && w.b[i] && w.b[i] !== 2 && z >= 18) {
+      c.font = `700 ${z * 0.24}px sans-serif`;
+      c.textAlign = "center";
+      c.textBaseline = "middle";
+      c.fillStyle = "#10303a";
+      round(c, mx * z - z * 0.38, my * z + z * 0.1, z * 0.76, z * 0.3, z * 0.1);
+      c.fill();
+      c.fillStyle = "#fff";
+      c.fillText(turnText(w.b[i]), mx * z, my * z + z * 0.26);
+    }
   }
+  // Unterirdischer Weg als gestrichelte Linie
+  c.lineWidth = Math.max(1, z * 0.07);
+  c.setLineDash([z * 0.2, z * 0.2]);
+  c.strokeStyle = "#ffd34d90";
+  for (const [a, b] of tunnels) {
+    const [dx, dy] = [PW_DX[w.dir[a]], PW_DY[w.dir[a]]];
+    c.beginPath();
+    c.moveTo(((a % PW_SIZE) + 0.5 + dx * 0.5) * z, (Math.floor(a / PW_SIZE) + 0.5 + dy * 0.5) * z);
+    c.lineTo(((b % PW_SIZE) + 0.5 - dx * 0.5) * z, (Math.floor(b / PW_SIZE) + 0.5 - dy * 0.5) * z);
+    c.stroke();
+  }
+  c.setLineDash([]);
+  for (const i of warn) at(i, () => {
+    c.beginPath();
+    c.arc(0.3, -0.3, 0.17, 0, TAU);
+    c.fillStyle = "#e0444a";
+    c.fill();
+    c.fillStyle = "#fff";
+    c.fillRect(0.275, -0.4, 0.05, 0.12);
+    c.fillRect(0.275, -0.25, 0.05, 0.05);
+  });
 
   // Halle mit dem gesuchten Muster auf dem Dach
-  const [hx, hy, hs] = [PW_HALL.x * z, PW_HALL.y * z, PW_HALL.size * z];
-  round(c, hx + z * 0.06, hy + z * 0.06, hs - z * 0.12, hs - z * 0.12, z * 0.35);
+  const size = pwHallSize(w.lvl[PW_TECH.hall]);
+  const [hall, k] = [pwHallAt(size), (size / 4) * z];
+  const [hx, hs] = [hall * z, size * z];
+  round(c, hx + z * 0.06, hx + z * 0.06, hs - z * 0.12, hs - z * 0.12, z * 0.35);
   c.fillStyle = "#2c5f7c";
   c.fill();
   c.lineWidth = z * 0.12;
   c.strokeStyle = "#8fc1dc";
   c.stroke();
   const order = pwOrder(w.seed, w.order);
-  put(order.pattern, PW_HALL.x + 2, PW_HALL.y + 1.65, z * 2.3);
+  put(order.pattern, hall + size / 2, hall + size * 0.4125, k * 2.3);
   const share = Math.min(1, w.have / order.need);
-  round(c, hx + z * 0.5, hy + z * 3.15, z * 3, z * 0.4, z * 0.2);
+  round(c, hx + k * 0.5, hx + k * 3.15, k * 3, k * 0.4, k * 0.2);
   c.fillStyle = "#0006";
   c.fill();
   if (share > 0) {
-    round(c, hx + z * 0.5, hy + z * 3.15, z * Math.max(0.4, 3 * share), z * 0.4, z * 0.2);
+    round(c, hx + k * 0.5, hx + k * 3.15, k * Math.max(0.4, 3 * share), k * 0.4, k * 0.2);
     c.fillStyle = "#ffd34d";
     c.fill();
   }
