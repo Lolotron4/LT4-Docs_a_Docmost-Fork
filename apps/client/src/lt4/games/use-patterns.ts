@@ -122,7 +122,7 @@ export function usePatterns({ own, n, busy, active, coop, others, send }: {
     /** Stand jetzt; part = Bruchteil bis zum nächsten Schritt */
     advance,
     world: () => g.current!.w,
-    act: (...commands: (["b", PwPlaced[]] | ["d", number[]] | ["u", number] | ["f", number, number])[]) => {
+    act: (...commands: (["b", PwPlaced[]] | ["d", number[]] | ["u", number] | ["f", number, number] | ["m", number])[]) => {
       const s = g.current!;
       if (!active || pwOver(s.w)) return;
       for (const [kind, ...x] of commands) {

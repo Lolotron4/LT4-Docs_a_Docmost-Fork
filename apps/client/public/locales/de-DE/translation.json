@@ -12864,5 +12864,10 @@
   "Hide in the sticker picker": "In der Auswahl ausblenden",
   "Group not found": "Gruppe nicht gefunden",
   "Several tickets side by side instead of just one": "Mehrere Lose nebeneinander statt nur eines",
-  "Hold the mouse button or use your finger to scratch.": "Mit gedrückter Maustaste oder Finger freirubbeln"
+  "Hold the mouse button or use your finger to scratch.": "Mit gedrückter Maustaste oder Finger freirubbeln",
+  "Move the hall": "Halle verschieben",
+  "Buildings in the way: {{n}}": "Gebäude im Weg: {{n}}",
+  "Move here": "Hierher verschieben",
+  "Moving the hall costs {{n}} coins.": "Die Halle zu verschieben kostet {{n}} Münzen.",
+  "Tap the new place, then confirm. Each move costs {{n}} coins. Buildings in the way are torn down, belts to the hall stay where they are.": "Tippe auf den neuen Platz und bestätige. Jedes Verschieben kostet {{n}} Münzen. Gebäude im Weg werden abgerissen, Bänder zur Halle bleiben liegen."
 }

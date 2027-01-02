@@ -2,7 +2,7 @@
 // Zeichnet "Musterwerk": Fliesen, Farbtropfen, Gebäude und die Fabrik. Alles selbst gezeichnet, keine Bilder.
 import { useEffect, useRef } from "react";
 import {
-  PW, PW_BELT_SPEED, PW_CUT, PW_DX, PW_DY, PW_GROUND, PW_KINDS, PW_LEN, PW_PAINT, PW_SIZE, PW_TECH, pwCell, pwHallAt, pwHallSize, pwIsPaint, PwKind, PwPlaced, pwNext, pwOrder, pwOutputs, pwRowMax, pwRowPlace, pwTunnelEnd, PwWorld,
+  PW, PW_BELT_SPEED, PW_CUT, PW_DX, PW_DY, PW_GROUND, PW_KINDS, PW_LEN, PW_PAINT, PW_SIZE, PW_TECH, pwCell, pwHall, pwHallBox, pwIsPaint, PwKind, PwPlaced, pwNext, pwOrder, pwOutputs, pwRowMax, pwRowPlace, pwTunnelEnd, PwWorld,
 } from "@docmost/editor-ext";
 
 export const STONES = ["", "#e9dfca", "#e0444a", "#f4c20d", "#3778d8", "#ee7f22", "#37a058", "#9a55c6"];
@@ -289,6 +289,8 @@ export interface Look {
 export interface Ghost {
   cells: PwPlaced[];
   ok: (cell: number, kind: number) => boolean;
+  /** Halle beim Verschieben: neue Mitte */
+  hall?: number;
 }
 /** Richtung, aus der ein Band gespeist wird: gerade, oder um die Ecke, wenn nur eine Seite liefert */
 export function beltEntry(w: PwWorld, cell: number): number {
@@ -453,27 +455,37 @@ export function paintFactory({ c, width, height, px, look, w, was, part, ms, dar
   });
 
   // Halle mit dem gesuchten Muster auf dem Dach
-  const size = pwHallSize(w.lvl[PW_TECH.hall]);
-  const [hall, k] = [pwHallAt(size), (size / 4) * z];
-  const [hx, hs] = [hall * z, size * z];
-  round(c, hx + z * 0.06, hx + z * 0.06, hs - z * 0.12, hs - z * 0.12, z * 0.35);
+  const { x: hallX, y: hallY, size } = pwHallBox(w);
+  const k = (size / 4) * z;
+  const [hx, hy, hs] = [hallX * z, hallY * z, size * z];
+  round(c, hx + z * 0.06, hy + z * 0.06, hs - z * 0.12, hs - z * 0.12, z * 0.35);
   c.fillStyle = "#2c5f7c";
   c.fill();
   c.lineWidth = z * 0.12;
   c.strokeStyle = "#8fc1dc";
   c.stroke();
   const order = pwOrder(w.seed, w.order);
-  put(order.pattern, hall + size / 2, hall + size * 0.4125, k * 2.3);
+  put(order.pattern, hallX + size / 2, hallY + size * 0.4125, k * 2.3);
   const share = Math.min(1, w.have / order.need);
-  round(c, hx + k * 0.5, hx + k * 3.15, k * 3, k * 0.4, k * 0.2);
+  round(c, hx + k * 0.5, hy + k * 3.15, k * 3, k * 0.4, k * 0.2);
   c.fillStyle = "#0006";
   c.fill();
   if (share > 0) {
-    round(c, hx + k * 0.5, hx + k * 3.15, k * Math.max(0.4, 3 * share), k * 0.4, k * 0.2);
+    round(c, hx + k * 0.5, hy + k * 3.15, k * Math.max(0.4, 3 * share), k * 0.4, k * 0.2);
     c.fillStyle = "#ffd34d";
     c.fill();
   }
 
+  if (ghost?.hall !== undefined) {
+    const box = pwHallBox(w, ghost.hall);
+    round(c, box.x * z + z * 0.06, box.y * z + z * 0.06, hs - z * 0.12, hs - z * 0.12, z * 0.35);
+    c.fillStyle = ghost.ok(ghost.hall, 0) ? "#2fbf7180" : "#e0444a80";
+    c.fill();
+    c.stroke();
+    // Was hier steht, wird abgerissen
+    c.fillStyle = "#e0444ab0";
+    for (const i of cells) if (pwHall(w, i, ghost.hall)) c.fillRect((i % PW_SIZE) * z, Math.floor(i / PW_SIZE) * z, z, z);
+  }
   if (ghost) for (const [i, kind, dir] of ghost.cells) {
     const good = ghost.ok(i, kind);
     c.globalAlpha = 0.65;
@@ -498,6 +510,6 @@ export function paintFactory({ c, width, height, px, look, w, was, part, ms, dar
     c.stroke();
   };
   if (area) frame(area[0], area[1]);
-  if (mark !== null) frame(mark, mark);
+  if (mark !== null) pwHall(w, mark) ? frame(hallY * PW_SIZE + hallX, (hallY + size - 1) * PW_SIZE + hallX + size - 1) : frame(mark, mark);
 }
 export const kindName = (kind: number) => PW_KINDS[kind - 1];

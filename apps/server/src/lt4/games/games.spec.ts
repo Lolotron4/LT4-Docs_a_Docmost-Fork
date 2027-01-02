@@ -49,7 +49,7 @@ import {
   scratchSweep, SCRATCH_TABLE, scratchTicket, SCRATCH_TICKETS, scratchTo, scratchUnit, SCRATCH_VAULT, scratchValue, scratchWorth,
 } from '@docmost/editor-ext';
 import {
-  newPwSave, PW, PW_CUTS, PW_GROUND, PW_KINDS, PW_ORDERS, PW_PAINT, PW_SIZE, PW_TURNS, pwApply, pwGround, pwHall, PwKind, pwLoad, pwMirror, pwMix, pwOrder, pwPattern, pwPress, pwRotate, pwRun, pwSave, pwSaw, pwTunnelEnd, PwCommand, PwWorld,
+  newPwSave, PW, PW_CUTS, PW_GROUND, PW_KINDS, PW_ORDERS, PW_PAINT, PW_SIZE, PW_TURNS, pwApply, pwGround, pwHall, PwKind, pwLoad, pwMirror, pwMix, pwOrder, pwPattern, pwPress, pwRotate, pwRun, pwSave, pwSaw, pwTunnelEnd, pwValid, PwCommand, PwWorld,
 } from '@docmost/editor-ext';
 import {
   hpAddress, hpCarry, hpCleared, hpCost, hpDone, hpHall, HP_HALLS, hpInHeap, hpOver, hpPort, hpPullMs, HP_RACK, hpReach, hpSpeed, hpStep, HpStep, hpTangle, HP_UPGRADES, HpWorld, newHpWorld,
@@ -3439,6 +3439,33 @@ describe('Musterwerk', () => {
     pwApply(w, ['u', 0, 6]);
     pwApply(w, ['u', 0, 8]);
     expect(w.lvl.slice(6)).toEqual([0, 0, 0]);
+  });
+
+  it('Halle verschieben: je 150 Münzen, reißt ab, was im Weg steht, und nimmt am neuen Platz an', () => {
+    const w = world(0, [0, 0, 0, 0, 0]);
+    mine(w, 46, 60, 0, 1);
+    put(w, ['belt', 47, 60, 0, 12], ['belt', 90, 90, 0]);
+    w.coins = 149;
+    pwApply(w, ['m', 0, at(52, 60)]);
+    expect([w.coins, pwHall(w, at(60, 60))]).toEqual([149, true]);
+    w.coins = 310;
+    // Derselbe Platz kostet nichts
+    pwApply(w, ['m', 0, at(60, 60)]);
+    expect(w.coins).toBe(310);
+    pwApply(w, ['m', 0, at(52, 60)]);
+    expect([w.coins, pwHall(w, at(51, 59)), pwHall(w, at(53, 61)), pwHall(w, at(54, 60)), pwHall(w, at(60, 60))]).toEqual([160, true, true, false, false]);
+    expect([w.kind[at(50, 60)], w.kind[at(52, 60)], w.kind[at(54, 60)]]).toEqual([PW.belt, 0, PW.belt]);
+    const again = pwLoad(JSON.parse(JSON.stringify(pwSave(w))));
+    again.ground = w.ground;
+    for (const x of [w, again]) pwRun(x, [], 200);
+    expect(again.sold).toBe(w.sold);
+    expect(w.sold).toBeGreaterThan(3);
+    // Am Rand bleibt sie ganz auf der Karte, auch wenn sie dort wächst
+    w.coins = 1e6;
+    pwApply(w, ['m', 200, at(0, PW_SIZE - 1)]);
+    pwApply(w, ['u', 200, 4]);
+    expect([range(PW_SIZE * PW_SIZE).filter((c) => pwHall(w, c)).length, pwHall(w, at(0, PW_SIZE - 1))]).toEqual([16, true]);
+    expect([pwValid(['m', 0, at(3, 3)]), pwValid(['m', 0, PW_SIZE * PW_SIZE]), pwValid(['m', 0, -1]), pwValid(['m', 0])]).toEqual([true, false, false, false]);
   });
 
   it('Tunnel: unterquert 3, 5 oder 7 Felder mit voller Bandleistung, keine Fliese geht verloren', () => {
