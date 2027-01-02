@@ -5,7 +5,7 @@
  */
 import type { MindmapLayoutResult, MindmapMeasure } from "@docmost/editor-ext";
 
-export const MINDMAP_FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
+export const MINDMAP_FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif, "LT4 Game Icons"';
 
 export type LevelStyle = { size: number; weight: number; padX: number; padY: number; maxW: number; minW: number; radius: number };
 

@@ -22,6 +22,8 @@ const CAT_ICONS: Record<string, string> = {
   objects:  "🔧",
   symbols:  "💯",
   flags:    "🚩",
+  games:    "🕹️",
+  gaming:   "⚔️",
 };
 
 function EmojiList({

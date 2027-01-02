@@ -5,7 +5,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { InjectKysely } from 'nestjs-kysely';
 import { KyselyDB } from '@docmost/db/types/kysely.types';
 import { Page } from '@docmost/db/types/entity.types';
-import { pageNodeToDocxBuffer } from '@docmost/editor-ext';
+import { gameIconsToText, pageNodeToDocxBuffer } from '@docmost/editor-ext';
 import { StorageService } from '../../integrations/storage/storage.service';
 import { parseDocumentJson } from '../../collaboration/collaboration.util';
 
@@ -54,7 +54,9 @@ export class DocxExportService {
   }
 
   async exportPage(page: Page): Promise<Buffer> {
-    const { node } = parseDocumentJson(withTitle(page.content, page.title) as any);
+    const { node } = parseDocumentJson(
+      JSON.parse(gameIconsToText(JSON.stringify(withTitle(page.content, page.title)))),
+    );
     return pageNodeToDocxBuffer(node as any, (src: string) => this.readImage(page, src));
   }
 }

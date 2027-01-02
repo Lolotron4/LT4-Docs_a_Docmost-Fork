@@ -1,6 +1,7 @@
 import {
   Badge,
   createTheme,
+  DEFAULT_THEME,
   CSSVariablesResolver,
   MantineColorsTuple,
   Portal,
@@ -8,6 +9,7 @@ import {
   Tooltip,
   v8CssVariablesResolver,
 } from "@mantine/core";
+import "./lt4/game-icons/game-icons.css";
 
 // Without a target every Portal finds the shared node with a document-wide
 // querySelector, and each closed tooltip and popover on a page mounts one.
@@ -42,7 +44,13 @@ const red: MantineColorsTuple = [
   "#93151b",
 ];
 
+// LT4: Game-Icons sind Schriftzeichen, darum hängt ihre Schrift an jeder Schriftliste
+const withGameIcons = (fonts: string) => `${fonts}, "LT4 Game Icons"`;
+
 export const theme = createTheme({
+  fontFamily: withGameIcons(DEFAULT_THEME.fontFamily),
+  fontFamilyMonospace: withGameIcons(DEFAULT_THEME.fontFamilyMonospace),
+  headings: { fontFamily: withGameIcons(DEFAULT_THEME.headings.fontFamily) },
   colors: {
     blue,
     red,

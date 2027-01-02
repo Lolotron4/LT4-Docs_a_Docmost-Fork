@@ -51,7 +51,7 @@ import {
   getProsemirrorContent,
   updateUserMentionLabels,
 } from '../../common/helpers/prosemirror/utils';
-import { htmlToMarkdown, ItemsByLabel } from '@docmost/editor-ext';
+import { gameIconsToText, htmlToMarkdown, ItemsByLabel } from '@docmost/editor-ext';
 import { validate as isValidUUID } from 'uuid';
 import { lt4ExportPlaceholder } from '../../lt4/external-storage/export-placeholder';
 import { buildLt4DocsZip } from '../../lt4/lt4docs-export/lt4docs-export';
@@ -105,7 +105,7 @@ export class ExportService {
         <head>
          <title>${getPageTitle(page.title)}</title>
         </head>
-        <body>${pageHtml}</body>
+        <body>${gameIconsToText(pageHtml)}</body>
       </html>`;
     }
 
@@ -114,7 +114,7 @@ export class ExportService {
         /<colgroup[^>]*>[\s\S]*?<\/colgroup>/gim,
         '',
       );
-      return htmlToMarkdown(newPageHtml);
+      return gameIconsToText(htmlToMarkdown(newPageHtml));
     }
 
     return;

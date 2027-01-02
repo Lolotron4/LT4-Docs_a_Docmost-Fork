@@ -1,3 +1,4 @@
+import { GAME_ICONS } from "@docmost/editor-ext";
 import { CommandProps, EmojiMartFrequentlyType, EmojiMenuItemType } from "./types";
 
 export const LOCAL_STORAGE_FREQUENT_KEY = "emoji-mart.frequently";
@@ -17,18 +18,22 @@ export const DEFAULT_FREQUENTLY_USED_EMOJI_MART = `{
 
 export type EmojiIndexEntry = { id: string; name: string; native: string };
 
+export const isGameIcon = (id: string) => /^(game|gaming)_/.test(id);
+
 let _emojiIndex: EmojiIndexEntry[] | null = null;
 
 export const buildEmojiIndex = async (): Promise<EmojiIndexEntry[]> => {
   if (_emojiIndex) return _emojiIndex;
   const { default: data } = await import('@slidoapp/emoji-mart-data');
   _emojiIndex = (Object.values((data as any).emojis) as any[])
-    .filter((e) => e.id && e.name && e.skins?.[0]?.native)
+    // Nach dem Öffnen des Wählers stehen die Game-Icons auch in diesen Daten
+    .filter((e) => e.id && e.name && e.skins?.[0]?.native && !isGameIcon(e.id))
     .map((e) => ({
       id: e.id as string,
       name: (e.name as string).toLowerCase(),
       native: e.skins[0].native as string,
-    }));
+    }))
+    .concat(GAME_ICONS.map((i) => ({ id: i.id, name: i.search, native: i.native })));
   return _emojiIndex;
 };
 
@@ -85,6 +90,10 @@ export const getEmojiCategories = async (): Promise<EmojiCategory[]> => {
         .map((id) => byId.get(id))
         .filter((e): e is EmojiIndexEntry => !!e),
     }))
-    .filter((c) => c.emojis.length > 0);
+    .filter((c) => c.emojis.length > 0)
+    .concat([
+      { id: "games", emojis: index.filter((e) => e.id.startsWith("game_")) },
+      { id: "gaming", emojis: index.filter((e) => e.id.startsWith("gaming_")) },
+    ]);
   return _cats;
 };
