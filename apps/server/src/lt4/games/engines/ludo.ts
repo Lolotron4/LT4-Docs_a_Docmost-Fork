@@ -60,6 +60,7 @@ export const ludo: GameEngine<LudoState> = {
   id: 'ludo',
   min: 2,
   max: 8,
+  local: 'open',
   bots: true,
   options: { board: ['auto', 4, 6, 8], dice: DICE_OPTION },
   setup(n, o, rng) {

@@ -1,113 +1,14 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
-import { BadRequestException, Body, Controller, HttpCode, HttpStatus, Post, UseGuards } from '@nestjs/common';
-import { ArrayMaxSize, IsArray, IsIn, IsInt, IsObject, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
+import { Body, Controller, HttpCode, HttpStatus, Post, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { AuthUser } from '../../common/decorators/auth-user.decorator';
 import { ExamChatGuard } from '../exam/exam-chat.guard';
 import { User } from '@docmost/db/types/entity.types';
-import { GamesService, MAX_INVITES, TURN_MINUTES } from './games.service';
+import {
+  assertMoveSize, ConceptDto, CreateGameDto, GameIdDto, JoinDto, LoadGameDto, LookDto, MoveDto, PageKeyDto, PageOpenDto, PageWatchDto, SaveGameDto, SaveListDto, SeatDto, StartDto,
+} from './games.dto';
+import { GamesService } from './games.service';
 import { GameSavesService } from './game-saves.service';
-
-/** Entweder in einem Chat oder ohne Chat mit eingeladenen Personen (leer = allein) */
-class TargetDto {
-  @IsOptional()
-  @IsUUID()
-  conversationId?: string;
-
-  @IsOptional()
-  @IsArray()
-  @ArrayMaxSize(MAX_INVITES)
-  @IsUUID('all', { each: true })
-  invite?: string[];
-}
-
-class CreateGameDto extends TargetDto {
-  @IsString()
-  @MaxLength(30)
-  game: string;
-
-  @IsOptional()
-  @IsObject()
-  options?: Record<string, unknown>;
-
-  @IsOptional()
-  @IsInt()
-  @Min(0)
-  @Max(7)
-  bots?: number;
-
-  @IsOptional()
-  @IsIn(TURN_MINUTES)
-  turnMinutes?: number;
-
-  /** Design der eigenen Figuren */
-  @IsOptional()
-  @IsString()
-  @MaxLength(20)
-  look?: string;
-
-  /** Design der Computer-Figuren */
-  @IsOptional()
-  @IsString()
-  @MaxLength(20)
-  botLook?: string;
-}
-
-class GameIdDto {
-  @IsUUID()
-  id: string;
-}
-
-class JoinDto extends GameIdDto {
-  @IsOptional()
-  @IsString()
-  @MaxLength(20)
-  look?: string;
-}
-
-class MoveDto extends GameIdDto {
-  @IsObject()
-  move: Record<string, unknown>;
-}
-
-class SeatDto extends GameIdDto {
-  @IsInt()
-  @Min(0)
-  @Max(7)
-  seat: number;
-}
-
-class LookDto extends SeatDto {
-  @IsString()
-  @MaxLength(20)
-  look: string;
-}
-
-class SaveGameDto extends GameIdDto {
-  @IsString()
-  @MaxLength(60)
-  name: string;
-}
-
-class LoadGameDto extends TargetDto {
-  @IsUUID()
-  id: string;
-}
-
-class SaveListDto {
-  @IsString()
-  @MaxLength(30)
-  game: string;
-}
-
-class ConceptDto extends SaveListDto {
-  @IsString()
-  @MaxLength(60)
-  name: string;
-
-  @IsObject()
-  data: Record<string, unknown>;
-}
 
 @UseGuards(JwtAuthGuard, ExamChatGuard)
 @Controller('lt4-games')
@@ -149,8 +50,8 @@ export class GamesController {
 
   @HttpCode(HttpStatus.OK)
   @Post('start')
-  start(@Body() dto: GameIdDto, @AuthUser() user: User) {
-    return this.games.start(user, dto.id);
+  start(@Body() dto: StartDto, @AuthUser() user: User) {
+    return this.games.start(user, dto.id, dto.fill);
   }
 
   @HttpCode(HttpStatus.OK)
@@ -186,10 +87,28 @@ export class GamesController {
   @HttpCode(HttpStatus.OK)
   @Post('move')
   move(@Body() dto: MoveDto, @AuthUser() user: User) {
-    // Züge sind klein; nur beim Flipper kommen die Tastendrücke einer ganzen Kugel auf einmal, in der
-    // Runenwerkstatt die eines ganzen Raums
-    if (JSON.stringify(dto.move).length > ((dto.move as { t?: string })?.t === 'fight' ? 100_000 : 20_000)) throw new BadRequestException('This move is not allowed');
+    assertMoveSize(dto.move);
     return this.games.move(user, dto.id, dto.move);
+  }
+
+  // Gemeinsames Spiel im Block einer Seite (Gäste: page-games.controller.ts)
+
+  @HttpCode(HttpStatus.OK)
+  @Post('page/state')
+  pageState(@Body() dto: PageKeyDto, @AuthUser() user: User) {
+    return this.games.pageState(user, dto);
+  }
+
+  @HttpCode(HttpStatus.OK)
+  @Post('page/watch')
+  pageWatch(@Body() dto: PageWatchDto, @AuthUser() user: User) {
+    return this.games.pageWatch(user, dto, dto);
+  }
+
+  @HttpCode(HttpStatus.OK)
+  @Post('page/open')
+  openPage(@Body() dto: PageOpenDto, @AuthUser() user: User) {
+    return this.games.openPage(user, dto, dto);
   }
 
   // Persönliche Spielstände und Konzepte

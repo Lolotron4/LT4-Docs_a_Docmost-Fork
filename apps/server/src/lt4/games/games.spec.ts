@@ -9,6 +9,7 @@ import { findStage, STAGES } from './engines/stages';
 import { countSolutions, generate } from './engines/sudoku';
 import { WORLDS } from './engines/conquest-maps';
 import { canUndo, moveWithUndo, undoCount, undoMove, undoRng, UNDO_STEPS } from './undo';
+import { moveSeat, ownSeats, sharedSeats, viewSeat } from './shared-seats';
 import { FIELDS, LINKS } from './engines/barricade';
 import { simulate } from './engines/pool';
 import { rent } from './engines/estate';
@@ -34,6 +35,7 @@ import {
   solveWater, startDefenseWave, stepDefense, stepLand, stepPlanets, TOWERS, upgradeCost, WATER_COLORS, waterDone,
 } from '@docmost/editor-ext';
 import { clickerAway, clickerCost, clickerMax, clickerOffer, clickerNextPatent, clickerPatents, clickerPower, clickerRate, clickerRobotic, CLICKER_LABS, CLICKER_PERKS, clickerStep, ClickerStep, clickerTo, newClickerRun } from '@docmost/editor-ext';
+import { dwAiNeed, dwCableError, dwCores, dwFlow, dwFreeShift, DW_KINDS, DW_LABS, DW_PERKS, dwNode, dwPrice, dwRate, DwRun, dwStep, DwStep, DW_SWAP_MS, dwTo, newDwRun } from '@docmost/editor-ext';
 import { bestLevel, fitDesign, forecast, playerMakers, researchOf, withSuppliers, busyPlaces, fitsInto, emptyDesign, systemsFor, titlesOf, partsAt, rateDesign, specOf, suggestPrice, TYCOON_CAT_IDS, TYCOON_CATS, TYCOON_COMPONENTS, TYCOON_LINES, tycoonParts, unitCost, usualLevel, usualTech } from '@docmost/editor-ext';
 import {
   acrossRoad, applyOrder, bridgeCells, canBuild, cityWalkable, copyOutbreak, GROUND, lineCells, makeCity, newOutbreak, outbreakAlive, outbreakCount, outbreakMoney, OutbreakOrder, OutbreakSetup, runOutbreak, stepOutbreak,
@@ -43,12 +45,22 @@ import {
 } from '@docmost/editor-ext';
 import { newScrapRun, newScrapWorld, playScrap, SCRAP_MAX_TICKS, SCRAP_PERKS, SCRAP_SKILLS, scrapHit, scrapStep, scrapTick } from '@docmost/editor-ext';
 import {
+  newScratchRun, scratchAverage, scratchAway, scratchBotCost, scratchBotMax, scratchBotRate, SCRATCH_CAVE, scratchCurrent, SCRATCH_LINE, scratchNextPoint, scratchOver, SCRATCH_PERKS, scratchPoints, scratchStep, ScratchStep,
+  scratchSweep, SCRATCH_TABLE, scratchTicket, SCRATCH_TICKETS, scratchTo, scratchUnit, SCRATCH_VAULT, scratchValue, scratchWorth,
+} from '@docmost/editor-ext';
+import {
+  newPwSave, PW, PW_CUTS, PW_GROUND, PW_KINDS, PW_ORDERS, PW_PAINT, PW_SIZE, PW_TURNS, pwApply, pwGround, pwHall, PwKind, pwLoad, pwMirror, pwMix, pwOrder, pwPattern, pwPress, pwRotate, pwRun, pwSave, pwSaw, pwTunnelEnd, pwValid, PwCommand, PwWorld,
+} from '@docmost/editor-ext';
+import {
+  hpAddress, hpBonus, hpCarry, HP_CLOCKS, hpLeft, HP_LIVES, hpLost, HP_TICK_MS, hpCleared, hpCost, hpDone, hpHall, HP_HALLS, hpInHeap, hpOver, hpPort, hpPullMs, HP_RACK, hpReach, hpSpeed, hpStep, HpStep, hpTangle, HP_UPGRADES, HpWorld, newHpWorld,
+} from '@docmost/editor-ext';
+import {
   newVtRun, vtAway, vtBag, vtCellPos, VT_CELLS, vtEmpty, vtFill, vtGateCost, vtGone, vtIntake, VT_KEYS, vtLevelOf, VT_LEVELS, vtPartOf, VT_PERKS, VT_PIECES, vtPlay, VtRun, vtStep, VtStep, vtSums, vtSwing, vtTo, vtTrack, vtUpCost, vtValid, VT_WORTH,
 } from '@docmost/editor-ext';
 import { DashAction, dashBuy, DASH_COSTS, dashFinish, DashGear, dashKey, DashRun, dashSeed, newDashRun, newDashSave, replayDash, stepDash } from '@docmost/editor-ext';
 import { blackjackValue } from './engines/blackjack';
 import { CIPHER_TEXTS } from './engines/cipher-texts';
-import { quizItemsOf } from './quiz-pages.service';
+import { quizItemsOf } from './quiz-items';
 
 function seeded(seed: number): Rng {
   let a = seed;
@@ -144,6 +156,28 @@ describe('Mini-Games: Rückgängig', () => {
       for (const v of [0, null]) expect(JSON.stringify(e.view(s, v))).not.toContain('undoLog');
     });
   }
+
+  it('am gemeinsamen Gerät nur bei offenen Spielen und solange alle dabei sind', () => {
+    const seats = [{ u: 'a', local: '' }, { u: null, local: 'Ben' }];
+    expect(canUndo(engineOf('chess'), seats)).toBe(true);
+    expect(canUndo(engineOf('poker'), seats)).toBe(false);
+    expect(canUndo(engineOf('chess'), [seats[0], { ...seats[1], left: true }])).toBe(false);
+  });
+
+  it('Gäste gehören nur der angemeldeten Person', () => {
+    const e = engineOf('chess');
+    const seats = sharedSeats(e, 'a', [' Anna\n', 'x'.repeat(99)]);
+    expect(seats).toEqual([{ u: 'a', local: 'Anna' }, { u: null, local: 'x'.repeat(30) }]);
+    const s = e.setup(2, {}, seeded(1), 0);
+    s.turn = 1;
+    expect(moveSeat(e, s, seats, 'a')).toBe(1);
+    expect(viewSeat(e, s, true, seats, 'a')).toBe(1);
+    expect(viewSeat(e, s, true, seats, 'b')).toBeNull();
+    expect(() => moveSeat(e, s, seats, 'b')).toThrow('You are not playing in this game');
+    // Gewöhnliches Spiel: wer nicht dran ist, zieht nicht
+    expect(() => moveSeat(e, s, [{ u: 'a' }, { u: 'b' }], 'a')).toThrow('It is not your turn');
+    expect(ownSeats([{ u: 'a' }, { u: null, bot: true }], 'a')).toEqual([0]);
+  });
 
   it('nur allein oder gegen Computer', () => {
     const chess = engineOf('chess');
@@ -1221,6 +1255,277 @@ describe('Mini-Games: die neun Neuen', () => {
     expect(clickerStep(r, 9, ['z' as any, r.t])).toBeNull();
   });
 
+  describe('Datenwerk', () => {
+    const no = (id: string) => DW_KINDS.findIndex((k) => k.id === id);
+    const lab = (id: string) => DW_LABS.findIndex((l) => l.id === id);
+    /** Alles erforscht, genug Geld, Strom und Platz */
+    function rich(...labs: string[]) {
+      const r = newDwRun();
+      Object.assign(r, { credits: 1e12, power: 40, space: 20, labs: (labs.length ? labs : DW_LABS.map((l) => l.id)).map(lab) });
+      const go = (kind: DwStep[0], ...v: number[]) => dwStep(r, 5, [kind, r.t || 1000, ...v]);
+      const add = (id: string) => (expect(go('a', no(id), 0, 0)).not.toBeNull(), r.nodes.slice(-1)[0].id);
+      return { r, go, add };
+    }
+    const sold = (r: DwRun) => Object.fromEntries(dwFlow(r).sold);
+
+    it('verschiebt mehrere Module zusammen, keines ragt über den Rand', () => {
+      const r = newDwRun();
+      const go = (...v: number[]) => dwStep(r, 5, ['v', r.t || 1000, ...v]);
+      const at = () => r.nodes.map((n) => [n.x, n.y]);
+      expect(go(40, 60, 1, 2)).not.toBeNull();
+      expect(at()).toEqual([[120, 260], [500, 260]]);
+      expect(go(9999, -9999, 1, 2)).not.toBeNull();
+      expect(at()).toEqual([[420, 0], [800, 0]]);
+      expect(go(-20, 0, 2)).not.toBeNull();
+      expect(at()).toEqual([[420, 0], [780, 0]]);
+      expect(go(20, 0)).toBeNull();
+      expect(go(20, 0, 1, 99)).toBeNull();
+      expect(go(20, 0, 1, 1.5)).toBeNull();
+      expect(go(20, 0, ...Array(101).fill(1))).toBeNull();
+    });
+
+    it('kopiert Module mit Dateiart, Ausbau und Kabeln zum Preis einzelner Module', () => {
+      const { r, go } = rich();
+      Object.assign(r, { space: 3, cables: [[1, 0, 2, 0]] });
+      r.nodes = r.nodes.map((n) => (n.id === 1 ? { ...n, level: 7, set: 2 } : n));
+      const alone: DwRun = structuredClone(r);
+      const way = dwFreeShift(r, [1, 2])!;
+      expect(go('y', 1, ...way, 1, 2)).not.toBeNull();
+      const [x, y] = r.nodes.slice(-2);
+      expect([x.k, x.level, x.set, y.k, y.level]).toEqual([0, 7, 2, r.nodes[1].k, 1]);
+      expect([x.x - r.nodes[0].x, x.y - r.nodes[0].y]).toEqual(way);
+      expect(r.cables).toEqual([[1, 0, 2, 0], [x.id, 0, y.id, 0]]);
+      // einzeln aufgestellt und ausgebaut kostet es dasselbe
+      for (const s of [['a', 0, 0, 0], ['u', 3, 6], ['a', r.nodes[1].k, 0, 0]] as [DwStep[0], ...number[]][]) expect(dwStep(alone, 5, [s[0], 1000, ...(s.slice(1) as number[])])).not.toBeNull();
+      expect(r.credits).toBe(alone.credits);
+      // ohne Ausbau
+      expect(go('y', 0, ...dwFreeShift(r, [1])!, 1)).not.toBeNull();
+      expect(r.nodes.slice(-1)[0]).toMatchObject({ level: 1, set: 2 });
+      // über den Rand, unbekannt, doppelt, falsche Angabe, kein Geld
+      expect(go('y', 0, 9980, 0, 1)).toBeNull();
+      expect(go('y', 0, 0, 20, 99)).toBeNull();
+      expect(go('y', 0, 0, 20, 1, 1)).toBeNull();
+      expect(go('y', 2, 0, 20, 1)).toBeNull();
+      r.credits = 1;
+      expect(go('y', 0, 0, 20, 1)).toBeNull();
+      // keine Stellplätze mehr
+      Object.assign(r, { credits: 1e12, space: 0, nodes: [...r.nodes, ...range(3).map((i) => ({ ...r.nodes[0], id: 50 + i }))] });
+      expect(go('y', 0, 0, 20, 1)).toBeNull();
+    });
+
+    it('teilt den Platz an einem Eingang gleichmäßig auf und zeigt, was gemischt ankommt', () => {
+      const { r } = rich();
+      const node = (id: number, kind: string, level: number, set = 0) => ({ id, k: no(kind), level, x: 0, y: 0, set });
+      // zwei Downloads, der Virenscanner und die Desinfektion teilen sich eine zu kleine Veredelung
+      r.nodes = [node(1, 'down', 10, 0), node(2, 'down', 10, 1), node(3, 'scan', 20), node(4, 'clean', 10), node(5, 'plus', 14), node(6, 'up', 20)];
+      r.cables = [[1, 0, 3, 0], [2, 0, 3, 0], [3, 0, 5, 0], [3, 1, 4, 0], [4, 0, 5, 0], [5, 0, 6, 0]];
+      const f = dwFlow(r);
+      expect(f.nodes[5].state).toBe('full');
+      expect(f.cables[0].mb).toBeCloseTo(f.cables[1].mb, 6);
+      expect(f.cables[4].mb).toBeCloseTo(f.nodes[4].use, 6);
+      expect(f.cables[0].mix).toEqual([[0, 1]]);
+      expect(f.cables[2].mix.map(([file]) => file).sort()).toEqual([0, 1]);
+      for (const [, share] of f.cables[2].mix) expect(share).toBeCloseTo(0.5, 6);
+      // ein schwacher Zulieferer bekommt alles, was er schafft, der andere den Rest
+      r.nodes = r.nodes.map((n) => (n.id === 1 ? { ...n, level: 1 } : n));
+      const g = dwFlow(r);
+      expect(g.cables[0].mb).toBeCloseTo(g.nodes[1].cap, 6);
+      expect(g.cables[1].mb).toBeCloseTo(Math.min(g.nodes[2].cap, g.nodes[3].use - g.nodes[1].cap), 6);
+    });
+
+    it('beginnt klein, lässt sich vergrößern und nimmt alten Ständen keinen Platz', () => {
+      const r = newDwRun();
+      const go = (kind: DwStep[0], ...v: number[]) => dwStep(r, 5, [kind, r.t || 1000, ...v]);
+      const at = () => [r.nodes[0].x, r.nodes[0].y];
+      expect(go('m', 1, 5000, 5000)).not.toBeNull();
+      expect(at()).toEqual([800, 540]);
+      expect(go('m', 1, -50, -50)).not.toBeNull();
+      expect(at()).toEqual([0, 0]);
+      expect(go('f')).toBeNull();
+      r.credits = 1e12;
+      expect(go('f')).not.toBeNull();
+      expect(r.credits).toBe(1e12 - 200);
+      go('m', 1, 5000, 5000);
+      expect(at()).toEqual([960, 660]);
+      for (let i = 1; i < 16; i++) expect(go('f')).not.toBeNull();
+      expect(go('f')).toBeNull();
+      // Stand aus der Zeit der festen Fläche, 2600 × 1800
+      const old = newDwRun();
+      delete old.area;
+      old.nodes = [{ ...old.nodes[0], x: 2600, y: 1800 }, old.nodes[1]];
+      expect(dwStep(old, 5, ['m', 1000, 1, 2600, 1800])).not.toBeNull();
+      expect([old.nodes[0].x, old.nodes[0].y, old.area]).toEqual([2600, 1800, 12]);
+      dwStep(old, 5, ['m', 1000, 1, 0, 0]);
+      expect(old.area).toBe(12);
+    });
+
+    it('verdient erst mit Kabel und rechnet unabhängig von der Taktung', () => {
+      const r = newDwRun();
+      expect(dwRate(r)).toBe(0);
+      expect(dwStep(r, 5, ['c', 1000, 1, 0, 2, 0])).not.toBeNull();
+      expect(r.jobs).toHaveLength(3);
+      // 2 MB/s Dokumente, ein Viertel davon befallen und fast wertlos
+      expect(dwRate(r)).toBeCloseTo(2 * (0.75 + 0.25 * 0.1), 9);
+      r.media = 500;
+      const [once, often] = [structuredClone(r), structuredClone(r)];
+      dwTo(once, 200_000);
+      for (let at = 1100; at < 200_000; at += 700) dwTo(often, at);
+      dwTo(often, 200_000);
+      expect(often.credits).toBeCloseTo(once.credits, 6);
+      expect(often.media).toBeCloseTo(once.media, 6);
+      expect(often.jobs.map((j) => j.got)).toEqual(once.jobs.map((j) => expect.closeTo(j.got, 6)));
+      // Geschlossen: fünf Minuten voll, danach halb und höchstens acht Stunden
+      const away = structuredClone(r);
+      away.media = 0;
+      dwTo(away, 1000 + 48 * 3_600_000);
+      expect(away.total).toBeCloseTo(dwRate(newRunLike(r)) * (300 + 4 * 3600), 3);
+    });
+    const newRunLike = (r: DwRun) => ({ ...r, media: 0 });
+
+    it('prüft Kabel: kein Kreis, nichts doppelt, nur vorhandene Anschlüsse', () => {
+      const { r, go, add } = rich();
+      const [a, b] = [add('plus'), add('pack')];
+      expect(go('c', a, 0, b, 0)).not.toBeNull();
+      expect(dwCableError(r, [b, 0, a, 0])).toBe('circle');
+      expect(dwCableError(r, [a, 0, a, 0])).toBe('circle');
+      expect(dwCableError(r, [a, 0, b, 0])).toBe('double');
+      expect(dwCableError(r, [a, 1, b, 0])).toBe('port');
+      expect(dwCableError(r, [2, 0, b, 0])).toBe('port');
+      expect(go('c', b, 0, a, 0)).toBeNull();
+      expect(go('d', a)).not.toBeNull();
+      expect(r.cables).toEqual([]);
+      for (const bad of [['a', 99, 0, 0], ['u', 1, 0], ['u', 1, 1.5], ['s', 1, 5], ['s', 2, 0], ['r', 999], ['k', 0], ['z', 1], ['m', 77, 0, 0]] as any[]) expect(go(bad[0], ...bad.slice(1))).toBeNull();
+    });
+
+    it('beachtet die Reihenfolge: gepackt lässt sich nicht prüfen, verschlüsselt nicht packen', () => {
+      const chain = (...ids: string[]) => {
+        const { r, go, add } = rich('scan', 'pack', 'lock', 'plus');
+        let last = 1;
+        for (const id of ids) {
+          const n = add(id);
+          go('c', last, 0, n, 0);
+          last = n;
+        }
+        go('c', last, 0, 2, 0);
+        return r;
+      };
+      // geprüft 2, veredelt 4, gepackt 8, verschlüsselt 16
+      expect(sold(chain('scan', 'plus', 'pack', 'lock'))).toEqual({ [2 + 4 + 8 + 16]: expect.any(Number) });
+      expect(Object.keys(sold(chain('pack', 'scan'))).map(Number)).toEqual([8, 9]);
+      expect(Object.keys(sold(chain('lock', 'pack'))).map(Number)).toEqual([16, 17]);
+      // Packen halbiert die Größe: derselbe Upload schafft doppelt so viele Dateien
+      const count = (r: DwRun) => dwFlow(r).sold.reduce((n, [, f]) => n + f, 0);
+      const [plain, packed] = [chain(), chain('pack')];
+      for (const r of [plain, packed]) for (const id of r.nodes.map((n) => n.id).filter((x) => x !== 2)) dwStep(r, 5, ['u', r.t, id, 9]);
+      expect(count(packed)).toBeCloseTo(count(plain) * 2, 6);
+    });
+
+    it('verteilt auf mehrere Kabel, staut zurück und nutzt nie mehr als den Durchsatz', () => {
+      const { r, go, add } = rich('scan');
+      const l = add('lab');
+      go('u', 1, 9);
+      go('c', 1, 0, 2, 0);
+      go('c', 1, 0, l, 0);
+      let f = dwFlow(r);
+      expect(f.cables.map((c) => c.mb)).toEqual([expect.closeTo(2), expect.closeTo(2)]);
+      expect(f.nodes[1]).toMatchObject({ use: expect.closeTo(4), state: 'wait' });
+      expect(f.nodes[2].state).toBe('full');
+      go('u', 2, 30);
+      f = dwFlow(r);
+      expect(f.nodes[1].state).toBe('full');
+      expect(f.cables[0].mb + f.cables[1].mb).toBeCloseTo(f.nodes[1].cap);
+      // Zu wenig Strom bremst alles
+      r.power = 0;
+      r.nodes = [...r.nodes];
+      expect(dwFlow(r).speed).toBeLessThan(1);
+      expect(dwFlow(r).used * dwFlow(r).speed).toBeCloseTo(dwFlow(r).supply);
+    });
+
+    it('Studio baut aus zwei Teilen und lässt Überzähliges für andere übrig', () => {
+      const { r, go, add } = rich('image', 'studio');
+      const [img, studio, up2] = [add('down'), add('studio'), add('up')];
+      go('s', 1, 0);
+      go('s', img, 1);
+      for (const id of [1, img, studio, 2, up2]) go('u', id, 9);
+      go('c', 1, 0, studio, 0);
+      go('c', img, 0, studio, 1);
+      go('c', studio, 0, 2, 0);
+      go('c', 1, 0, up2, 0);
+      const f = dwFlow(r);
+      const web = f.sold.filter(([k]) => k >> 5 === 5).reduce((n, [, x]) => n + x, 0);
+      const docs = f.sold.filter(([k]) => k >> 5 === 0).reduce((n, [, x]) => n + x, 0);
+      expect(web).toBeGreaterThan(0);
+      expect(web * 5).toBeLessThanOrEqual(f.nodes[img].cap * 1.001);
+      expect(web + docs).toBeCloseTo(f.nodes[1].use, 1);
+      expect(docs).toBeGreaterThan(web);
+      // Vertauschte Anschlüsse: falsche Dateien
+      go('x', 1, 0, studio, 0);
+      go('c', 1, 0, studio, 1);
+      expect(dwFlow(r).nodes[studio].state).toBe('wrong');
+    });
+
+    it('Aufträge, KI, Umzug und Verbesserungen', () => {
+      const { r, go } = rich('train');
+      go('c', 1, 0, 2, 0);
+      expect(go('o', 0)).toBeNull();
+      r.jobs[0].got = r.jobs[0].need;
+      const before = r.credits + r.know;
+      expect(go('o', 0)).not.toBeNull();
+      expect(r.credits + r.know).toBeGreaterThan(before);
+      expect(r.jobs[0].got).toBe(0);
+      expect(go('n', 1)).not.toBeNull();
+      expect(go('n', 1)).toBeNull();
+      expect(dwStep(r, 5, ['n', r.t + DW_SWAP_MS, 1])).not.toBeNull();
+      expect(go('t')).toBeNull();
+      r.data = dwAiNeed(r);
+      const rate = dwRate(r);
+      expect(go('t')).not.toBeNull();
+      expect(dwRate(r) / rate).toBeCloseTo(1.25, 1);
+      r.total = 1e12;
+      const more = dwCores(r);
+      expect(more).toBeGreaterThan(20);
+      go('u', 1, 5);
+      expect(go('g')).not.toBeNull();
+      expect(r).toMatchObject({ cores: more, moves: 1, ai: 0, credits: 60 });
+      expect(dwNode(r, 1)!.level).toBe(1);
+      expect(r.cables).toHaveLength(1);
+      expect(go('g')).toBeNull();
+      r.cores = 1e5;
+      DW_PERKS.forEach((_, i) => expect(go('k', i)).not.toBeNull());
+      expect(go('k', 0)).toBeNull();
+      // Geschenkte Stufen dürfen beim Abbauen kein Geld bringen
+      r.credits = 1e9;
+      const price = dwPrice(r, no('up'));
+      expect(go('a', no('up'), 0, 0)).not.toBeNull();
+      go('d', r.nodes.slice(-1)[0].id);
+      expect(r.credits).toBeLessThan(1e9 - price * 0.4);
+    });
+
+    it('Server rechnet Schritte nach, speichert und beendet', () => {
+      const { e, s } = make('dataworks', 2, { end: 'c6' });
+      const t0 = 10_000_000;
+      e.move(s, 0, { t: 'go', from: 0, q: [['c', t0, 1, 0, 2, 0], ['u', t0 + 10, 1, 1]] }, seeded(1), t0 + 10);
+      // Doppelt geschickt: wird übersprungen
+      e.move(s, 0, { t: 'go', from: 0, q: [['c', t0, 1, 0, 2, 0], ['u', t0 + 10, 1, 1], ['h', t0 + 20]] }, seeded(1), t0 + 20);
+      expect(s.seats[0].run.n).toBe(3);
+      for (const q of [[['h', t0 + 60_000]], [['u', t0 + 30, 1, 300]], [['c', t0 + 30, 1, 0, 2, 0]], [null], []]) expect(() => e.move(structuredClone(s), 0, { t: 'go', from: 3, q }, seeded(1), t0 + 30)).toThrow();
+      const later = JSON.parse(JSON.stringify(s));
+      e.reseat!(later, [true, false]);
+      e.shift!(later, 86_400_000);
+      expect(e.active(later)).toEqual([0]);
+      dwTo(s.seats[0].run, t0 + 60_000);
+      dwTo(later.seats[0].run, t0 + 60_000 + 86_400_000);
+      expect(later.seats[0].run.credits).toBeCloseTo(s.seats[0].run.credits, 6);
+      expect(e.info!(later, 0)).toMatchObject({ center: 1 });
+      expect(e.quiet!({ t: 'go' })).toBe('own');
+      expect(e.replaceable!(make('dataworks', 2, {}).s)).toBe(false);
+      s.seats[0].run.total = 1e6;
+      e.move(s, 0, { t: 'go', from: 3, q: [['h', t0 + 60_100]] }, seeded(1), t0 + 60_100);
+      e.move(s, 1, { t: 'giveup' }, seeded(1), t0 + 60_200);
+      expect(e.result(s)).toMatchObject({ winners: [0] });
+    });
+  });
+
   it('Hardware-Klicker: gespeicherte Fabrik steht bis zum Laden still', () => {
     const { e, s } = make('clicker', 2, { end: 'm60' });
     const t0 = 10_000_000;
@@ -1786,7 +2091,7 @@ describe('Hardware-Tycoon', () => {
     expect(s.firms).toHaveLength(1);
     go(2, { t: 'research', line: 'ram' });
     expect(e.view(s, 0).me.jobs).toHaveLength(1);
-    e.leave!(s, 1);
+    e.leave!(s, 1, 1);
     expect(s.firms[0].auto).toBe(false);
     go(1, e.auto(s, 1, seeded(1)));
     go(0, { t: 'ready' });
@@ -1797,11 +2102,11 @@ describe('Hardware-Tycoon', () => {
   it('geht nach dem Aufgeben mit dem Computer weiter und endet, wenn alle weg sind', () => {
     const { e, s, rng, go } = start(2);
     go(1, { t: 'ready' });
-    e.leave!(s, 0);
+    e.leave!(s, 0, 1);
     go(0, e.auto(s, 0, rng));
     expect(e.active(s)).toEqual([1]);
     expect(s.firms[0].auto).toBe(true);
-    e.leave!(s, 1);
+    e.leave!(s, 1, 0);
     expect(e.result(s)!.winners).toEqual([]);
   });
 
@@ -2681,6 +2986,897 @@ describe('Schrott & Schulden', () => {
     alone.s.seats[0].run.money = 1e6;
     alone.e.move(alone.s, 0, { t: 'go', from: 0, q: [['l', 20_000]] }, seeded(1), 0);
     expect(alone.e.result(alone.s)).toMatchObject({ winners: [0], reason: 'All debts are paid' });
+  });
+});
+
+describe('Rubbelkiosk', () => {
+  const no = (id: string) => SCRATCH_TICKETS.findIndex((t) => t.id === id);
+  const cells = (...list: [number, number, number?][]) => list.map(([k, v, n]) => ({ k, v, ...(n === undefined ? {} : { n }) }));
+  const all = (n: number) => range(n);
+
+  it('wertet jede Regel richtig aus', () => {
+    expect(scratchValue(no('clover'), cells([1, 0.2], [0, 0], [2, 1.2]), [0, 1])).toBeCloseTo(0.2);
+    const fruit = cells([1, 1.5], [1, 1.5], [1, 1.5], [2, 2], [2, 2]);
+    expect(scratchValue(no('fruit'), fruit, [0, 1, 3])).toBe(0);
+    expect(scratchValue(no('fruit'), fruit, [0, 1, 2])).toBe(1.5);
+    const numbers = cells([2, 0, 7], [2, 0, 9], [1, 2, 7], [1, 4, 3]);
+    expect(scratchValue(no('numbers'), numbers, [2])).toBe(0);
+    expect(scratchValue(no('numbers'), numbers, [0, 1, 2, 3])).toBe(2);
+    expect(scratchValue(no('weather'), cells([1, 0.3], [2, -0.4]), [0, 1])).toBeCloseTo(-0.1);
+    const dice = cells([1, 0, 3], [1, 0, 6], [1, 0, 1], [2, 1, 4], [2, 1, 6], [2, 1, 2]);
+    expect(scratchValue(no('dice'), dice, all(6))).toBe(2);
+    expect(scratchValue(no('dice'), cells([1, 0, 1], [1, 0, 1], [1, 0, 1], [2, 1, 2], [2, 1, 2], [2, 1, 2]), all(6))).toBe(6);
+    const cave = cells([1, 1], [1, 1], [2, 0]);
+    expect(scratchValue(no('cave'), cave, [0, 1])).toBe(SCRATCH_CAVE[2]);
+    expect(scratchValue(no('cave'), cave, [0, 2])).toBe(0);
+    expect(scratchOver(no('cave'), cave, [0, 2])).toBe(true);
+    expect(scratchValue(no('bakery'), cells([1, 0.2], [2, 0.3], [4, 0, 5]), all(3))).toBeCloseTo(2.5);
+    expect(scratchValue(no('aquarium'), all(16).map((c) => ({ k: c < 4 ? 1 : 0, v: 0 })), all(16))).toBeCloseTo(SCRATCH_LINE);
+    expect(scratchValue(no('stars'), cells([1, 0.4], [1, 0.4], [2, 0], [3, 0], [3, 0]), all(5))).toBeCloseTo(1.6);
+    expect(scratchValue(no('vault'), cells([1, 0], [1, 0], [1, 0]), [0, 1])).toBe(0);
+    expect(scratchValue(no('vault'), cells([1, 0], [1, 0], [1, 0]), all(3))).toBe(SCRATCH_VAULT);
+  });
+
+  it('würfelt vollständige Lose, im Schnitt mit Gewinn, mit mehr Glück mehr', () => {
+    SCRATCH_TICKETS.forEach((t, i) => {
+      for (let k = 0; k < 200; k++) {
+        const x = scratchTicket(3, i, k, k % 36);
+        expect(x.cells).toHaveLength(t.cells);
+        expect(x).toEqual(scratchTicket(3, i, k, k % 36));
+        for (const c of x.cells) expect(Number.isFinite(c.v) && c.k >= 0).toBe(true);
+        const open = scratchSweep(i, x.cells);
+        expect(new Set(open).size).toBe(open.length);
+      }
+      if (t.price) expect(scratchAverage(i, 0, false)).toBeGreaterThan(1.05);
+      expect(scratchAverage(i, 0, false)).toBeLessThan(t.price ? 2 : 4);
+      expect(scratchAverage(i, 20, false)).toBeGreaterThan(scratchAverage(i, 0, false) * 1.2);
+    });
+  });
+
+  it('Kaufen, Öffnen, Einlösen: nur in dieser Reihenfolge, Abzüge nie unter null', () => {
+    const r = newScratchRun();
+    let at = 1000;
+    const go = (...x: [ScratchStep[0], number?, number?]) => scratchStep(r, 5, [x[0], (at += 300), ...x.slice(1)] as ScratchStep);
+    expect(go('e')).toBeNull();
+    expect(go('b', 1)).toBeNull();
+    expect(go('b', 0)).not.toBeNull();
+    // Unberührt tauschen oder zurücklegen: Geld und Nummer bleiben, golden wird es dadurch nicht
+    Object.assign(r, { open: 1, caps: 7 });
+    const golden = scratchCurrent(5, r.desk[0]!).gold;
+    expect(go('b', 1)).not.toBeNull();
+    expect(r).toMatchObject({ caps: 2, no: 1, desk: [{ i: 1, no: 0 }] });
+    expect(scratchCurrent(5, r.desk[0]!).gold).toBe(golden);
+    expect(go('e')!.idle).toBe(true);
+    expect(r).toMatchObject({ caps: 7, no: 0, done: 0, desk: [null] });
+    Object.assign(r, { open: 0, caps: 0 });
+    go('b', 0);
+    expect(go('o', 0)).not.toBeNull();
+    expect(go('b', 0)).toBeNull();
+    expect(go('o', 0)).toBeNull();
+    expect(go('o', 3)).toBeNull();
+    const worth = scratchWorth(r, 5);
+    expect(go('e')!.got).toBe(worth);
+    expect(r).toMatchObject({ caps: worth, total: worth, desk: [null], no: 1 });
+    // Zu schnell hintereinander
+    go('b', 0);
+    scratchStep(r, 5, ['e', at]);
+    expect(scratchStep(r, 5, ['b', at + 100, 0])).toBeNull();
+    // Blitze kosten höchstens, was da ist
+    const w = no('weather');
+    r.open = w;
+    for (let k = 0; k < 40; k++) {
+      r.caps = SCRATCH_TICKETS[w].price;
+      expect(go('b', w)).not.toBeNull();
+      scratchCurrent(5, r.desk[0]!).cells.forEach((c, j) => c.k === 2 && expect(go('o', j)).not.toBeNull());
+      const [total, streak, touched] = [r.total, r.streak, r.desk[0]!.open.length > 0];
+      expect(go('e')!.got).toBeLessThanOrEqual(0);
+      expect([r.caps, r.total, r.streak]).toEqual(touched ? [0, total, 0] : [SCRATCH_TICKETS[w].price, total, streak]);
+    }
+    // Drei Wünsche: das vierte Feld bleibt zu, auch mit dem Laubbläser
+    const p = no('wishes');
+    Object.assign(r, { open: p, caps: 1e9, blower: 1, air: 1 });
+    go('b', p);
+    go('o', 8);
+    expect(go('w')).not.toBeNull();
+    expect(r.desk[0]!.open).toHaveLength(3);
+    expect(go('o', 5)).toBeNull();
+    expect(go('w')).toBeNull();
+    for (const bad of [['b', 99], ['a', 0, 1], ['a', 1, -1], ['a', 1, 1.5], ['x', 0], ['g'], ['z']] as any[]) expect((go as any)(...bad)).toBeNull();
+  });
+
+  it('Tisch: mehrere Lose nebeneinander, Nummern gehen nicht verloren, alte Stände laufen weiter', () => {
+    const r = newScratchRun();
+    let at = 1000;
+    const go = (...x: [ScratchStep[0], number?, number?]) => scratchStep(r, 5, [x[0], at, ...x.slice(1)] as ScratchStep);
+    // Ein Platz zu Beginn, der zweite kostet 100
+    expect(go('b', 0, 1)).toBeNull();
+    r.caps = 99;
+    expect(go('d')).toBeNull();
+    r.caps = 100;
+    expect(go('d')).not.toBeNull();
+    expect(r).toMatchObject({ caps: 0, table: 1, desk: [null, null] });
+    // Zwei Lose auch ohne Pause dazwischen
+    expect(go('b', 0, 0)).not.toBeNull();
+    expect(go('b', 0, 1)).not.toBeNull();
+    expect(go('b', 0, 2)).toBeNull();
+    expect(go('b', 0, -1)).toBeNull();
+    at += 300;
+    expect(go('o', 1, 1)).not.toBeNull();
+    expect(r.desk.map((x) => x!.open)).toEqual([[], [1]]);
+    // Der erste Platz geht unberührt zurück: seine Nummer kommt als nächste wieder dran
+    expect(go('e', 0)!.idle).toBe(true);
+    expect(r).toMatchObject({ no: 2, back: [0], done: 0 });
+    expect(go('b', 0, 0)).not.toBeNull();
+    expect(r).toMatchObject({ no: 2, back: [], desk: [{ no: 0 }, { no: 1 }] });
+    const worth = scratchWorth(r, 5, 1);
+    expect(go('e', 1)!.got).toBe(worth);
+    expect(r.desk[1]).toBeNull();
+    // Größerer Tisch: kostet, reicht bis zur letzten Stufe, die Lose bleiben liegen
+    r.caps = 0;
+    expect(go('d')).toBeNull();
+    r.caps = 1e12;
+    for (const n of SCRATCH_TABLE.slice(2)) {
+      expect(go('d')).not.toBeNull();
+      expect([r.desk.length, r.last.length]).toEqual([n, n]);
+    }
+    expect(go('d')).toBeNull();
+    expect(r.desk[0]).toMatchObject({ no: 0 });
+    Object.assign(r, { blower: 1, air: 1 });
+    expect(go('b', 0, 8)).not.toBeNull();
+    expect(go('w', 8)).not.toBeNull();
+    expect([r.desk[0]!.open.length, r.desk[8]!.open.length]).toEqual([0, 3]);
+    r.total = 1e20;
+    expect(go('g')).not.toBeNull();
+    expect(r).toMatchObject({ table: 0, desk: [null] });
+
+    // Stand aus der ersten Fassung mit angefangenem Los
+    const e = engineOf('scratch');
+    const s = e.setup(1, cleanOptions(e, {}), seeded(1), 0) as any;
+    const { desk, last, back, table, ...old } = newScratchRun();
+    s.seats[0].run = { ...old, n: 2, start: 1000, t: 1300, no: 1, last: 1000, now: { i: 0, no: 0, luck: 0, golden: 4, price: 0, open: [2] } };
+    e.shift!(s, 50);
+    expect(s.seats[0].run).toMatchObject({ desk: [{ no: 0, open: [2] }], last: [1050], back: [], table: 0 });
+    expect(s.seats[0].run).not.toHaveProperty('now');
+    e.move(s, 0, { t: 'go', from: 2, q: [['o', 1400, 0], ['e', 1500], ['b', 1800, 0]] }, seeded(1), 2000);
+    expect(s.seats[0].run).toMatchObject({ n: 5, done: 1, desk: [{ no: 1 }] });
+
+    // Die zweite Fassung begann mit zwei Plätzen: Sie bleiben, der nächste Ausbau ist der dritte
+    const two = { ...newScratchRun(), caps: 300, table: 0, desk: [null, null], last: [0, 0] };
+    expect(scratchStep(two, 5, ['d', 1000])).not.toBeNull();
+    expect(two).toMatchObject({ caps: 0, table: 2, desk: [null, null, null] });
+  });
+
+  it('Roboter: egal wie oft gerechnet wird, Preise, Pause, Neueröffnung', () => {
+    const r = newScratchRun();
+    scratchStep(r, 5, ['h', 1000]);
+    Object.assign(r, { open: 3, caps: 1e6, plan: 5 });
+    const n = scratchBotMax(r, 2);
+    expect(scratchBotCost(r, 2, n)).toBeLessThanOrEqual(1e6);
+    expect(scratchBotCost(r, 2, n + 1)).toBeGreaterThan(1e6);
+    expect(scratchStep(r, 5, ['a', 1000, 2, 3])).not.toBeNull();
+    expect(scratchBotRate(r, 2).net).toBeGreaterThan(0);
+    const [once, often] = [structuredClone(r), structuredClone(r)];
+    scratchTo(once, 200_000);
+    for (let at = 1700; at < 200_000; at += 700) scratchTo(often, at);
+    scratchTo(often, 200_000);
+    expect(often.caps / once.caps).toBeCloseTo(1, 9);
+    expect(once.caps).toBeGreaterThan(r.caps);
+    expect(scratchAway(r, 65 * 60_000)).toBe(300 + 1800);
+    r.total = scratchNextPoint(r) * 1.0001;
+    expect(scratchPoints(r)).toBe(1);
+    r.total = 1e40;
+    r.stickers = [1, 2];
+    const more = scratchPoints(r);
+    expect(scratchStep(r, 5, ['g', 2000])).not.toBeNull();
+    expect(r).toMatchObject({ points: more, shops: 1, caps: 0, open: 0, plan: 0, desk: [null], stickers: [1, 2] });
+    SCRATCH_PERKS.forEach((_, i) => expect(scratchStep(r, 5, ['x', 2000, i])).not.toBeNull());
+    expect(scratchStep(r, 5, ['x', 2000, 0])).toBeNull();
+    r.total *= 1e10;
+    expect(scratchStep(r, 5, ['g', 2000])).not.toBeNull();
+    expect(r).toMatchObject({ caps: 1000, open: 2, tool: 3 });
+    expect(scratchUnit(r, 1)).toBeGreaterThan(SCRATCH_TICKETS[1].price * 6);
+  });
+
+  it('Server: doppelte Pakete, falsche Uhrzeiten, Zeitlimit, Ziel und Laden', () => {
+    const e = engineOf('scratch');
+    const make = (o: object) => e.setup(2, cleanOptions(e, o), seeded(1), 0) as any;
+    const s = make({ end: 'm10' });
+    const t0 = 1_000_000;
+    const q: ScratchStep[] = [['b', t0, 0], ['o', t0 + 100, 0], ['o', t0 + 200, 1], ['o', t0 + 300, 2], ['e', t0 + 400]];
+    e.move(s, 0, { t: 'go', from: 0, q }, seeded(1), t0 + 500);
+    const once = structuredClone(s.seats[0].run);
+    e.move(s, 0, { t: 'go', from: 0, q }, seeded(1), t0 + 600);
+    expect(s.seats[0].run).toEqual(once);
+    expect(once.done).toBe(1);
+    expect(() => e.move(s, 0, { t: 'go', from: 9, q }, seeded(1), t0 + 600)).toThrow();
+    expect(() => e.move(s, 0, { t: 'go', from: 5, q: [['b', t0 + 60_000, 0]] }, seeded(1), t0 + 1000)).toThrow();
+    expect(() => e.move(s, 0, { t: 'go', from: 5, q: [['b', t0 + 800, 5]] }, seeded(1), t0 + 1000)).toThrow();
+    const later = structuredClone(s);
+    e.shift!(later, 5 * 86_400_000);
+    expect(later.seats[0].run.last[0] - s.seats[0].run.last[0]).toBe(5 * 86_400_000);
+    expect(later.seats[1].run.start).toBe(0);
+    expect(e.deadline!(s)).toBe(t0 + 600_000);
+    expect(e.tick!(s, t0 + 600_000, seeded(1))).toBe(true);
+    expect(e.active(s)).toEqual([1]);
+    const race = make({ end: 'c6' });
+    e.move(race, 1, { t: 'go', from: 0, q: [['h', t0]] }, seeded(1), t0);
+    race.seats[1].run.total = 2e6;
+    e.move(race, 1, { t: 'go', from: 1, q: [['h', t0 + 5000]] }, seeded(1), t0 + 5000);
+    expect(race.seats[1]).toMatchObject({ done: true, time: 5000 });
+    e.move(race, 0, { t: 'giveup' }, seeded(1), t0 + 6000);
+    expect(e.result(race)!.winners).toEqual([1]);
+    expect(e.replaceable!(make({}))).toBe(false);
+  });
+});
+
+describe('Musterwerk', () => {
+  const make = (id: string, n: number, o: any) => {
+    const e = engineOf(id);
+    return { e, s: e.setup(n, cleanOptions(e, o), seeded(1), 1_000_000) as any };
+  };
+  const p = pwPattern;
+  const at = (x: number, y: number) => y * PW_SIZE + x;
+  /** Leere Karte mit allen Gebäuden; der Boden lässt sich im Test frei belegen */
+  const HALL = 58;
+  /** Technik wie in alten Spielständen: Halle 4 × 4 ab Feld 58 */
+  const world = (order = PW_ORDERS.length, tech = [1, 4, 0, 0, 0]): PwWorld => ({ ...pwLoad({ ...newPwSave(5), order, lvl: [0, 0, 0, 0, ...tech] }), ground: new Uint8Array(PW_SIZE * PW_SIZE) });
+  /** Baut aus Zeichnungen: [Gebäude, x, y, Richtung, Länge] */
+  const put = (w: PwWorld, ...list: [PwKind, number, number, number, number?][]) => {
+    for (const [kind, x, y, dir, n = 1] of list) {
+      pwApply(w, ['b', w.t, range(n).map((k): [number, number, number] => [at(x + [1, 0, -1, 0][dir] * k, y + [0, 1, 0, -1][dir] * k), PW[kind], dir])]);
+    }
+  };
+  const mine = (w: PwWorld, x: number, y: number, dir: number, what: number) => {
+    w.ground[at(x, y)] = what;
+    put(w, ['miner', x, y, dir]);
+  };
+  const items = (w: PwWorld) => [w.a, w.b, w.c, w.d].reduce((n, l) => n + l.filter(Boolean).length, 0);
+
+  it('Werkzeuge rechnen Muster richtig um', () => {
+    expect(pwRotate(p('111/000/000'))).toBe(p('001/001/001'));
+    expect(pwRotate(p('123/456/700'))).toBe(p('741/052/063'));
+    expect(pwMirror(p('123/456/700'))).toBe(p('321/654/007'));
+    expect(pwSaw(p('123/456/700'))).toEqual([p('100/400/700'), p('023/056/000')]);
+    expect(pwPress(p('111/111/111'), p('020/000/003'))).toBe(p('121/111/113'));
+    expect([pwMix(2, 3), pwMix(3, 2), pwMix(4, 3), pwMix(2, 4), pwMix(5, 2), pwMix(4, 4)]).toEqual([5, 5, 6, 7, 5, 4]);
+    // Vier Vierteldrehungen führen zurück
+    for (const o of PW_ORDERS) expect(pwRotate(pwRotate(pwRotate(pwRotate(o.pattern))))).toBe(o.pattern);
+  });
+
+  it('Aufträge: verschieden, alle Gebäude kommen vor, Zufallsmuster bleiben gleich', () => {
+    expect(new Set(PW_ORDERS.map((o) => o.pattern)).size).toBe(PW_ORDERS.length);
+    expect(['belt', 'miner', ...PW_ORDERS.flatMap((o) => o.unlock), 'tunnel', 'exit'].sort()).toEqual([...PW_KINDS].sort());
+    for (let i = 24; i < 200; i++) {
+      const o = pwOrder(77, i);
+      expect(o).toEqual(pwOrder(77, i));
+      expect(o.pattern).toBeGreaterThan(0);
+      expect(o.pattern).toBeLessThan(PW_PAINT);
+    }
+  });
+
+  it('jede Karte hat alle Rohstoffe in der Nähe und die Halle ist frei', () => {
+    for (let seed = 0; seed < 60; seed++) {
+      const g = pwGround(seed * 7919, 1);
+      const near = new Set<number>();
+      g.forEach((v, i) => {
+        if (v && pwHall({ lvl: [0, 0, 0, 0, 12] }, i)) throw new Error('hall');
+        const [dx, dy] = [(i % PW_SIZE) - 60, Math.floor(i / PW_SIZE) - 60];
+        if (v && dx * dx + dy * dy < 35 * 35) near.add(v);
+      });
+      expect([...near].sort()).toEqual([1, 2, 3, 4, 5, 6]);
+    }
+  });
+
+  it('Bänder: volle Leistung, keine Fliese geht verloren', () => {
+    const w = world(0);
+    const y = HALL;
+    // Zwei Förderer speisen dasselbe Band, zusammen eine Fliese pro Sekunde
+    mine(w, 40, y, 0, 1);
+    mine(w, 42, y - 1, 1, 1);
+    put(w, ['belt', 41, y, 0, 17]);
+    pwRun(w, [], 600);
+    expect(w.sold).toBeGreaterThanOrEqual(48);
+    expect(w.sold).toBeLessThanOrEqual(60);
+    expect(w.order).toBe(1);
+    // Drei Förderer hintereinander liefern dreimal so viel wie einer
+    const row = world();
+    for (const x of [40, 41, 42]) mine(row, x, y, 0, 1);
+    put(row, ['belt', 43, y, 0, 15]);
+    pwRun(row, [], 1000);
+    expect(row.sold).toBeGreaterThan(125);
+    // Ohne Abfluss staut es sich auf jedem Feld
+    const jam = world();
+    mine(jam, 40, y, 0, 1);
+    put(jam, ['belt', 41, y, 0, 5]);
+    pwRun(jam, [], 600);
+    expect(range(5).every((k) => jam.a[at(41 + k, y)])).toBe(true);
+    const before = items(jam);
+    pwRun(jam, [], 700);
+    expect(items(jam)).toBe(before);
+    // Wieder frei: Volle Bänder liefern mit Bandgeschwindigkeit
+    put(jam, ['belt', 46, y, 0, 12]);
+    pwRun(jam, [], 1000);
+    expect(jam.sold).toBeGreaterThan(5);
+  });
+
+  it('Säge, Drehen, Presse, Färben, Mischen in einer Fabrik', () => {
+    const w = world(PW_ORDERS.findIndex((o) => o.id === 'clover'));
+    const y = HALL;
+    // Gelb und Blau zu Grün, damit ein Kreuz färben und in die Halle
+    mine(w, 40, y - 2, 0, 5);
+    put(w, ['mixer', 41, y - 2, 0], ['belt', 42, y - 2, 0, 3], ['belt', 45, y - 2, 1, 2]);
+    mine(w, 41, y - 3, 1, 6);
+    mine(w, 43, y, 0, 2);
+    put(w, ['belt', 44, y, 0], ['painter', 45, y, 0], ['belt', 46, y, 0, 12]);
+    pwRun(w, [], 1400);
+    expect(w.have).toBeGreaterThan(50);
+    expect(w.coins).toBe(w.have * 8);
+
+    const cut = world();
+    mine(cut, 40, y, 0, 1);
+    put(cut, ['saw', 41, y, 0], ['belt', 42, y, 0], ['belt', 41, y - 1, 3]);
+    pwRun(cut, [], 60);
+    expect(cut.a[at(42, y)]).toBe(p('011/011/011'));
+    expect(cut.a[at(41, y - 1)]).toBe(p('100/100/100'));
+
+    const press = world();
+    mine(press, 40, y, 0, 2);
+    mine(press, 41, y + 1, 3, 3);
+    put(press, ['press', 41, y, 0], ['belt', 42, y, 0]);
+    pwRun(press, [], 60);
+    expect(press.a[at(42, y)]).toBe(p('111/111/111'));
+    // Farbe passt nicht in die Presse, eine Fliese nicht in den Mischer
+    const wrong = world();
+    mine(wrong, 40, y, 0, 4);
+    mine(wrong, 40, y + 2, 0, 1);
+    put(wrong, ['press', 41, y, 0], ['mixer', 41, y + 2, 0]);
+    pwRun(wrong, [], 100);
+    expect(wrong.a[at(41, y)] + wrong.a[at(41, y + 2)]).toBe(0);
+  });
+
+  it('Kreuzung, Verteiler und Sortierer', () => {
+    const y = HALL;
+    const w = world();
+    mine(w, 40, y, 0, 1);
+    mine(w, 42, y - 2, 1, 2);
+    put(w, ['belt', 41, y, 0], ['belt', 42, y - 1, 1], ['cross', 42, y, 0], ['belt', 43, y, 0, 2], ['belt', 42, y + 1, 1, 2]);
+    pwRun(w, [], 200);
+    expect(w.a[at(44, y)]).toBe(PW_GROUND[1]);
+    expect(w.a[at(42, y + 2)]).toBe(PW_GROUND[2]);
+
+    const s = world();
+    mine(s, 40, y, 0, 1);
+    put(s, ['splitter', 41, y, 0], ['belt', 41, y - 1, 3, 9], ['belt', 42, y, 0, 9], ['belt', 41, y + 1, 1, 9]);
+    pwRun(s, [], 20 * 9 + 10);
+    const on = (cells: number[]) => cells.filter((c) => s.a[c]).length;
+    const lanes = [on(range(9).map((k) => at(41, y - 1 - k))), on(range(9).map((k) => at(42 + k, y))), on(range(9).map((k) => at(41, y + 1 + k)))];
+    expect(Math.max(...lanes) - Math.min(...lanes)).toBeLessThanOrEqual(1);
+    expect(Math.min(...lanes)).toBeGreaterThan(0);
+
+    // Zwei Sorten auf einem Band: eingestellt auf das Kreuz geht nur das geradeaus
+    const f = world();
+    mine(f, 40, y, 0, 1);
+    mine(f, 41, y - 1, 1, 2);
+    put(f, ['belt', 41, y, 0, 2], ['sorter', 43, y, 0], ['belt', 44, y, 0, 13], ['trash', 43, y - 1, 0]);
+    pwApply(f, ['f', 0, at(43, y), PW_GROUND[2]]);
+    pwRun(f, [], 500);
+    for (let k = 0; k < 13; k++) expect([0, PW_GROUND[2]]).toContain(f.a[at(44 + k, y)]);
+    expect(f.a.some((x, i) => x === PW_GROUND[2] && i % PW_SIZE > 43)).toBe(true);
+  });
+
+  /** Echte Karte: vom nächsten Vorkommen der Fliese ein Band in die Halle legen */
+  const start = (s: ReturnType<typeof newPwSave>): PwCommand => {
+    const g = pwGround(s.seed, s.map);
+    let cell = -1;
+    g.forEach((v, i) => {
+      const far = (c: number) => Math.abs((c % PW_SIZE) - 60) + Math.abs(Math.floor(c / PW_SIZE) - 60);
+      if (v === 1 && (cell < 0 || far(i) < far(cell))) cell = i;
+    });
+    const list: [number, number, number][] = [];
+    let [x, y] = [cell % PW_SIZE, Math.floor(cell / PW_SIZE)];
+    while (!pwHall(s, at(x, y))) {
+      const dir = x < 59 ? 0 : x > 61 ? 2 : y < 59 ? 1 : 3;
+      list.push([at(x, y), list.length ? PW.belt : PW.miner, dir]);
+      if (dir % 2) y += dir === 1 ? 1 : -1;
+      else x += dir ? -1 : 1;
+    }
+    return ['b', 5, list];
+  };
+
+  it('Laden und Speichern mittendrin ändert nichts, verspätete Befehle gelten sofort', () => {
+    const s = newPwSave(9);
+    const once = pwLoad(s);
+    pwRun(once, [start(s)], 1500);
+    expect(once.sold).toBeGreaterThan(20);
+    let parts = s;
+    for (let t = 0; t <= 1500; t += 37) {
+      const w = pwLoad(JSON.parse(JSON.stringify(parts)));
+      pwRun(w, t ? [] : [start(s)], Math.min(1500, t + 37));
+      parts = pwSave(w);
+    }
+    expect(parts).toEqual(pwSave(once));
+    const late = pwLoad(s);
+    pwRun(late, [], 100);
+    pwRun(late, [start(s)], 120);
+    expect(late.count).toBe(once.count);
+    expect(late.t).toBe(120);
+  });
+
+  it('nur Freigeschaltetes, nur an erlaubten Stellen, Ausbau nur mit Geld', () => {
+    const w = world(0);
+    pwApply(w, ['b', 0, [[at(3, 3), PW.miner, 0], [at(4, 3), PW.saw, 0], [at(HALL, HALL), PW.belt, 0], [at(5, 3), PW.belt, 1]]]);
+    expect(w.count).toBe(1);
+    pwApply(w, ['u', 0, 0]);
+    expect(w.lvl[0]).toBe(0);
+    w.coins = 100;
+    pwApply(w, ['u', 0, 0]);
+    expect([w.lvl[0], w.coins]).toEqual([1, 40]);
+    pwApply(w, ['d', 0, [at(5, 3), at(6, 3)]]);
+    expect(w.count).toBe(0);
+  });
+
+  it('Server: rechnet höchstens die vergangene Zeit, überspringt Doppeltes, lehnt Unfug ab', () => {
+    const { e, s } = make('patterns', 2, { mode: 'own', end: 'm30' });
+    const t0 = s.worlds[0].at;
+    const cmd = start(s.worlds[0].w);
+    e.move(s, 0, { t: 'go', from: 0, to: 100, q: [cmd] }, seeded(1), t0 + 10_000);
+    expect(s.worlds[0].w.t).toBe(100);
+    e.move(s, 0, { t: 'go', from: 0, to: 120, q: [cmd] }, seeded(1), t0 + 12_000);
+    expect([s.seats[0].n, s.worlds[0].w.t, s.worlds[1].w.t]).toEqual([1, 120, 0]);
+    e.move(s, 0, { t: 'go', from: 1, to: 99_999, q: [] }, seeded(1), t0 + 13_000);
+    expect(s.worlds[0].w.t).toBe(150);
+    // Fenster einen Tag zu: höchstens eine Minute wird nachgeholt
+    e.move(s, 0, { t: 'go', from: 1, to: 99_999, q: [] }, seeded(1), t0 + 86_400_000);
+    expect(s.worlds[0].w.t).toBe(150 + 620);
+    for (const m of [null, {}, { t: 'go', from: 9, to: 1, q: [] }, { t: 'go', from: 1, to: 1, q: [['b', 1, [[-1, 1, 0]]]] }, { t: 'go', from: 1, to: 1, q: [['b', 1, [[5, 99, 0]]]] }, { t: 'go', from: 1, to: 1, q: [['u', 1, 9]] }, { t: 'go', from: 1, to: 1, q: [['b', 1, [[5, 3, 0, -1]]]] }, { t: 'go', from: 1, to: 1, q: [['x', 1]] }]) {
+      expect(() => e.move(s, 0, m, seeded(1), t0 + 86_400_000)).toThrow();
+    }
+    // Nach 30 Minuten Spielzeit ist Schluss
+    let now = t0 + 86_400_000;
+    while (e.active(s).includes(0)) e.move(s, 0, { t: 'go', from: 1, to: 1e6, q: [] }, seeded(1), (now += 60_000));
+    expect(s.worlds[0].w.t).toBe(18_000);
+    expect(s.worlds[0].w.order).toBeGreaterThan(0);
+    e.move(s, 1, { t: 'giveup' }, seeded(1), now);
+    expect(e.result(s)).toMatchObject({ winners: [0] });
+    expect(e.view(s, null).own).toBeNull();
+  });
+
+  it('gemeinsam: beide bauen an einer Fabrik, wer aussteigt, lässt sie stehen', () => {
+    const { e, s } = make('patterns', 2, { mode: 'coop', end: 'o9' });
+    const t0 = s.worlds[0].at;
+    e.move(s, 0, { t: 'go', from: 0, to: 50, q: [start(s.worlds[0].w)], show: true }, seeded(1), t0 + 5_000);
+    e.move(s, 1, { t: 'go', from: 0, to: 30, q: [['b', 10, [[at(2, 2), PW.belt, 0]]]] }, seeded(1), t0 + 5_100);
+    expect(s.worlds).toHaveLength(1);
+    expect(s.worlds[0].w.t).toBe(50);
+    expect(e.view(s, 1).own).toEqual(e.view(s, 0).own);
+    expect(pwLoad(s.worlds[0].w).kind[at(2, 2)]).toBe(PW.belt);
+    e.move(s, 0, { t: 'giveup' }, seeded(1), t0 + 6_000);
+    expect(e.active(s)).toEqual([1]);
+    s.worlds[0].w.order = 8;
+    s.worlds[0].w.have = 1e6;
+    s.worlds[0].w.lvl.fill(7, 0, 4);
+    expect(e.result(s)).toBeNull();
+    s.worlds[0].w.order = 9;
+    e.move(s, 1, { t: 'go', from: 1, to: 60, q: [] }, seeded(1), t0 + 7_000);
+    expect(e.result(s)).toMatchObject({ winners: [1] });
+  });
+
+  it('Sägemuster und Drehwinkel: je Gebäude, erst nach dem Ausbau, bleiben beim Drehen und Speichern', () => {
+    expect(pwSaw(p('123/456/712'), 0b101000101)).toEqual([p('103/000/702'), p('020/456/010')]);
+    expect(pwRotate(p('123/456/700'), 1)).toBe(p('412/753/006'));
+    expect(pwRotate(p('123/456/700'), 4)).toBe(p('007/654/321'));
+    for (let k = 1; k < 8; k++) expect(pwRotate(pwRotate(p('123/456/712'), k), 8 - k)).toBe(p('123/456/712'));
+    // Jedes Sägemuster und jede Drehung genau einmal
+    expect(new Set(PW_CUTS.flat()).size).toBe(PW_CUTS.flat().length);
+    expect(PW_TURNS.flat().sort()).toEqual([1, 2, 3, 4, 5, 6, 7]);
+
+    const row = 0b111;
+    const low = world();
+    put(low, ['saw', 41, HALL, 0]);
+    pwApply(low, ['f', 0, at(41, HALL), row]);
+    expect(low.b[at(41, HALL)]).toBe(0);
+    const w = world(24, [1, 4, 2, 2, 0]);
+    mine(w, 40, HALL, 0, 1);
+    put(w, ['belt', 42, HALL, 0], ['belt', 41, HALL - 1, 3], ['belt', 41, HALL + 1, 1]);
+    pwApply(w, ['b', 0, [[at(41, HALL), PW.saw, 0, row]]]);
+    pwRun(w, [], 60);
+    expect(w.a[at(41, HALL - 1)]).toBe(p('111/000/000'));
+    expect(w.a[at(42, HALL)]).toBe(p('000/111/111'));
+    // Drehen behält das Muster, auch gespeichert; zu hohe Stufen und leere Muster werden abgelehnt
+    pwApply(w, ['b', 60, [[at(41, HALL), PW.saw, 1]]]);
+    for (const bad of [0b10000, 511, 512]) pwApply(w, ['f', 60, at(41, HALL), bad]);
+    expect(pwLoad(pwSave(w)).b[at(41, HALL)]).toBe(row);
+    pwApply(w, ['b', 60, [[at(50, 9), PW.turner, 0, 4], [at(50, 10), PW.turner, 0, 1]]]);
+    expect([w.b[at(50, 9)], w.b[at(50, 10)]]).toEqual([4, 0]);
+  });
+
+  it('Förderer in Reihe: nur so viele wie ausgebaut schieben durch', () => {
+    const sold = (row: number, n: number) => {
+      const w = world(24, [1, row, 0, 0, 0]);
+      // Schnelle Bänder, sonst bremst das Band ab dem vierten Förderer
+      w.lvl[0] = 2;
+      for (let k = 0; k < n; k++) mine(w, 50 - k, HALL, 0, 1);
+      put(w, ['belt', 51, HALL, 0, 7]);
+      pwRun(w, [], 1000);
+      return w.sold;
+    };
+    expect(sold(0, 2)).toBe(sold(0, 1));
+    expect(sold(1, 2)).toBeGreaterThan(sold(0, 1) * 1.8);
+    expect(sold(1, 4)).toBe(sold(1, 2));
+    expect(sold(4, 5)).toBeGreaterThan(sold(3, 5));
+    expect(sold(4, 8)).toBe(sold(4, 5));
+  });
+
+  it('Halle wächst von 3 × 3 auf 15 × 15, verdrängt Gebäude und nimmt weiter an', () => {
+    const w = world(0, [0, 0, 0, 0, 0]);
+    const size = () => range(PW_SIZE * PW_SIZE).filter((c) => pwHall(w, c)).length;
+    mine(w, 46, 60, 0, 1);
+    put(w, ['belt', 47, 60, 0, 12]);
+    expect(size()).toBe(9);
+    pwApply(w, ['u', 0, 4]);
+    expect(size()).toBe(9);
+    w.coins = 1e9;
+    for (let k = 4; k <= 15; k++) {
+      pwApply(w, ['u', 0, 4]);
+      expect(size()).toBe(k * k);
+    }
+    const coins = w.coins;
+    pwApply(w, ['u', 0, 4]);
+    expect([size(), w.coins]).toEqual([225, coins]);
+    expect(w.count).toBe(7);
+    pwRun(w, [], 200);
+    expect(w.sold).toBeGreaterThan(3);
+    // Technik für Gebäude, die es noch nicht gibt, ist gesperrt
+    pwApply(w, ['u', 0, 6]);
+    pwApply(w, ['u', 0, 8]);
+    expect(w.lvl.slice(6)).toEqual([0, 0, 0]);
+  });
+
+  it('Halle verschieben: je 150 Münzen, reißt ab, was im Weg steht, und nimmt am neuen Platz an', () => {
+    const w = world(0, [0, 0, 0, 0, 0]);
+    mine(w, 46, 60, 0, 1);
+    put(w, ['belt', 47, 60, 0, 12], ['belt', 90, 90, 0]);
+    w.coins = 149;
+    pwApply(w, ['m', 0, at(52, 60)]);
+    expect([w.coins, pwHall(w, at(60, 60))]).toEqual([149, true]);
+    w.coins = 310;
+    // Derselbe Platz kostet nichts
+    pwApply(w, ['m', 0, at(60, 60)]);
+    expect(w.coins).toBe(310);
+    pwApply(w, ['m', 0, at(52, 60)]);
+    expect([w.coins, pwHall(w, at(51, 59)), pwHall(w, at(53, 61)), pwHall(w, at(54, 60)), pwHall(w, at(60, 60))]).toEqual([160, true, true, false, false]);
+    expect([w.kind[at(50, 60)], w.kind[at(52, 60)], w.kind[at(54, 60)]]).toEqual([PW.belt, 0, PW.belt]);
+    const again = pwLoad(JSON.parse(JSON.stringify(pwSave(w))));
+    again.ground = w.ground;
+    for (const x of [w, again]) pwRun(x, [], 200);
+    expect(again.sold).toBe(w.sold);
+    expect(w.sold).toBeGreaterThan(3);
+    // Am Rand bleibt sie ganz auf der Karte, auch wenn sie dort wächst
+    w.coins = 1e6;
+    pwApply(w, ['m', 200, at(0, PW_SIZE - 1)]);
+    pwApply(w, ['u', 200, 4]);
+    expect([range(PW_SIZE * PW_SIZE).filter((c) => pwHall(w, c)).length, pwHall(w, at(0, PW_SIZE - 1))]).toEqual([16, true]);
+    expect([pwValid(['m', 0, at(3, 3)]), pwValid(['m', 0, PW_SIZE * PW_SIZE]), pwValid(['m', 0, -1]), pwValid(['m', 0])]).toEqual([true, false, false, false]);
+  });
+
+  it('Tunnel: unterquert 3, 5 oder 7 Felder mit voller Bandleistung, keine Fliese geht verloren', () => {
+    const line = (level: number, under: number) => {
+      const w = world(24, [1, 4, 0, 0, level]);
+      for (const x of [40, 41, 42]) mine(w, x, HALL, 0, 1);
+      put(w, ['belt', 43, HALL, 0], ['tunnel', 44, HALL, 0], ['trash', 45, HALL, 0], ['exit', 45 + under, HALL, 0], ['belt', 46 + under, HALL, 0, 12 - under]);
+      pwRun(w, [], 1000);
+      return w;
+    };
+    expect(line(0, 1).sold).toBe(0);
+    [3, 5, 7].forEach((max, i) => {
+      expect(line(i + 1, max).sold).toBeGreaterThan(125);
+      expect(line(i + 1, max + 1).sold).toBe(0);
+    });
+    // Ein zweiter Eingang gleicher Richtung nimmt sich den Ausgang, quer liegende stören nicht
+    const w = world(24, [1, 4, 0, 0, 3]);
+    put(w, ['tunnel', 10, 10, 0], ['exit', 16, 10, 0], ['tunnel', 13, 8, 1], ['exit', 13, 12, 1], ['exit', 14, 10, 2]);
+    expect(pwTunnelEnd(w, at(10, 10))).toBe(at(16, 10));
+    expect(pwTunnelEnd(w, at(16, 10))).toBe(at(10, 10));
+    expect(pwTunnelEnd(w, at(13, 8))).toBe(at(13, 12));
+    put(w, ['tunnel', 12, 10, 0]);
+    expect(pwTunnelEnd(w, at(10, 10))).toBe(-1);
+    expect(pwTunnelEnd(w, at(16, 10))).toBe(at(12, 10));
+    // Verstopft: Es staut sich und läuft danach weiter; zerlegt gerechnet kommt dasselbe heraus
+    const jam = world(24, [1, 4, 0, 0, 1]);
+    mine(jam, 40, HALL, 0, 1);
+    put(jam, ['tunnel', 41, HALL, 0], ['exit', 44, HALL, 0]);
+    pwRun(jam, [], 400);
+    const before = items(jam);
+    pwRun(jam, [], 500);
+    expect(items(jam)).toBe(before);
+    expect(jam.a[at(44, HALL)]).toBe(PW_GROUND[1]);
+    const again = { ...pwLoad(JSON.parse(JSON.stringify(pwSave(jam)))), ground: jam.ground };
+    for (const x of [jam, again]) put(x, ['belt', 45, HALL, 0, 13]);
+    pwRun(jam, [], 900);
+    for (let t = 510; t <= 900; t += 13) pwRun(again, [], t);
+    expect(pwSave(again)).toEqual(pwSave(jam));
+    expect(jam.sold).toBeGreaterThan(10);
+  });
+
+  it('alte Spielstände: gleiche Karte, Halle 4 × 4, Förderer schieben weiter durch', () => {
+    const { map: _, ...rest } = newPwSave(5);
+    const w = pwLoad({ ...rest, lvl: [2, 1, 0, 0] });
+    expect(w.lvl).toEqual([2, 1, 0, 0, 1, 4, 0, 0, 0]);
+    expect(w.ground).toBe(pwGround(5));
+    expect(pwHall(w, at(58, 58)) && !pwHall(w, at(57, 58))).toBe(true);
+    expect(pwLoad(pwSave(w)).ground).toBe(w.ground);
+  });
+
+  it('Schnelligkeit: eine volle Fabrik rechnet eine Minute in Bruchteilen einer Sekunde', () => {
+    const w = world();
+    for (let y = 2; y < 56; y += 2) {
+      mine(w, 2, y, 0, 1);
+      put(w, ['belt', 3, y, 0, 50]);
+    }
+    const from = Date.now();
+    pwRun(w, [], 600);
+    expect(Date.now() - from).toBeLessThan(1500);
+    expect(pwSave(w).b.length).toBeLessThan(60_000);
+  });
+});
+
+describe('Strippenzieher', () => {
+  const make = (n: number, o: any) => {
+    const e = engineOf('heap');
+    return { e, s: e.setup(n, cleanOptions(e, o), seeded(1), 1_000_000) as any };
+  };
+  /** Geübte Person: läuft, zieht, steckt ein, kauft das Günstigste. Liefert die Uhrzeit nach dem nächsten Kabel */
+  const work = (w: HpWorld, seat: number, t: number, exec: (s: HpStep) => unknown): number => {
+    const h = hpHall(w.seed, w.hall);
+    const p = w.players[seat];
+    const walk = (x: number, z: number) => (Math.max(0, Math.hypot(p.x - x, p.z - z) - hpReach(w)) / hpSpeed(w)) * 1000 * 1.3;
+    if (hpCleared(w)) return exec(['n', t, w.hall, 0]), t + 3000;
+    if (w.broken >= 0) {
+      const r = h.racks[w.broken];
+      t += Math.round(walk(r.x, r.z)) + 1500;
+      return exec(['r', t, w.hall, w.broken]), t;
+    }
+    const buy = HP_UPGRADES.map((u, i) => [w.up[i] < u.max ? hpCost(i, w.up[i]) : Infinity, i]).sort((a, b) => a[0] - b[0])[0];
+    if (buy[0] <= w.coins) exec(['u', t, w.hall, buy[1] * 10 + w.up[buy[1]] + 1]);
+    for (let k = 0; k < 8 && p.hold.length < hpCarry(w); k++) {
+      const free = h.cables.map((_, i) => i).filter((i) => hpInHeap(w, i)).sort((a, b) => hpTangle(w, a) - hpTangle(w, b));
+      if (!free.length) break;
+      t += Math.round(walk(h.cables[free[0]].x, h.cables[free[0]].z) + hpPullMs(w, free[0])) + 700;
+      exec(['g', t, w.hall, free[0]]);
+    }
+    for (const i of [...p.hold]) for (const b of [0, 1]) {
+      if (Number(w.c[i]) & (b + 1) || h.cables[i].ends[b] >> 5 === w.broken) continue;
+      const [x, , z] = hpPort(h, h.cables[i].ends[b]);
+      t += Math.round(walk(x, z)) + 1300;
+      exec(['p', t, w.hall, i * 2 + b]);
+    }
+    return t;
+  };
+
+  it('jede Halle geht auf: jeder Anschluss genau einmal, kein Kabel im Kreis, alles erreichbar', () => {
+    for (let seed = 0; seed < 25; seed++) HP_HALLS.forEach(({ cables }, i) => {
+      const h = hpHall(seed * 7919, i);
+      const ends = h.cables.flatMap((c) => c.ends);
+      expect(h.cables.length).toBe(cables);
+      expect(new Set(ends).size).toBe(h.racks.length * h.ports);
+      expect(h.cables.every((c) => c.ends[0] >> 5 !== c.ends[1] >> 5)).toBe(true);
+      expect(ends.every((a) => (a & 31) < h.ports)).toBe(true);
+      for (const a of ends) {
+        const [x, y, z] = hpPort(h, a);
+        expect(Math.abs(x)).toBeLessThan(h.hx - 0.5);
+        expect(Math.abs(z)).toBeLessThan(h.hz - 0.5);
+        expect(y).toBeGreaterThan(0.2);
+        expect(y).toBeLessThan(HP_RACK.h);
+      }
+      // Gänge sind breit genug und nichts steht im Haufen
+      for (const r of h.racks) expect(Math.abs(r.x)).toBeGreaterThan(h.radius + 2);
+    });
+    expect(hpAddress(hpHall(1, 4), 5 * 32 + 3)).toBe('A6-4');
+  });
+
+  it('prüft Reihenfolge, Hände, Wege und Zeiten', () => {
+    const w = newHpWorld(3, 5, 2);
+    const h = hpHall(3, 0);
+    const T = 1_000_000;
+    const top = h.cables.length - 1;
+    expect(hpTangle(w, top)).toBe(0);
+    expect(hpStep(w, 0, ['p', T, 0, top * 2])).toBeNull();
+    expect(hpStep(w, 0, ['g', T, 0, top])).toBe('grab');
+    // schon vergeben, Hand voll, falsche Halle
+    expect(hpStep(w, 1, ['g', T, 0, top])).toBeNull();
+    expect(hpStep(w, 0, ['g', T + 9000, 0, 0])).toBeNull();
+    expect(hpStep(w, 1, ['g', T, 1, 0])).toBeNull();
+    expect(hpStep(w, 1, ['p', T, 0, top * 2])).toBeNull();
+    expect(hpStep(w, 0, ['p', T + 9000, 0, top * 2])).toBe('plug');
+    expect(hpStep(w, 0, ['p', T + 19000, 0, top * 2])).toBeNull();
+    // fallen lassen löst auch den ersten Stecker
+    expect(hpStep(w, 0, ['d', T + 19000, 0, top])).toBe('drop');
+    expect(w.c[top]).toBe('0');
+    expect(hpStep(w, 0, ['g', T + 29000, 0, top])).toBe('grab');
+    expect(hpStep(w, 0, ['p', T + 39000, 0, top * 2 + 1])).toBe('plug');
+    expect(hpStep(w, 0, ['p', T + 49000, 0, top * 2])).toBe('done');
+    expect([hpDone(w), w.total, w.coins > 0, w.players[0].hold.length]).toEqual([1, 1, true, 0]);
+    expect(hpStep(w, 0, ['n', T + 50000, 0, 0])).toBeNull();
+    // Ziehen dauert, auch wenn man schon daneben steht
+    const other = h.cables.findIndex((c, i) => hpInHeap(w, i));
+    expect(hpStep(w, 0, ['g', T + 49001, 0, other])).toBeNull();
+    // Durch die größte Halle kommt niemand in einer Zehntelsekunde
+    const big = { ...newHpWorld(3, 5, 1), hall: 4, c: '0'.repeat(312) };
+    const far = hpHall(3, 4).cables.findIndex((c) => Math.abs(hpPort(hpHall(3, 4), c.ends[0])[0] - hpPort(hpHall(3, 4), c.ends[1])[0]) > 14);
+    big.players[0].hold = [far];
+    expect(hpStep(big, 0, ['p', T, 4, far * 2])).toBe('plug');
+    expect(hpStep(big, 0, ['p', T + 100, 4, far * 2 + 1])).toBeNull();
+    expect(hpStep(big, 0, ['p', T + 6000, 4, far * 2 + 1])).toBe('done');
+  });
+
+  it('Magnet nimmt nur Passendes und nie zu viel, ausgefallene Schränke müssen repariert werden', () => {
+    const w = newHpWorld(5, 5, 1);
+    w.up = [0, 2, 0, 0, 3, 0, 0];
+    const h = hpHall(5, 0);
+    hpStep(w, 0, ['g', 1_000_000, 0, 19]);
+    expect(w.players[0].hold.length).toBeLessThanOrEqual(3);
+    const racks = h.cables[19].ends.map((e) => e >> 5);
+    for (const i of w.players[0].hold) expect(h.cables[i].ends.some((e) => racks.includes(e >> 5))).toBe(true);
+    w.broken = racks[0];
+    expect(hpStep(w, 0, ['p', 1_020_000, 0, 38])).toBeNull();
+    expect(hpStep(w, 0, ['r', 1_020_000, 0, racks[0]])).toBe('fix');
+    expect(hpStep(w, 0, ['p', 1_040_000, 0, 38])).toBe('plug');
+  });
+
+  it('ist in vernünftiger Zeit zu schaffen, alle Ausbauten lohnen sich', () => {
+    const w = newHpWorld(11, 5, 1);
+    let t = 1_000_000;
+    const ends: number[] = [];
+    let steps = 0;
+    while (!hpOver(w)) {
+      const hall = w.hall;
+      t = work(w, 0, t, (s) => {
+        if (!hpStep(w, 0, s)) throw new Error(`refused ${s}`);
+      });
+      if (hpCleared(w) && ends.length === hall) ends.push(Math.round((t - 1_000_000) / 60_000));
+      if (++steps > 5000) throw new Error('stuck');
+    }
+    if (process.env.HEAP_LOG) console.log(ends, w.up, w.coins);
+    expect(w.total).toBe(643);
+    expect(w.up).toEqual(HP_UPGRADES.map((u) => u.max));
+    expect(ends[0]).toBeLessThan(8);
+    expect(ends[4]).toBeGreaterThan(40);
+    expect(ends[4]).toBeLessThan(150);
+  });
+
+  it('gemeinsam: gleiche Halle, doppelte Pakete und Wettläufe schaden nicht, Aufgeben legt Kabel zurück', () => {
+    const { e, s } = make(2, { mode: 'coop', halls: 1 });
+    const now = 2_000_000;
+    const go = (seat: number, from: number, q: HpStep[], at = now, more = {}) => e.move(s, seat, { t: 'go', from, q, ...more }, seeded(1), at);
+    go(0, 0, [['g', now, 0, 19]]);
+    go(0, 0, [['g', now, 0, 19]]);
+    expect(s.seats[0].n).toBe(1);
+    // zu spät: wird gezählt, ändert aber nichts
+    go(1, 0, [['g', now, 0, 19]]);
+    expect([s.seats[1].n, s.worlds[0].players[1].hold]).toEqual([1, []]);
+    // aus der Zukunft
+    go(1, 1, [['g', now + 60_000, 0, 3]]);
+    expect(s.worlds[0].players[1].hold).toEqual([]);
+    expect(() => go(1, 9, [])).toThrow();
+    expect(() => go(1, 2, [['x', 1, 1, 1] as any])).toThrow();
+    expect(() => go(1, 2, [], now, { hall: 0, pos: [NaN, 0, 0] })).toThrow();
+    go(1, 2, [], now, { hall: 0, pos: [999, 1.234, 2] });
+    expect(s.worlds[0].players[1].pos).toEqual([expect.any(Number), 1.23, 2]);
+    expect(s.worlds[0].players[1].pos[0]).toBeLessThan(20);
+    expect(e.view(s, 1).own.players[0].hold).toEqual([19]);
+    expect(e.view(s, null).own).toBeNull();
+    e.move(s, 0, { t: 'giveup' }, seeded(1), now);
+    expect(s.worlds[0].players[0].hold).toEqual([]);
+    expect(e.result(s)).toBeNull();
+    // Die andere Person macht allein fertig
+    let t = now;
+    while (!e.result(s)) t = work(s.worlds[0], 1, t, (q) => go(1, s.seats[1].n, [q], t + 600_000));
+    expect(s.worlds[0].total).toBe(20);
+    expect(e.result(s)).toMatchObject({ winners: [1], scores: [20, 20] });
+  });
+
+  it('um die Wette: die kürzeste Spielzeit gewinnt, sonst die meisten Kabel; Spielstände gehen durch JSON', () => {
+    const { e, s: first } = make(2, { mode: 'own', halls: 1 });
+    let s = first;
+    const play = (seat: number, slow: number, max = 99) => {
+      let t = 3_000_000;
+      for (let k = 0; k < max && !s.seats[seat].done; k++) {
+        t = work(s.worlds[seat], 0, t, (q) => e.move(s, seat, { t: 'go', from: s.seats[seat].n, q: [q] }, seeded(1), q[1])) + slow;
+        s = JSON.parse(JSON.stringify(s));
+      }
+    };
+    play(0, 4000);
+    expect(e.active(s)).toEqual([1]);
+    expect(e.info!(s, 0)).toEqual({ cables: 20 });
+    play(1, 0);
+    expect(e.result(s)).toMatchObject({ winners: [1], scores: [20, 20] });
+    ({ s } = make(2, { mode: 'own', halls: 5 }));
+    play(1, 0, 3);
+    e.reseat!(s, [false, true]);
+    expect(e.active(s)).toEqual([1]);
+    e.move(s, 1, { t: 'giveup' }, seeded(1), 1);
+    expect(e.result(s)).toMatchObject({ winners: [1] });
+  });
+
+  /** Spielt ein ganzes Spiel mit Uhr; `slow` streckt jeden Schritt */
+  const race = (w: HpWorld, slow: number) => {
+    let [t, real] = [1_000_000, 1_000_000];
+    let low = Infinity;
+    for (let k = 0; k < 5000 && !hpOver(w); k++) t = work(w, 0, t, (q) => {
+      const at = Math.round(1_000_000 + (q[1] - 1_000_000) * slow);
+      // Wer spielt, meldet sich alle zwei Sekunden
+      for (real += HP_TICK_MS; real < at; real += HP_TICK_MS) hpStep(w, 0, ['t', real, w.hall, 0]);
+      real = at;
+      if (!hpCleared(w)) low = Math.min(low, hpLeft(w, at));
+      return hpStep(w, 0, [q[0], at, q[2], q[3]]);
+    });
+    return low;
+  };
+  it('mit Uhr: Geübte schaffen alle Hallen, wer trödelt, verliert nach drei Versuchen', () => {
+    const fast = newHpWorld(11, 5, 1, 'tight');
+    race(fast, 1);
+    expect([fast.total, fast.lives, hpLost(fast)]).toEqual([643, HP_LIVES, false]);
+    const easy = newHpWorld(11, 5, 1, 'timer');
+    race(easy, 1.5);
+    expect([easy.total, easy.lives]).toEqual([643, HP_LIVES]);
+    const late = newHpWorld(11, 5, 1, 'tight');
+    race(late, 4);
+    expect([late.hall, late.lives, hpLost(late)]).toEqual([0, 0, true]);
+  });
+
+  it('mit Uhr: Pausen zählen nicht, Kabel bringen Zeit, abgelaufene Zeit setzt die Halle zurück', () => {
+    const { start, cable, max } = HP_CLOCKS.timer;
+    const w = newHpWorld(3, 2, 1, 'timer');
+    const T = 1_000_000;
+    const top = hpHall(3, 0).cables.length - 1;
+    expect(hpStep(newHpWorld(3, 2, 1), 0, ['t', T, 0, 0])).toBeNull();
+    expect(hpStep(w, 0, ['t', T, 0, 0])).toBe('tick');
+    expect(w.left).toBe(start);
+    hpStep(w, 0, ['t', T + 2000, 0, 0]);
+    expect([w.left, hpLeft(w, T + 5000)]).toEqual([start - 2000, start - 5000]);
+    // eine Stunde Pause
+    let t = T + 3_600_000;
+    expect(hpStep(w, 0, ['g', t, 0, top])).toBe('grab');
+    expect(w.left).toBe(start - 2000);
+    w.players[0].x = w.players[0].z = 0;
+    hpStep(w, 0, ['p', (t += 5000), 0, top * 2]);
+    hpStep(w, 0, ['p', (t += 5000), 0, top * 2 + 1]);
+    expect(w.left).toBe(start - 12_000 + cable);
+    w.left = max - 1;
+    w.players[0].hold = [0];
+    hpStep(w, 0, ['p', (t += 10_000), 0, 0]);
+    expect(hpStep(w, 0, ['p', (t += 10_000), 0, 1])).toBe('done');
+    expect(w.left).toBe(max);
+    w.up[0] = 2;
+    const coins = w.coins;
+    for (let k = 0; hpStep(w, 0, ['t', (t += 2000), 0, 0]) !== 'late'; k++) if (k > 99) throw new Error('stuck');
+    expect(w).toMatchObject({ lives: 2, left: start, total: 0, coins, hall: 0, c: '0'.repeat(top + 1) });
+    expect([w.up[0], w.players[0].hold]).toEqual([2, []]);
+    w.lives = 1;
+    w.c = '3' + w.c.slice(1);
+    w.total = 1;
+    while (hpStep(w, 0, ['t', (t += 2000), 0, 0]) !== 'lost');
+    expect([hpLost(w), hpOver(w), w.total]).toEqual([true, true, 1]);
+    expect(hpStep(w, 0, ['t', t + 2000, 0, 0])).toBeNull();
+  });
+
+  it('mit Uhr: das Ende gilt für das ganze Team, im Wettlauf nur für eine Person', () => {
+    const lose = (e: any, s: any, seat: number) => {
+      for (let t = 2_000_000; !s.seats[seat].done; t += 2000) e.move(s, seat, { t: 'go', from: s.seats[seat].n, q: [['t', t, 0, 0]] }, seeded(1), t);
+    };
+    const team = make(3, { mode: 'coop', clock: 'timer' });
+    // Weniger Zeit je Kabel gibt es nur, wenn wirklich mehrere mit anpacken
+    const w = team.s.worlds[0];
+    w.players[0].t = w.players[1].t = 1_900_000;
+    expect(hpBonus(w, 1_910_000)).toBeLessThan(HP_CLOCKS.timer.cable);
+    w.players[1].t = 1_000_000;
+    expect(hpBonus(w, 1_910_000)).toBe(HP_CLOCKS.timer.cable);
+    lose(team.e, team.s, 0);
+    expect(team.e.result(team.s)).toMatchObject({ winners: [], reason: 'Time is up' });
+    const duel = make(2, { mode: 'own', clock: 'tight' });
+    lose(duel.e, duel.s, 0);
+    expect(duel.e.active(duel.s)).toEqual([1]);
+    expect(make(1, {}).s.worlds[0]).not.toHaveProperty('clock');
   });
 });
 

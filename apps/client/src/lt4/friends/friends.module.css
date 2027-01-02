@@ -323,3 +323,44 @@
     opacity: 1;
   }
 }
+
+/* Sticker */
+.sticker {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+.stickerTile,
+.stickerTab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+
+  & img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+
+  &:hover,
+  &:focus-visible {
+    background: light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-5));
+  }
+}
+
+.stickerTile {
+  aspect-ratio: 1;
+  padding: 6px;
+}
+
+.stickerTab {
+  flex: 0 0 34px;
+  height: 34px;
+  padding: 3px;
+}
+
+.stickerSection + .stickerSection {
+  margin-top: var(--mantine-spacing-sm);
+}

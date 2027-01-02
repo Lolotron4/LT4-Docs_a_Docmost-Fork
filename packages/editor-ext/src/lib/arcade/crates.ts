@@ -49,6 +49,17 @@ export const CRATE_PAR: Record<string, number[]> = {
   hard: [65, 63, 87, 73, 59, 73, 57, 112, 76, 71, 103, 106],
 };
 
+/** Nummer einer Stufe = Platz in der Liste + CRATE_TURN × Lage (0–7: gedreht und gespiegelt, für den Endlos-Modus) */
+export const CRATE_TURN = 100;
+export function crateLevel(pack: string, id: number): string {
+  let rows = CRATE_LEVELS[pack][id % CRATE_TURN].split("|");
+  const turn = Math.floor(id / CRATE_TURN);
+  if (turn & 1) rows = rows.map((r) => [...r].reverse().join(""));
+  if (turn & 2) rows = [...rows].reverse();
+  if (turn & 4) rows = [...rows[0]].map((_, x) => rows.map((r) => r[x]).join(""));
+  return rows.join("|");
+}
+
 export interface CrateField {
   w: number;
   walls: boolean[];

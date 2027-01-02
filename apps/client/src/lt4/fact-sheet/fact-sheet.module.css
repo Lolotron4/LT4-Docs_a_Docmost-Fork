@@ -1,0 +1,454 @@
+/* LT4-Fork: Steckbrief-Block */
+.wrapper {
+  margin: 1rem 0;
+  border-radius: var(--mantine-radius-md);
+}
+
+.wrapper p {
+  margin: 0;
+}
+
+/* ------------------------------------------------------- Kopf */
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin-bottom: 10px;
+}
+
+.header:empty {
+  display: none;
+}
+
+.headerIcon {
+  flex-shrink: 0;
+  color: var(--mantine-primary-color-filled);
+}
+
+.title {
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.titleField {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.asOf {
+  font-size: var(--mantine-font-size-sm);
+  color: var(--mantine-color-dimmed);
+}
+
+.asOfEdit {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.asOfField {
+  width: 84px;
+  border-bottom: 1px dashed var(--mantine-color-default-border);
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+/* ------------------------------------------------------- Abschnitte */
+
+/* Unter 220px Breite rutscht ein Abschnitt unter den anderen */
+.sectionRow {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(220px, var(--fact-beside, 100%))), 1fr));
+  gap: 20px 24px;
+}
+
+.sectionRow + .sectionRow {
+  margin-top: 24px;
+}
+
+.section {
+  min-width: 0;
+}
+
+/* ------------------------------------------------------- Karten */
+
+/* --fact-min: gewünschte Kartenbreite; unter 170px rutschen Karten nach unten */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(170px, var(--fact-min, 230px))), 1fr));
+  gap: 14px;
+}
+
+.card {
+  position: relative;
+  min-width: 0;
+  padding: 16px 18px;
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: 14px;
+  background: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-6));
+  break-inside: avoid;
+}
+
+.editCard {
+  display: flex;
+  flex-direction: column;
+  padding: 16px 24px 8px;
+}
+
+.cardTitle {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 26px;
+  margin-bottom: 6px;
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.cardTitle > :global(.mantine-TextInput-root) {
+  flex: 1;
+  min-width: 0;
+}
+
+.icon {
+  flex-shrink: 0;
+  color: var(--mantine-primary-color-filled);
+}
+
+.row {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(64px, 36%) minmax(0, 1fr);
+  gap: 10px;
+  padding: 7px 0;
+  font-size: var(--mantine-font-size-sm);
+  line-height: 1.5;
+}
+
+.row + .row {
+  border-top: 1px solid light-dark(var(--mantine-color-gray-2), var(--mantine-color-dark-4));
+}
+
+.label {
+  min-width: 0;
+  font-weight: 500;
+  color: var(--mantine-color-dimmed);
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+
+.value {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.valueLine {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.valueLine > .icon {
+  margin-top: 3px;
+}
+
+.valueLine > :global(.mantine-Textarea-root) {
+  flex: 1;
+  min-width: 0;
+}
+
+.heading {
+  position: relative;
+  margin-top: 12px;
+  padding: 4px 0;
+  font-size: var(--mantine-font-size-xs);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--mantine-color-dimmed);
+  overflow-wrap: anywhere;
+}
+
+.heading .label {
+  font-weight: inherit;
+}
+
+.link {
+  color: var(--mantine-color-anchor);
+}
+
+.linkIcon {
+  margin-left: 3px;
+  vertical-align: -1px;
+  opacity: 0.7;
+}
+
+.copyValue {
+  cursor: pointer;
+}
+
+.copy {
+  position: absolute;
+  top: 6px;
+  right: -6px;
+  opacity: 0;
+  background: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-6));
+}
+
+.row:hover .copy,
+.copy:focus-visible,
+.copyDone {
+  opacity: 1;
+}
+
+/* ------------------------------------------------------- Vergleich */
+
+.new,
+.changed,
+.removed {
+  position: relative;
+}
+
+.new::before,
+.changed::before,
+.removed::before {
+  content: "";
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  left: -7px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--fact-mark);
+}
+
+.new { --fact-mark: var(--mantine-color-green-6); }
+.changed { --fact-mark: var(--mantine-color-yellow-6); }
+.removed { --fact-mark: var(--mantine-color-red-6); }
+
+.removed .label,
+.removed .value,
+.removed.heading,
+.old {
+  color: var(--mantine-color-dimmed);
+}
+
+.old {
+  display: block;
+  font-size: var(--mantine-font-size-xs);
+  font-weight: 400;
+}
+
+.newCard { border-color: var(--mantine-color-green-6); }
+
+.removedCard {
+  border-style: dashed;
+  border-color: var(--mantine-color-red-6);
+}
+
+.badge {
+  flex-shrink: 0;
+  margin-left: auto;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 11px;
+  line-height: 18px;
+  font-weight: 600;
+  color: var(--mantine-color-green-light-color);
+  background: var(--mantine-color-green-light);
+}
+
+/* ------------------------------------------------------- Bearbeiten */
+
+.field {
+  min-height: 0;
+  height: auto;
+  padding: 0;
+  font-size: inherit;
+  font-weight: inherit;
+  line-height: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  color: inherit;
+}
+
+.field.title {
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.field.link {
+  color: var(--mantine-color-anchor);
+}
+
+.field:focus {
+  box-shadow: 0 1px 0 var(--mantine-primary-color-filled);
+}
+
+.grip {
+  position: absolute;
+  top: 6px;
+  left: -20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  color: var(--mantine-color-dimmed);
+  background: none;
+  cursor: grab;
+  touch-action: none;
+  opacity: 0;
+}
+
+.cardTitle .grip,
+.heading .grip {
+  top: 2px;
+}
+
+.more {
+  position: absolute;
+  top: 6px;
+  right: -22px;
+  opacity: 0;
+}
+
+.cardTitle .more,
+.heading .more {
+  top: 2px;
+}
+
+.editRow:hover > .grip,
+.editRow:focus-within > .grip,
+.editRow:hover > .more,
+.editRow:focus-within > .more,
+.cardTitle:hover > .grip,
+.cardTitle:focus-within > .grip,
+.cardTitle:hover > .more,
+.cardTitle:focus-within > .more,
+.more[aria-expanded="true"] {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .grip,
+  .more {
+    opacity: 0.6;
+  }
+
+  .copy {
+    display: none;
+  }
+
+  .copyDone {
+    display: inline-flex;
+  }
+}
+
+.cardFoot {
+  margin-top: auto;
+  padding-top: 8px;
+  margin-left: -8px;
+}
+
+.foot,
+.undo {
+  margin-top: 10px;
+}
+
+.blockFoot {
+  margin-top: 12px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--mantine-color-default-border);
+}
+
+.dropInto {
+  border-color: var(--mantine-primary-color-filled);
+  background: var(--mantine-primary-color-light);
+}
+
+.undo {
+  width: fit-content;
+  padding: 4px 6px 4px 12px;
+  border-radius: var(--mantine-radius-sm);
+  background: var(--mantine-color-default-hover);
+}
+
+.compare {
+  font-size: var(--mantine-font-size-sm);
+  padding: 2px 8px;
+  border-radius: var(--mantine-radius-sm);
+  background: var(--mantine-color-yellow-light);
+}
+
+.chooser {
+  padding: 18px 14px;
+  border: 1px dashed var(--mantine-color-default-border);
+  border-radius: 14px;
+}
+
+.iconGrid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+}
+
+/* ------------------------------------------------------- Ziehen */
+
+.dragged {
+  opacity: 0.35;
+}
+
+.dropBefore {
+  box-shadow: 0 -2px 0 var(--mantine-primary-color-filled);
+}
+
+.dropXbefore { box-shadow: -8px 0 0 -5px var(--mantine-primary-color-filled); }
+.dropXafter { box-shadow: 8px 0 0 -5px var(--mantine-primary-color-filled); }
+.dropYbefore { box-shadow: 0 -8px 0 -5px var(--mantine-primary-color-filled); }
+.dropYafter { box-shadow: 0 8px 0 -5px var(--mantine-primary-color-filled); }
+
+.ghost {
+  position: fixed;
+  z-index: 400;
+  max-width: 220px;
+  padding: 4px 10px;
+  border-radius: var(--mantine-radius-sm);
+  font-size: var(--mantine-font-size-sm);
+  font-weight: 600;
+  color: var(--mantine-primary-color-contrast);
+  background: var(--mantine-primary-color-filled);
+  box-shadow: var(--mantine-shadow-md);
+  pointer-events: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media print {
+  .noPrint,
+  .copy,
+  .linkIcon {
+    display: none !important;
+  }
+
+  .editCard {
+    padding: 16px 18px;
+  }
+}

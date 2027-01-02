@@ -41,6 +41,7 @@ import {
 import { ChatText } from "./chat-text";
 import { GameMessage } from "../games/game-message";
 import { GifStar } from "./gif-star";
+import { StickerContent } from "./sticker-picker";
 import classes from "./friends.module.css";
 
 export function timeLabel(iso: string) {
@@ -328,7 +329,7 @@ export function ChatMessage({
   const mine = m.senderId === meId;
   const sender = members.find((x) => x.userId === m.senderId);
   const bubbleClass =
-    m.kind === "gif"
+    m.kind === "gif" || m.kind === "sticker"
       ? classes.bubbleGif
       : m.kind === "poll" || m.kind === "game"
         ? `${classes.bubbleTheirs} ${classes.bubblePoll}`
@@ -340,6 +341,8 @@ export function ChatMessage({
   if (m.kind === "gif") {
     const d = m.data ?? {};
     content = <GifContent gif={{ url: d.url, title: d.title ?? "", width: d.width || 200, height: d.height || 200 }} />;
+  } else if (m.kind === "sticker") {
+    content = <StickerContent data={m.data} name={m.body} />;
   } else if (m.kind === "file") {
     content = <FileContent m={m} />;
   } else if (m.kind === "voice") {

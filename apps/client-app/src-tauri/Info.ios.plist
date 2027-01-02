@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <!-- LT4: Entsperren per Face ID (ohne diesen Text lehnt iOS die Abfrage ab) -->
+  <key>NSFaceIDUsageDescription</key>
+  <string>LT4-Docs entsperrt damit dein lokales Notizbuch.</string>
+  <!-- LT4: eigener Server oder Minecraft-Server im Heimnetz -->
+  <key>NSLocalNetworkUsageDescription</key>
+  <string>LT4-Docs verbindet sich damit mit deinem LT4- oder Minecraft-Server im eigenen Netz.</string>
+  <!-- LT4: Webradio-Sender ohne https im Musik-Player -->
+  <key>NSAppTransportSecurity</key>
+  <dict>
+    <key>NSAllowsArbitraryLoadsInWebContent</key>
+    <true/>
+  </dict>
+</dict>
+</plist>

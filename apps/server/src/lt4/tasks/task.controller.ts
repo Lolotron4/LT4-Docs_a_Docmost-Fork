@@ -23,6 +23,11 @@ class SetCheckedDto {
 
   @IsBoolean()
   checked: boolean;
+
+  /** teilweise erledigt, nur zusammen mit checked = false */
+  @IsOptional()
+  @IsBoolean()
+  partial?: boolean;
 }
 
 @UseGuards(JwtAuthGuard)
@@ -45,6 +50,6 @@ export class TaskController {
   @HttpCode(HttpStatus.OK)
   @Post('set-checked')
   setChecked(@Body() dto: SetCheckedDto, @AuthUser() user: User) {
-    return this.service.setChecked(dto.id, dto.checked, user);
+    return this.service.setChecked(dto.id, dto.checked, user, dto.partial);
   }
 }

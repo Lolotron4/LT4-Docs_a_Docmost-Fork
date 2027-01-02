@@ -5,6 +5,7 @@ import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
 import { InjectKysely } from 'nestjs-kysely';
 import { sql } from 'kysely';
+import { gameIconsToEmoji } from '@docmost/editor-ext';
 import { KyselyDB } from '@docmost/db/types/kysely.types';
 import { PagePermissionRepo } from '@docmost/db/repos/page/page-permission.repo';
 import { EnvironmentService } from '../../integrations/environment/environment.service';
@@ -363,7 +364,7 @@ export class WebhookDispatcherService implements OnModuleDestroy {
   // ------------------------------------------------------------ Hilfen
 
   private title(page: Pick<PageInfo, 'title'>, lang: WebhookLanguage) {
-    return page.title?.trim() || TEXTS[lang].untitled;
+    return gameIconsToEmoji(page.title?.trim() || '') || TEXTS[lang].untitled;
   }
 
   private pageUrl(space: SpaceInfo, page: Pick<PageInfo, 'slugId'>) {

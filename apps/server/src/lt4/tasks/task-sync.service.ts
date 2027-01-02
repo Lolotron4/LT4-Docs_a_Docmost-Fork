@@ -45,6 +45,7 @@ export class TaskSyncService {
         'assigneeId',
         'text',
         'checked',
+        'partial',
         'spaceId',
         sql<string | null>`due_date::text`.as('dueDate'),
       ])
@@ -87,6 +88,7 @@ export class TaskSyncService {
           if (
             old.text === t.text &&
             old.checked === t.checked &&
+            old.partial === t.partial &&
             !dueChanged &&
             old.spaceId === page.spaceId
           ) {
@@ -97,6 +99,7 @@ export class TaskSyncService {
             .set({
               text: t.text,
               checked: t.checked,
+              partial: t.partial,
               dueDate: t.dueDate,
               spaceId: page.spaceId,
               updatedAt: now,
@@ -120,6 +123,7 @@ export class TaskSyncService {
                 a.assignedById && validUsers.has(a.assignedById) ? a.assignedById : null,
               text: t.text,
               checked: t.checked,
+              partial: t.partial,
               dueDate: t.dueDate,
               completedAt: t.checked ? now : null,
               // Sich selbst zugewiesene oder schon erledigte Aufgaben nicht melden

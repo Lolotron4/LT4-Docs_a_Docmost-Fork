@@ -3,9 +3,9 @@ import JSZip from "jszip";
 import { generateHTML } from "@tiptap/core";
 import { htmlToMarkdown } from "@docmost/editor-ext";
 import { decorateForPrint } from "./print-decorate";
-import { save, open } from "@tauri-apps/plugin-dialog";
+import { open } from "@tauri-apps/plugin-dialog";
 import { buildExtensions } from "../editor/extensions";
-import { base64ToBytes, bytesToBase64, exportWrite, files, importRead, printPage } from "./native";
+import { base64ToBytes, bytesToBase64, exportWrite, files, importRead, isIOS, printPage, saveFile } from "./native";
 import { buildDocx, buildXlsx, collectSheets, combineDocs, pagesInTreeOrder } from "./office-export";
 import { createLt4DocsZip, markdownPaths, planImport, readLt4DocsZip, safeFileName, selectForExport } from "./lt4docs";
 import { descendants, loadDoc, newId } from "./store";
@@ -183,23 +183,25 @@ export async function exportToFile(
   }
 
   const f = FORMAT_FILE[format];
-  const path = await save({
-    title: "Export speichern",
-    defaultPath: `${scopeBaseName(state, scope)}${f.suffix}.${f.ext}`,
-    filters: [{ name: f.name, extensions: [f.ext] }],
-  });
-  if (!path) return null;
-
-  const spaceIds = scope.kind === "spaces"
-    ? scope.spaceIds
-    : [state.pages.find((p) => p.id === scope.pageId)?.spaceId ?? ""];
-  let bytes: Uint8Array;
-  if (format === "docx") bytes = await buildDocx(combineDocs(entries), loadFile);
-  else if (format === "xlsx") bytes = await buildXlsx(sheets);
-  else if (format === "lt4docs") bytes = await createLt4DocsZip({ state, spaceIds, loadDoc, loadFile, loadBase: readBase });
-  else bytes = await buildMarkdownZip(state, spaceIds);
-  await exportWrite(path, bytesToBase64(bytes));
-  return path;
+  const saved = await saveFile(
+    {
+      title: "Export speichern",
+      defaultPath: `${scopeBaseName(state, scope)}${f.suffix}.${f.ext}`,
+      filters: [{ name: f.name, extensions: [f.ext] }],
+    },
+    async (path) => {
+      const spaceIds = scope.kind === "spaces"
+        ? scope.spaceIds
+        : [state.pages.find((p) => p.id === scope.pageId)?.spaceId ?? ""];
+      let bytes: Uint8Array;
+      if (format === "docx") bytes = await buildDocx(combineDocs(entries), loadFile);
+      else if (format === "xlsx") bytes = await buildXlsx(sheets);
+      else if (format === "lt4docs") bytes = await createLt4DocsZip({ state, spaceIds, loadDoc, loadFile, loadBase: readBase });
+      else bytes = await buildMarkdownZip(state, spaceIds);
+      await exportWrite(path, bytesToBase64(bytes));
+    },
+  );
+  return saved && saved.path;
 }
 
 /** Datei wählen und als neue Bereiche ins lokale Notizbuch einlesen. */
@@ -207,7 +209,8 @@ export async function pickAndReadLt4Docs() {
   const path = await open({
     title: "LT4-Docs-Datei einlesen",
     multiple: false,
-    filters: [{ name: "LT4-Docs", extensions: ["lt4docs", "zip"] }],
+    // iOS kennt die Endung nicht und würde die Datei sonst ausgrauen
+    filters: isIOS() ? undefined : [{ name: "LT4-Docs", extensions: ["lt4docs", "zip"] }],
   });
   if (!path || Array.isArray(path)) return null;
   const read = await readLt4DocsZip(base64ToBytes(await importRead(path)));

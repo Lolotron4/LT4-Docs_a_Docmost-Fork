@@ -7,7 +7,7 @@
         <a href="docs/lt4"><strong>Anleitungen</strong></a> |
         <a href="https://github.com/Lolotron4/Docmost-LT4-Fork/releases/tag/client-latest"><strong>Client-App herunterladen</strong></a>
     </p>
-    <p><b>LT4-Docs v1.40.2</b> · basiert auf Docmost v0.98.0 · Client-App v0.26.1</p>
+    <p><b>LT4-Docs v1.41.0</b> · basiert auf Docmost v0.98.0 · Client-App v0.27.0</p>
 </div>
 <br />
 
@@ -22,6 +22,27 @@ Dazu kommen eigene Funktionen, vor allem für den Einsatz in der Schule (Übunge
 für private Notizen und für kleine Teams wie ein Minecraft-Serverteam.
 
 Die Versionsnummer von LT4-Docs steht in den Einstellungen unter der Docmost-Version.
+
+## Neu in v1.41.0
+
+- **Zu mehreren an einem Gerät spielen**: 22 Brett-, Würfel- und Kartenspiele gehen jetzt zusammen an einem PC, Tablet oder Handy, von Schach bis Poker, in LT4-Docs und offline in der Client-App. Verdeckte Karten und Schiffe bleiben beim Weitergeben abgedeckt ([Anleitung](docs/lt4/mini-games.md#zu-mehreren-an-einem-gerät))
+- **Endlos-Modus**: 20 Mini-Games, von Wasser sortieren über Sudoku und Kistenschieber bis Flipper und Quizduell, lassen sich auf „Endlos“ stellen. Es kommt immer eine neue Stufe oder Runde, bis du selbst aufhörst, allein oder zu mehreren, in LT4-Docs und offline in der Client-App ([Anleitung](docs/lt4/mini-games.md#endlos-modus))
+- **Client-App für iPad und iPhone**: Die App kommt über AltStore Classic aufs Gerät, ohne App Store und ohne bezahltes Entwicklerkonto. Neue Versionen kommen ebenfalls über AltStore (Client-App 0.27.0, [Anleitung](docs/lt4/client-app-ipad.md))
+- **App-Daten übertragen**: Die Client-App packt Seiten, Bilder, Datenbanken, Antworten, Spielstände und Einstellungen in eine Datei, auf Wunsch mit Passwort verschlüsselt. Auf dem neuen Gerät oder nach dem Neuinstallieren liest du sie beim ersten Start wieder ein, auch von Windows auf Android (Client-App 0.27.0, [Anleitung](docs/lt4/client-app.md#app-daten-übertragen))
+- **Server-Status für weitere Spiele**: Der Status-Block fragt jetzt auch Server von Veloren, Terraria, Hytale, Palworld, 7 Days to Die und Counter-Strike ab. Bei Minecraft lassen sich Java und Bedrock zusammen in einem Block anzeigen. Eine falsch erkannte Version lässt sich von Hand eintragen (Web + Client-App, [Anleitung](docs/lt4/server-status.md))
+- **Game-Icons im Emoji-Wähler**: 80 eigene Symbole für bekannte Spiele (keine Original-Logos) und 60 allgemeine Gaming-Symbole, als Seiten-Symbol, im Text, in Hinweisboxen und im Chat. Im Editor öffnet der Doppelpunkt (`:`) jetzt dasselbe Emoji-Menü mit Suche wie im Freunde-Chat ([Anleitung](docs/lt4/game-icons.md))
+- **Eigene Emojis**: Bilder unter Einstellungen > Emojis hochladen und überall im Emoji-Wähler oder mit `:name` benutzen ([Anleitung](docs/lt4/eigene-emojis.md))
+- **Sticker im Freunde-Chat**: eigene Sticker, auch animierte, unter Einstellungen > Sticker hochladen, in Gruppen ordnen und im Chat mit einem Klick verschicken ([Anleitung](docs/lt4/sticker.md))
+- **Stream-Player**: neuer Block für Livestreams von Twitch, YouTube und Odysee oder direkt per HLS. Ist der Stream offline, läuft ein bestimmtes Video (eigene Datei oder Link), ein zufälliges Video eines Kanals, oder es steht eine eigene Offline-Nachricht mit Links da. Startet der Stream, wechselt der Player von selbst (Web + Client-App, [Anleitung](docs/lt4/stream-player.md))
+- **Steckbrief-Block**: Karten nebeneinander mit Bezeichnung und Wert, z. B. für PC-Setup, Server-Hardware, Personen oder Minecraft-Server. Mehrere Haupt-Überschriften mit eigenem Stand, bis zu drei nebeneinander. Mit Vorlagen, Zwischenüberschriften, Symbolen, Links, Kopieren per Klick, Verschieben per Ziehen und auf Wunsch einem Vergleich zwischen altem und neuem Stand (Web + Client-App 0.27.0, [Anleitung](docs/lt4/steckbrief.md))
+- **Checklisten mit „teilweise erledigt“**: Einträge sind jetzt offen, erledigt oder teilweise erledigt. Abhaken bleibt ein Klick, der nächste Klick oder ein Rechtsklick macht daraus „teilweise erledigt“. Auch in Kommentaren, „Meine Aufgaben“, Markdown- und Word-Export (Web + Client-App 0.27.0, [Anleitung](docs/lt4/aufgaben.md#checklisten-mit-drei-zuständen-ab-v1410))
+- **Mini-Games auf Seiten**: Jedes der 70 Spiele lässt sich als Block auf eine Seite setzen (`/Mini-Game`), mit festen Einstellungen und einem Hinweis. Wer die Seite liest, spielt gleich dort und macht später an derselben Stelle weiter. Umschaltbar zwischen „Lokal“ (alle spielen für sich) und „Zusammen“ (alle auf der Seite spielen dieselbe Partie). Auf geteilten Seiten spielen auch Gäste ohne Konto mit, und auf Wunsch suchen Lesende & Gäste das Spiel selbst aus (Web + Client-App 0.27.0, [Anleitung](docs/lt4/spiel-block.md))
+- **Mini-Games offline in der Client-App**: 68 der 70 Spiele stecken jetzt in der App für Windows, Linux, macOS und Android, allein oder gegen den Computer, ohne Internet und ohne Konto. Angefangene Spiele bleiben verschlüsselt auf dem Gerät und halten an, sobald man sie schließt oder die App wechselt (Client-App 0.27.0, [Anleitung](docs/lt4/client-app.md#spiele))
+- **Datenwerk**: neues Mini-Game. Module aufstellen, mit Kabeln verbinden und Dateien vom Download über Virenscanner, Veredelung, Packer und Verschlüsselung zum Upload schicken. Mit 26 Forschungsprojekten, Aufträgen, KI-Training und Umzügen, allein ohne Ende oder zu mehreren auf Zeit oder bis zu einem Ziel. Das Rechenzentrum läuft weiter, wenn das Fenster zu ist ([Anleitung](docs/lt4/mini-games.md#datenwerk))
+- **Musterwerk**: neues Fabrik-Spiel im Freunde-Menü und im Chat. Förderer holen Mosaikfliesen und Farbe aus dem Boden, Bänder bringen sie zu Säge, Drehtisch, Presse, Färbewerk und Mischer, bis das gesuchte Muster stimmt. 13 Gebäude mit Tunneln, wählbaren Sägemustern und Drehwinkeln, eine Halle, die von 3 × 3 auf 15 × 15 Felder wächst und sich für Münzen verschieben lässt, 24 feste Aufträge und danach endlos weitere, allein, um die Wette oder gemeinsam an einer Fabrik ([Anleitung](docs/lt4/mini-games.md#musterwerk))
+- **Strippenzieher**: neues 3D-Spiel im Freunde-Menü und im Chat. In der Ich-Perspektive durch die Halle laufen, Kabel aus einem riesigen Haufen ziehen und beide Enden am richtigen Anschluss einstecken, bis das Internet wieder läuft. Fünf Hallen von Opas Garage bis zum Internetknoten mit 643 Kabeln, sieben Ausbauten, ausfallende Schränke, allein, zu sechst in einer Halle oder um die Wette, entspannt oder mit Timer. Wer eine gute Grafikkarte hat, schaltet mit G hohe Details ein ([Anleitung](docs/lt4/mini-games.md#strippenzieher))
+- **Runenwerkstatt**: neues Zauber-Handwerksspiel im Freunde-Chat. Aus 33 Runen eigene Zauberstäbe zusammensetzen, verschmelzen und auf dem Übungsplatz ausprobieren, dann Raum für Raum gegen Gegner und drei Bosse bestehen. Allein, gemeinsam mit bis zu vier Personen oder um die Wette, auch am Handy ([Anleitung](docs/lt4/mini-games.md#runenwerkstatt))
+- **Rubbelkiosk**: neues Mini-Game im Freunde-Chat. Zwölf Sorten Rubbellose mit eigenen Regeln mit Maus oder Finger freirubbeln, bis zu neun Lose nebeneinander auf dem Tisch, Kronkorken gewinnen (reine Spielwährung), Werkzeuge, Glück und Rubbelroboter kaufen, Sticker sammeln und mit Treuepunkten neu eröffnen. Allein ohne Ende oder zu mehreren auf Zeit oder bis zu einem Ziel ([Anleitung](docs/lt4/mini-games.md#rubbelkiosk))
 
 ## Neu in v1.40.2
 
@@ -216,7 +237,13 @@ Diagramme (Draw.io, Excalidraw, Mermaid), Einbettungen und Übersetzungen.
 - **Push-Benachrichtigungen** im Browser, als installierte App und in der Client-App (Windows, macOS, Linux, Android): Aufgaben, Feedback, Erwähnungen usw. kommen auch bei geschlossenem Tab an, mit Auswahl pro Person, Ruhezeiten und Sperrbildschirm-Schutz ([Anleitung](docs/lt4/push.md))
 - **Präsentationsmodus live**: Seite als Folien zeigen, Umfragen und Timer laufen mit, Lehrkraft präsentiert und alle folgen auf ihren Geräten, inkl. Laserpointer ([Anleitung](docs/lt4/praesentation.md))
 - **Vorlesen**: ganze Seite oder markierten Text von der Sprachausgabe des Browsers vorlesen lassen, mit Mitlese-Markierung, Geschwindigkeit und Stimmenwahl ([Anleitung](docs/lt4/vorlesen-sprachaufnahme.md))
-- **Minecraft-Server-Status** als Block: zeigt live, ob ein Java- oder Bedrock-Server läuft, wer spielt, MOTD und Version, auch auf öffentlichen Links ([Anleitung](docs/lt4/minecraft-status.md))
+- **Game-Icons** im Emoji-Wähler, Symbole für Spiele und Gaming von [game-icons.net](https://game-icons.net), CC BY 3.0 ([Anleitung](docs/lt4/game-icons.md))
+- **Eigene Emojis** für den ganzen Arbeitsbereich, hochladbar in den Einstellungen ([Anleitung](docs/lt4/eigene-emojis.md))
+- **Sticker** für den Freunde-Chat, hochladbar und in Gruppen sortiert ([Anleitung](docs/lt4/sticker.md))
+- **Stream-Player** als Block: zeigt einen Livestream (Twitch, YouTube, Odysee, HLS) und, solange er offline ist, ein Video oder eine Nachricht ([Anleitung](docs/lt4/stream-player.md))
+- **Server-Status für Spiele** als Block: zeigt live, ob ein Server läuft und wer spielt, auch auf öffentlichen Links. Für Minecraft (Java, Bedrock oder beide), Veloren, Terraria, Hytale, Palworld, 7 Days to Die und Counter-Strike ([Anleitung](docs/lt4/server-status.md))
+- **Steckbrief**: Karten mit Bezeichnung und Wert für Setups, Server oder Personen, mit Vergleich alt/neu ([Anleitung](docs/lt4/steckbrief.md))
+- **Mini-Game**: ein Spiel zum Spielen direkt auf der Seite ([Anleitung](docs/lt4/spiel-block.md))
 - **Befehlsblöcke**: Minecraft-Befehle mit Vorschlägen und Prüfung schreiben und als Kette dokumentieren ([Anleitung](docs/lt4/befehlsblock.md))
 
 ### Lern- und Übungsblöcke für den Unterricht
@@ -265,7 +292,7 @@ und Ergebnisse erst nach Freigabe ([Anleitung](docs/lt4/pruefungsmodus.md)).
 Die **Notenübersicht** sammelt die Punkte aller Aufgabenblöcke eines Bereichs pro Person oder Gruppe,
 mit Notenschlüssel und CSV-Export ([Anleitung](docs/lt4/notenuebersicht.md)).
 
-## Client-App (Windows, Linux, macOS, Android)
+## Client-App (Windows, Linux, macOS, Android, iPad)
 
 Die LT4-Docs Client-App (Tauri 2) funktioniert **komplett ohne Internet und ohne Konto** als lokales
 Notizbuch, mit App-Sperre per Muster, PIN oder Passwort und auf Wunsch Fingerabdruck, Windows Hello

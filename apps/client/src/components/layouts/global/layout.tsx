@@ -8,6 +8,7 @@ import React from "react";
 import { useGetSpaceBySlugQuery } from "@/features/space/queries/space-query.ts";
 import { AppErrorBoundary } from "@/components/ui/app-error-boundary.tsx";
 import { PageLoading } from "@/pages/page/page-loading";
+import { CustomEmojiLoader } from "@/lt4/game-icons/custom-emoji-service";
 import { OfflineSync } from "@/lt4/offline/offline-sync";
 
 const ConvertModalHost = React.lazy(() => import("@/lt4/convert/convert-modal"));
@@ -33,6 +34,7 @@ export default function Layout() {
       </GlobalAppShell>
       {isCloud() && <PosthogUser />}
       <OfflineSync />
+      <CustomEmojiLoader />
       {/* LT4: Dateien umwandeln (Dialog) */}
       <React.Suspense fallback={null}>
         <ConvertModalHost />

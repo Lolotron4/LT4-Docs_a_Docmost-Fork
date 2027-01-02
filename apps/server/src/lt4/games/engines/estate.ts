@@ -260,6 +260,7 @@ export const estate: GameEngine<EstateState> = {
   id: 'estate',
   min: 2,
   max: 6,
+  local: 'open',
   bots: true,
   options: { rounds: [30, 15, 50, 0], dice: DICE_OPTION },
   setup(n, o, rng) {

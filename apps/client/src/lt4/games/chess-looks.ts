@@ -6,6 +6,8 @@ export interface ChessLooks {
   own?: string;
   /** Figuren des Computers */
   computer?: string;
+  /** Figuren der zweiten Person am selben Gerät */
+  guest?: string;
 }
 const KEY = "lt4ChessLooks";
 export const chessLooksAtom = atomWithStorage<ChessLooks>(KEY, {}, createJSONStorage<ChessLooks>(() => localStorage), { getOnInit: true });
@@ -15,7 +17,7 @@ export function savedLooks(): ChessLooks {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) ?? "{}");
     const text = (x: unknown) => (typeof x === "string" ? x : undefined);
-    return { own: text(v?.own), computer: text(v?.computer) };
+    return { own: text(v?.own), computer: text(v?.computer), guest: text(v?.guest) };
   } catch {
     return {};
   }

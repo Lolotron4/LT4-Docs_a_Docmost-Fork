@@ -43,6 +43,7 @@ const DEFAULT_FEATURES: IChatFeatures = {
   maxFileSizeMb: 10,
   voiceEnabled: false,
   pollsEnabled: false,
+  stickersEnabled: false,
   groupsEnabled: false,
   callsEnabled: false,
   callMaxParticipants: 8,

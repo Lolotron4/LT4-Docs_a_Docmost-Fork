@@ -1,3 +1,4 @@
+import { GuestGameHost } from "@/lt4/games/guest/guest-host";
 import "@/features/editor/styles/index.css";
 import React, { useEffect, useMemo, useState } from "react";
 import { Editor, EditorProvider } from "@tiptap/react";
@@ -87,9 +88,13 @@ export default function ReadonlyPageEditor({
             ext.name === "minecraftStatus" && shareId && pageId
             ? ext.configure({ sharePageId: pageId })
             : // LT4: Musik-Player auf Freigaben ohne Server-Abfragen/Hochladen
-              ext.name === "musicPlayer" && (shareId || spaceSlug)
-              ? ext.configure({ shared: true })
-              : ext,
+              // und Mini-Games für Gäste, zusammen nur über einen geteilten Link
+              (ext.name === "musicPlayer" || ext.name === "gameBlock") && (shareId || spaceSlug)
+              ? ext.configure({ shared: true, ...(ext.name === "gameBlock" && shareId && pageId ? { sharePageId: pageId } : {}) })
+              : // LT4: Stream-Player auf Freigaben über Seite + Block abfragen
+                ext.name === "streamPlayer" && (shareId || spaceSlug)
+                ? ext.configure(shareId && pageId ? { sharePageId: pageId } : { noLookup: true })
+                : ext,
       );
 
     return [
@@ -169,6 +174,7 @@ export default function ReadonlyPageEditor({
           }
         }}
       ></EditorProvider>
+      {(shareId || spaceSlug) && <GuestGameHost />}
       {lightboxEnabled && contentEditor && (
         <LightboxView
           editor={contentEditor}

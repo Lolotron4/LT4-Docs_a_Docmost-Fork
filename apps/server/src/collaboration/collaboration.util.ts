@@ -6,7 +6,7 @@ import SubScript from '@tiptap/extension-subscript';
 import { Typography } from '@tiptap/extension-typography';
 import { TextStyle } from '@tiptap/extension-text-style';
 import { Youtube } from '@tiptap/extension-youtube';
-import { TaskList, TaskItem } from '@tiptap/extension-list';
+import { TaskList } from '@tiptap/extension-list';
 import {
   Heading,
   SectionAnchor,
@@ -23,6 +23,7 @@ import {
   TableCell,
   TableRow,
   CustomTable,
+  TaskItem,
   TiptapImage,
   TiptapVideo,
   TiptapAudio,
@@ -79,7 +80,10 @@ import {
   Timer,
   MinecraftStatus,
   CommandBlock,
+  FactSheet,
+  GameBlock,
   MusicPlayer,
+  StreamPlayer,
   Plot,
   Geometry,
   CodeRun,
@@ -204,7 +208,10 @@ export const tiptapExtensions = [
   Timer,
   MinecraftStatus,
   CommandBlock,
+  FactSheet,
+  GameBlock,
   MusicPlayer,
+  StreamPlayer,
   Plot,
   Geometry,
   CodeRun,

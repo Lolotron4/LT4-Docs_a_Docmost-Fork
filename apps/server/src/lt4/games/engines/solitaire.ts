@@ -1,6 +1,7 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 // Solitär (Klondike): allein oder um die Wette mit derselben Kartenverteilung.
 import { best, fail, GameEngine, index, log, LogEntry, range, shuffle } from '../types';
+import { withEndless } from '../endless';
 
 // Karte 0–51: Farbe = c / 13 (♠♥♦♣), Wert = c % 13 (0 = Ass … 12 = König)
 const suit = (c: number) => Math.floor(c / 13);
@@ -39,7 +40,7 @@ const flip = (t: Table, col: number) => {
   if (!t.up[col].length && t.down[col].length) t.up[col].push(t.down[col].pop()!);
 };
 
-export const solitaire: GameEngine<SolitaireState> = {
+const plain: GameEngine<SolitaireState> = {
   id: 'solitaire',
   min: 1,
   max: 8,
@@ -149,3 +150,4 @@ export const solitaire: GameEngine<SolitaireState> = {
   },
   auto: () => ({ t: 'giveup' }),
 };
+export const solitaire = withEndless(plain, { key: 'series', solved: (s) => s.seats[0].done !== null && s.seats[0].done >= 0 });

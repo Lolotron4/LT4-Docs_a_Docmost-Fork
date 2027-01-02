@@ -1,4 +1,4 @@
-import React, { ReactNode, useEffect, useState } from "react";
+import React, { ReactNode, useEffect, useMemo, useState } from "react";
 import {
   ActionIcon,
   Popover,
@@ -9,22 +9,57 @@ import { useClickOutside, useDisclosure, useWindowEvent } from "@mantine/hooks";
 import { Suspense } from "react";
 import { useTranslation } from "react-i18next";
 import { lazyWithPrefetch } from "@/lib/lazy-prefetch.ts";
+import type { gameIconCategories } from "@/lt4/game-icons/picker-category";
 
 // Load the picker module AND the emoji data in parallel inside the lazy
 // resolution, then bind the data into the component. React.lazy only finishes
 // suspending once both are in memory, so the Suspense boundary hides the
 // Remove button until the Picker can render with real content.
 const Picker = lazyWithPrefetch(async () => {
-  const [pickerModule, dataModule] = await Promise.all([
+  const [pickerModule, dataModule, gameIcons] = await Promise.all([
     import("@slidoapp/emoji-mart-react"),
     import("@slidoapp/emoji-mart-data"),
+    import("@/lt4/game-icons/picker-category"), // LT4
   ]);
   const PickerComp = pickerModule.default;
   const data = dataModule.default;
   return {
-    default: (props: any) => <PickerComp {...props} data={data} />,
+    default: ({
+      gameIconNames,
+      german,
+      ...props
+    }: {
+      gameIconNames: Parameters<typeof gameIconCategories>[0];
+      german: boolean;
+      [key: string]: any;
+    }) => {
+      const custom = useMemo(
+        () => {
+          gameIcons.forgetOldCustomEmojis(data as any);
+          return gameIcons.gameIconCategories(gameIconNames, german);
+        },
+        [gameIconNames.custom, gameIconNames.games, gameIconNames.items, german],
+      );
+      return <PickerComp {...props} data={data} custom={custom} />;
+    },
   };
 });
+
+/** LT4: der Wähler ohne Knopf, auch für das Emoji-Menü im Editor. Braucht ein <Suspense>. */
+export function EmojiPanel({ onEmojiSelect }: { onEmojiSelect: (emoji: any) => void }) {
+  const { t, i18n } = useTranslation();
+  const { colorScheme } = useMantineColorScheme();
+  return (
+    <Picker
+      onEmojiSelect={onEmojiSelect}
+      gameIconNames={{ custom: t("Own emojis"), games: t("Video games"), items: t("Gaming symbols") }}
+      german={!!i18n.language?.startsWith("de")}
+      perLine={8}
+      skinTonePosition="search"
+      theme={colorScheme}
+    />
+  );
+}
 
 export interface EmojiPickerInterface {
   onEmojiSelect: (emoji: any) => void;
@@ -48,7 +83,6 @@ function EmojiPicker({
 }: EmojiPickerInterface) {
   const { t } = useTranslation();
   const [opened, handlers] = useDisclosure(false);
-  const { colorScheme } = useMantineColorScheme();
   const [target, setTarget] = useState<HTMLElement | null>(null);
   const [dropdown, setDropdown] = useState<HTMLDivElement | null>(null);
 
@@ -134,12 +168,7 @@ function EmojiPicker({
       </Popover.Target>
       <Suspense fallback={null}>
         <Popover.Dropdown bg="000" style={{ border: "none" }} ref={setDropdown}>
-          <Picker
-            onEmojiSelect={handleEmojiSelect}
-            perLine={8}
-            skinTonePosition="search"
-            theme={colorScheme}
-          />
+          <EmojiPanel onEmojiSelect={handleEmojiSelect} />
           {removeEmojiAction && (
             <Button
               variant="default"

@@ -4,6 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 // @ts-expect-error reines ESM-Skript ohne Typen
+import { buildSource } from "./altstore.mjs";
+// @ts-expect-error reines ESM-Skript ohne Typen
 import { buildConfig, channelInfo } from "./build-config.mjs";
 // @ts-expect-error reines ESM-Skript ohne Typen
 import { buildLatest } from "./latest-json.mjs";
@@ -66,5 +68,29 @@ describe("latest-json", () => {
   it("ohne Signaturen keine Plattformen", () => {
     const j = buildLatest(["/x/a-setup.exe"], { version: "1", tag: "t", repo: "o/r", channel: "c", notes: "", date: "" });
     expect(j.platforms).toEqual({});
+  });
+});
+
+describe("altstore", () => {
+  it("übernimmt Version und Berechtigungen aus der Info.plist", () => {
+    const plist = {
+      CFBundleIdentifier: "de.lolotron4.lt4docs",
+      CFBundleShortVersionString: "0.27.0",
+      CFBundleVersion: "0.27.0",
+      MinimumOSVersion: "16.4",
+      NSFaceIDUsageDescription: "Entsperren",
+      NSAppTransportSecurity: {},
+    };
+    const o = { file: "/x/LT4-Docs_0.27.0.ipa", size: 42, tag: "client-latest", repo: "o/r", date: "d" };
+    const j = buildSource(plist, { ...o, channel: "latest" });
+    const [app] = j.apps;
+    expect(j.name).toBe("LT4-Docs");
+    expect(app.appPermissions).toEqual({ entitlements: [], privacy: { NSFaceIDUsageDescription: "Entsperren" } });
+    expect(app.versions[0]).toMatchObject({
+      version: "0.27.0",
+      size: 42,
+      downloadURL: "https://github.com/o/r/releases/download/client-latest/LT4-Docs_0.27.0.ipa",
+    });
+    expect(buildSource(plist, { ...o, channel: "pr-9" }).name).toContain("pr-9");
   });
 });

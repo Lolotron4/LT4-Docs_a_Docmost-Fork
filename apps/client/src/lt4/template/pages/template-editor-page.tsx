@@ -106,12 +106,11 @@ export default function TemplateEditorPage() {
         attributes: { "aria-label": t("Template content") },
         handleDOMEvents: {
           keydown: (_view, event) => {
-            // Slash-/Emoji-Menü steuert die Pfeiltasten und Enter selbst
+            // Slash-Menü steuert die Pfeiltasten und Enter selbst
             const keys = ["ArrowUp", "ArrowDown", "Enter"];
             if (
               keys.includes(event.key) &&
-              (document.querySelector("#slash-command") ||
-                document.querySelector("#emoji-command"))
+              document.querySelector("#slash-command")
             ) {
               return true;
             }

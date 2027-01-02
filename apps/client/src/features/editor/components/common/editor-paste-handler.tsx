@@ -36,6 +36,8 @@ const ATTACHMENT_NODE_TYPES = [
   // LT4: Titel im Musik-Player
   "musicTrack",
   "musicCover",
+  // LT4: Ersatzvideo im Stream-Player
+  "streamPlayer",
 ];
 
 const ATTACHMENT_URL_RE = /\/api\/files\/([0-9a-f-]+)\//;

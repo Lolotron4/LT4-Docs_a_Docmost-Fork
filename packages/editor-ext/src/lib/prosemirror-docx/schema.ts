@@ -43,7 +43,9 @@ import { normalizeVocabEntries, vocabUsableEntries } from '../vocab/vocab-utils'
 import { matchingTask, matchingToPlainLines } from '../matching/matching-utils';
 import { timerToPlainText } from '../timer/timer-utils';
 import { mcStatusToPlainText } from '../minecraft-status/minecraft-status-utils';
+import { gameBlockToPlainLines } from '../game-block/game-block-utils';
 import { mcCommandLines, normalizeMcEntries } from '../command-block/command-block-utils';
+import { factRowHref, factSectionHead, readFactContent, viewFactSections } from '../fact-sheet/fact-sheet-utils';
 import { plotToPlainText } from '../plot/plot-utils';
 import { geometryToPlainText } from '../geometry/geometry-utils';
 import { CODE_RUN_LANGUAGE_LABEL, codeRunBlocksSummary, normalizeCodeRunLanguage } from '../code-run/code-run-utils';
@@ -58,6 +60,7 @@ import { networkToPlainText } from '../network/network-model';
 import { periodicToPlainText } from '../science/periodic';
 import { mindmapToLines } from '../mindmap/mindmap-utils';
 import { noteblockToPlainText } from '../noteblock/noteblock-utils';
+import { streamPlayerToPlainText } from '../stream-player/stream-player-utils';
 import { musicPlayerToPlainText, normalizeMusicTrack } from '../music-player/music-player-utils';
 
 export type DocxImageResolver = OptionsAsync['getImageBuffer'];
@@ -194,14 +197,15 @@ const renderMicrosoftFile: NodeSerializerAsync[string] = (state, node) => {
 
 // Word's checkbox content control. docx's CheckBox writes the glyph as a w:sym, which other
 // readers misdraw, so it goes in as text the way Word writes it.
-function createCheckBox(checked: boolean) {
+// LT4: ⊟ for "partly done"; Word only knows two states, a click there ticks the box.
+function createCheckBox(checked: boolean, partial = false) {
   return new BuilderElement({
     name: 'w:sdt',
     children: [
       new BuilderElement({ name: 'w:sdtPr', children: [new CheckBoxUtil({ checked })] }),
       new BuilderElement({
         name: 'w:sdtContent',
-        children: [new TextRun({ text: checked ? '☒' : '☐', font: 'MS Gothic' })],
+        children: [new TextRun({ text: checked ? '☒' : partial ? '⊟' : '☐', font: 'MS Gothic' })],
       }),
     ],
   });
@@ -258,7 +262,7 @@ export const defaultAsyncNodes: NodeSerializerAsync = {
       state.addParagraphOptions({ numbering: state.currentNumbering });
     }
     // a checkbox content control, which the reader can tick in Word
-    state.current.push(createCheckBox(Boolean(node.attrs?.checked)));
+    state.current.push(createCheckBox(Boolean(node.attrs?.checked), Boolean(node.attrs?.partial)));
     state.text(' ');
     await state.renderContent(node);
   },
@@ -607,6 +611,11 @@ export const defaultAsyncNodes: NodeSerializerAsync = {
   musicCover() {
     // Albumbild: in Word nur die Titelliste
   },
+  // LT4: Stream-Player als Zeile mit Adresse (abspielen geht nur online)
+  streamPlayer(state, node) {
+    state.text(streamPlayerToPlainText(node.attrs as any), { bold: true });
+    state.closeBlock(node);
+  },
   // LT4: Minecraft-Server-Status als Zeile mit Adresse (Live-Status gibt es nur online)
   minecraftStatus(state, node) {
     state.text(mcStatusToPlainText(node.attrs as any), { bold: true });
@@ -622,6 +631,43 @@ export const defaultAsyncNodes: NodeSerializerAsync = {
       state.closeBlock(node);
       if (l.command) state.text(l.command, { font: { name: 'Courier New' } } as any);
       state.closeBlock(node);
+    }
+  },
+  // LT4: Steckbrief: je Karte eine Überschrift, darunter "Bezeichnung: Wert"
+  factSheet(state, node) {
+    for (const { section, cards } of viewFactSections(readFactContent(node.attrs)).flat()) {
+      const head = factSectionHead(section);
+      if (head) {
+        state.text(head, { bold: true });
+        state.closeBlock(node);
+      }
+      for (const c of cards) {
+        if (c.card.title) {
+          state.text(c.card.title, { bold: true, strike: c.change === 'removed' });
+          state.closeBlock(node);
+        }
+        for (const { row, change, oldLabel, oldValue } of c.rows) {
+          const strike = change === 'removed';
+          if (row.kind === 'heading') {
+            state.text(row.label, { italics: true, strike });
+          } else {
+            if (row.label) state.text(`${row.label}: `, { bold: true, strike });
+            if (oldLabel || oldValue) {
+              state.text(oldValue || oldLabel, { strike: true });
+              state.text(' → ');
+            }
+            const href = strike ? null : factRowHref(row);
+            if (href && /^(https?|mailto):/i.test(href)) {
+              state.current.push(
+                new ExternalHyperlink({ link: href, children: [new TextRun({ text: row.value, style: 'Hyperlink' })] }),
+              );
+            } else {
+              state.text(row.value, { strike });
+            }
+          }
+          state.closeBlock(node);
+        }
+      }
     }
   },
   pageBreak(state, node) {

@@ -16,6 +16,9 @@
     "noFallthroughCasesInSwitch": true,
     "allowSyntheticDefaultImports": true,
     "paths": {
+      "@/hooks/use-user-role.tsx": ["./src/games/type-stubs.ts"],
+      "@/features/search/queries/search-query.ts": ["./src/games/type-stubs.ts"],
+      "@/features/page/page.utils": ["./src/games/type-stubs.ts"],
       "@/*": ["./src/*"],
       "@docmost/editor-ext": ["../../packages/editor-ext/src/index.ts"]
     }

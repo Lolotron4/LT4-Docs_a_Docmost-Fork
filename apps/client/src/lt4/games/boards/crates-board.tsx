@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Badge, Button, Group, Stack, Text } from "@mantine/core";
 import { IconArrowDown, IconArrowLeft, IconArrowRight, IconArrowUp } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
-import { CRATE_LEVELS, CRATE_PAR, CrateField, crateSolved, crateStep, runCrates } from "@docmost/editor-ext";
+import { CRATE_PAR, CRATE_TURN, CrateField, crateLevel, crateSolved, crateStep, runCrates } from "@docmost/editor-ext";
 import { BoardProps } from "../board-types";
 import { useDirections } from "../use-directions";
 import { formatClock, SeatChips, useNow } from "../parts";
@@ -43,7 +43,7 @@ export function CratesBoard({ view, game, seat, myTurn, busy, move, nameOf, cloc
   const solved: number[] = seat === null ? [] : view.seats[seat].solved;
   const at = Math.min(solved.length, view.levels.length - 1);
   const id: number = view.levels[at];
-  const level = CRATE_LEVELS[view.pack][id];
+  const level = crateLevel(view.pack, id);
   const [saved, setSteps] = useState<string>(view.steps);
   const [face, setFace] = useState(2);
   const sent = useRef(view.steps);
@@ -121,9 +121,9 @@ export function CratesBoard({ view, game, seat, myTurn, busy, move, nameOf, cloc
         />
       )}
       <Group justify="center" gap="md">
-        <Badge size="lg" variant="light">{t("Level {{n}} of {{m}}", { n: at + 1, m: view.levels.length })}</Badge>
+        {view.levels.length > 1 && <Badge size="lg" variant="light">{t("Level {{n}} of {{m}}", { n: at + 1, m: view.levels.length })}</Badge>}
         <Badge size="lg" variant="light">{formatClock(mine ?? now - view.started)}</Badge>
-        <Text size="sm">{t("Steps")}: <b>{steps.length}</b> <Text span c="dimmed" size="sm">({t("possible in {{n}}", { n: CRATE_PAR[view.pack][id] })})</Text></Text>
+        <Text size="sm">{t("Steps")}: <b>{steps.length}</b> <Text span c="dimmed" size="sm">({t("possible in {{n}}", { n: CRATE_PAR[view.pack][id % CRATE_TURN] })})</Text></Text>
         <Badge size="lg" variant="light" color={done ? "green" : "orange"}>📦 {field.boxes.filter((b) => field.goals.includes(b)).length}/{field.goals.length}</Badge>
       </Group>
       <svg {...swipe} viewBox={`0 0 ${w * S} ${h * S}`} className={`${classes.svg} ${classes.crates}`} role="img" aria-label={t("Crate Pusher")}>

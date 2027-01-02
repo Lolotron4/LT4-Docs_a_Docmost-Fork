@@ -43,6 +43,7 @@ interface ChatSettings extends CallSettingsForm, Omit<CallSettingsInfo, "limits"
   fileRetentionRules: { minSizeMb: number; days: number }[];
   voiceEnabled: boolean;
   pollsEnabled: boolean;
+  stickersEnabled: boolean;
   groupsEnabled: boolean;
   gamesEnabled: boolean;
   disabledGames: string[];
@@ -71,6 +72,7 @@ const FORM_KEYS: (keyof Form)[] = [
   "fileRetentionRules",
   "voiceEnabled",
   "pollsEnabled",
+  "stickersEnabled",
   "groupsEnabled",
   "gamesEnabled",
   "disabledGames",
@@ -367,11 +369,16 @@ export default function ChatSettingsPage() {
         <Divider />
 
         <Stack gap="xs">
-          <Text fw={600}>{t("Polls and group chats")}</Text>
+          <Text fw={600}>{t("Polls, stickers and group chats")}</Text>
           <Switch
             label={t("Allow polls in chats")}
             checked={form.pollsEnabled}
             onChange={(e) => set("pollsEnabled", e.currentTarget.checked)}
+          />
+          <Switch
+            label={t("Allow stickers in chats")}
+            checked={form.stickersEnabled}
+            onChange={(e) => set("stickersEnabled", e.currentTarget.checked)}
           />
           <Switch
             label={t("Allow group chats")}

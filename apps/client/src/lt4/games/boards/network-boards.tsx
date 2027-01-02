@@ -49,7 +49,7 @@ export function SubnetsBoard(p: BoardProps) {
       ) : myTurn ? (
         <>
           <Group justify="center" gap="md">
-            <Badge size="lg" variant="light">{t("Task {{n}} of {{m}}", { n: me.at + 1, m: view.count })}</Badge>
+            {view.count > 1 && <Badge size="lg" variant="light">{t("Task {{n}} of {{m}}", { n: me.at + 1, m: view.count })}</Badge>}
             <Badge size="lg" variant="light">{formatClock(now - me.start + me.penalty)}</Badge>
             {me.penalty > 0 && <Badge size="lg" variant="light" color="red">+{me.penalty / 1000} s</Badge>}
           </Group>

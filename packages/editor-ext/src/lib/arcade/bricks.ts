@@ -17,6 +17,10 @@ export const BRICKS_BALL_R = 6;
 /** Schritte je Paket, höchstens */
 export const BRICKS_MAX_TICKS = 1200;
 const PADDLE_SPEED = 14;
+/** Ab dieser Stufe wird der Ball nicht mehr schneller (nur im Endlos-Modus erreichbar) */
+const TOP_LEVEL = 15;
+/** Endlos-Modus: So viele Punkte kostet ein verlorener Ball, so viele bringt ein Herz */
+export const BRICKS_BALL_POINTS = 100;
 const EFFECT_TICKS = 12 * BRICKS_HZ;
 
 /** 1–3 = so viele Treffer, X = unzerstörbar, * = reißt die Nachbarn mit */
@@ -59,6 +63,8 @@ export interface BricksRun {
   /** Ende der Wirkung je Extra (Schritt) */
   until: Record<string, number>;
   lives: number;
+  /** ohne Leben: Ein verlorener Ball kostet Punkte, nach der letzten Stufe geht es von vorn und schneller weiter */
+  endless?: boolean;
   score: number;
   /** Steine seit der letzten Berührung mit dem Schläger */
   combo: number;
@@ -72,7 +78,7 @@ export interface BricksRun {
 }
 
 function load(r: BricksRun) {
-  const rows = BRICKS_LEVELS[r.level];
+  const rows = BRICKS_LEVELS[r.level % BRICKS_LEVELS.length];
   r.cells = Array(BRICKS_COLS * BRICKS_ROWS).fill(0);
   rows.forEach((row, y) => [...row].forEach((c, x) => (r.cells[y * BRICKS_COLS + x] = c === "X" ? 9 : c === "*" ? 8 : Number(c) || 0)));
   hold(r);
@@ -89,14 +95,14 @@ function hold(r: BricksRun) {
 export function newBricksRun(seed: number, lives: number, speed: string): BricksRun {
   const r: BricksRun = {
     seed, tick: 0, level: 0, cells: [], balls: [], px: BRICKS_W / 2, held: true, drops: [], shots: [], until: {}, lives, score: 0, combo: 0, hit: 0, n: 0,
-    fast: speed === "slow" ? 0.75 : speed === "fast" ? 1.3 : 1, over: false, won: false,
+    fast: speed === "slow" ? 0.75 : speed === "fast" ? 1.3 : 1, over: false, won: false, ...(lives ? {} : { endless: true }),
   };
   load(r);
   return r;
 }
 export const bricksActive = (r: BricksRun, k: string) => (r.until[k] ?? 0) > r.tick;
 export const paddleWidth = (r: BricksRun) => (bricksActive(r, "W") ? 104 : bricksActive(r, "N") ? 44 : 70);
-const ballSpeed = (r: BricksRun) => (4 + r.level * 0.18) * r.fast * (bricksActive(r, "S") ? 0.68 : 1);
+const ballSpeed = (r: BricksRun) => (4 + Math.min(r.level, TOP_LEVEL) * 0.18) * r.fast * (bricksActive(r, "S") ? 0.68 : 1);
 
 /** Richtung setzen: k = -1 (links) … 1 (rechts), Geschwindigkeit bleibt */
 function aim(b: BricksBall, k: number, speed: number, up: boolean) {
@@ -232,10 +238,13 @@ export function stepBricks(r: BricksRun, target: number, fire: boolean) {
   if (!r.cells.some((v) => v > 0 && v < 9)) {
     r.score += 200 + r.level * 100;
     r.level++;
-    if (r.level < BRICKS_LEVELS.length) return load(r);
+    if (r.endless || r.level < BRICKS_LEVELS.length) return load(r);
     r.level = BRICKS_LEVELS.length - 1;
     r.score += r.lives * 500;
     r.over = r.won = true;
+  } else if (!r.balls.length && r.endless) {
+    r.score = Math.max(0, r.score - BRICKS_BALL_POINTS);
+    hold(r);
   } else if (!r.balls.length) {
     r.lives--;
     if (r.lives > 0) hold(r);
@@ -244,7 +253,8 @@ export function stepBricks(r: BricksRun, target: number, fire: boolean) {
 }
 function take(r: BricksRun, k: string) {
   r.score += 20;
-  if (k === "L") r.lives = Math.min(9, r.lives + 1);
+  if (k === "L" && r.endless) r.score += BRICKS_BALL_POINTS;
+  else if (k === "L") r.lives = Math.min(9, r.lives + 1);
   else if (k === "M") {
     const b = r.balls[0];
     if (!b) return;

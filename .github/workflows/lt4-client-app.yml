@@ -1,4 +1,5 @@
-# LT4-Fork: baut den LT4-Docs Client (Tauri) für Windows, Linux, macOS und Android (APK).
+# LT4-Fork: baut den LT4-Docs Client (Tauri) für Windows, Linux, macOS, Android (APK)
+# und iPad/iPhone (IPA für AltStore).
 # Die Dateien liegen danach unter "Actions" > Lauf > "Artifacts" und in einem Release:
 #   - Push auf main          -> client-latest (öffentlich, Quelle der Auto-Updates)
 #   - Pull Request           -> client-pr-<nummer> (Test-Build, wird beim Schließen gelöscht)
@@ -17,6 +18,7 @@ on:
       - 'packages/editor-ext/**'
       - '.github/workflows/lt4-client-app.yml'
       - '.github/workflows/lt4-client-app-macos.yml'
+      - '.github/workflows/lt4-client-app-ios.yml'
   push:
     tags:
       - 'client-v*'
@@ -255,11 +257,16 @@ jobs:
           name: LT4-Docs Client ${{ github.ref_name }}
           files: apps/client-app/dist-apk/*.apk
 
+  # iPad und iPhone: unsignierte IPA, signiert wird auf dem Gerät durch AltStore.
+  ios:
+    if: github.event.action != 'closed'
+    uses: ./.github/workflows/lt4-client-app-ios.yml
+
   # Alle Dateien als Vorab-Release veröffentlichen (ohne GitHub-Login herunterladbar),
   # dazu latest.json für die automatischen Updates. main -> client-latest,
   # Pull Request -> client-pr-<nummer>, manueller Start -> client-test. Nicht bei Tags.
   publish:
-    needs: [build, macos, macos-intel, android]
+    needs: [build, macos, macos-intel, android, ios]
     # Auch veröffentlichen, wenn einzelne Plattformen fehlen (z. B. macOS-Runner
     # nicht verfügbar): dann nur mit den Dateien, die fertig geworden sind.
     if: >-
@@ -291,9 +298,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TARGET_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
           set -e
-          mapfile -t FILES < <(find dl -type f \( -name '*.exe' -o -name '*.msi' -o -name '*.dmg' -o -name '*.deb' -o -name '*.AppImage' -o -name '*.apk' -o -name '*.app.tar.gz' -o -name 'latest.json' \))
+          mapfile -t FILES < <(find dl -type f \( -name '*.exe' -o -name '*.msi' -o -name '*.dmg' -o -name '*.deb' -o -name '*.AppImage' -o -name '*.apk' -o -name '*.ipa' -o -name 'altstore.json' -o -name 'ipad-simulator.png' -o -name '*.app.tar.gz' -o -name 'latest.json' \))
           printf '%s\n' "${FILES[@]}"
           test ${#FILES[@]} -gt 1
           if [ "$LT4_CHANNEL" = "latest" ]; then
@@ -303,11 +311,15 @@ jobs:
           else
             TITLE="LT4-Docs Client – Test PR #${LT4_PR_NUMBER}"
           fi
+          # Ändert ein Branch Dateien unter .github/workflows, darf GITHUB_TOKEN dort keinen Tag setzen (HTTP 403).
+          # Test-Releases hängen deshalb am Standard-Branch, der gebaute Stand steht im Text.
+          TAG_TARGET="$DEFAULT_BRANCH"
+          [ "$LT4_CHANNEL" != "latest" ] || TAG_TARGET="$TARGET_SHA"
           gh release delete "$LT4_RELEASE_TAG" --cleanup-tag --yes || true
           gh release create "$LT4_RELEASE_TAG" "${FILES[@]}" \
             --prerelease \
             --latest=false \
-            --target "$TARGET_SHA" \
+            --target "$TAG_TARGET" \
             --title "$TITLE" \
             --notes "Automatisch gebaut aus ${GITHUB_HEAD_REF:-$GITHUB_REF_NAME} (${TARGET_SHA::7}), Version ${LT4_APP_VERSION}.
 
@@ -315,8 +327,9 @@ jobs:
           - macOS: \`.dmg\` (Universal: Apple-Chip und Intel)
           - Linux: \`.deb\` oder \`.AppImage\`
           - Android: \`LT4-Docs_*.apk\`
+          - iPad und iPhone: in AltStore Classic diese Quelle hinzufügen: https://github.com/${GITHUB_REPOSITORY}/releases/download/${LT4_RELEASE_TAG}/altstore.json
 
-          Ab Client 0.22.0 aktualisiert sich die App selbst (Windows, macOS, AppImage) bzw. zeigt einen Download-Link (Android, .deb).
+          Ab Client 0.22.0 aktualisiert sich die App selbst (Windows, macOS, AppImage) bzw. zeigt einen Download-Link (Android, .deb). Auf dem iPad aktualisiert AltStore.
           Die Installer sind nicht signiert. Hinweise: docs/lt4/client-app.md"
 
   # Test-Release eines Pull Requests wieder entfernen, sobald er geschlossen/gemergt ist.

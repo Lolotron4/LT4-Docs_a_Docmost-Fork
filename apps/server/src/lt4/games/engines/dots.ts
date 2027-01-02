@@ -26,6 +26,7 @@ export const dots: GameEngine<DotsState> = {
   id: 'dots',
   min: 2,
   max: 6,
+  local: 'open',
   bots: true,
   options: { size: [5, 4, 7] },
   setup(players, o) {
