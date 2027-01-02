@@ -197,6 +197,9 @@ mod tests {
         let port = l.local_addr().unwrap().port();
         std::thread::spawn(move || {
             let (mut s, _) = l.accept().unwrap();
+            // Erst die Frage lesen: Schließen mit ungelesenen Daten bricht die
+            // Verbindung ab, unter Windows geht dabei die Antwort verloren
+            s.read_exact(&mut [0u8; 13]).unwrap();
             s.write_all(&[5, 0, 2, 0, 0]).unwrap();
         });
         let r = tcp("127.0.0.1", port, b"\x0d\x00\x01\x09Terraria1", false, None).unwrap();
