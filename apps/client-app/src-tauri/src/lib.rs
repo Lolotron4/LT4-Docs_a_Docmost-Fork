@@ -6,6 +6,7 @@ mod bio;
 mod game_query;
 mod minecraft;
 mod push;
+mod stream_http;
 mod transfer;
 mod updates;
 mod vault;
@@ -61,6 +62,19 @@ async fn game_tcp(
     tauri::async_runtime::spawn_blocking(move || game_query::tcp(&host, port, &payload, http, timeout_ms))
         .await
         .map_err(|_| "refused".to_string())?
+}
+
+/// Stream-Player: fragen, ob ein Kanal live ist und welche Videos er hat.
+#[tauri::command]
+async fn stream_http(
+    url: String,
+    method: String,
+    headers: std::collections::HashMap<String, String>,
+    body: Option<String>,
+) -> Result<stream_http::StreamReply, String> {
+    tauri::async_runtime::spawn_blocking(move || stream_http::request(&url, &method, headers, body))
+        .await
+        .map_err(|_| "unavailable".to_string())?
 }
 
 /// Push: gekoppelte Server auflisten (ohne Tokens).
@@ -669,6 +683,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            stream_http,
             vault_status,
             vault_create,
             vault_unlock,

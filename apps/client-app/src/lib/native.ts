@@ -2,7 +2,7 @@
 // Dünne Hülle um die Rust-Befehle (src-tauri/src/lib.rs).
 import { invoke } from "@tauri-apps/api/core";
 import { save } from "@tauri-apps/plugin-dialog";
-import type { GameIo } from "@docmost/editor-ext";
+import type { GameIo, StreamHttp } from "@docmost/editor-ext";
 import type { BioStatus, LockKind, TransferInfo, TransferResult, UpdateInfo, VaultStatus } from "./types";
 
 export const vault = {
@@ -195,6 +195,10 @@ export function gameIo(host: string): GameIo {
     },
   };
 }
+
+/** Stream-Player: Abfrage bei YouTube, Twitch oder Odysee (src-tauri/src/stream_http.rs). */
+export const streamHttp: StreamHttp = ({ url, method = "GET", headers = {}, body }) =>
+  invoke<{ status: number; text: string }>("stream_http", { url, method, headers, body: body ?? null });
 
 /** Push: ein mit einem LT4-Server gekoppeltes Konto (Token bleibt in Rust). */
 export interface PushServer {

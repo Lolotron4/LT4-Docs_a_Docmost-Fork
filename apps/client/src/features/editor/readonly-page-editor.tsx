@@ -89,7 +89,10 @@ export default function ReadonlyPageEditor({
             : // LT4: Musik-Player auf Freigaben ohne Server-Abfragen/Hochladen
               ext.name === "musicPlayer" && (shareId || spaceSlug)
               ? ext.configure({ shared: true })
-              : ext,
+              : // LT4: Stream-Player auf Freigaben über Seite + Block abfragen
+                ext.name === "streamPlayer" && (shareId || spaceSlug)
+                ? ext.configure(shareId && pageId ? { sharePageId: pageId } : { noLookup: true })
+                : ext,
       );
 
     return [

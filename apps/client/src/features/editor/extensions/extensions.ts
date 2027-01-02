@@ -89,6 +89,7 @@ import {
   MinecraftStatus,
   CommandBlock,
   MusicPlayer,
+  StreamPlayer,
   Plot,
   Geometry,
   CodeRun,
@@ -198,6 +199,7 @@ const VocabView = lazyBlockView(() => import("@/lt4/vocab/vocab-view"));
 const MatchingView = lazyBlockView(() => import("@/lt4/matching/matching-view"));
 const TimerView = lazyBlockView(() => import("@/lt4/timer/timer-view"));
 const MinecraftStatusView = lazyBlockView(() => import("@/lt4/minecraft-status/minecraft-status-view"));
+const StreamPlayerView = lazyBlockView(() => import("@/lt4/stream-player/stream-player-view"));
 const MusicPlayerView = lazyBlockView(() => import("@/lt4/music/music-player-view"));
 const PlotView = lazyBlockView(() => import("@/lt4/plot/plot-view"));
 const GeometryView = lazyBlockView(() => import("@/lt4/geometry/geometry-view"));
@@ -579,6 +581,10 @@ export const mainExtensions = [
   // LT4: Musik-Player mit Wiedergabeliste (Dateien + Web-Streams)
   MusicPlayer.configure({
     view: MusicPlayerView,
+  }),
+  // LT4: Stream-Player mit Ersatz, solange der Stream offline ist
+  StreamPlayer.configure({
+    view: StreamPlayerView,
   }),
   // LT4: Funktionen zeichnen (Mathe) inkl. Aufgabenmodus
   Plot.configure({
