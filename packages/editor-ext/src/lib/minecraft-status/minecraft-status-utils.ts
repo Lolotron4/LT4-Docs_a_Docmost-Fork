@@ -450,6 +450,32 @@ export function parseMcBedrockPong(
   return r;
 }
 
+const BEDROCK_GAME_MODES: Record<number, string> = { 0: 'Survival', 1: 'Creative', 2: 'Adventure' };
+
+/**
+ * Antwort eines Bedrock-Servers mit NetherNet (JSON von GET /v1/join). Seit
+ * Bedrock 26.60 ersetzt das den Unconnected Ping, auch bei Geyser.
+ */
+export function parseMcBedrockJoin(
+  raw: unknown,
+  meta: { host: string; port: number; latencyMs: number | null },
+): McStatusResult {
+  const r = emptyMcResult('bedrock', meta.host, meta.port, null);
+  const j: any = raw && typeof raw === 'object' ? raw : null;
+  if (typeof j?.name !== 'string' || typeof j.protocol !== 'number') return { ...r, error: 'protocol' };
+  const level = typeof j.level === 'string' ? j.level : '';
+  r.online = true;
+  r.latencyMs = meta.latencyMs;
+  r.motd = clean([j.name, level].filter((p) => p.trim()).join('\n'), 600);
+  r.protocol = int(j.protocol);
+  r.version = clean(j.version, 40) || null;
+  r.playersOnline = typeof j.players === 'number' ? int(j.players) : null;
+  r.playersMax = typeof j.maxPlayers === 'number' ? int(j.maxPlayers) : null;
+  r.map = clean(level, 80) || null;
+  r.gameMode = BEDROCK_GAME_MODES[j.gameType] ?? null;
+  return r;
+}
+
 // ---------------------------------------------------------------- Anzeige
 
 export function mcStatusToPlainText(attrs: {

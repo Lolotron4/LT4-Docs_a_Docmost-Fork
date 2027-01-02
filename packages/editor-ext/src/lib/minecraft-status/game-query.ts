@@ -11,6 +11,7 @@ import {
   GAMES,
   MC_MAX_SAMPLE,
   emptyGameResult,
+  parseMcBedrockJoin,
 } from './minecraft-status-utils';
 
 export interface GameUdpReply {
@@ -383,6 +384,40 @@ async function httpJson(
     /* kein JSON */
   }
   return { status, json, ms: r.ms };
+}
+
+// ---------------------------------------------------------------- Bedrock
+
+/**
+ * Bedrock mit NetherNet: Status per HTTP auf dem Spielport (TCP). Meist ohne
+ * TLS, nur Server mit eigenem Zertifikat nutzen HTTPS.
+ */
+export async function queryBedrockJoin(io: GameIo, host: string, port: number): Promise<McStatusResult> {
+  const ask = async (tls: boolean) => {
+    const r = await httpJson(io, host, port, '/v1/join', { tls, timeoutMs: 2400 });
+    if (r.status !== 200) throw protocolError();
+    const result = parseMcBedrockJoin(r.json, { host, port, latencyMs: r.ms });
+    if (result.error) throw protocolError();
+    return result;
+  };
+  try {
+    return await ask(false);
+  } catch (e) {
+    if (!io.tls) throw e;
+    return ask(true);
+  }
+}
+
+/** Alte und neue Bedrock-Abfrage gleichzeitig, die erste gute Antwort zählt. */
+export function firstBedrock(
+  raknet: Promise<McStatusResult>,
+  join: Promise<McStatusResult>,
+): Promise<McStatusResult> {
+  return new Promise((resolve, reject) => {
+    // Ohne Erfolg gilt der Fehler der alten Abfrage
+    join.then(resolve, () => raknet.catch(reject));
+    raknet.then(resolve, () => undefined);
+  });
 }
 
 // ---------------------------------------------------------------- Terraria

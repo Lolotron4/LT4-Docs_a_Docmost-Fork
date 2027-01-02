@@ -43,6 +43,10 @@ beiden, steht oben **Teilweise online**.
 Die Bedrock-Adresse kann leer bleiben, wenn sie gleich ist und Bedrock den Port `19132` nutzt. Sonst dort die
 eigene Adresse oder den eigenen Port eintragen, z. B. `bedrock.example.de:19133`.
 
+Seit Bedrock 26.60 nutzt Minecraft für Bedrock-Server **NetherNet**. Solche Server, auch mit Geyser, antworten auf die
+alte Abfrage per UDP nicht mehr, ihren Status gibt es per TCP auf dem gleichen Port. Der Block fragt beides
+gleichzeitig. Für NetherNet muss der Bedrock-Port deshalb in der Firewall für **TCP und UDP** offen sein.
+
 ## Weitere Spiele
 
 | Spiel | Standard-Port | Abfrage über | Was zu sehen ist | Was der Server braucht |
@@ -113,14 +117,14 @@ ist die Einstellung nicht nötig.
 Die LT4-Docs-App fragt den Spielserver **direkt vom Gerät** ab, ganz ohne LT4-Server und auch im
 eigenen Netz. SRV-Einträge wertet die App nicht aus: nutzt der Server einen SRV-Eintrag, den Port in der
 Adresse mit angeben. Bei Palworld sieht die App keine Spielerzahlen über die REST-API, weil das Passwort nur auf dem
-LT4-Server liegt. Nitrado:Query (Hytale) fragt sie nur ohne HTTPS ab.
+LT4-Server liegt. Nitrado:Query (Hytale) fragt sie nur ohne HTTPS ab, ebenso Bedrock-Server mit NetherNet.
 
 ## Fehlermeldungen
 
 | Meldung | Ursache |
 | --- | --- |
 | Der Server ist nicht erreichbar. | Server aus, falscher Port oder Firewall |
-| Der Server hat nicht rechtzeitig geantwortet. | Keine Antwort in 5 Sekunden (bei Bedrock oft falscher Port oder UDP gesperrt) |
+| Der Server hat nicht rechtzeitig geantwortet. | Keine Antwort in 5 Sekunden (bei Bedrock oft falscher Port, oder TCP bzw. UDP gesperrt) |
 | Die Serveradresse wurde nicht gefunden. | Domain existiert nicht oder Tippfehler |
 | Die Adresse liegt in einem privaten Netz … | Siehe „Server im eigenen Netz“ |
 | Da antwortet etwas, aber kein Minecraft-Server (oder kein Status des gewählten Spiels). | Falscher Port, z. B. ein Webserver |

@@ -3,7 +3,8 @@
  * Server List Ping für Minecraft, ohne fremde Pakete:
  * - Java Edition: TCP, Handshake (Status) + Status-Anfrage + Ping/Pong.
  *   Ohne Port wird zuerst der SRV-Eintrag _minecraft._tcp.<name> gesucht.
- * - Bedrock Edition: UDP, "Unconnected Ping" (RakNet).
+ * - Bedrock Edition: UDP, "Unconnected Ping" (RakNet), und gleichzeitig
+ *   HTTP auf dem gleichen Port (NetherNet, seit Bedrock 26.60 der Standard).
  *
  * Verbunden wird immer mit der vorher aufgelösten IP-Adresse, damit die
  * Prüfung auf private Adressen nicht per DNS umgangen werden kann.
@@ -18,9 +19,12 @@ import {
   type McStatusResult,
   MC_DEFAULT_PORT,
   emptyMcResult,
+  firstBedrock,
   parseMcBedrockPong,
   parseMcJavaStatus,
+  queryBedrockJoin,
 } from '@docmost/editor-ext';
+import { nodeGameIo } from './node-game-io';
 
 export const MC_TIMEOUT_MS = 5000;
 const MAX_RESPONSE_BYTES = 256 * 1024;
@@ -365,7 +369,10 @@ export async function queryMinecraft(opts: {
   }
   try {
     return edition === 'bedrock'
-      ? await pingBedrock(target, host, opts.timeoutMs)
+      ? await firstBedrock(
+          pingBedrock(target, host, opts.timeoutMs),
+          queryBedrockJoin(nodeGameIo(target.ip), host, target.port),
+        )
       : await pingJava(target, host, opts.timeoutMs);
   } catch (e) {
     return emptyMcResult(edition, host, target.port, e instanceof McPingError ? e.code : 'refused');
