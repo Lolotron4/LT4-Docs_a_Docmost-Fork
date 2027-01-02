@@ -2953,10 +2953,10 @@ describe('Rubbelkiosk', () => {
     Object.assign(r, { open: 1, caps: 7 });
     const golden = scratchCurrent(5, r.desk[0]!).gold;
     expect(go('b', 1)).not.toBeNull();
-    expect(r).toMatchObject({ caps: 2, no: 1, desk: [{ i: 1, no: 0 }, null] });
+    expect(r).toMatchObject({ caps: 2, no: 1, desk: [{ i: 1, no: 0 }] });
     expect(scratchCurrent(5, r.desk[0]!).gold).toBe(golden);
     expect(go('e')!.idle).toBe(true);
-    expect(r).toMatchObject({ caps: 7, no: 0, done: 0, desk: [null, null] });
+    expect(r).toMatchObject({ caps: 7, no: 0, done: 0, desk: [null] });
     Object.assign(r, { open: 0, caps: 0 });
     go('b', 0);
     expect(go('o', 0)).not.toBeNull();
@@ -2965,7 +2965,7 @@ describe('Rubbelkiosk', () => {
     expect(go('o', 3)).toBeNull();
     const worth = scratchWorth(r, 5);
     expect(go('e')!.got).toBe(worth);
-    expect(r).toMatchObject({ caps: worth, total: worth, desk: [null, null], no: 1 });
+    expect(r).toMatchObject({ caps: worth, total: worth, desk: [null], no: 1 });
     // Zu schnell hintereinander
     go('b', 0);
     scratchStep(r, 5, ['e', at]);
@@ -2997,7 +2997,14 @@ describe('Rubbelkiosk', () => {
     const r = newScratchRun();
     let at = 1000;
     const go = (...x: [ScratchStep[0], number?, number?]) => scratchStep(r, 5, [x[0], at, ...x.slice(1)] as ScratchStep);
-    // Zwei Plätze gleich zu Beginn, auch ohne Pause dazwischen
+    // Ein Platz zu Beginn, der zweite kostet 100
+    expect(go('b', 0, 1)).toBeNull();
+    r.caps = 99;
+    expect(go('d')).toBeNull();
+    r.caps = 100;
+    expect(go('d')).not.toBeNull();
+    expect(r).toMatchObject({ caps: 0, table: 1, desk: [null, null] });
+    // Zwei Lose auch ohne Pause dazwischen
     expect(go('b', 0, 0)).not.toBeNull();
     expect(go('b', 0, 1)).not.toBeNull();
     expect(go('b', 0, 2)).toBeNull();
@@ -3017,7 +3024,7 @@ describe('Rubbelkiosk', () => {
     r.caps = 0;
     expect(go('d')).toBeNull();
     r.caps = 1e12;
-    for (const n of SCRATCH_TABLE.slice(1)) {
+    for (const n of SCRATCH_TABLE.slice(2)) {
       expect(go('d')).not.toBeNull();
       expect([r.desk.length, r.last.length]).toEqual([n, n]);
     }
@@ -3029,7 +3036,7 @@ describe('Rubbelkiosk', () => {
     expect([r.desk[0]!.open.length, r.desk[8]!.open.length]).toEqual([0, 3]);
     r.total = 1e20;
     expect(go('g')).not.toBeNull();
-    expect(r).toMatchObject({ table: 0, desk: [null, null] });
+    expect(r).toMatchObject({ table: 0, desk: [null] });
 
     // Stand aus der ersten Fassung mit angefangenem Los
     const e = engineOf('scratch');
@@ -3037,10 +3044,15 @@ describe('Rubbelkiosk', () => {
     const { desk, last, back, table, ...old } = newScratchRun();
     s.seats[0].run = { ...old, n: 2, start: 1000, t: 1300, no: 1, last: 1000, now: { i: 0, no: 0, luck: 0, golden: 4, price: 0, open: [2] } };
     e.shift!(s, 50);
-    expect(s.seats[0].run).toMatchObject({ desk: [{ no: 0, open: [2] }, null], last: [1050, 0], back: [], table: 0 });
+    expect(s.seats[0].run).toMatchObject({ desk: [{ no: 0, open: [2] }], last: [1050], back: [], table: 0 });
     expect(s.seats[0].run).not.toHaveProperty('now');
-    e.move(s, 0, { t: 'go', from: 2, q: [['o', 1400, 0], ['e', 1500], ['b', 1600, 0, 1]] }, seeded(1), 2000);
-    expect(s.seats[0].run).toMatchObject({ n: 5, done: 1, desk: [null, { no: 1 }] });
+    e.move(s, 0, { t: 'go', from: 2, q: [['o', 1400, 0], ['e', 1500], ['b', 1800, 0]] }, seeded(1), 2000);
+    expect(s.seats[0].run).toMatchObject({ n: 5, done: 1, desk: [{ no: 1 }] });
+
+    // Die zweite Fassung begann mit zwei Plätzen: Sie bleiben, der nächste Ausbau ist der dritte
+    const two = { ...newScratchRun(), caps: 300, table: 0, desk: [null, null], last: [0, 0] };
+    expect(scratchStep(two, 5, ['d', 1000])).not.toBeNull();
+    expect(two).toMatchObject({ caps: 0, table: 2, desk: [null, null, null] });
   });
 
   it('Roboter: egal wie oft gerechnet wird, Preise, Pause, Neueröffnung', () => {
@@ -3065,7 +3077,7 @@ describe('Rubbelkiosk', () => {
     r.stickers = [1, 2];
     const more = scratchPoints(r);
     expect(scratchStep(r, 5, ['g', 2000])).not.toBeNull();
-    expect(r).toMatchObject({ points: more, shops: 1, caps: 0, open: 0, plan: 0, desk: [null, null], stickers: [1, 2] });
+    expect(r).toMatchObject({ points: more, shops: 1, caps: 0, open: 0, plan: 0, desk: [null], stickers: [1, 2] });
     SCRATCH_PERKS.forEach((_, i) => expect(scratchStep(r, 5, ['x', 2000, i])).not.toBeNull());
     expect(scratchStep(r, 5, ['x', 2000, 0])).toBeNull();
     r.total *= 1e10;

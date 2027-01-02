@@ -21,8 +21,8 @@ export const SCRATCH_SKILL = [10, 25, 50, 100, 175, 275, 400, 600];
 export const SCRATCH_LUCK_MAX = 25;
 export const SCRATCH_BLOWERS = 5;
 /** Plätze für Lose auf dem Tisch je Ausbaustufe, und was die nächste Stufe kostet */
-export const SCRATCH_TABLE = [2, 3, 4, 6, 9];
-const TABLE_COST = [300, 20_000, 3e6, 1e9];
+export const SCRATCH_TABLE = [1, 2, 3, 4, 6, 9];
+const TABLE_COST = [100, 300, 20_000, 3e6, 1e9];
 
 /** Verbesserungen für Treuepunkte, bleiben für immer. Reihenfolge nicht ändern, nur hinten anfügen */
 export const SCRATCH_PERKS = [
@@ -133,16 +133,19 @@ export function newScratchRun(): ScratchRun {
   const none = SCRATCH_TICKETS.map(() => 0);
   return {
     n: 0, start: 0, t: 0, caps: 0, won: 0, total: 0, no: 0, back: [], done: 0, hand: [...none], open: 0, bots: [...none], tool: 0, luck: 0, plan: 0, motor: 0,
-    blower: 0, air: 0, table: 0, desk: [null, null], last: [0, 0], streak: 0, points: 0, spent: 0, perks: [], shops: 0, gold: 0, best: 0, top: { streak: 0, lines: 0, deep: 0, vault: 0 }, stickers: [], goals: [],
+    blower: 0, air: 0, table: 0, desk: [null], last: [0], streak: 0, points: 0, spent: 0, perks: [], shops: 0, gold: 0, best: 0, top: { streak: 0, lines: 0, deep: 0, vault: 0 }, stickers: [], goals: [],
   };
 }
-/** Stände von früher kannten nur ein Los: Es liegt jetzt auf dem ersten Platz */
+/** Stände der ersten Fassung kannten nur ein Los. In der zweiten begann der Tisch mit zwei Plätzen: Die Stufe richtet sich nach den Plätzen. */
 export function scratchFix(r: ScratchRun) {
-  if (r.desk) return;
+  if (r.desk) {
+    r.table = Math.max(0, SCRATCH_TABLE.indexOf(r.desk.length));
+    return;
+  }
   const old = r as unknown as { now?: ScratchNow | null; last?: number };
   const [now, last] = [old.now ?? null, old.last ?? 0];
   delete old.now;
-  Object.assign(r, { back: [], table: 0, desk: [now, null], last: [last, 0] });
+  Object.assign(r, { back: [], table: 0, desk: [now], last: [last] });
 }
 export const scratchHas = (r: ScratchRun, id: ScratchPerk) => r.perks.includes(SCRATCH_PERKS.findIndex((p) => p.id === id));
 
@@ -424,7 +427,7 @@ export function scratchStep(r: ScratchRun, seed: number, step: ScratchStep): Scr
       const early = scratchHas(r, "start");
       Object.assign(r, {
         points: r.points + more, shops: r.shops + 1, caps: early ? 1_000 : 0, won: 0, open: early ? 2 : 0, bots: r.bots.map(() => 0), tool: scratchHas(r, "tool") ? 3 : 0,
-        luck: 0, plan: 0, motor: 0, blower: 0, air: 0, table: 0, desk: [null, null], last: [0, 0], streak: 0, hand: scratchHas(r, "skill") ? r.hand : r.hand.map(() => 0),
+        luck: 0, plan: 0, motor: 0, blower: 0, air: 0, table: 0, desk: [null], last: [0], streak: 0, hand: scratchHas(r, "skill") ? r.hand : r.hand.map(() => 0),
       });
       break;
     }
