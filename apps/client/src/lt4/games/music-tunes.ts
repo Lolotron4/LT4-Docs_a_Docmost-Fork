@@ -1,7 +1,9 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 // Musik für die Mini-Games: Jedes Spiel bekommt ein eigenes Stück. Es sind keine Aufnahmen, die Noten entstehen
 // aus Stimmung, Tonart und einem festen Zufallswert je Spiel. Darum klingt ein Spiel immer gleich.
-export type Voice = "pad" | "pluck" | "bell" | "lead" | "flute" | "keys" | "bass" | "kick" | "snare" | "hat" | "brush" | "rim";
+import { composeEpic } from "./music-epic";
+
+export type Voice = "strings" | "spiccato" | "brass" | "choir" | "taiko" | "crash" | "pad" | "pluck" | "bell" | "lead" | "flute" | "keys" | "bass" | "kick" | "snare" | "hat" | "brush" | "rim";
 /** t und d in Schlägen, n als MIDI-Nummer, g = Lautstärke 0–1 */
 export interface Note {
   v: Voice;
@@ -102,11 +104,11 @@ export const GAME_MOOD: Record<string, string> = {
   chess: "calm", checkers: "calm", mill: "calm", reversi: "calm", sudoku: "calm", dots: "calm", solitaire: "calm", pairs: "dream",
   poker: "casino", blackjack: "casino", backgammon: "casino", pool: "casino", fivedice: "casino", estate: "casino", stacks: "casino",
   ludo: "jolly", barricade: "jolly", colors: "jolly", stages: "jolly", elevens: "jolly", connect4: "jolly", tictactoe: "jolly", categories: "jolly", drawing: "jolly", golf: "jolly", quizduel: "jolly", merge: "jolly", gaps: "jolly",
-  pinball: "arcade", blocks: "arcade", snake: "arcade", bricks: "arcade", land: "arcade", typing: "arcade",
-  bitbattle: "tech", subnets: "tech", ports: "tech", cables: "tech", defense: "tech", clicker: "tech", sweep: "arcade", dash: "arcade",
-  planets: "space", starwatch: "space", conquest: "quest", battleship: "quest", craters: "quest", march: "quest",
+  pinball: "arcade", blocks: "arcade", snake: "arcade", bricks: "arcade", land: "arcade", typing: "arcade", scrap: "arcade", post: "arcade",
+  bitbattle: "tech", subnets: "tech", ports: "tech", cables: "tech", defense: "tech", clicker: "tech", coldaisle: "tech", tycoon: "tech", sweep: "arcade", dash: "arcade", vault: "jolly", firewall: "tech",
+  planets: "space", starwatch: "space", conquest: "quest", battleship: "quest", craters: "quest", march: "quest", duel: "quest", feud: "quest",
   water: "dream", bubbles: "dream",
-  hangman: "mystery", codebreaker: "mystery", cipher: "mystery", mines: "mystery", crates: "mystery",
+  redphone: "mystery", hangman: "mystery", codebreaker: "mystery", cipher: "mystery", mines: "mystery", crates: "mystery", outbreak: "mystery",
 };
 
 function random(text: string) {
@@ -120,7 +122,14 @@ function random(text: string) {
   };
 }
 
-export function composeTune(game: string): Tune {
+/** Ausgeschriebene Stücke statt der berechneten */
+const WRITTEN: Record<string, () => Tune> = { feud: composeEpic };
+/** Frühere Stücke bleiben im Album: eigene Kennung (nur a-z und 0-9, siehe music-lists.rules.ts) und Spiel */
+export const OLD_TUNES: Record<string, string> = { feudv1: "feud" };
+
+export function composeTune(id: string): Tune {
+  if (WRITTEN[id]) return WRITTEN[id]();
+  const game = OLD_TUNES[id] ?? id;
   const mood = MOODS[GAME_MOOD[game] ?? "jolly"];
   const rng = random(`lt4-${game}`);
   const pick = <T,>(list: T[]): T => list[Math.floor(rng() * list.length)];

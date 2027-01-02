@@ -4,7 +4,7 @@
 import i18n from "@/i18n.ts";
 import { GAMES } from "./catalog";
 import { musicOut, playNote } from "./music-player";
-import { composeTune } from "./music-tunes";
+import { composeTune, OLD_TUNES } from "./music-tunes";
 
 const RATE = 32000;
 /** Nachhall nach der letzten Note, in Sekunden */
@@ -17,8 +17,12 @@ const tuneSeconds = (game: string) => {
 
 let durations: Map<string, number> | null = null;
 export function gameTunes() {
-  durations ??= new Map(GAMES.map((g) => [g.id, Math.round(tuneSeconds(g.id))]));
-  return GAMES.map((g) => ({ game: g.id, name: i18n.t(g.name), durationSec: durations!.get(g.id)! }));
+  const list = GAMES.flatMap((g) => [
+    { game: g.id, name: i18n.t(g.name) },
+    ...Object.keys(OLD_TUNES).filter((id) => OLD_TUNES[id] === g.id).map((id, i) => ({ game: id, name: `${i18n.t(g.name)} v${i + 1}` })),
+  ]);
+  durations ??= new Map(list.map(({ game }) => [game, Math.round(tuneSeconds(game))]));
+  return list.map((x) => ({ ...x, durationSec: durations!.get(x.game)! }));
 }
 
 /** Einkanaliges WAV mit 16 Bit, auf gleiche Spitzenlautstärke gebracht */

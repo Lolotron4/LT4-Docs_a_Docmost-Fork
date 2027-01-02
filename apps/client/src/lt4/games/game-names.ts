@@ -45,9 +45,11 @@ export function useResultText(game: IGame | undefined, meId: string | undefined)
   if (game.status === "cancelled") return t("Game cancelled");
   if (!game.result) return "";
   const { winners } = game.result;
+  if (!winners.length && game.game === "outbreak") return game.options.mode === "free" ? t("Simulation finished") : t("The city has fallen");
   if (!winners.length && game.game === "march") return t("The computer wins");
+  if (!winners.length && game.game === "feud" && game.result.reason !== "Both fortresses held out equally well") return t("The computer wins");
   if (!winners.length && game.game === "starwatch") return t("The swarm was stronger this time");
-  if (!winners.length) return game.seats.length > 1 ? t("It is a draw") : t("Game over");
+  if (!winners.length) return game.seats.length > 1 || game.game === "feud" ? t("It is a draw") : t("Game over");
   if (winners.length === 1 && game.seats[winners[0]]?.userId === meId) return t("You won!");
   return t("Winner: {{names}}", { names: winners.map(nameOf).join(", ") });
 }

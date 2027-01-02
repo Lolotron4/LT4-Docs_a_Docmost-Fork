@@ -7,7 +7,7 @@
         <a href="docs/lt4"><strong>Anleitungen</strong></a> |
         <a href="https://github.com/Lolotron4/Docmost-LT4-Fork/releases/tag/client-latest"><strong>Client-App herunterladen</strong></a>
     </p>
-    <p><b>LT4-Docs v1.40.1</b> · basiert auf Docmost v0.98.0 · Client-App v0.26.1</p>
+    <p><b>LT4-Docs v1.40.2</b> · basiert auf Docmost v0.98.0 · Client-App v0.26.1</p>
 </div>
 <br />
 
@@ -22,6 +22,21 @@ Dazu kommen eigene Funktionen, vor allem für den Einsatz in der Schule (Übunge
 für private Notizen und für kleine Teams wie ein Minecraft-Serverteam.
 
 Die Versionsnummer von LT4-Docs steht in den Einstellungen unter der Docmost-Version.
+
+## Neu in v1.40.2
+
+- **Musik-Player in der Kopfzeile**: In Bereichen öffnet die Note neben dem Freunde-Menü alle Audiodateien des Bereichs, dazu eigene Playlisten und gespeicherte Alben. Einzelne Dateien lassen sich vom Player ausschließen, nur für sich selbst oder für alle im Bereich ([Anleitung](docs/lt4/musik.md#musik-player-in-der-kopfzeile-ab-v1402))
+- **Hardware-Tycoon**: neues Spiel im Freunde-Chat. Baue von 1975 bis 2028 deine eigene Hardware-Firma auf, vom Bausatz-Computer bis zur Smartwatch: Geräte und eigene Komponenten (Prozessor, Grafikkarte, Speicher, Laufwerk, Display, Gehäuse, Betriebssystem, Netzteil, Peripherie) entwerfen, Komponenten einbauen, einzeln verkaufen oder bei der Konkurrenz zukaufen, eigene Software und Spiele mit Fortsetzungen, Portierungen und Open Source, Farb- und Sondereditionen, offene oder geschlossene Plattformen, Fans gewinnen, forschen, Gebäude ausbauen, werben und Konkurrenz übernehmen. Solo, Versus (jede Person hat eine Firma) oder Koop (eine Firma für alle), gegen bis zu 29 erfundene Konkurrenzfirmen. Spielstände lassen sich speichern und in jedem Chat fortsetzen, Entwürfe als Konzept merken ([Anleitung](docs/lt4/mini-games.md#hardware-tycoon))
+- **Rotes Telefon**: neues Strategiespiel im Freunde-Chat, USA gegen UdSSR von 1949 bis 1989. Beide geben verdeckt Befehle auf einer Weltkarte mit 41 Regionen: verhandeln, helfen, Geheimoperationen, Truppen, Raketen und Weltraumprogramm. Wird die Spannung zu groß, folgt eine Krise, und einen Atomkrieg gewinnt niemand. Zu zweit oder gegen den Computer, dazu der kurze Modus „Roter Alarm“ ([Anleitung](docs/lt4/mini-games.md#rotes-telefon))
+- **Hacker-Abwehr**: neues Rundenspiel im Freunde-Menü und im Chat. Du verwaltest die Firewall einer kleinen Firma und schreibst Regeln aus Quelle, Ziel und Dienst: Gewollte Verbindungen müssen durch, 18 Angriffsarten draußen bleiben. Mit Netzplan, Protokoll, Adressen und Masken wie in LF5 und LF9, 19 Verbesserungen für Technik, Geräte und Firma, allein, gegen den Computer oder mit bis zu sechs Personen, auf Wunsch mit Sabotage ([Anleitung](docs/lt4/mini-games.md#hacker-abwehr))
+- **Karten-Wesen**: neues Sammelkarten-Duell im Freunde-Menü und im Chat, zu zweit oder gegen den Computer. 4 Leitwesen, 69 Karten, fertige und eigene Decks oder Karte für Karte auswählen ([Anleitung](docs/lt4/mini-games.md#karten-wesen))
+- **Kaltgang**: neues 3D-Spiel im Freunde-Menü und im Chat. Aus einer Garage wird ein Rechenzentrum, durch das du selbst laufen kannst: Racks bestücken, Strom- und Netzwerkkabel ziehen, kalte Gänge planen, Aufträge annehmen, Frostcoin schürfen und KI trainieren. Dazu Stromausfälle, Personal und vier Standorte, allein, um die Wette oder gemeinsam in einem Rechenzentrum ([Anleitung](docs/lt4/mini-games.md#kaltgang))
+- **Sperrstunde**: neuer Zombie-Apokalypse-Simulator im Freunde-Chat. Eine Stadt mit bis zu 1.200 einzeln simulierten Menschen, Seuche mit Ansteckung in Häusern, Ausgangssperre, Evakuierung per Hubschrauber, Sperren, Geschütze und Trupps. Allein, gemeinsam, gegeneinander, eine Person lenkt die Zombies oder als freie Simulation ([Anleitung](docs/lt4/mini-games.md#sperrstunde))
+- **Ewige Feinde**: neues Zeitalter-Kriegsspiel im Freunde-Chat. Zwei Festungen kämpfen sich von der Steinzeit bis in die Zukunft: Truppen ausbilden, Türme auf die Festung bauen, durch sechs Zeitalter aufsteigen und Spezialangriffe auslösen. 25 Einheiten und 18 Türme. Allein gegen den Computer, gegeneinander oder in Teams mit bis zu vier Personen ([Anleitung](docs/lt4/mini-games.md#ewige-feinde))
+- **Schrott & Schulden**: neues Mini-Game im Freunde-Chat. Alte Geräte auf dem Schrottplatz zerlegen, vom Toaster bis zum flüchtenden Geldautomaten, und damit immer teurere Rechnungen und einen Kredit bezahlen. 13 Fertigkeiten, 5 Werkzeuge, Boni für pünktliches Bezahlen und nach jeder Pleite dauerhafte Verbesserungen. Allein oder zu mehreren um die Wette, speicherbar ([Anleitung](docs/lt4/mini-games.md#schrott--schulden))
+- **Altgeld**: neues 3D-Spiel im Freunde-Chat. Ein Tresor mit genau einer Million Münzen und Scheinen im Wert von einer Milliarde Taler will leer geräumt werden: greifen, tragen, einschmelzen und zu Konfetti mahlen, dazu acht Werkzeuge, Drohnen, Lieferschächte, versteckte Fundstücke und goldene Schlüssel. Allein, um die Wette oder zusammen in einem Tresor, auch am Handy. Wer eine gute Grafikkarte hat, schaltet „Hohe Details“ mit Schatten und Spiegelungen ein ([Anleitung](docs/lt4/mini-games.md#altgeld))
+- **Paketpost**: neues Lernspiel im Freunde-Menü und im Chat. Datenpakete auf laufenden Bändern nach IP-Adresse und Port in die richtigen Rohre sortieren, von /24-Netzen über Dienste und geteilte Netze bis zum Routing mit Standardroute. Mit jeder Schicht wird es schneller, dazwischen gibt es Verbesserungen. Allein oder um die Wette, auch am Handy ([Anleitung](docs/lt4/mini-games.md#paketpost))
+- **Vollbild**: 52 der jetzt 65 Mini-Games lassen sich auf den ganzen Bildschirm vergrößern ([Anleitung](docs/lt4/mini-games.md#vollbild))
 
 ## Neu in v1.40.1
 

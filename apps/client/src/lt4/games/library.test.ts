@@ -6,13 +6,13 @@ import { addRecent, filterGames, GameFilter, KINDS, LENGTHS, NO_FILTER, PACES, r
 
 const texts = de as Record<string, string>;
 const t = (k: string) => texts[k] ?? k;
-const find = (f: Partial<GameFilter>, favorites: string[] = []) => filterGames(GAMES, { ...NO_FILTER, ...f }, { t, favorites, version: "1.40.1" }).map((g) => g.id);
+const find = (f: Partial<GameFilter>, favorites: string[] = []) => filterGames(GAMES, { ...NO_FILTER, ...f }, { t, favorites, version: "1.40.2" }).map((g) => g.id);
 
 describe("Spieleliste: Ansichten und Filter", () => {
   it("ordnet jedes Spiel ein und ist übersetzt", () => {
     expect(Object.keys(SHELF).sort()).toEqual(GAMES.map((g) => g.id).sort());
     for (const { label } of [...KINDS, ...LENGTHS, ...PACES, ...SORTS]) expect(texts[label], label).toBeTruthy();
-    for (const k of KINDS) expect(find({ kind: k.id }).length, k.id).toBeGreaterThan(1);
+    for (const k of KINDS) expect(find({ kind: k.id }).length, k.id).toBeGreaterThan(3);
   });
 
   it("zeigt ohne Filter alles", () => {
@@ -26,16 +26,16 @@ describe("Spieleliste: Ansichten und Filter", () => {
     expect(alone).not.toContain("categories");
     expect(find({ people: 3 })).not.toContain("chess");
     expect(find({ people: 8 })).toContain("ludo");
-    expect(find({ people: 8 })).not.toContain("starwatch");
+    expect(find({ people: 8 })).not.toContain("tycoon");
   });
 
   it("verbindet Filter und Suche", () => {
     expect(find({ kind: "cards", people: 2, computer: true, query: "mau" })).toEqual(["colors"]);
     expect(find({ query: "netz rennen" })).toEqual(["subnets"]);
-    expect(find({ coop: true })).toEqual(expect.arrayContaining(["sudoku", "march", "starwatch"]));
+    expect(find({ coop: true })).toEqual(expect.arrayContaining(["sudoku", "outbreak", "coldaisle"]));
     expect(find({ coop: true })).not.toContain("chess");
     expect(find({ favorite: true }, ["golf"])).toEqual(["golf"]);
-    expect(find({ fresh: true })).toHaveLength(5);
+    expect(find({ fresh: true })).toHaveLength(10);
   });
 
   it("sortiert nach Name, Dauer und zuletzt gespielt", () => {

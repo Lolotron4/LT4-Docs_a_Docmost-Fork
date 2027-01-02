@@ -31,6 +31,9 @@ const post = async <T,>(url: string, body: object) => (await api.post<T>(`/lt4-g
 /** Hinweis beim Fortsetzen: mit Einladung aus dem Freunde-Menü, sonst im Chat */
 const RETURN_TEXT: Record<string, [string, string]> = {
   clicker: ["Friends you invite below get their factory back if they played. The others' factories stand still.", "Everyone who played and is in this chat gets their factory back. The others' factories stand still."],
+  coldaisle: ["Friends you invite below get their data center back if they played. The others' data centers stand still.", "Everyone who played and is in this chat gets their data center back. The others' data centers stand still."],
+  vault: ["Friends you invite below get their vault back if they played. The others' vaults stay closed.", "Everyone who played and is in this chat gets their vault back. The others' vaults stay closed."],
+  scrap: ["Friends you invite below get their scrapyard back if they played. The others' scrapyards close.", "Everyone who played and is in this chat gets their scrapyard back. The others' scrapyards close."],
   sweep: ["Friends you invite below get their drives back if they played.", "Everyone who played and is in this chat gets their drives back."],
   dash: ["Friends you invite below get their upgrades and coins back if they played.", "Everyone who played and is in this chat gets their upgrades and coins back."],
   other: ["Friends you invite below get their place back if they played. The computer takes over for the others.", "Everyone who played and is in this chat gets their place back. The computer takes over for the others."],

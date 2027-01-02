@@ -38,6 +38,10 @@ export function musicOut(ctx: BaseAudioContext) {
 }
 /** Teiltöne [Vielfaches, Lautstärke], Anschlag und Ausklang in Sekunden */
 const TONES: Record<string, { wave: OscillatorType; parts: [number, number][]; attack: number; decay: number; hold: number; cut: number; gain: number }> = {
+  strings: { wave: "sawtooth", parts: [[0.995, 0.5], [1.005, 0.5]], attack: 0.11, decay: 0.45, hold: 0.9, cut: 3000, gain: 0.34 },
+  spiccato: { wave: "sawtooth", parts: [[0.997, 0.5], [1.004, 0.5]], attack: 0.006, decay: 0.2, hold: 0, cut: 2300, gain: 0.38 },
+  brass: { wave: "sawtooth", parts: [[0.997, 0.5], [1.004, 0.5]], attack: 0.045, decay: 0.22, hold: 0.8, cut: 1900, gain: 0.42 },
+  choir: { wave: "triangle", parts: [[0.992, 0.5], [1.008, 0.5], [2.003, 0.3]], attack: 0.3, decay: 0.8, hold: 0.95, cut: 1500, gain: 0.13 },
   pad: { wave: "sawtooth", parts: [[0.997, 0.5], [1.004, 0.5]], attack: 0.45, decay: 0.7, hold: 1, cut: 850, gain: 0.1 },
   pluck: { wave: "triangle", parts: [[1, 1]], attack: 0.004, decay: 0.32, hold: 0, cut: 3200, gain: 0.3 },
   bell: { wave: "sine", parts: [[1, 1], [3, 0.16], [5.02, 0.06]], attack: 0.005, decay: 1.1, hold: 0, cut: 7000, gain: 0.26 },
@@ -52,6 +56,19 @@ export function playNote(ctx: BaseAudioContext, out: AudioNode, note: Note, at: 
   const tone = TONES[note.v];
   if (!tone) {
     // Schlagzeug
+    if (note.v === "taiko") {
+      // Große Trommel: tiefer Ton mit langem Ausklang und der Schlag des Stocks
+      const osc = ctx.createOscillator();
+      osc.frequency.setValueAtTime(98, at);
+      osc.frequency.exponentialRampToValueAtTime(52, at + 0.16);
+      env.gain.setValueAtTime(note.g * 0.42, at);
+      env.gain.exponentialRampToValueAtTime(0.001, at + 0.5);
+      osc.connect(env);
+      osc.start(at);
+      osc.stop(at + 0.52);
+      playNote(ctx, out, { ...note, v: "rim", g: note.g * 0.6 }, at, length);
+      return;
+    }
     if (note.v === "kick") {
       const osc = ctx.createOscillator();
       osc.frequency.setValueAtTime(125, at);
@@ -63,9 +80,11 @@ export function playNote(ctx: BaseAudioContext, out: AudioNode, note: Note, at: 
       osc.stop(at + 0.26);
       return;
     }
-    const [type, freq, time, gain] = ({ snare: ["bandpass", 1900, 0.15, 0.42], hat: ["highpass", 7500, 0.045, 0.16], brush: ["bandpass", 5200, 0.11, 0.17], rim: ["bandpass", 2600, 0.035, 0.6] } as const)[note.v as "snare" | "hat" | "brush" | "rim"];
+    const [type, freq, time, gain] = ({ snare: ["bandpass", 1900, 0.15, 0.42], hat: ["highpass", 7500, 0.045, 0.16], crash: ["highpass", 4200, 1.7, 0.4], brush: ["bandpass", 5200, 0.11, 0.17], rim: ["bandpass", 2600, 0.035, 0.6] } as const)[note.v as "snare" | "hat" | "crash" | "brush" | "rim"];
     const src = ctx.createBufferSource();
     src.buffer = noiseOf(ctx);
+    // Das Rauschen ist eine Sekunde lang, ein Becken klingt länger
+    src.loop = true;
     const filter = ctx.createBiquadFilter();
     filter.type = type;
     filter.frequency.value = freq;
