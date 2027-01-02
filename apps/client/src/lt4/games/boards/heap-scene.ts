@@ -5,10 +5,12 @@
  */
 import {
   AmbientLight, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CapsuleGeometry, CatmullRomCurve3, Color, DirectionalLight, Fog, Group, InstancedMesh, Matrix4, Mesh,
-  MeshBasicMaterial, MeshLambertMaterial, PerspectiveCamera, PlaneGeometry, PointLight, RepeatWrapping, RingGeometry, Scene, SphereGeometry, Sprite, SpriteMaterial, SRGBColorSpace, TorusGeometry, Vector3, WebGLRenderer,
+  MeshBasicMaterial, MeshLambertMaterial, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, PointLight, RepeatWrapping, RingGeometry, Scene, SphereGeometry, Sprite, SpriteMaterial, SRGBColorSpace, TorusGeometry, Vector3, WebGLRenderer, type WebGLRenderTarget,
 } from "three";
 import { hpAddress, hpDone, hpHall, HpHall, HP_COLS, hpInHeap, hpPort, hpRandom, HP_RACK, hpReach, hpScanner, hpSpeed, HpWorld } from "@docmost/editor-ext";
 import { CABLE_COLORS, HALL_COLORS } from "./heap-names";
+import { carton, dress, fittings, glows, plugs, rackBase, rackPort, repeated, surfaces, vents } from "./heap-fine";
+import { Dust, refine, reflections, Shade } from "./vault-fine";
 
 export type HeapAim = { t: "cable"; i: number } | { t: "port"; a: number } | { t: "rack"; i: number } | null;
 export interface HeapInput {
@@ -35,7 +37,8 @@ class Tubes {
   color: number[] = [];
   index: number[] = [];
 
-  add(points: P3[], radius: number, color: Color, sides = 6) {
+  /** `mark` tönt einzelne Stellen: Nummer des Punkts und der Seite */
+  add(points: P3[], radius: number, color: Color, sides = 6, mark?: (i: number, k: number) => number) {
     const first = this.pos.length / 3;
     let n = new Vector3(0.31, 0.9, 0.17);
     const t = new Vector3();
@@ -54,13 +57,36 @@ class Tubes {
         const d = [n.x * cos + b.x * sin, n.y * cos + b.y * sin, n.z * cos + b.z * sin];
         this.normal.push(...d);
         this.pos.push(p[0] + d[0] * radius, p[1] + d[1] * radius, p[2] + d[2] * radius);
-        this.color.push(color.r, color.g, color.b);
+        const tone = mark?.(i, k) ?? 1;
+        // über 1 heller bis Weiß, darunter dunkler
+        this.color.push(...[color.r, color.g, color.b].map((n) => (tone > 1 ? n + (1 - n) * (tone - 1) : n * tone)));
         if (!i) continue;
         const [q, r] = [first + (i - 1) * sides, first + i * sides];
         const next = (k + 1) % sides;
         this.index.push(q + k, r + k, q + next, r + k, r + next, q + next);
       }
     });
+  }
+
+  /** Quader mit scharfen Kanten, `along` zeigt in Längsrichtung */
+  block(at: P3, along: Vector3, w: number, h: number, l: number, color: Color) {
+    const z = along.clone().normalize();
+    const x = new Vector3(z.z, 0, -z.x);
+    if (x.lengthSq() < 1e-4) x.set(1, 0, 0);
+    x.normalize();
+    const y = new Vector3().crossVectors(z, x);
+    const axes: [Vector3, number][] = [[x, w / 2], [y, h / 2], [z, l / 2]];
+    for (let a = 0; a < 3; a++) for (const s of [-1, 1]) {
+      const [n, p, q] = [axes[a], axes[(a + 1) % 3], axes[(a + 2) % 3]];
+      const first = this.pos.length / 3;
+      for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+        const c = new Vector3(...at).addScaledVector(n[0], s * n[1]).addScaledVector(p[0], u * p[1]).addScaledVector(q[0], v * q[1]);
+        this.pos.push(c.x, c.y, c.z);
+        this.normal.push(n[0].x * s, n[0].y * s, n[0].z * s);
+        this.color.push(color.r, color.g, color.b);
+      }
+      this.index.push(...(s > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]).map((i) => first + i));
+    }
   }
 
   into(g: BufferGeometry) {
@@ -72,23 +98,37 @@ class Tubes {
     return g;
   }
 }
-/** Ecken leicht abrunden */
-function rounded(points: P3[], r = 0.05): P3[] {
+/** Ecken leicht abrunden; `steps` = Zwischenpunkte je Ecke */
+function rounded(points: P3[], steps = 1, r = 0.05): P3[] {
   const out: P3[] = [points[0]];
   for (let i = 1; i < points.length - 1; i++) {
-    for (const j of [i - 1, i + 1]) {
-      const [p, q] = [points[i], points[j]];
+    const p = points[i];
+    const [a, b] = [i - 1, i + 1].map((j): P3 => {
+      const q = points[j];
       const len = Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]);
       const k = len < 1e-6 ? 0 : Math.min(0.4, r / len);
-      out.push([p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k, p[2] + (q[2] - p[2]) * k]);
+      return [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k, p[2] + (q[2] - p[2]) * k];
+    });
+    for (let n = 0; n <= steps; n++) {
+      const f = n / steps;
+      const at = (k: number) => a[k] * (1 - f) ** 2 + p[k] * 2 * f * (1 - f) + b[k] * f * f;
+      out.push([at(0), at(1), at(2)]);
     }
   }
   out.push(points[points.length - 1]);
   return out;
 }
+/** Hohe Details: jede Kabelart hat ein eigenes Muster auf dem Mantel (12 Seiten) */
+const SKINS: ((i: number, k: number) => number)[] = [
+  (i, k) => ((i * 2 + k) % 12 < 2 ? 0.45 : 1),
+  (_, k) => (k % 6 ? 1 : 0.72),
+  (i, k) => (k === 3 && i % 6 < 4 ? 1.75 : 1),
+  (i) => (i % 9 === 4 ? 0.5 : 1),
+  (i, k) => ((i + k) % 12 === 0 ? 1.8 : 1),
+];
 const thick = (kind: number) => 0.015 + kind * 0.0022;
 /** Weg eines fertigen Kabels: am Schrank hoch, über die Rinne in der Mitte und drüben wieder hinunter */
-function route(h: HpHall, i: number): P3[] {
+function route(h: HpHall, i: number, steps = 1): P3[] {
   const half = (e: number): P3[] => {
     const address = h.cables[i].ends[e];
     const r = h.racks[address >> 5];
@@ -103,7 +143,7 @@ function route(h: HpHall, i: number): P3[] {
   const [a, b] = [half(0), half(1)];
   const [p, q] = [a[a.length - 1], b[b.length - 1]];
   const cross = ((i * 7) % 13 - 6) * 0.045;
-  return rounded([...a, [p[0], p[1], cross], [q[0], p[1], cross], [q[0], p[1], q[2]], ...b.slice(0, -1).reverse()]);
+  return rounded([...a, [p[0], p[1], cross], [q[0], p[1], cross], [q[0], p[1], q[2]], ...b.slice(0, -1).reverse()], steps);
 }
 
 // --------------------------------------------------------------- gemalte Flächen
@@ -117,8 +157,9 @@ function canvas(w: number, h: number, draw: (c: CanvasRenderingContext2D) => voi
   t.anisotropy = 8;
   return t;
 }
-const label = (text: string, color = "#fff", back = "#10151df0") =>
-  canvas(256, 96, (c) => {
+const label = (text: string, color = "#fff", back = "#10151df0", sharp = 1) =>
+  canvas(256 * sharp, 96 * sharp, (c) => {
+    c.scale(sharp, sharp);
     c.fillStyle = back;
     c.beginPath();
     c.roundRect(4, 4, 248, 88, 18);
@@ -156,7 +197,7 @@ interface Rack {
   state: string;
 }
 interface HeapCable {
-  mesh: Mesh<BufferGeometry, MeshLambertMaterial>;
+  mesh: Mesh<BufferGeometry, MeshLambertMaterial | MeshStandardMaterial>;
   points: Float32Array;
   y: number;
 }
@@ -184,14 +225,14 @@ export class HeapScene {
   private heap = new Map<number, HeapCable>();
   private state = "";
   private lines = new Map<number, P3[]>();
-  private laid = new Mesh(new BufferGeometry(), new MeshLambertMaterial({ vertexColors: true }));
-  private loose = new Mesh(new BufferGeometry(), new MeshLambertMaterial({ vertexColors: true }));
+  private cableMaterial: MeshLambertMaterial | MeshStandardMaterial;
+  private litMaterial: MeshLambertMaterial | MeshStandardMaterial;
+  private laid: Mesh;
+  private loose: Mesh;
   private hands = new Group();
   private handState = "";
   private mates = new Map<number, Mate>();
   private kinds = CABLE_COLORS.map((c) => new Color(c));
-  private cableMaterial = new MeshLambertMaterial({ vertexColors: true });
-  private litMaterial = new MeshLambertMaterial({ vertexColors: true, emissive: 0x888888 });
   private packets = new InstancedMesh(new SphereGeometry(0.022, 8, 6), new MeshBasicMaterial({ color: 0xffffff }), PACKETS);
   private trips = Array.from({ length: PACKETS }, () => ({ line: -1, at: 0 }));
   private markers: Mesh[] = [];
@@ -204,23 +245,48 @@ export class HeapScene {
   private board: { canvas: HTMLCanvasElement; texture: CanvasTexture } | null = null;
   private light = -1;
   private bob = 0;
+  /** nur bei hohen Details */
+  private mirror: WebGLRenderTarget | null = null;
+  private shade: Shade | null = null;
+  private shadeAt = "";
+  private dust: Dust | null = null;
+  private glow: InstancedMesh | null = null;
+  private plugged: InstancedMesh | null = null;
+  private ratio = Math.min(2, window.devicePixelRatio || 1);
+  private slow = 0;
   private calm = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
   private m = new Matrix4();
   private d = new Vector3();
   aim: HeapAim = null;
 
-  constructor(el: HTMLCanvasElement) {
+  constructor(el: HTMLCanvasElement, private readonly fine = false) {
     this.renderer = new WebGLRenderer({ canvas: el, antialias: true, powerPreference: "high-performance" });
+    const skin = (emissive = 0) => (fine ? new MeshStandardMaterial({ vertexColors: true, roughness: 0.38, emissive: emissive / 2 }) : new MeshLambertMaterial({ vertexColors: true, emissive }));
+    this.cableMaterial = skin();
+    this.litMaterial = skin(0x888888);
+    this.laid = new Mesh(new BufferGeometry(), this.cableMaterial);
+    this.loose = new Mesh(new BufferGeometry(), this.cableMaterial);
     this.camera.rotation.order = "YXZ";
     this.sun.position.set(3, 9, 5);
     this.alarm.position.set(0, 3.1, 0);
     this.packets.frustumCulled = this.laid.frustumCulled = this.loose.frustumCulled = false;
     this.camera.add(this.hands);
-    this.scene.add(this.room, this.laid, this.loose, this.packets, this.ambient, this.sun, this.alarm, this.camera);
+    this.scene.add(this.room, this.laid, this.loose, this.packets, this.ambient, this.alarm, this.camera);
+    if (!fine) return void this.scene.add(this.sun);
+    // Auch auf einfachen Bildschirmen mehr Punkte rechnen, als sie zeigen: glattere Kanten
+    this.ratio = Math.max(1.5, this.ratio);
+    this.mirror = reflections(this.renderer);
+    this.scene.environment = this.mirror.texture;
+    this.shade = new Shade(this.renderer, this.scene);
+    // Die Halle steht still: Schatten nur neu rechnen, wenn sich etwas bewegt
+    this.renderer.shadowMap.autoUpdate = false;
+    this.dust = new Dust(160);
+    this.scene.add(this.dust.points);
+    for (const m of [this.laid, this.loose]) m.castShadow = m.receiveShadow = true;
   }
 
   resize(w: number, h: number) {
-    this.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    this.renderer.setPixelRatio(this.ratio);
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     // Hochkant mehr Höhe zeigen
@@ -249,7 +315,9 @@ export class HeapScene {
       const mat = m.material as MeshLambertMaterial;
       if (mat === this.cableMaterial || mat === this.litMaterial) return;
       mat.map?.dispose();
+      mat.bumpMap?.dispose();
       mat.dispose();
+      if (o instanceof InstancedMesh) o.dispose();
     });
     g.clear();
   }
@@ -270,9 +338,11 @@ export class HeapScene {
     this.scene.background = new Color("#0a0c11");
     this.scene.fog = new Fog("#0a0c11", 14, 46);
 
-    const tiles = floorTexture(floor);
+    const look = this.fine ? surfaces(w.hall, floor, wall) : null;
+    const tiles = look?.floor.map ?? floorTexture(floor);
     tiles.repeat.set(h.hx, h.hz);
-    const plane = (pw: number, ph: number, m: MeshLambertMaterial | MeshBasicMaterial, x: number, y: number, z: number, rx = 0, ry = 0) => {
+    look?.floor.bump.repeat.set(h.hx, h.hz);
+    const plane = (pw: number, ph: number, m: MeshLambertMaterial | MeshStandardMaterial | MeshBasicMaterial, x: number, y: number, z: number, rx = 0, ry = 0) => {
       const mesh = new Mesh(new PlaneGeometry(pw, ph), m);
       mesh.position.set(x, y, z);
       mesh.rotation.set(rx, ry, 0);
@@ -285,61 +355,96 @@ export class HeapScene {
       this.room.add(mesh);
       return mesh;
     };
-    plane(h.hx * 2, h.hz * 2, new MeshLambertMaterial({ map: tiles }), 0, 0, 0, -Math.PI / 2);
-    plane(h.hx * 2, h.hz * 2, new MeshLambertMaterial({ color: "#59606b" }), 0, WALL_H, 0, Math.PI / 2);
+    /** Muster einer Wand oder Decke; die Werte in `userData` liest `refine` */
+    const skin = (t: { map: CanvasTexture; bump: CanvasTexture }, x: number, y: number, rough: number, deep: number) => {
+      const m = new MeshLambertMaterial({ map: repeated(t.map, x, y) });
+      m.userData = { bump: repeated(t.bump, x, y), deep, rough };
+      return m;
+    };
+    const ground = new MeshLambertMaterial({ map: tiles });
+    if (look) ground.userData = { bump: look.floor.bump, deep: 3, rough: look.rough };
+    plane(h.hx * 2, h.hz * 2, ground, 0, 0, 0, -Math.PI / 2);
+    plane(h.hx * 2, h.hz * 2, look ? skin(look.ceiling, h.hx / 1.2, h.hz / 1.2, 0.9, 3) : new MeshLambertMaterial({ color: "#59606b" }), 0, WALL_H, 0, Math.PI / 2).userData.flat = true;
     for (const [len, x, z, ry] of [[h.hx * 2, 0, -h.hz, 0], [h.hx * 2, 0, h.hz, Math.PI], [h.hz * 2, -h.hx, 0, Math.PI / 2], [h.hz * 2, h.hx, 0, -Math.PI / 2]]) {
-      plane(len, WALL_H, new MeshLambertMaterial({ color: wall }), x, WALL_H / 2, z, 0, ry);
+      plane(len, WALL_H, look ? skin(look.wall, len / WALL_H, 1, 0.7, look.deep) : new MeshLambertMaterial({ color: wall }), x, WALL_H / 2, z, 0, ry).userData.flat = true;
       const [nx, nz] = [Math.sin(ry) * 0.012, Math.cos(ry) * 0.012];
       plane(len, 0.16, new MeshLambertMaterial({ color: accent }), x + nx, 1.15, z + nz, 0, ry);
       plane(len, 0.12, new MeshLambertMaterial({ color: "#22262d" }), x + nx, 0.06, z + nz, 0, ry);
     }
     // Tür hinter dem Startplatz, ein paar Kisten, Kabelrinnen an der Decke
     box(1.3, 2.2, 0.06, accent, 0, 1.1, h.hz - 0.02);
+    const paper = this.fine ? carton() : null;
+    /** Ein Karton: bei hohen Details mit Klebeband und Aufdruck */
+    const crate = (a: number, b: number, color: string, x: number, y: number, z: number) => {
+      const m = box(a, b, a, paper ? "#ffffff" : color, x, y, z);
+      if (paper) m.material.map = paper;
+      return m;
+    };
     box(0.08, 0.05, 0.1, "#dfe3e8", 0.45, 1.05, h.hz - 0.08);
     const rnd = hpRandom(w.seed + w.hall);
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
       const s = 0.45 + rnd(30) / 100;
-      box(s, s, s, "#a8815a", sx * (h.hx - 0.5), s / 2, sz * (h.hz - 0.5)).rotation.y = rnd(60) / 100;
-      if (rnd(2)) box(s * 0.7, s * 0.6, s * 0.7, "#8d6a48", sx * (h.hx - 0.5), s * 1.3, sz * (h.hz - 0.5));
+      crate(s, s, "#a8815a", sx * (h.hx - 0.5), s / 2, sz * (h.hz - 0.5)).rotation.y = rnd(60) / 100;
+      if (rnd(2)) crate(s * 0.7, s * 0.6, "#8d6a48", sx * (h.hx - 0.5), s * 1.3, sz * (h.hz - 0.5));
     }
     const rows = [...new Set(h.racks.map((r) => r.x))];
     const span = Math.max(...h.racks.map((r) => Math.abs(r.z))) + 0.6;
-    for (const x of rows) box(0.62, 0.03, span * 2, "#7a828e", x, 2.96, 0);
-    box(Math.max(...rows) * 2, 0.03, 0.7, "#7a828e", 0, 2.96, 0);
+    if (!this.fine) {
+      for (const x of rows) box(0.62, 0.03, span * 2, "#7a828e", x, 2.96, 0);
+      box(Math.max(...rows) * 2, 0.03, 0.7, "#7a828e", 0, 2.96, 0);
+    }
 
     // Lampen gehen mit dem Fortschritt an
     const [nx, nz] = [Math.max(2, Math.round(h.hx / 1.6)), Math.max(2, Math.round(h.hz / 1.6))];
     this.lamps = new InstancedMesh(new BoxGeometry(1.1, 0.05, 0.28), new MeshBasicMaterial(), nx * nz);
+    const spots = Array.from({ length: nx * nz }, (_, i): [number, number] => [((i % nx) + 0.5 - nx / 2) * ((h.hx * 2) / nx), (Math.floor(i / nx) + 0.5 - nz / 2) * ((h.hz * 2) / nz)]);
     for (let i = 0; i < nx * nz; i++) {
-      this.lamps.setMatrixAt(i, this.m.makeTranslation(((i % nx) + 0.5 - nx / 2) * ((h.hx * 2) / nx), WALL_H - 0.04, (Math.floor(i / nx) + 0.5 - nz / 2) * ((h.hz * 2) / nz)));
+      this.lamps.setMatrixAt(i, this.m.makeTranslation(spots[i][0], WALL_H - 0.04, spots[i][1]));
       this.lamps.setColorAt(i, new Color("#2a2020"));
     }
     this.room.add(this.lamps);
 
     // Anzeigetafel gegenüber der Tür
     const el = document.createElement("canvas");
-    el.width = 512;
-    el.height = 192;
+    el.width = this.fine ? 1024 : 512;
+    el.height = this.fine ? 384 : 192;
     this.board = { canvas: el, texture: new CanvasTexture(el) };
     this.board.texture.colorSpace = SRGBColorSpace;
     box(2.9, 1.12, 0.06, "#15181e", 0, 2.25, -h.hz + 0.03);
     plane(2.72, 1.02, new MeshBasicMaterial({ map: this.board.texture }), 0, 2.25, -h.hz + 0.075);
 
+    const grille = this.fine ? vents() : null;
+    // Schrift und Anschlüsse schärfer; in großen Hallen etwas sparsamer, damit der Grafikspeicher reicht
+    const sharp = this.fine ? (h.racks.length > 12 ? 1.5 : 2) : 1;
     for (const r of h.racks) {
-      box(HP_RACK.d, HP_RACK.h, HP_RACK.w, "#262b34", r.x, HP_RACK.h / 2, r.z);
+      const body = box(HP_RACK.d, HP_RACK.h, HP_RACK.w, this.fine ? "#ffffff" : "#262b34", r.x, HP_RACK.h / 2, r.z);
+      if (grille) {
+        body.material.map = grille;
+        body.material.userData = { metal: 0.5, rough: 0.5 };
+      }
       const c = document.createElement("canvas");
-      c.width = Math.round(HP_RACK.w * PX);
-      c.height = Math.round(HP_RACK.h * PX);
+      c.width = Math.round(HP_RACK.w * PX * sharp);
+      c.height = Math.round(HP_RACK.h * PX * sharp);
       const texture = new CanvasTexture(c);
       texture.colorSpace = SRGBColorSpace;
       texture.anisotropy = 8;
-      const front = plane(HP_RACK.w, HP_RACK.h, new MeshLambertMaterial({ map: texture, color: 0x5a5a5a, emissiveMap: texture, emissive: 0xb4b4b4 }), r.x + r.dir * (HP_RACK.d / 2 + 0.004), HP_RACK.h / 2, r.z, 0, (r.dir * Math.PI) / 2);
+      // Die Front leuchtet von selbst, damit man die Farben auch im Dunkeln erkennt
+      const shine = { map: texture, color: 0x5a5a5a, emissiveMap: texture, emissive: 0xb4b4b4 };
+      const front = plane(HP_RACK.w, HP_RACK.h, this.fine ? new MeshStandardMaterial({ ...shine, roughness: 0.45 }) : new MeshLambertMaterial(shine), r.x + r.dir * (HP_RACK.d / 2 + 0.004), HP_RACK.h / 2, r.z, 0, (r.dir * Math.PI) / 2);
       front.name = r.name;
-      const sign = new MeshBasicMaterial({ map: label(r.name), transparent: true });
+      const sign = new MeshBasicMaterial({ map: label(r.name, undefined, undefined, sharp), transparent: true });
       for (const k of [1, -1]) plane(0.62, 0.24, sign, r.x + k * 0.33, 2.62, r.z, 0, (k * Math.PI) / 2);
       this.racks.push({ canvas: c, texture, sign, state: "" });
     }
     this.scatter();
+    if (this.fine) {
+      this.plugged = plugs(h.cables.length * 2);
+      this.glow = glows(spots, WALL_H);
+      refine(this.room);
+      plane(0.46, 0.17, new MeshBasicMaterial({ map: label("↓", "#fff", "#1fae5b") }), 0, 2.44, h.hz - 0.075, 0, Math.PI);
+      this.room.add(this.plugged, this.glow, fittings(h, WALL_H, accent, spots, w.seed + w.hall));
+      this.shadeAt = "";
+    }
   }
 
   /** Kabel des Haufens: jedes ein eigener kleiner Knäuel mit zwei Steckern */
@@ -356,9 +461,15 @@ export class HeapScene {
       });
       const points = new CatmullRomCurve3(control).getPoints(SMOOTH).map((v): P3 => [v.x, Math.max(0.02, v.y), v.z]);
       const t = new Tubes();
-      t.add(points, thick(c.kind), this.kinds[c.kind]);
+      const fine = this.fine ? new CatmullRomCurve3(control).getPoints(SMOOTH * 3).map((v): P3 => [v.x, Math.max(0.02, v.y), v.z]) : null;
+      if (fine) t.add(fine, thick(c.kind), this.kinds[c.kind], 12, SKINS[c.kind]);
+      else t.add(points, thick(c.kind), this.kinds[c.kind]);
       const plug = new Color("#f1f3f5");
       for (const [a, b] of [[points[0], points[1]], [points[SMOOTH], points[SMOOTH - 1]]]) {
+        if (fine) {
+          this.plug(t, a, new Vector3(a[0] - b[0], a[1] - b[1], a[2] - b[2]), this.kinds[c.kind], thick(c.kind));
+          continue;
+        }
         const len = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) || 1;
         t.add([a, [a[0] + ((a[0] - b[0]) / len) * 0.09, a[1] + ((a[1] - b[1]) / len) * 0.09, a[2] + ((a[2] - b[2]) / len) * 0.09]], 0.032, plug, 4);
       }
@@ -368,6 +479,19 @@ export class HeapScene {
       this.room.add(mesh);
       this.heap.set(i, { mesh, points: new Float32Array(points.flat()), y: -1 });
     });
+  }
+  /** Stecker mit Knickschutz, Gehäuse, Rastnase und goldenen Kontakten */
+  private plug(t: Tubes, at: P3, out: Vector3, color: Color, r: number) {
+    const d = out.normalize();
+    const on = (k: number, up = 0): P3 => [at[0] + d.x * k, at[1] + d.y * k + up, at[2] + d.z * k];
+    for (const [k, w] of [[0.006, 1.25], [0.018, 1.4], [0.03, 1.55]]) t.add([on(k - 0.005), on(k + 0.005)], r * w, color, 12, () => 0.7);
+    t.block(on(0.058), d, 0.044, 0.034, 0.05, new Color("#e9eef3"));
+    t.block(on(0.055, 0.021), d, 0.016, 0.005, 0.045, new Color("#c6ced8"));
+    for (let i = 0; i < 6; i++) {
+      const side = new Vector3(d.z, 0, -d.x).normalize().multiplyScalar((i - 2.5) * 0.0065);
+      const p = on(0.0735);
+      t.block([p[0] + side.x, p[1] - 0.0165, p[2] + side.z], d, 0.003, 0.004, 0.02, new Color("#d9a441"));
+    }
   }
   private top(n: number) {
     return 0.12 + n * 0.0046;
@@ -391,9 +515,27 @@ export class HeapScene {
     const t = new Tubes();
     h.cables.forEach((c, i) => {
       if (w.c[i] !== "3") return;
-      if (!this.lines.has(i)) this.lines.set(i, route(h, i));
-      t.add(this.lines.get(i)!, thick(c.kind) * 0.8, this.kinds[c.kind]);
+      if (!this.lines.has(i)) this.lines.set(i, route(h, i, this.fine ? 5 : 1));
+      t.add(this.lines.get(i)!, thick(c.kind) * 0.8, this.kinds[c.kind], this.fine ? 10 : 6);
     });
+    this.shadeAt = "";
+    if (this.plugged) {
+      let n = 0;
+      const dark = new Color();
+      h.cables.forEach((c, i) => c.ends.forEach((e, b) => {
+        if (!(Number(w.c[i]) & (b + 1))) return;
+        const [x, y, z] = hpPort(h, e);
+        const { dir } = h.racks[e >> 5];
+        // Gehäuse im Anschluss, davor der Knickschutz in der Farbe des Kabels
+        this.plugged!.setMatrixAt(n, this.m.makeScale(0.03, 0.05, 0.085).setPosition(x + dir * 0.018, y - 0.027, z));
+        this.plugged!.setColorAt(n++, dark.set("#dfe5ec"));
+        this.plugged!.setMatrixAt(n, this.m.makeScale(0.022, 0.034, 0.05).setPosition(x + dir * 0.042, y - 0.027, z));
+        this.plugged!.setColorAt(n++, dark.copy(this.kinds[c.kind]).multiplyScalar(0.75));
+      }));
+      this.plugged.count = n;
+      this.plugged.instanceMatrix.needsUpdate = true;
+      if (this.plugged.instanceColor) this.plugged.instanceColor.needsUpdate = true;
+    }
     t.into(this.laid.geometry);
 
     const plugged = new Map<number, string>();
@@ -405,9 +547,19 @@ export class HeapScene {
       this.light = progress;
       this.ambient.intensity = 1.35 + progress;
       this.sun.intensity = 0.7 + progress * 1.2;
+      if (this.shade) {
+        this.ambient.intensity = 0.7 + progress * 0.4;
+        this.scene.environmentIntensity = 0.6 + progress * 0.7;
+        this.shade.light.intensity = 1.4 + progress * 1.5;
+      }
       const lamps = this.lamps!;
-      for (let i = 0; i < lamps.count; i++) lamps.setColorAt(i, new Color((i + 1) / lamps.count <= progress + 1e-9 ? "#fff8e6" : "#3a2222"));
+      for (let i = 0; i < lamps.count; i++) {
+        const lit = (i + 1) / lamps.count <= progress + 1e-9;
+        lamps.setColorAt(i, new Color(lit ? "#fff8e6" : "#3a2222"));
+        for (const k of [0, 1]) this.glow?.setColorAt(i * 2 + k, new Color(lit ? (k ? "#4a4435" : "#c9b98f") : "#000"));
+      }
       lamps.instanceColor!.needsUpdate = true;
+      if (this.glow) this.glow.instanceColor!.needsUpdate = true;
       this.paintBoard(progress);
     }
     this.showHands();
@@ -419,12 +571,17 @@ export class HeapScene {
     if (state === rack.state) return;
     rack.state = state;
     const c = rack.canvas.getContext("2d")!;
-    const { width, height } = rack.canvas;
-    c.fillStyle = "#1b2029";
-    c.fillRect(0, 0, width, height);
-    c.fillStyle = "#39414e";
-    c.fillRect(0, 0, 9, height);
-    c.fillRect(width - 9, 0, 9, height);
+    const sharp = rack.canvas.width / (HP_RACK.w * PX);
+    const [width, height] = [HP_RACK.w * PX, HP_RACK.h * PX];
+    c.setTransform(sharp, 0, 0, sharp, 0, 0);
+    if (this.fine) rackBase(c, width, height, (HP_RACK.h - HP_RACK.top + Math.ceil(ports.length / HP_COLS) * HP_RACK.cellH) * PX - 34, r + 1, broken);
+    else {
+      c.fillStyle = "#1b2029";
+      c.fillRect(0, 0, width, height);
+      c.fillStyle = "#39414e";
+      c.fillRect(0, 0, 9, height);
+      c.fillRect(width - 9, 0, 9, height);
+    }
     c.textAlign = "center";
     c.textBaseline = "middle";
     c.fillStyle = broken ? "#d6332b" : "#2c3440";
@@ -437,26 +594,29 @@ export class HeapScene {
       const y = (HP_RACK.h - HP_RACK.top + Math.floor(i / HP_COLS) * HP_RACK.cellH) * PX;
       const color = CABLE_COLORS[Number(p[0])];
       const on = Number(p[1]);
-      c.fillStyle = on ? "#222a35" : "#cfd6df";
-      c.beginPath();
-      c.roundRect(x - 36, y - 36, 72, 62, 8);
-      c.fill();
-      c.fillStyle = on ? "#7f8b9b" : "#11151b";
-      c.font = "800 30px system-ui, sans-serif";
-      c.fillText(String(i + 1), x, y - 19);
-      c.fillStyle = "#0b0e13";
-      c.fillRect(x - 21, y - 4, 42, 24);
-      c.strokeStyle = color;
-      c.lineWidth = 5;
-      c.strokeRect(x - 21, y - 4, 42, 24);
-      if (on) {
-        c.fillStyle = color;
-        c.fillRect(x - 13, y - 1, 26, 19);
+      if (this.fine) rackPort(c, x, y, i + 1, color, on);
+      else {
+        c.fillStyle = on ? "#222a35" : "#cfd6df";
+        c.beginPath();
+        c.roundRect(x - 36, y - 36, 72, 62, 8);
+        c.fill();
+        c.fillStyle = on ? "#7f8b9b" : "#11151b";
+        c.font = "800 30px system-ui, sans-serif";
+        c.fillText(String(i + 1), x, y - 19);
+        c.fillStyle = "#0b0e13";
+        c.fillRect(x - 21, y - 4, 42, 24);
+        c.strokeStyle = color;
+        c.lineWidth = 5;
+        c.strokeRect(x - 21, y - 4, 42, 24);
+        if (on) {
+          c.fillStyle = color;
+          c.fillRect(x - 13, y - 1, 26, 19);
+        }
+        c.fillStyle = on === 2 ? "#4dff88" : on ? "#ffd43b" : "#7a2e2e";
+        c.beginPath();
+        c.arc(x + 28, y + 17, 5, 0, 7);
+        c.fill();
       }
-      c.fillStyle = on === 2 ? "#4dff88" : on ? "#ffd43b" : "#7a2e2e";
-      c.beginPath();
-      c.arc(x + 28, y + 17, 5, 0, 7);
-      c.fill();
       if (broken) {
         c.fillStyle = "#0a0c11a8";
         c.fillRect(x - 38, y - 38, 76, 66);
@@ -468,6 +628,7 @@ export class HeapScene {
   private paintBoard(progress: number) {
     const { canvas: el, texture } = this.board!;
     const c = el.getContext("2d")!;
+    c.setTransform(el.width / 512, 0, 0, el.width / 512, 0, 0);
     c.fillStyle = "#0b1017";
     c.fillRect(0, 0, 512, 192);
     c.fillStyle = progress === 1 ? "#4dff88" : "#ffb340";
@@ -479,6 +640,12 @@ export class HeapScene {
     c.lineWidth = 3;
     c.strokeRect(36, 134, 440, 28);
     c.fillRect(41, 139, 430 * progress, 18);
+    if (this.fine) {
+      // Raster einer Leuchttafel
+      c.fillStyle = "#0b101766";
+      for (let x = 0; x < 512; x += 4) c.fillRect(x, 0, 1, 192);
+      for (let y = 0; y < 192; y += 4) c.fillRect(0, y, 512, 1);
+    }
     texture.needsUpdate = true;
   }
 
@@ -493,13 +660,17 @@ export class HeapScene {
       const { kind } = this.h.cables[i];
       // Drei lockere Windungen
       for (const q of [0, 1, 2]) {
-        const coil = new Mesh(new TorusGeometry(0.075 + q * 0.006, 0.0055 + kind * 0.0007, 7, 40), new MeshLambertMaterial({ color: this.kinds[kind], emissive: this.kinds[kind], emissiveIntensity: 0.25 }));
+        const coil = new Mesh(new TorusGeometry(0.075 + q * 0.006, 0.0055 + kind * 0.0007, this.fine ? 14 : 7, this.fine ? 96 : 40), new MeshLambertMaterial({ color: this.kinds[kind], emissive: this.kinds[kind], emissiveIntensity: 0.25 }));
         coil.position.set(0.37 - (k % 4) * 0.045, -0.29 + Math.floor(k / 4) * 0.07 - q * 0.006, -0.62 - k * 0.014 - q * 0.01);
         coil.rotation.set(-0.35 + q * 0.12, -0.5 + q * 0.1, k + q);
         coil.scale.set(1, 1.12, 1);
         this.hands.add(coil);
       }
     });
+    if (!this.fine) return;
+    refine(this.hands, false);
+    // So nah vor dem Auge wäre das Raster des Schattens zu sehen
+    this.hands.traverse((o) => (o.receiveShadow = false));
   }
 
   private setMates(list: HeapMate[]) {
@@ -514,20 +685,25 @@ export class HeapScene {
       let mate = this.mates.get(seat);
       if (!mate) {
         const group = new Group();
+        const many = (n: number) => (this.fine ? n * 3 : n);
         const part = (g: BufferGeometry, col: string, x: number, y: number, z: number) => {
           const mesh = new Mesh(g, new MeshLambertMaterial({ color: col }));
           mesh.position.set(x, y, z);
           group.add(mesh);
           return mesh;
         };
-        part(new CapsuleGeometry(0.24, 0.62, 4, 14), color, 0, 0.95, 0);
-        for (const s of [-1, 1]) part(new CapsuleGeometry(0.09, 0.42, 3, 8), "#2b3340", s * 0.12, 0.32, 0);
-        part(new SphereGeometry(0.19, 18, 14), "#f0c9a4", 0, 1.62, 0);
+        part(new CapsuleGeometry(0.24, 0.62, many(4), many(14)), color, 0, 0.95, 0);
+        for (const s of [-1, 1]) part(new CapsuleGeometry(0.09, 0.42, many(3), many(8)), "#2b3340", s * 0.12, 0.32, 0);
+        part(new SphereGeometry(0.19, many(18), many(14)), "#f0c9a4", 0, 1.62, 0);
         // Schutzhelm mit Schirm nach vorn
-        part(new SphereGeometry(0.215, 18, 10, 0, 6.3, 0, 1.5), "#ffd43b", 0, 1.65, 0);
+        part(new SphereGeometry(0.215, many(18), many(10), 0, 6.3, 0, 1.5), "#ffd43b", 0, 1.65, 0);
         part(new BoxGeometry(0.26, 0.03, 0.16), "#ffd43b", 0, 1.68, -0.22);
-        const coil = part(new TorusGeometry(0.2, 0.045, 6, 20), "#4dabf7", 0.3, 0.95, -0.1);
-        const tag = new Sprite(new SpriteMaterial({ map: label(name.length > 12 ? `${name.slice(0, 11)}…` : name, "#fff", color) }));
+        const coil = part(new TorusGeometry(0.2, 0.045, many(6), many(20)), "#4dabf7", 0.3, 0.95, -0.1);
+        if (this.fine) {
+          dress(group);
+          refine(group);
+        }
+        const tag = new Sprite(new SpriteMaterial({ map: label(name.length > 12 ? `${name.slice(0, 11)}…` : name, "#fff", color, this.fine ? 2 : 1) }));
         tag.scale.set(0.8, 0.3, 1);
         tag.position.y = 2.15;
         group.add(tag);
@@ -578,7 +754,12 @@ export class HeapScene {
     this.hands.position.y = sway * 0.8;
     this.camera.updateMatrixWorld();
 
-    for (const o of this.heap.values()) if (o.mesh.visible) o.mesh.position.y += (o.y - o.mesh.position.y) * Math.min(1, dt * 7);
+    let sinking = false;
+    for (const o of this.heap.values()) if (o.mesh.visible) {
+      const way = (o.y - o.mesh.position.y) * Math.min(1, dt * 7);
+      o.mesh.position.y += way;
+      sinking ||= Math.abs(way) > 1e-4;
+    }
     this.pick();
     this.ropes();
     this.mark(now);
@@ -593,7 +774,29 @@ export class HeapScene {
     }
     const pulse = this.calm ? 0.6 : 0.5 + 0.5 * Math.sin(now / 550);
     this.alarm.intensity = (1 - this.light) ** 1.5 * (3 + 9 * pulse);
+    if (this.shade) {
+      this.shade.follow(this.x, this.z, this.yaw + Math.PI);
+      const at = this.shade.light.position.toArray().join();
+      // Mitspielende und hängende Kabel bewegen sich dauernd
+      this.renderer.shadowMap.needsUpdate = sinking || at !== this.shadeAt || this.mates.size > 0 || this.loose.visible;
+      this.shadeAt = at;
+      if (!this.calm) this.dust!.move(now / 1000, this.x, this.z);
+    }
     this.renderer.render(this.scene, this.camera);
+    if (this.shade) this.ease(dt);
+  }
+  /** Hohe Details auf langsamen Geräten: erst normale Schärfe, dann ohne Schatten, danach gröber */
+  private ease(dt: number) {
+    // Ruckelnde Sekunden; steht das Bild fast, zählt es schneller, sonst dauert es zu lange
+    this.slow = dt > 0.038 ? this.slow + dt * (dt > 0.09 ? 3 : 1) : Math.max(0, this.slow - dt / 2);
+    if (this.slow <= 1.6 || this.ratio <= 0.6) return;
+    this.slow = 0;
+    const { light } = this.shade!;
+    if (this.ratio <= 1 && light.castShadow) light.castShadow = false;
+    else {
+      this.ratio = Math.max(this.ratio > 1 ? 1 : 0.6, this.ratio * 0.75);
+      this.renderer.setPixelRatio(this.ratio);
+    }
   }
 
   /** Was liegt im Fadenkreuz? */
@@ -667,7 +870,7 @@ export class HeapScene {
         const curve = new CatmullRomCurve3(
           [from, [from[0] + r.dir * 0.12, from[1] - 0.05, from[2]], ...[0.2, 0.5, 0.8].map((q): P3 => [from[0] + r.dir * 0.12 + (hand[0] - from[0]) * q, low + (Math.abs(q - 0.5) > 0.1 ? 0.12 : 0), from[2] + (hand[2] - from[2]) * q]), hand].map((v) => new Vector3(...(v as P3))),
         );
-        t.add(curve.getPoints(22).map((v): P3 => [v.x, Math.max(0.02, v.y), v.z]), thick(this.h.cables[i].kind), this.kinds[this.h.cables[i].kind]);
+        t.add(curve.getPoints(this.fine ? 60 : 22).map((v): P3 => [v.x, Math.max(0.02, v.y), v.z]), thick(this.h.cables[i].kind), this.kinds[this.h.cables[i].kind], this.fine ? 12 : 6);
       });
     });
     this.loose.visible = t.index.length > 0;
@@ -741,12 +944,18 @@ export class HeapScene {
     this.setMates([]);
     this.clear(this.room);
     this.clear(this.hands);
-    for (const o of [this.laid, this.loose, this.packets]) {
-      o.geometry.dispose();
-      (o.material as MeshLambertMaterial).dispose();
-    }
+    for (const o of [this.laid, this.loose, this.packets]) o.geometry.dispose();
+    (this.packets.material as MeshBasicMaterial).dispose();
+    this.packets.dispose();
+    this.dust?.points.geometry.dispose();
+    this.dust?.points.material.map?.dispose();
+    this.dust?.points.material.dispose();
+    this.mirror?.dispose();
+    this.shade?.light.dispose();
     this.markerShape.dispose();
     for (const m of [this.markerMaterial, this.cableMaterial, this.litMaterial]) m.dispose();
+    // Auf derselben Fläche zeichnet nach einem Wechsel der Ansicht ein neuer Renderer weiter
+    this.renderer.resetState();
     this.renderer.dispose();
   }
 }

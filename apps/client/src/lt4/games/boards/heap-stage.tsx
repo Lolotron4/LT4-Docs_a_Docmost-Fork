@@ -1,7 +1,7 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 // Spielfläche von "Strippenzieher": 3D-Bild, Steuerung mit Maus und Tastatur oder Fingern, Anzeigen, Ausbau.
 import { ReactNode, useEffect, useRef, useState } from "react";
-import { Button, Slider, Text } from "@mantine/core";
+import { Button, Slider, Switch, Text } from "@mantine/core";
 import { useFullscreenElement } from "@mantine/hooks";
 import { useTranslation } from "react-i18next";
 import {
@@ -28,12 +28,20 @@ interface Hud {
 type Mode = "paused" | "play" | "shop";
 const STICK = 46;
 const SPEED_KEY = "lt4-heap-look";
+const FINE_KEY = "lt4-heap-fine";
 const MOVE: Record<string, [number, number]> = { w: [1, 0], arrowup: [1, 0], s: [-1, 0], arrowdown: [-1, 0], a: [0, -1], arrowleft: [0, -1], d: [0, 1], arrowright: [0, 1] };
 const readLook = () => {
   try {
     return Math.max(1, Math.min(10, Number(localStorage.getItem(SPEED_KEY)) || 5));
   } catch {
     return 5;
+  }
+};
+const readFine = () => {
+  try {
+    return localStorage.getItem(FINE_KEY) === "on";
+  } catch {
+    return false;
   }
 };
 /** Unveränderlicher Ausschnitt des Stands für React */
@@ -50,6 +58,10 @@ export default function HeapStage({ view, game, seat, myTurn, busy, move, nameOf
   const [mode, setMode] = useState<Mode>("paused");
   const [news, setNews] = useState<{ id: number; text: string; kind: "good" | "bad" | "info" }[]>([]);
   const [speed, setSpeed] = useState(readLook);
+  /** hohe Details, nur für diese Person auf diesem Gerät; ein Wechsel baut das Bild neu auf */
+  const [fine, setFine] = useState(readFine);
+  /** Standort und Blick über den Wechsel hinweg */
+  const spot = useRef<{ hall: number; at: [number, number, number, number] } | null>(null);
   const [failed, setFailed] = useState(false);
   const [touch, setTouch] = useState(() => window.matchMedia?.("(pointer: coarse)").matches ?? false);
   const [stick, setStick] = useState<{ x: number; y: number; dx: number; dy: number } | null>(null);
@@ -182,13 +194,23 @@ export default function HeapStage({ view, game, seat, myTurn, busy, move, nameOf
     if (over || !hpCleared(f.world())) return;
     if (act("n", 0, "go") && mode !== "play") play();
   };
-  const live = useRef({ next, begin, release, work, drop, shop, play, report, refresh, mode, speed, over, view, game, nameOf });
-  live.current = { next, begin, release, work, drop, shop, play, report, refresh, mode, speed, over, view, game, nameOf };
+  const refine = () => {
+    setFine(!fine);
+    release();
+    say(fine ? t("High detail off") : t("High detail on"));
+    try {
+      localStorage.setItem(FINE_KEY, fine ? "off" : "on");
+    } catch {
+      /* ohne Speicher gilt es bis zum Schließen */
+    }
+  };
+  const live = useRef({ refine, next, begin, release, work, drop, shop, play, report, refresh, mode, speed, over, view, game, nameOf });
+  live.current = { refine, next, begin, release, work, drop, shop, play, report, refresh, mode, speed, over, view, game, nameOf };
 
   useEffect(() => {
     let s: HeapScene;
     try {
-      s = new HeapScene(canvas.current!);
+      s = new HeapScene(canvas.current!, fine);
     } catch {
       setFailed(true);
       return;
@@ -204,6 +226,7 @@ export default function HeapStage({ view, game, seat, myTurn, busy, move, nameOf
       s.setWorld(f.world(), place, mates.map((i: number) => ({ seat: i, color: SEAT_COLORS[i], name: name(i) })));
     };
     world();
+    if (spot.current?.hall === f.world().hall) [s.x, s.z, s.yaw, s.pitch] = spot.current.at;
     measure();
     const watch = new ResizeObserver(measure);
     watch.observe(stage.current!);
@@ -235,11 +258,12 @@ export default function HeapStage({ view, game, seat, myTurn, busy, move, nameOf
     return () => {
       cancelAnimationFrame(id);
       watch.disconnect();
-      if (document.pointerLockElement) document.exitPointerLock();
+      spot.current = { hall: f.world().hall, at: [s.x, s.z, s.yaw, s.pitch] };
       s.dispose();
       scene.current = null;
     };
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [fine]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => void (document.pointerLockElement && document.exitPointerLock()), []);
 
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
@@ -247,7 +271,9 @@ export default function HeapStage({ view, game, seat, myTurn, busy, move, nameOf
       if (isTyping(e) || e.ctrlKey || e.metaKey || e.altKey) return;
       const l = live.current;
       if (k === "b" && !e.repeat) l.shop();
-      else if (l.mode === "shop" && k === "escape") l.shop();
+      else if (k === "g" && l.mode !== "shop") {
+        if (!e.repeat) l.refine();
+      } else if (l.mode === "shop" && k === "escape") l.shop();
       else if (l.mode !== "play") return;
       else if (k in MOVE) keys.current.add(k);
       else if (k === "e" || k === " ") {
@@ -346,6 +372,12 @@ export default function HeapStage({ view, game, seat, myTurn, busy, move, nameOf
 
   const best = HP_UPGRADES.some((u, i) => w.up[i] < u.max && hpCost(i, w.up[i]) <= w.coins);
   const stop = { "data-mantine-stop-propagation": "true" };
+  const detail = (
+    <Switch
+      size="sm" checked={fine} onChange={refine} label={`${t("High detail")}${touch ? "" : " (G)"}`} {...stop}
+      title={t("Sharper picture with shadows, reflections and finer cables and racks. Only for you on this device. Needs a good graphics card.")}
+    />
+  );
   if (failed) return <Text c="red" ta="center" py="xl">{t("The 3D view needs WebGL, which this browser does not offer.")}</Text>;
   return (
     <>
@@ -418,7 +450,7 @@ export default function HeapStage({ view, game, seat, myTurn, busy, move, nameOf
                         <li><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> {t("walk, mouse: look around")}</li>
                         <li>{t("Hold the left mouse button or")} <kbd>E</kbd>: {t("pull a cable, repair a rack")}</li>
                         <li>{t("Click on a port: plug in")}</li>
-                        <li><kbd>Q</kbd>: {t("put a cable down")} · <kbd>B</kbd>: {t("Shop")} · <kbd>Esc</kbd>: {t("free the mouse")}</li>
+                        <li><kbd>Q</kbd>: {t("put a cable down")} · <kbd>B</kbd>: {t("Shop")} · <kbd>G</kbd>: {t("High detail")} · <kbd>Esc</kbd>: {t("free the mouse")}</li>
                       </>
                     )}
                   </ul>
@@ -426,6 +458,7 @@ export default function HeapStage({ view, game, seat, myTurn, busy, move, nameOf
                     {t("Turning speed")}
                     <Slider min={1} max={10} value={speed} label={null} aria-label={t("Turning speed")} onChange={(v) => { setSpeed(v); try { localStorage.setItem(SPEED_KEY, String(v)); } catch { /* ohne Speicher gilt es bis zum Schließen */ } }} />
                   </label>
+                  {fullscreen && detail}
                 </>
               )}
             </div>
@@ -456,6 +489,7 @@ export default function HeapStage({ view, game, seat, myTurn, busy, move, nameOf
         )}
       </div>
       <div className={classes.foot}>
+        {detail}
         <SaveButton
           id={game.id} game="heap" suggestion={t("{{n}} cables connected", { n: w.total })} onOpen={f.sync}
           hint={t("You can continue the saved game from the friends menu or in any chat: Play a game. It stays even if the chat is deleted. The game is also saved automatically every 25 cables.")}

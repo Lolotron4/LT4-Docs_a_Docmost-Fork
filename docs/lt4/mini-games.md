@@ -743,6 +743,10 @@ durch die Halle, zieht ein Kabel heraus und steckt beide Enden dort ein, wo sie 
 - **Bedienung**: WASD oder Pfeiltasten und Maus, linke Maustaste oder E zum Ziehen, Einstecken und Reparieren, Q legt ein
   Kabel ab, B öffnet den Laden, Esc gibt die Maus frei, Enter führt aus einer fertigen Halle in die nächste. Auf dem
   Handy läuft der linke Daumen, der rechte sieht sich um, dazu zwei Knöpfe. Es gibt ein Vollbild.
+- **Hohe Details** (Schalter neben **Speichern**, im Vollbild in der Pause, oder **G**): schärferes Bild mit Schatten und
+  Spiegelungen, runden Kabeln mit Muster und Steckern, Schränken mit Geräten und Lüftern, Drahtrinnen und eigenen Böden und
+  Wänden je Halle. Jede Person stellt das für sich ein, der Browser merkt es sich. Ab Werk ist es aus, weil es eine gute
+  Grafikkarte braucht. Ruckelt es, wird das Bild von allein gröber und lässt die Schatten weg.
 
 | Halle | Kabel | Schränke |
 | --- | --- | --- |
@@ -1147,7 +1151,8 @@ aufbewahrt werden. Gespeicherte Spielstände vom Hardware-Tycoon sind davon nich
 - Strippenzieher: Hallen und Kabel entstehen aus dem Startwert (`heap.ts`), gespeichert wird je Kabel eine Ziffer. Der
   Browser führt Schritte mit Uhrzeit sofort aus und schickt sie gebündelt, der Server prüft Reihenfolge, Wege und Dauer.
   Schritte, denen jemand anderes zuvorkam, zählen nur mit. Standorte gehen alle paar Sekunden mit. Die 3D-Ansicht
-  (`boards/heap-scene.ts`, three.js) lädt erst mit dem Spiel; alle Formen und Bilder entstehen im Code.
+  (`boards/heap-scene.ts`, three.js) lädt erst mit dem Spiel; alle Formen und Bilder entstehen im Code. Hohe Details:
+  `heap-fine.ts`, Spiegelungen, Schatten und Staub teilt es sich mit Altgeld (`vault-fine.ts`).
 - Altgeld: Regeln in `vault.ts`, jeder Schritt trägt seine Uhrzeit wie beim Hardware-Klicker. Ein Schritt, der nicht mehr geht,
   wird übersprungen und trotzdem gezählt; der Browser (`use-vault.ts`) rechnet offene Schritte auf jede Antwort wieder drauf. So
   funktioniert der gemeinsame Tresor. Bild: `boards/vault-scene.ts`, hohe Details: `vault-fine.ts` (three.js, lädt erst beim
