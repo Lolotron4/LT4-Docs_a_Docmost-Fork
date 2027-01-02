@@ -106,6 +106,38 @@ describe('YouTube', () => {
     expect(parseYoutubeLive(channelPage)).toMatchObject({ status: 'offline', channelName: 'Kanal' });
   });
 
+  it('kommt ohne den Player-Teil aus (Bot-Prüfung)', () => {
+    const bot = (count: string, date: string) =>
+      `<link rel="canonical" href="undefined"><script>var ytInitialPlayerResponse = {"playabilityStatus":{"status":"LOGIN_REQUIRED"}};</script>${page({
+        currentVideoEndpoint: { watchEndpoint: { videoId: '4t4AQ15yj1M' } },
+        contents: {
+          twoColumnWatchNextResults: {
+            results: {
+              results: {
+                contents: [
+                  {
+                    videoPrimaryInfoRenderer: {
+                      title: { runs: [{ text: 'lofi ' }, { text: 'radio' }] },
+                      viewCount: { videoViewCountRenderer: { viewCount: { runs: [{ text: '2,145' }, { text: count }] }, isLive: true } },
+                      dateText: { simpleText: date },
+                    },
+                  },
+                  { videoSecondaryInfoRenderer: { owner: { videoOwnerRenderer: { title: { runs: [{ text: 'Lofi Girl' }] } } } } },
+                ],
+              },
+            },
+          },
+        },
+      })}`;
+    expect(parseYoutubeLive(bot(' watching now', 'Started streaming on Dec 1, 2026'))).toEqual({
+      status: 'live',
+      title: 'lofi radio',
+      channelName: 'Lofi Girl',
+      video: { platform: 'youtube', kind: 'video', id: '4t4AQ15yj1M' },
+    });
+    expect(parseYoutubeLive(bot(' waiting', 'Scheduled for Jan 3, 2027')).status).toBe('offline');
+  });
+
   it('hält eine fremde Seite nicht für offline', () => {
     expect(() => parseYoutubeLive('<html>Before you continue to YouTube</html>')).toThrow();
   });

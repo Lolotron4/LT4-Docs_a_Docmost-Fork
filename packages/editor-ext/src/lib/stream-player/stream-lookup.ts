@@ -147,33 +147,44 @@ export function parseYoutubeLive(html: string): Omit<StreamLiveResult, 'checkedA
   const canonical = /<link rel="canonical" href="https?:\/\/www\.youtube\.com\/watch\?v=([\w-]{11})/.exec(html)?.[1];
   const player = extractPageJson(html, 'ytInitialPlayerResponse');
   const details = player?.videoDetails;
-  const id: string | undefined = details?.videoId ?? canonical;
+  // Rechenzentren bekommen den Player-Teil oft nicht ("Bestätige, dass du kein Bot bist").
+  // Die Seite drumherum mit Titel und Zuschauerzeile kommt trotzdem.
+  const data = details ? null : extractPageJson(html, 'ytInitialData');
+  const id: string | undefined = details?.videoId ?? canonical ?? data?.currentVideoEndpoint?.watchEndpoint?.videoId;
   if (!id) {
     // Kanalseite statt Video: gerade kein Stream. Alles andere ist keine richtige Antwort.
-    const data = extractPageJson(html, 'ytInitialData');
     const meta = data?.metadata?.channelMetadataRenderer;
     if (meta) return { status: 'offline', channelName: str(meta.title) };
     throw new LookupError('unavailable');
   }
-  const broadcast = player?.microformat?.playerMicroformatRenderer?.liveBroadcastDetails;
-  let live: boolean;
-  if (details) live = !details.isUpcoming && (details.isLive === true || broadcast?.isLiveNow === true);
-  else if (broadcast) live = broadcast.isLiveNow === true;
-  else {
-    // Der Player-Teil fehlt manchmal ("Bestätige, dass du kein Bot bist"); die Zuschauerzeile bleibt
-    const data = extractPageJson(html, 'ytInitialData');
-    if (!data) throw new LookupError('unavailable');
-    const views = JSON.stringify(data.contents?.twoColumnWatchNextResults?.results ?? null);
-    if (views === 'null') throw new LookupError('unavailable');
-    live = /"videoViewCountRenderer":\{[^]*?"isLive":true/.test(views) && !/"upcomingEventData"/.test(views);
+  if (details) {
+    const broadcast = player.microformat?.playerMicroformatRenderer?.liveBroadcastDetails;
+    return liveVideo(
+      id,
+      !details.isUpcoming && (details.isLive === true || broadcast?.isLiveNow === true),
+      details.title,
+      details.author,
+    );
   }
-  return {
-    status: live ? 'live' : 'offline',
-    channelName: str(details?.author),
-    title: live ? str(details?.title) : undefined,
-    video: live ? { platform: 'youtube', kind: 'video', id } : undefined,
-  };
+  const parts: any[] = data?.contents?.twoColumnWatchNextResults?.results?.results?.contents ?? [];
+  const info = parts.find((c) => c?.videoPrimaryInfoRenderer)?.videoPrimaryInfoRenderer;
+  const owner = parts.find((c) => c?.videoSecondaryInfoRenderer)?.videoSecondaryInfoRenderer?.owner?.videoOwnerRenderer;
+  const views = info?.viewCount?.videoViewCountRenderer;
+  if (!views) throw new LookupError('unavailable');
+  // Geplante Streams tragen auch isLive, dort heißt es aber "12 waiting" und "Scheduled for …"
+  const planned = /\bwaiting\b/i.test(runs(views.viewCount)) || /^(scheduled|premieres)\b/i.test(runs(info.dateText));
+  return liveVideo(id, views.isLive === true && !planned, runs(info.title), runs(owner?.title));
 }
+
+const runs = (t: any): string =>
+  t?.simpleText ?? (Array.isArray(t?.runs) ? t.runs.map((r: any) => r?.text ?? '').join('') : '');
+
+const liveVideo = (id: string, live: boolean, title: unknown, author: unknown): Omit<StreamLiveResult, 'checkedAt'> => ({
+  status: live ? 'live' : 'offline',
+  channelName: str(author),
+  title: live ? str(title) : undefined,
+  video: live ? { platform: 'youtube', kind: 'video', id } : undefined,
+});
 
 function clock(text: string): number | undefined {
   const m = /^(?:(\d+):)?(\d{1,2}):(\d{2})$/.exec(text.trim());

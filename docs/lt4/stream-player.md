@@ -46,8 +46,9 @@ eine Nachricht. Startet der Stream, wechselt der Player von selbst.
 - **Twitch** spielt nur auf Seiten mit `https`.
 - Der LT4-Server fragt bei Twitch, YouTube und Odysee nach, ohne Konto und ohne API-Schlüssel. Er braucht dafür
   Zugriff auf `gql.twitch.tv`, `www.youtube.com`, `api.na-backend.odysee.com` und `api.odysee.live`. Das sind keine
-  zugesicherten Schnittstellen. Ändert ein Anbieter etwas, steht beim Bearbeiten, dass sich der Stand nicht prüfen
-  ließ, und der Block zeigt den Player des Anbieters, wo das geht.
+  zugesicherten Schnittstellen. Ändert ein Anbieter etwas oder sperrt er
+  den Server zeitweise (YouTube macht das vor allem bei gemieteten Servern), steht beim Bearbeiten, dass sich der
+  Stand nicht prüfen ließ, und der Block zeigt den Player des Anbieters, wo das geht.
 - Das Bild kommt direkt vom Anbieter in den Browser. Wer die Seite öffnet, ruft also Twitch, YouTube oder Odysee auf.
   YouTube läuft über `youtube-nocookie.com`.
 - **Direkte Adressen** prüft der Browser selbst. Der Streaming-Server muss `https` können und das Abspielen auf anderen
