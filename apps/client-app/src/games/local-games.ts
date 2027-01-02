@@ -83,6 +83,8 @@ export interface LocalGamesHost {
   backend: Backend;
   /** Läuft das Spiel auch bei geschlossenem Fenster weiter? */
   isIdle: (game: string) => boolean;
+  /** Name der Person in der Spielerliste */
+  myName?: string;
   /** Fragen fürs Quizduell aus Seiten des Notizbuchs (Einstellung "pages") */
   questions?: (pages: string) => Promise<unknown[]>;
 }
@@ -325,7 +327,7 @@ export class LocalGames {
     return {
       id: g.id, conversationId: ME, messageId: null, game: g.game, options: g.options, status: g.status, min: e.min, max: e.max,
       seats: g.seats.map((s) => ({
-        userId: s.u, name: s.u && !isShared(g.seats) ? MY_NAME : null, avatarUrl: null, bot: !!s.bot, left: !!s.left, away: false, look: s.look ?? null, local: s.local ?? null,
+        userId: s.u, name: s.u && !isShared(g.seats) ? (this.host.myName ?? MY_NAME) : null, avatarUrl: null, bot: !!s.bot, left: !!s.left, away: false, look: s.look ?? null, local: s.local ?? null,
       })),
       active: g.active, seq: g.seq, turnAt: g.turnAt, turnMinutes: g.turnMinutes, result: g.result, createdBy: ME, round: true, invited: [],
     };

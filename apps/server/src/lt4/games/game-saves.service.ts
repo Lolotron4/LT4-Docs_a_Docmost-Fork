@@ -76,7 +76,7 @@ export class GameSavesService {
 
   /** Automatischer Stand für alle, die mitspielen: einer pro Spiel, die neuesten fünf bleiben. */
   async auto(g: GameRow) {
-    const people = g.seats.filter((s) => s.u && !s.left).map((s) => s.u!);
+    const people = g.seats.filter((s) => s.u && !s.left && s.guest === undefined).map((s) => s.u!);
     if (!people.length || !engineOf(g.game).saves) return;
     for (const userId of people) {
       const { data, info } = this.snapshot(g, userId);

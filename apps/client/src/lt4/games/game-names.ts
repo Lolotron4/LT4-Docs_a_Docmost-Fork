@@ -10,6 +10,7 @@ export function useSeatName(game: IGame | undefined) {
     const s = game?.seats[seat];
     if (!s) return "?";
     if (typeof s.local === "string") return s.local || s.name || t("Player {{n}}", { n: seat + 1 });
+    if (s.guest) return t("{{name}} (guest)", { name: s.name ?? "?" });
     if (!s.bot) return s.name ?? t("Former member");
     const n = game!.seats.slice(0, seat + 1).filter((x) => x.bot).length;
     return game!.seats.filter((x) => x.bot).length > 1 ? t("Computer {{n}}", { n }) : t("Computer");

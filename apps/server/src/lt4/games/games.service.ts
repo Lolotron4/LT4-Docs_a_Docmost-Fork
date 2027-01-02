@@ -4,6 +4,7 @@
 //
 // - Aus dem Freunde-Menü geht es auch ohne Chat: Dann bekommt das Spiel eine eigene Unterhaltung der Art
 //   'game' ("Spielrunde"). Sie hat nur Mitglieder und keine Nachrichten und taucht in keiner Chatliste auf.
+// - Im Spiel-Block einer Seite gibt es mit "Zusammen" eine Partie für alle, auch für Gäste (page-games.ts).
 // - Jeder Zug läuft in einer Transaktion mit gesperrter Zeile, der Server prüft die Regeln.
 // - Nach jeder Änderung geht "lt4:chat" / type "game" an alle Mitglieder des Chats, nur mit
 //   der Kurzfassung. Den Spielstand holt sich jede Person selbst (nur ihre eigene Sicht).
@@ -29,6 +30,8 @@ import { alsoReady, isShared, moveSeat, ownSeats, sharedSeats, viewSeat } from '
 import { QuizPagesService } from './quiz-pages.service';
 import { isExamChatLocked } from '../exam/exam-gate';
 import { GameSavesService } from './game-saves.service';
+import { findGameBlock, isGuest, mayReplace, PageKey, pageKey, Player } from './page-games';
+import { PageGameAccessService } from './page-game-access.service';
 
 export const GAME_TURN_TYPE = 'lt4.game_turn';
 export const GAME_INVITE_TYPE = 'lt4.game_invite';
@@ -41,6 +44,11 @@ export interface GameTarget {
   invite?: string[];
 }
 const MAX_GAMES_PER_CHAT = 20;
+/** Bedenkzeit in Partien auf einer Seite: danach darf der Computer vertreten */
+const PAGE_TURN_MINUTES = 5;
+/** So lange bleibt eine Anfrage offen, wenn sich nichts tut, und so viele höchstens zugleich */
+const WATCH_MS = 20_000;
+const MAX_WATCHERS = 2000;
 const BOT_DELAY_MS = 900;
 /** Zeit für letzte Eingaben, die beim Ablauf noch unterwegs sind */
 const DEADLINE_GRACE_MS = 1500;
@@ -72,6 +80,7 @@ export class GamesService implements OnModuleInit, OnModuleDestroy {
     private readonly ws: WsGateway,
     private readonly quizPages: QuizPagesService,
     private readonly saves: GameSavesService,
+    private readonly pages: PageGameAccessService,
   ) {}
 
   onModuleInit() {
@@ -95,8 +104,12 @@ export class GamesService implements OnModuleInit, OnModuleDestroy {
 
   // ---------------------------------------------------------------- Helfer
 
-  private async load(user: User, id: string): Promise<GameRow> {
-    this.friends.assertCanUse(user);
+  private assertCanUse(user: Player) {
+    if (!isGuest(user)) this.friends.assertCanUse(user);
+  }
+
+  private async load(user: Player, id: string): Promise<GameRow & { page: PageKey | null }> {
+    this.assertCanUse(user);
     const row = await this.db
       .selectFrom('lt4ChatGames')
       .selectAll()
@@ -105,11 +118,14 @@ export class GamesService implements OnModuleInit, OnModuleDestroy {
       .executeTakeFirst();
     if (!row) throw new NotFoundException('Game not found');
     if (!hasEngine(row.game)) throw new BadRequestException('Unknown game');
-    await this.chat.access(user, row.conversationId, true);
-    return row as unknown as GameRow;
+    const page = row.messageId ? null : await this.pages.keyOf(row.conversationId);
+    if (page) await this.pages.assertGame(user, page, row.conversationId);
+    else if (isGuest(user)) throw new NotFoundException('Game not found');
+    else await this.chat.access(user, row.conversationId, true);
+    return { ...(row as unknown as GameRow), page };
   }
 
-  private async assertEnabled(user: User, game: string) {
+  private async assertEnabled(user: Player, game: string) {
     const st = await this.friends.chatSettings(user.workspaceId);
     if (!st.gamesEnabled || st.disabledGames.includes(game)) throw new ForbiddenException('This game is turned off');
   }
@@ -167,6 +183,7 @@ export class GamesService implements OnModuleInit, OnModuleDestroy {
   private async emit(g: GameRow) {
     const [game] = await summarize(this.db, [g]);
     await this.chat.emit(g.conversationId, { type: 'game', id: g.messageId, game });
+    this.wake(g.conversationId);
   }
 
   /** Nächster Computer-Zug oder Ablauf eines Zeitlimits. */
@@ -252,7 +269,7 @@ export class GamesService implements OnModuleInit, OnModuleDestroy {
       .where(sql<string>`data->>'gameId'`, '=', id)
       .executeTakeFirst();
     if (open) return;
-    const prev = [...g.seats].find((s) => s.u && s.u !== userId)?.u ?? null;
+    const prev = [...g.seats].find((s) => s.u && !s.guest && s.u !== userId)?.u ?? null;
     await this.notifications.create({
       userId, workspaceId: g.workspaceId, type: GAME_TURN_TYPE, actorId: prev,
       data: { gameId: id, game: g.game, conversationId: g.conversationId } as any,
@@ -333,6 +350,7 @@ export class GamesService implements OnModuleInit, OnModuleDestroy {
   private async assertCanCreate(user: User, target: GameTarget, game: string): Promise<GameEngine> {
     this.friends.assertCanUse(user);
     const conv = target.conversationId ? await this.chat.access(user, target.conversationId, true) : null;
+    if (conv?.kind === 'game' && conv.pairKey) throw new ForbiddenException('Start the next round on the page');
     let e: GameEngine;
     try {
       e = engineOf(game);
@@ -373,6 +391,7 @@ export class GamesService implements OnModuleInit, OnModuleDestroy {
       .select(sql<string>`count(*)`.as('n'))
       .where('createdBy', '=', user.id)
       .where('messageId', 'is', null)
+      .where((eb) => eb.not(eb.exists(eb.selectFrom('lt4ChatConversations as c').select('c.id').whereRef('c.id', '=', 'lt4ChatGames.conversationId').where('c.pairKey', 'is not', null))))
       .where('status', 'in', ['open', 'running'])
       .where('game', 'in', GAME_IDS)
       .executeTakeFirstOrThrow();
@@ -459,10 +478,11 @@ export class GamesService implements OnModuleInit, OnModuleDestroy {
     g.status = 'running';
   }
 
-  async join(user: User, id: string, look?: string) {
+  async join(user: Player, id: string, look?: string) {
     const row = await this.load(user, id);
     await this.assertEnabled(user, row.game);
-    const { kind } = await this.chat.access(user, row.conversationId, true);
+    if (row.page) return this.joinPage(user, row, look);
+    const { kind } = await this.chat.access(user as User, row.conversationId, true);
     const members = kind === 'game' ? await this.chat.memberIds(row.conversationId) : null;
     await this.change(id, (g, e) => {
       if (g.status !== 'open') throw new GameError('The game has already started');
@@ -490,27 +510,30 @@ export class GamesService implements OnModuleInit, OnModuleDestroy {
     return { ok: true };
   }
 
-  async start(user: User, id: string) {
-    await this.load(user, id);
+  async start(user: Player, id: string, fill = false) {
+    const { page } = await this.load(user, id);
     await this.change(id, (g, e) => {
       if (g.status !== 'open') throw new GameError('The game has already started');
-      if (g.createdBy !== user.id) throw new GameError('Only the creator can start the game');
+      // Auf einer Seite gibt es keine einladende Person: Da startet, wer einen Platz hat
+      if (page ? !g.seats.some((s) => s.u === user.id) : g.createdBy !== user.id) throw new GameError('Only the creator can start the game');
+      if (page && fill && e.bots) while (g.seats.length < e.min) g.seats.push({ u: null, bot: true });
       this.begin(g, e);
     });
     return { ok: true };
   }
 
   /** Vor dem Start: Platz freigeben oder Einladung zurückziehen. Danach: aufgeben. */
-  async leave(user: User, id: string) {
-    await this.load(user, id);
+  async leave(user: Player, id: string) {
+    const { page } = await this.load(user, id);
     await this.change(id, (g, e) => {
       const own = ownSeats(g.seats, user.id);
       // Am gemeinsamen Gerät gibt auf, wer gerade dran ist
       const seat = (g.status === 'running' ? e.active(g.state).find((i) => own.includes(i)) : undefined) ?? own[0] ?? -1;
       if (g.status === 'open') {
-        if (g.createdBy === user.id) g.status = 'cancelled';
+        if (g.createdBy === user.id && !page) g.status = 'cancelled';
         else if (seat >= 0) g.seats.splice(seat, 1);
         else return false;
+        if (!g.seats.some((s) => s.u)) g.status = 'cancelled';
         return;
       }
       if (g.status !== 'running' || seat < 0) return false;
@@ -536,7 +559,7 @@ export class GamesService implements OnModuleInit, OnModuleDestroy {
   }
 
   /** Abwesende Person vertreten lassen, sobald die Bedenkzeit um ist oder sie nicht mehr im Chat ist. */
-  async replace(user: User, id: string, seat: number) {
+  async replace(user: Player, id: string, seat: number) {
     const row = await this.load(user, id);
     const members = await this.db.selectFrom('lt4ChatMembers').select('userId').where('conversationId', '=', row.conversationId).execute();
     await this.change(id, (g, e) => {
@@ -545,7 +568,7 @@ export class GamesService implements OnModuleInit, OnModuleDestroy {
         throw new GameError('This is not possible right now');
       }
       if (!e.active(g.state).includes(seat)) throw new GameError('This person does not have to move');
-      const gone = !members.some((m) => m.userId === s.u);
+      const gone = !s.guest && !members.some((m) => m.userId === s.u);
       if (!gone && e.replaceable?.(g.state) === false) throw new GameError('This is not possible right now');
       if (!gone && Date.now() - new Date(g.turnAt).getTime() < g.turnMinutes * 60_000) {
         throw new GameError('This person still has time to move');
@@ -560,7 +583,7 @@ export class GamesService implements OnModuleInit, OnModuleDestroy {
    * Design der eigenen Figuren oder der Figuren des Computers ändern. Das ist kein Zug: Bedenkzeit, Rückgängig
    * und die Timer laufen unverändert weiter.
    */
-  async setLook(user: User, id: string, seat: number, look: string) {
+  async setLook(user: Player, id: string, seat: number, look: string) {
     const row = await this.load(user, id);
     this.chat.rateCheck(user.id);
     if (!engineOf(row.game).looks?.includes(look)) throw new BadRequestException('This is not possible right now');
@@ -580,7 +603,7 @@ export class GamesService implements OnModuleInit, OnModuleDestroy {
     return { ok: true };
   }
 
-  async comeBack(user: User, id: string) {
+  async comeBack(user: Player, id: string) {
     await this.load(user, id);
     await this.change(id, (g) => {
       const s = g.seats.find((x) => x.u === user.id);
@@ -590,7 +613,7 @@ export class GamesService implements OnModuleInit, OnModuleDestroy {
     return { ok: true };
   }
 
-  async move(user: User, id: string, m: unknown) {
+  async move(user: Player, id: string, m: unknown) {
     const row = await this.load(user, id);
     const quiet = engineOf(row.game).quiet?.(m) ?? false;
     await this.change(
@@ -599,6 +622,7 @@ export class GamesService implements OnModuleInit, OnModuleDestroy {
         if (g.status !== 'running') throw new GameError('The game is over');
         const seat = moveSeat(e, g.state, g.seats, user.id);
         g.seats[seat].away = false;
+        if (row.page) g.seats[seat].at = Date.now();
         for (const i of [seat, ...alsoReady(e, g.state, g.seats, user.id, seat, m)]) {
           if (canUndo(e, g.seats)) moveWithUndo(e, g.state, i, m, Date.now());
           else e.move(g.state, i, m, rng, Date.now());
@@ -610,7 +634,7 @@ export class GamesService implements OnModuleInit, OnModuleDestroy {
   }
 
   /** Letzten eigenen Zug zurücknehmen, samt der Computer-Züge danach. Geht auch nach dem Spielende. */
-  async undo(user: User, id: string) {
+  async undo(user: Player, id: string) {
     await this.load(user, id);
     await this.change(id, (g, e) => {
       const seat = g.seats.findIndex((s) => s.u === user.id);
@@ -624,9 +648,9 @@ export class GamesService implements OnModuleInit, OnModuleDestroy {
     return this.get(user, id);
   }
 
-  async get(user: User, id: string) {
+  async get(user: Player, id: string) {
     const g = await this.load(user, id);
-    await this.markSeen(user.id, id);
+    if (!isGuest(user)) await this.markSeen(user.id, id);
     const [game] = await summarize(this.db, [g]);
     const seat = viewSeat(engineOf(g.game), g.state, g.status === 'running', g.seats, user.id);
     // Vor dem Start liegen im Spielstand höchstens vorab geladene Fragen: nicht herausgeben
@@ -653,5 +677,169 @@ export class GamesService implements OnModuleInit, OnModuleDestroy {
       // Am gemeinsamen Gerät wartet niemand auf die angemeldete Person
       .map((g) => ({ ...g, myTurn: g.seats.every((s) => s.local === null) && g.active.some((i) => g.seats[i].userId === user.id) }));
     return { items: [...items.filter((g) => g.myTurn), ...items.filter((g) => !g.myTurn)], invites };
+  }
+
+  // ------------------------------------------------- Gemeinsames Spiel einer Seite
+
+  /** Wer auf Neuigkeiten einer Partie wartet (Gäste haben keine Live-Verbindung): Unterhaltung -> Wartende */
+  private watchers = new Map<string, Set<() => void>>();
+  private watching = 0;
+
+  private wake(key: string) {
+    const waiting = this.watchers.get(key);
+    this.watchers.delete(key);
+    for (const fn of waiting ?? []) fn();
+  }
+
+  private wait(keys: string[], ms: number) {
+    return new Promise<void>((resolve) => {
+      this.watching++;
+      const done = () => {
+        clearTimeout(timer);
+        for (const k of keys) {
+          const set = this.watchers.get(k);
+          if (set?.delete(done) && !set.size) this.watchers.delete(k);
+        }
+        this.watching--;
+        resolve();
+      };
+      const timer = setTimeout(done, ms);
+      timer.unref?.();
+      for (const k of keys) {
+        if (!this.watchers.has(k)) this.watchers.set(k, new Set());
+        this.watchers.get(k)!.add(done);
+      }
+    });
+  }
+
+  private async pageGame(key: PageKey, workspaceId: string): Promise<GameRow | undefined> {
+    return (await this.db
+      .selectFrom('lt4ChatGames as g')
+      .innerJoin('lt4ChatConversations as c', 'c.id', 'g.conversationId')
+      .selectAll('g')
+      .where('c.workspaceId', '=', workspaceId)
+      .where('c.pairKey', '=', pageKey(key))
+      .where('g.game', 'in', GAME_IDS)
+      .orderBy('g.createdAt', 'desc')
+      .limit(1)
+      .executeTakeFirst()) as unknown as GameRow | undefined;
+  }
+
+  /** Die Partie eines Blocks, auch eine beendete: So sehen alle das Ergebnis, bis jemand neu beginnt. */
+  async pageState(user: Player, key: PageKey) {
+    this.assertCanUse(user);
+    const { page, canEdit } = await this.pages.page(user, key.pageId);
+    return this.describe(user, { ...key, pageId: page.id }, canEdit);
+  }
+
+  private async describe(user: Player, key: PageKey, canEdit: boolean) {
+    const g = await this.pageGame(key, user.workspaceId);
+    return {
+      game: g ? (await summarize(this.db, [g]))[0] : null,
+      meId: user.id,
+      /** nur Gäste: zuletzt benutzter Name */
+      guestName: isGuest(user) ? user.name : null,
+      replace: !!g && mayReplace(g.seats, user.id, canEdit, Date.now()),
+    };
+  }
+
+  /** Wie pageState, antwortet aber erst, wenn sich etwas geändert hat, spätestens nach ms. */
+  async pageWatch(user: Player, key: PageKey, known: { id?: string | null; seq?: number }, ms = WATCH_MS) {
+    this.assertCanUse(user);
+    const { page, canEdit } = await this.pages.page(user, key.pageId);
+    const at = { ...key, pageId: page.id };
+    const same = (g?: GameRow) => (g?.id ?? null) === (known.id ?? null) && (!g || g.seq === known.seq);
+    // Erst anmelden, dann nachsehen: Sonst ginge eine Änderung dazwischen verloren
+    const g = await this.pageGame(at, user.workspaceId);
+    if (this.watching >= MAX_WATCHERS) return { ...(await this.describe(user, at, canEdit)), busy: true };
+    const change = this.wait([pageKey(at), ...(g ? [g.conversationId] : [])], ms);
+    if (same(await this.pageGame(at, user.workspaceId))) await change;
+    return this.describe(user, at, canEdit);
+  }
+
+  /** Neue Partie im Block anlegen. Läuft schon eine, an der andere noch spielen, bleibt es bei ihr. */
+  async openPage(user: Player, key: PageKey, input: { game?: string; options?: unknown; bots?: number; look?: string }) {
+    this.assertCanUse(user);
+    const { page, canEdit } = await this.pages.page(user, key.pageId);
+    const block = findGameBlock(page.content, key.blockId);
+    // Wer schreiben darf, hat den Block vielleicht gerade erst eingestellt, und der gespeicherte Stand hinkt nach
+    if (!canEdit && block?.mode !== 'together') throw new BadRequestException('The page is still being saved. Please try again in a few seconds.');
+    const own = (canEdit || !!block?.choose) && !!input.game;
+    const game = own ? input.game! : (block?.game ?? '');
+    if (!game || !hasEngine(game)) throw new BadRequestException('Unknown game');
+    const e = engineOf(game);
+    if (e.max < 2) throw new BadRequestException('This game is for one person only');
+    await this.assertEnabled(user, game);
+    this.chat.rateCheck(user.id);
+    const options = cleanOptions(e, own ? input.options : block!.options);
+    let extra: unknown = null;
+    if (e.id === 'quizduel' && options.topic === 'pages') {
+      if (isGuest(user)) throw new ForbiddenException('The questions come from pages. Someone with an account has to start this game.');
+      extra = await this.quizPages.questions(user, String(options.pages));
+    }
+    const bots = e.bots ? Math.min(Math.max(0, own ? (input.bots ?? 0) : block!.bots), e.max - 1) : 0;
+    const seats: Seat[] = [
+      { u: user.id, at: Date.now(), ...(isGuest(user) ? { guest: user.name } : {}), ...lookOf(e, input.look) },
+      ...Array.from({ length: bots }, () => ({ u: null, bot: true })),
+    ];
+    const at = { ...key, pageId: page.id };
+    const member = isGuest(user) ? null : user.id;
+    await this.db.insertInto('lt4ChatConversations').values({ workspaceId: user.workspaceId, kind: 'game', pairKey: pageKey(at) }).onConflict((oc) => oc.doNothing()).execute();
+    const made = await this.db.transaction().execute(async (trx) => {
+      const conv = await trx
+        .selectFrom('lt4ChatConversations')
+        .select('id')
+        .where('workspaceId', '=', user.workspaceId)
+        .where('pairKey', '=', pageKey(at))
+        .forUpdate()
+        .executeTakeFirstOrThrow();
+      const old = (await trx.selectFrom('lt4ChatGames').selectAll().where('conversationId', '=', conv.id).forUpdate().execute()) as unknown as GameRow[];
+      const busy = old.find((g) => ['open', 'running'].includes(g.status));
+      if (busy && !mayReplace(busy.seats, user.id, canEdit, Date.now())) return null;
+      await trx.deleteFrom('lt4ChatGames').where('conversationId', '=', conv.id).execute();
+      await trx.deleteFrom('lt4ChatMembers').where('conversationId', '=', conv.id).execute();
+      if (member) await trx.insertInto('lt4ChatMembers').values({ conversationId: conv.id, userId: member, role: 'member' }).execute();
+      const row = await trx
+        .insertInto('lt4ChatGames')
+        .values({
+          workspaceId: user.workspaceId, conversationId: conv.id, game: e.id, options: json(options), ...(extra ? { state: json(extra) } : {}),
+          seats: json(seats), createdBy: member, turnMinutes: PAGE_TURN_MINUTES,
+        })
+        .returning('id')
+        .executeTakeFirstOrThrow();
+      return { id: row.id, old: old.map((g) => g.id) };
+    });
+    if (!made) throw new BadRequestException('Others are still playing here. You can watch until they are done.');
+    for (const id of made.old) this.forget(id);
+    await this.change(made.id, (g, eng) => {
+      if (g.seats.length === eng.max) this.begin(g, eng);
+    });
+    this.wake(pageKey(at));
+    return this.describe(user, at, canEdit);
+  }
+
+  private forget(id: string) {
+    for (const timers of [this.timers, this.notifyTimers]) {
+      clearTimeout(timers.get(id));
+      timers.delete(id);
+    }
+  }
+
+  private async joinPage(user: Player, row: GameRow, look?: string) {
+    await this.change(row.id, (g, e) => {
+      if (g.status !== 'open') throw new GameError('The game has already started');
+      if (g.seats.some((s) => s.u === user.id)) return false;
+      if (g.seats.length >= e.max) throw new GameError('The game is full');
+      g.seats.push({ u: user.id, at: Date.now(), ...(isGuest(user) ? { guest: user.name } : {}), ...lookOf(e, look) });
+      if (g.seats.length === e.max) this.begin(g, e);
+    });
+    if (!isGuest(user)) {
+      await this.db
+        .insertInto('lt4ChatMembers')
+        .values({ conversationId: row.conversationId, userId: user.id, role: 'member' })
+        .onConflict((oc) => oc.columns(['conversationId', 'userId']).doNothing())
+        .execute();
+    }
+    return { ok: true };
   }
 }

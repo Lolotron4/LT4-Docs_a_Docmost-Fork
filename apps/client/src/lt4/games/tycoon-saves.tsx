@@ -7,12 +7,12 @@ import { notifications } from "@mantine/notifications";
 import { IconDeviceFloppy, IconTrash } from "@tabler/icons-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import api from "@/lib/api-client";
 import { formattedDate } from "@/lib/time.ts";
 import { errorText } from "../friends/friends-service";
 import { formatBig } from "./big-number";
 import type { GameTarget } from "./games-service";
-import { ONE_DEVICE } from "./place";
+import { oneDevice } from "./place";
+import { gamePost, pageOf } from "./transport";
 import { useMoney } from "./use-money";
 
 export interface GameSave {
@@ -28,7 +28,7 @@ export interface GameConcept<T = any> {
   data: T;
   updatedAt: string;
 }
-const post = async <T,>(url: string, body: object) => (await api.post<T>(`/lt4-games/saves/${url}`, body)).data;
+const post = async <T,>(url: string, body: object) => gamePost<T>(`saves/${url}`, body);
 /** Hinweis beim Fortsetzen: mit Einladung aus dem Freunde-Menü, sonst im Chat */
 const RETURN_TEXT: Record<string, [string, string]> = {
   clicker: ["Friends you invite below get their factory back if they played. The others' factories stand still.", "Everyone who played and is in this chat gets their factory back. The others' factories stand still."],
@@ -82,6 +82,8 @@ export function SaveButton({ id, game, suggestion, hint, onOpen }: { id: string;
   const [name, setName] = useState("");
   const save = useSaveGame();
   const list = useGameSaves(game).data?.saves.filter((s) => s.kind === "save") ?? [];
+  // Gemeinsames Spiel einer geteilten Seite: Gäste haben dort keine eigenen Spielstände
+  if (oneDevice() && pageOf(id)) return null;
   const submit = () => save.mutate({ id, name: name.trim() }, { onSuccess: () => setOpened(false) });
   return (
     <>
@@ -90,7 +92,7 @@ export function SaveButton({ id, game, suggestion, hint, onOpen }: { id: string;
         <Stack gap="sm">
           <TextInput label={t("Name")} maxLength={60} value={name} onChange={(e) => setName(e.currentTarget.value)} onKeyDown={(e) => e.key === "Enter" && name.trim() && submit()} data-autofocus />
           {list.some((s) => s.name === name.trim()) && <Text size="xs" c="orange">{t("This name exists already and will be overwritten.")}</Text>}
-          <Text size="xs" c="dimmed">{ONE_DEVICE ? t("The saved game stays on this device. To continue it, choose this game again from the list.") : hint ?? t("You can continue the saved game from the friends menu or in any chat: Play a game. It stays even if the chat is deleted. The game is also saved automatically once a year.")}</Text>
+          <Text size="xs" c="dimmed">{oneDevice() ? t("The saved game stays on this device. To continue it, choose this game again from the list.") : hint ?? t("You can continue the saved game from the friends menu or in any chat: Play a game. It stays even if the chat is deleted. The game is also saved automatically once a year.")}</Text>
           <Group justify="flex-end"><Button disabled={!name.trim()} loading={save.isPending} onClick={submit}>{t("Save")}</Button></Group>
         </Stack>
       </Modal>
@@ -127,7 +129,7 @@ export function SavedGames({ game, target, onLoaded }: { game: string; target: G
         );
       })}
       {saves.length > 4 && !all && <Button size="compact-xs" variant="subtle" onClick={() => setAll(true)}>{t("Show all ({{n}})", { n: saves.length })}</Button>}
-      {!ONE_DEVICE && <Text size="xs" c="dimmed">{t((RETURN_TEXT[game] ?? RETURN_TEXT.other)["invite" in target ? 0 : 1])}</Text>}
+      {!oneDevice() && <Text size="xs" c="dimmed">{t((RETURN_TEXT[game] ?? RETURN_TEXT.other)["invite" in target ? 0 : 1])}</Text>}
     </Stack>
   );
 }

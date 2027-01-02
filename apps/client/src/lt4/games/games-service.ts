@@ -4,9 +4,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { notifications } from "@mantine/notifications";
 import { atom, PrimitiveAtom } from "jotai";
 import { useTranslation } from "react-i18next";
-import api from "@/lib/api-client";
 import { errorText, FRIENDS_SUMMARY_KEY } from "../friends/friends-service";
 import { savedLooks } from "./chess-looks";
+import { guestPlace } from "./place";
+import { gamePost as post, pagePost } from "./transport";
 
 export interface IGameResult {
   winners: number[];
@@ -22,6 +23,8 @@ export interface IGameSeat {
   away: boolean;
   /** gewähltes Design der Figuren, null = Standard */
   look: string | null;
+  /** Gast einer geteilten Seite, ohne Konto */
+  guest?: boolean;
   /** Platz am gemeinsamen Gerät: eingegebener Name, leer = Standardname; null = gewöhnlicher Platz */
   local: string | null;
 }
@@ -45,6 +48,23 @@ export interface IGame {
   round: boolean;
   /** nur ohne Chat: Eingeladene, die (noch) keinen Platz haben */
   invited: { userId: string; name: string | null }[];
+  /** gemeinsames Spiel eines Blocks auf einer Seite */
+  page?: PageKey | null;
+}
+export interface PageKey {
+  pageId: string;
+  blockId: string;
+}
+/** Gemeinsames Spiel eines Blocks, null = noch keines */
+export interface IPageGame {
+  game: IGame | null;
+  meId: string;
+  /** nur Gäste: zuletzt benutzter Name */
+  guestName: string | null;
+  /** Darf diese Person die angefangene Partie durch eine neue ersetzen? */
+  replace: boolean;
+  /** Zu viele warten schon: später wieder fragen */
+  busy?: boolean;
 }
 /** Wo gespielt wird: in einem Chat oder ohne Chat mit eingeladenen Personen (leer = allein) */
 export type GameTarget = { conversationId: string } | { invite: string[] };
@@ -61,6 +81,7 @@ export interface IGameState {
 
 export const GAME_KEY = "lt4-game";
 export const MY_GAMES_KEY = "lt4-my-games";
+export const PAGE_GAME_KEY = "lt4-page-game";
 
 /** Spielen hier mehrere Personen an einem Gerät? */
 export const isShared = (game: Pick<IGame, "seats">) => game.seats.some((s) => typeof s.local === "string");
@@ -70,8 +91,6 @@ export const openGameAtom: PrimitiveAtom<string | null> = atom<string | null>(nu
 
 /** Spiel, das gerade in einem Block auf der Seite läuft. Höchstens eines, damit Tasten eindeutig bleiben. */
 export const inlineGameAtom: PrimitiveAtom<{ block: string; id: string } | null> = atom<{ block: string; id: string } | null>(null) as PrimitiveAtom<{ block: string; id: string } | null>;
-
-const post = async <T>(url: string, body: object = {}) => (await api.post<T>(`/lt4-games/${url}`, body)).data;
 
 export function useGame(id: string) {
   return useQuery({
@@ -83,7 +102,7 @@ export function useGame(id: string) {
 
 export function useMyGames(enabled: boolean) {
   return useQuery({
-    queryKey: [MY_GAMES_KEY],
+    queryKey: [MY_GAMES_KEY, guestPlace() ? "guest" : "account"],
     queryFn: () => post<{ items: (IGame & { myTurn: boolean })[]; invites: IGame[] }>("mine"),
     enabled,
     refetchInterval: enabled ? 60_000 : false,
@@ -122,13 +141,26 @@ export function useGameAction(id: string) {
   const queryClient = useQueryClient();
   const onError = useError();
   return useMutation({
-    mutationFn: ({ action, ...body }: { action: "join" | "decline" | "start" | "leave" | "replace" | "come-back"; seat?: number }) =>
+    mutationFn: ({ action, ...body }: { action: "join" | "decline" | "start" | "leave" | "replace" | "come-back"; seat?: number; name?: string; fill?: boolean }) =>
       post(action, { id, ...body, ...(action === "join" ? { look: savedLooks().own } : {}) }),
     onSettled: () => {
       notifications.hide(inviteToast(id));
-      queryClient.invalidateQueries({ queryKey: [GAME_KEY, id] });
+      for (const key of [[GAME_KEY, id], [MY_GAMES_KEY], [FRIENDS_SUMMARY_KEY], [PAGE_GAME_KEY]]) queryClient.invalidateQueries({ queryKey: key });
+    },
+    onError,
+  });
+}
+
+/** Neue gemeinsame Partie im Block einer Seite. game, options und bots zählen nur, wenn Lesende aussuchen dürfen. */
+export function useOpenPageGame(key: PageKey) {
+  const queryClient = useQueryClient();
+  const onError = useError();
+  return useMutation({
+    mutationFn: (input: { game: string; options: Record<string, unknown>; bots: number; name?: string }) =>
+      pagePost<IPageGame>("open", { ...key, ...input, look: savedLooks().own }),
+    onSuccess: (res) => {
+      queryClient.setQueryData([PAGE_GAME_KEY, key.pageId, key.blockId], res);
       queryClient.invalidateQueries({ queryKey: [MY_GAMES_KEY] });
-      queryClient.invalidateQueries({ queryKey: [FRIENDS_SUMMARY_KEY] });
     },
     onError,
   });
