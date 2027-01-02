@@ -748,6 +748,11 @@ durch die Halle, zieht ein Kabel heraus und steckt beide Enden dort ein, wo sie 
 - **Bedienung**: WASD oder Pfeiltasten und Maus, linke Maustaste oder E zum Ziehen, Einstecken und Reparieren, Q legt ein
   Kabel ab, B öffnet den Laden, Esc gibt die Maus frei, Enter führt aus einer fertigen Halle in die nächste. Auf dem
   Handy läuft der linke Daumen, der rechte sieht sich um, dazu zwei Knöpfe. Es gibt ein Vollbild.
+- **Zeitlimit** (Auswahl beim Spielstart): **Entspannt** ohne Uhr, **Timer** oder **knapper Timer**. Mit Uhr startet jede
+  Halle mit 1:30 (knapp: 1:00), jedes Kabel und jede Reparatur bringt 10 s (7 s) dazu, höchstens 2:00 (1:30) passen auf die
+  Uhr. Packen mehrere in einer Halle mit an, bringt ein Kabel etwas weniger. In der Pause steht die Uhr, im Laden läuft sie
+  weiter. Ist sie abgelaufen, beginnt die Halle von vorn, Geld und Ausbau bleiben. Beim dritten Mal ist das Spiel vorbei.
+  Übrige Zeit am Ende einer Halle bringt Geld.
 - **Hohe Details** (Schalter neben **Speichern**, im Vollbild in der Pause, oder **G**): schärferes Bild mit Schatten und
   Spiegelungen, runden Kabeln mit Muster und Steckern, Schränken mit Geräten und Lüftern, Drahtrinnen und eigenen Böden und
   Wänden je Halle. Jede Person stellt das für sich ein, der Browser merkt es sich. Ab Werk ist es aus, weil es eine gute
@@ -767,7 +772,7 @@ durch die Halle, zieht ein Kabel heraus und steckt beide Enden dort ein, wo sie 
 - **Störungen**: Ab der zweiten Halle fällt nach je 15 Kabeln ein Schrank aus. Davorstellen und gedrückt halten.
 - **Zu mehreren**: zusammen in einer Halle mit gemeinsamer Kasse, die anderen sind als Figuren zu sehen. Oder um die Wette,
   jede Person in ihrer eigenen, gleich aufgebauten Halle; dann gewinnt die kürzeste Spielzeit.
-- **Länge**: eine, zwei, drei oder alle fünf Hallen. Es gibt kein Zeitlimit und kein Verlieren.
+- **Länge**: eine, zwei, drei oder alle fünf Hallen.
 - Speichern unter einem Namen geht jederzeit, dazu kommt alle 25 Kabel ein automatischer Stand.
 - Die 3D-Ansicht braucht WebGL. Bei „Bewegung reduzieren“ im Betriebssystem wackelt und blinkt nichts.
 
@@ -1163,7 +1168,8 @@ aufbewahrt werden. Gespeicherte Spielstände vom Hardware-Tycoon sind davon nich
   `boards/redphone-texts.ts`. Die Umrisse in `boards/redphone-map.ts` stammen aus Natural Earth (gemeinfrei). Tests: `redphone.spec.ts`.
 - Strippenzieher: Hallen und Kabel entstehen aus dem Startwert (`heap.ts`), gespeichert wird je Kabel eine Ziffer. Der
   Browser führt Schritte mit Uhrzeit sofort aus und schickt sie gebündelt, der Server prüft Reihenfolge, Wege und Dauer.
-  Schritte, denen jemand anderes zuvorkam, zählen nur mit. Standorte gehen alle paar Sekunden mit. Die 3D-Ansicht
+  Schritte, denen jemand anderes zuvorkam, zählen nur mit. Mit Uhr melden die Browser alle zwei Sekunden, dass gespielt wird;
+  Lücken über sechs Sekunden zählen als Pause. Die Zeiten stehen in `HP_CLOCKS`. Standorte gehen alle paar Sekunden mit. Die 3D-Ansicht
   (`boards/heap-scene.ts`, three.js) lädt erst mit dem Spiel; alle Formen und Bilder entstehen im Code. Hohe Details:
   `heap-fine.ts`, Spiegelungen, Schatten und Staub teilt es sich mit Altgeld (`vault-fine.ts`).
 - Altgeld: Regeln in `vault.ts`, jeder Schritt trägt seine Uhrzeit wie beim Hardware-Klicker. Ein Schritt, der nicht mehr geht,

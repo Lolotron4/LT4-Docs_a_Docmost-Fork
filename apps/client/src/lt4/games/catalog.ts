@@ -480,6 +480,7 @@ export const GAMES: GameInfo[] = [
     options: [
       { key: "mode", label: "With several people", values: [v("coop", "Together in one hall"), v("own", "Race: everyone has their own hall")] },
       { key: "halls", label: "Length", values: [v(5, "All five halls (long)"), v(1, "Only the garage (short)"), v(2, "Two halls"), v(3, "Three halls")] },
+      { key: "clock", label: "Time limit", values: [v("calm", "Relaxed, no time limit"), v("timer", "Timer: every cable brings time"), v("tight", "Tight timer: for experts")] },
     ],
   },
   {

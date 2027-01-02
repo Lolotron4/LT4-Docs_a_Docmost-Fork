@@ -52,7 +52,7 @@ import {
   newPwSave, PW, PW_CUTS, PW_GROUND, PW_KINDS, PW_ORDERS, PW_PAINT, PW_SIZE, PW_TURNS, pwApply, pwGround, pwHall, PwKind, pwLoad, pwMirror, pwMix, pwOrder, pwPattern, pwPress, pwRotate, pwRun, pwSave, pwSaw, pwTunnelEnd, pwValid, PwCommand, PwWorld,
 } from '@docmost/editor-ext';
 import {
-  hpAddress, hpCarry, hpCleared, hpCost, hpDone, hpHall, HP_HALLS, hpInHeap, hpOver, hpPort, hpPullMs, HP_RACK, hpReach, hpSpeed, hpStep, HpStep, hpTangle, HP_UPGRADES, HpWorld, newHpWorld,
+  hpAddress, hpBonus, hpCarry, HP_CLOCKS, hpLeft, HP_LIVES, hpLost, HP_TICK_MS, hpCleared, hpCost, hpDone, hpHall, HP_HALLS, hpInHeap, hpOver, hpPort, hpPullMs, HP_RACK, hpReach, hpSpeed, hpStep, HpStep, hpTangle, HP_UPGRADES, HpWorld, newHpWorld,
 } from '@docmost/editor-ext';
 import {
   newVtRun, vtAway, vtBag, vtCellPos, VT_CELLS, vtEmpty, vtFill, vtGateCost, vtGone, vtIntake, VT_KEYS, vtLevelOf, VT_LEVELS, vtPartOf, VT_PERKS, VT_PIECES, vtPlay, VtRun, vtStep, VtStep, vtSums, vtSwing, vtTo, vtTrack, vtUpCost, vtValid, VT_WORTH,
@@ -3705,6 +3705,87 @@ describe('Strippenzieher', () => {
     expect(e.active(s)).toEqual([1]);
     e.move(s, 1, { t: 'giveup' }, seeded(1), 1);
     expect(e.result(s)).toMatchObject({ winners: [1] });
+  });
+
+  /** Spielt ein ganzes Spiel mit Uhr; `slow` streckt jeden Schritt */
+  const race = (w: HpWorld, slow: number) => {
+    let [t, real] = [1_000_000, 1_000_000];
+    let low = Infinity;
+    for (let k = 0; k < 5000 && !hpOver(w); k++) t = work(w, 0, t, (q) => {
+      const at = Math.round(1_000_000 + (q[1] - 1_000_000) * slow);
+      // Wer spielt, meldet sich alle zwei Sekunden
+      for (real += HP_TICK_MS; real < at; real += HP_TICK_MS) hpStep(w, 0, ['t', real, w.hall, 0]);
+      real = at;
+      if (!hpCleared(w)) low = Math.min(low, hpLeft(w, at));
+      return hpStep(w, 0, [q[0], at, q[2], q[3]]);
+    });
+    return low;
+  };
+  it('mit Uhr: Geübte schaffen alle Hallen, wer trödelt, verliert nach drei Versuchen', () => {
+    const fast = newHpWorld(11, 5, 1, 'tight');
+    race(fast, 1);
+    expect([fast.total, fast.lives, hpLost(fast)]).toEqual([643, HP_LIVES, false]);
+    const easy = newHpWorld(11, 5, 1, 'timer');
+    race(easy, 1.5);
+    expect([easy.total, easy.lives]).toEqual([643, HP_LIVES]);
+    const late = newHpWorld(11, 5, 1, 'tight');
+    race(late, 4);
+    expect([late.hall, late.lives, hpLost(late)]).toEqual([0, 0, true]);
+  });
+
+  it('mit Uhr: Pausen zählen nicht, Kabel bringen Zeit, abgelaufene Zeit setzt die Halle zurück', () => {
+    const { start, cable, max } = HP_CLOCKS.timer;
+    const w = newHpWorld(3, 2, 1, 'timer');
+    const T = 1_000_000;
+    const top = hpHall(3, 0).cables.length - 1;
+    expect(hpStep(newHpWorld(3, 2, 1), 0, ['t', T, 0, 0])).toBeNull();
+    expect(hpStep(w, 0, ['t', T, 0, 0])).toBe('tick');
+    expect(w.left).toBe(start);
+    hpStep(w, 0, ['t', T + 2000, 0, 0]);
+    expect([w.left, hpLeft(w, T + 5000)]).toEqual([start - 2000, start - 5000]);
+    // eine Stunde Pause
+    let t = T + 3_600_000;
+    expect(hpStep(w, 0, ['g', t, 0, top])).toBe('grab');
+    expect(w.left).toBe(start - 2000);
+    w.players[0].x = w.players[0].z = 0;
+    hpStep(w, 0, ['p', (t += 5000), 0, top * 2]);
+    hpStep(w, 0, ['p', (t += 5000), 0, top * 2 + 1]);
+    expect(w.left).toBe(start - 12_000 + cable);
+    w.left = max - 1;
+    w.players[0].hold = [0];
+    hpStep(w, 0, ['p', (t += 10_000), 0, 0]);
+    expect(hpStep(w, 0, ['p', (t += 10_000), 0, 1])).toBe('done');
+    expect(w.left).toBe(max);
+    w.up[0] = 2;
+    const coins = w.coins;
+    for (let k = 0; hpStep(w, 0, ['t', (t += 2000), 0, 0]) !== 'late'; k++) if (k > 99) throw new Error('stuck');
+    expect(w).toMatchObject({ lives: 2, left: start, total: 0, coins, hall: 0, c: '0'.repeat(top + 1) });
+    expect([w.up[0], w.players[0].hold]).toEqual([2, []]);
+    w.lives = 1;
+    w.c = '3' + w.c.slice(1);
+    w.total = 1;
+    while (hpStep(w, 0, ['t', (t += 2000), 0, 0]) !== 'lost');
+    expect([hpLost(w), hpOver(w), w.total]).toEqual([true, true, 1]);
+    expect(hpStep(w, 0, ['t', t + 2000, 0, 0])).toBeNull();
+  });
+
+  it('mit Uhr: das Ende gilt für das ganze Team, im Wettlauf nur für eine Person', () => {
+    const lose = (e: any, s: any, seat: number) => {
+      for (let t = 2_000_000; !s.seats[seat].done; t += 2000) e.move(s, seat, { t: 'go', from: s.seats[seat].n, q: [['t', t, 0, 0]] }, seeded(1), t);
+    };
+    const team = make(3, { mode: 'coop', clock: 'timer' });
+    // Weniger Zeit je Kabel gibt es nur, wenn wirklich mehrere mit anpacken
+    const w = team.s.worlds[0];
+    w.players[0].t = w.players[1].t = 1_900_000;
+    expect(hpBonus(w, 1_910_000)).toBeLessThan(HP_CLOCKS.timer.cable);
+    w.players[1].t = 1_000_000;
+    expect(hpBonus(w, 1_910_000)).toBe(HP_CLOCKS.timer.cable);
+    lose(team.e, team.s, 0);
+    expect(team.e.result(team.s)).toMatchObject({ winners: [], reason: 'Time is up' });
+    const duel = make(2, { mode: 'own', clock: 'tight' });
+    lose(duel.e, duel.s, 0);
+    expect(duel.e.active(duel.s)).toEqual([1]);
+    expect(make(1, {}).s.worlds[0]).not.toHaveProperty('clock');
   });
 });
 

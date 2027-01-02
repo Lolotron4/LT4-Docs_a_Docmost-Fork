@@ -18,6 +18,17 @@ export const HP_SERVICES = 5;
 export const HP_BREAK_EVERY = 15;
 export const HP_FIX_MS = 1500;
 export const HP_COLS = 4;
+/**
+ * Spiel mit Uhr: Zeit am Anfang jeder Halle, Zugabe je Kabel und Obergrenze in ms. Eine geübte Person braucht 5 bis 6
+ * Sekunden je Kabel, eine gemütliche 8 bis 9.
+ */
+export const HP_CLOCKS = { timer: { start: 90_000, cable: 10_000, max: 120_000 }, tight: { start: 60_000, cable: 7_000, max: 90_000 } } as const;
+export type HpClock = keyof typeof HP_CLOCKS;
+/** So oft darf die Zeit ablaufen: die Halle fängt von vorn an, beim letzten Mal ist das Spiel vorbei */
+export const HP_LIVES = 3;
+/** Wer spielt, meldet sich mindestens so oft; längere Lücken zählen als Pause und kosten keine Zeit */
+export const HP_TICK_MS = 2000;
+export const HP_PAUSE_MS = 6000;
 /** Maße eines Schranks in Metern; Anschlüsse liegen im Raster auf der Vorderseite */
 export const HP_RACK = { w: 1.2, h: 2.3, d: 0.8, cellW: 0.27, cellH: 0.25, top: 1.8 } as const;
 
@@ -103,11 +114,17 @@ export interface HpWorld {
   time: number;
   last: number;
   players: HpPlayer[];
+  /** nur mit Uhr */
+  clock?: HpClock;
+  /** Restzeit in ms, Stand `last` */
+  left?: number;
+  lives?: number;
 }
 /** [Art, Uhrzeit, Halle, Wert]: g = ziehen (Kabel), p = einstecken (Kabel * 2 + Stecker), d = fallen lassen (Kabel),
- *  u = Ausbau (Nummer * 10 + neue Stufe), r = Schrank reparieren, n = nächste Halle */
-export type HpStep = ["g" | "p" | "d" | "u" | "r" | "n", number, number, number];
-export type HpEvent = "grab" | "plug" | "done" | "service" | "clear" | "drop" | "buy" | "fix" | "next";
+ *  u = Ausbau (Nummer * 10 + neue Stufe), r = Schrank reparieren, n = nächste Halle,
+ *  t = die Uhr läuft weiter (0) */
+export type HpStep = ["g" | "p" | "d" | "u" | "r" | "n" | "t", number, number, number];
+export type HpEvent = "grab" | "plug" | "done" | "service" | "clear" | "drop" | "buy" | "fix" | "next" | "tick" | "late" | "lost";
 
 /** Zufall mit festem Startwert, nur ganze Zahlen */
 export function hpRandom(seed: number) {
@@ -183,11 +200,12 @@ const start = (h: HpHall, seat: number, t: number): HpPlayer => {
   const z = h.hz - 0.8 - Math.floor(seat / 3) * 0.6;
   return { hold: [], x, z, t, pos: [x, z, 0] };
 };
-export function newHpWorld(seed: number, halls: number, players: number): HpWorld {
+export function newHpWorld(seed: number, halls: number, players: number, clock?: HpClock): HpWorld {
   const h = hpHall(seed, 0);
   return {
     seed, hall: 0, halls, c: "0".repeat(h.cables.length), coins: 0, total: 0, up: HP_UPGRADES.map(() => 0), broken: -1, time: 0, last: 0,
     players: Array.from({ length: players }, (_, i) => start(h, i, 0)),
+    ...(clock ? { clock, left: HP_CLOCKS[clock].start, lives: HP_LIVES } : {}),
   };
 }
 export const hpDone = (w: HpWorld) => {
@@ -196,7 +214,20 @@ export const hpDone = (w: HpWorld) => {
   return n;
 };
 export const hpCleared = (w: HpWorld) => hpDone(w) === w.c.length;
-export const hpOver = (w: HpWorld) => w.hall === w.halls - 1 && hpCleared(w);
+/** Die Zeit ist zu oft abgelaufen */
+export const hpLost = (w: HpWorld) => w.lives === 0;
+export const hpOver = (w: HpWorld) => hpLost(w) || (w.hall === w.halls - 1 && hpCleared(w));
+/** Zugabe für ein Kabel oder einen reparierten Schrank in ms; weniger, wenn in den letzten 90 Sekunden mehrere mit angepackt haben */
+export const hpBonus = (w: HpWorld, at: number) => {
+  const crew = w.players.filter((p) => p.t > at - 90_000).length;
+  return w.clock ? Math.round(HP_CLOCKS[w.clock].cable / (1 + 0.35 * Math.max(0, crew - 1))) : 0;
+};
+/** Zeit, die seit dem letzten Schritt von der Uhr geht */
+const spent = (w: HpWorld, at: number) => {
+  const gap = w.last ? at - w.last : 0;
+  return gap > 0 && gap <= HP_PAUSE_MS && !hpCleared(w) ? gap : 0;
+};
+export const hpLeft = (w: HpWorld, at: number) => Math.max(0, (w.left ?? 0) - spent(w, at));
 const held = (w: HpWorld, i: number) => w.players.some((p) => p.hold.includes(i));
 /** Liegt das Kabel noch im Haufen? */
 export const hpInHeap = (w: HpWorld, i: number) => w.c[i] === "0" && !held(w, i);
@@ -211,7 +242,7 @@ export function hpDrop(w: HpWorld, seat: number) {
   for (const i of w.players[seat].hold) put(w, i, 0);
   w.players[seat].hold = [];
 }
-const KINDS = ["g", "p", "d", "u", "r", "n"];
+const KINDS = ["g", "p", "d", "u", "r", "n", "t"];
 export const hpValid = (s: unknown): s is HpStep =>
   Array.isArray(s) && s.length === 4 && KINDS.includes(s[0]) && s.slice(1).every((v) => Number.isSafeInteger(v) && (v as number) >= 0);
 
@@ -230,9 +261,32 @@ export function hpStep(w: HpWorld, seat: number, [kind, at, hall, a]: HpStep): H
     return true;
   };
   const clock = <T extends HpEvent>(e: T): T => {
-    if (w.last) w.time += Math.max(0, Math.min(30_000, at - w.last));
+    if (w.clock) {
+      const gone = spent(w, at);
+      w.time += gone;
+      w.left = w.left! - gone;
+    } else if (w.last) w.time += Math.max(0, Math.min(30_000, at - w.last));
     w.last = Math.max(w.last, at);
     return e;
+  };
+  if (w.clock && !hpLeft(w, at)) {
+    clock("late");
+    w.left = 0;
+    w.lives!--;
+    if (!w.lives) return "lost";
+    w.total -= hpDone(w);
+    w.c = "0".repeat(h.cables.length);
+    w.broken = -1;
+    w.left = HP_CLOCKS[w.clock].start;
+    w.players = w.players.map((x, i) => start(h, i, Math.min(x.t, at)));
+    return "late";
+  }
+  if (kind === "t") return w.clock ? clock("tick") : null;
+  /** Zugabe; erst nach `clock`, damit die Uhr nicht überläuft */
+  const gain = <T extends HpEvent>(event: T): T => {
+    clock(event);
+    if (w.clock) w.left = Math.min(HP_CLOCKS[w.clock].max, w.left! + hpBonus(w, at));
+    return event;
   };
   if (kind === "u") {
     const [i, next] = [Math.floor(a / 10), a % 10];
@@ -248,14 +302,16 @@ export function hpStep(w: HpWorld, seat: number, [kind, at, hall, a]: HpStep): H
     w.c = "0".repeat(next.cables.length);
     w.broken = -1;
     w.players = w.players.map((x, i) => start(next, i, Math.min(x.t, at)));
-    return clock("next");
+    clock("next");
+    if (w.clock) w.left = HP_CLOCKS[w.clock].start;
+    return "next";
   }
   if (kind === "r") {
     if (w.broken !== a) return null;
     if (!go(h.racks[a].x, h.racks[a].z, HP_FIX_MS)) return null;
     w.broken = -1;
     w.coins += 5 * HP_HALLS[w.hall].pay;
-    return clock("fix");
+    return gain("fix");
   }
   if (kind === "g") {
     const c = h.cables[a];
@@ -281,7 +337,10 @@ export function hpStep(w: HpWorld, seat: number, [kind, at, hall, a]: HpStep): H
   const bit = (a & 1) + 1;
   const [x, , z] = hpPort(h, h.cables[i].ends[a & 1]);
   if (Number(w.c[i]) & bit || h.cables[i].ends[a & 1] >> 5 === w.broken || !go(x, z)) return null;
+  // Die Uhr läuft bis zum letzten Stecker, danach steht sie
   const before = hpServices(w);
+  const last = w.clock && hpDone(w) === w.c.length - 1 && Number(w.c[i]) + bit === 3;
+  if (last) clock("clear");
   put(w, i, Number(w.c[i]) | bit);
   if (w.c[i] !== "3") return clock("plug");
   p.hold = p.hold.filter((k) => k !== i);
@@ -290,10 +349,14 @@ export function hpStep(w: HpWorld, seat: number, [kind, at, hall, a]: HpStep): H
   const done = hpDone(w);
   const service = hpServices(w) > before;
   if (service) w.coins += 10 * HP_HALLS[w.hall].pay;
-  if (done === w.c.length) return clock("clear");
+  if (done === w.c.length) {
+    // Übrige Zeit bringt Geld
+    if (w.clock) w.coins += Math.floor((w.left! / 4000) * HP_HALLS[w.hall].pay);
+    return clock("clear");
+  }
   if (w.hall && w.broken < 0 && done % HP_BREAK_EVERY === 0) {
     const open = h.racks.map((_, r) => r).filter((r) => h.cables.some((c, k) => c.ends.some((e, b) => e >> 5 === r && !(Number(w.c[k]) & (b + 1)))));
     w.broken = open[hpRandom(w.seed + w.hall * 1000 + done)(open.length)];
   }
-  return clock(service ? "service" : "done");
+  return gain(service ? "service" : "done");
 }

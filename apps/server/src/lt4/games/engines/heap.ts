@@ -2,7 +2,7 @@
 // "Strippenzieher": Kabelhaufen entwirren und anschließen, alle in einer Halle oder jede Person in ihrer eigenen.
 // Der Browser führt Schritte sofort aus, der Server prüft sie mit demselben Code (lib/arcade/heap). Was nicht
 // mehr geht, weil jemand anderes schneller war, fällt weg.
-import { hpDrop, hpHall, hpOver, hpStep, HpStep, hpValid, HpWorld, newHpWorld } from '@docmost/editor-ext';
+import { HP_CLOCKS, HpClock, hpDrop, hpHall, hpLost, hpOver, hpStep, HpStep, hpValid, HpWorld, newHpWorld } from '@docmost/editor-ext';
 import { best, fail, GameEngine, log, LogEntry, range } from '../types';
 
 /** Älter dürfen nachgereichte Schritte nicht sein, z. B. nach einer Netzstörung */
@@ -30,12 +30,13 @@ export const heap: GameEngine<HeapState> = {
   max: 6,
   bots: false,
   undo: false,
-  options: { mode: ['coop', 'own'], halls: [5, 1, 2, 3] },
+  options: { mode: ['coop', 'own'], halls: [5, 1, 2, 3], clock: ['calm', 'timer', 'tight'] },
   setup(n, o, rng) {
     const seed = rng.int(100_000_000);
     const coop = o.mode === 'coop';
+    const clock = (o.clock as string) in HP_CLOCKS ? (o.clock as HpClock) : undefined;
     return {
-      coop, log: [], worlds: range(coop ? 1 : n).map(() => newHpWorld(seed, Number(o.halls), coop ? n : 1)),
+      coop, log: [], worlds: range(coop ? 1 : n).map(() => newHpWorld(seed, Number(o.halls), coop ? n : 1, clock)),
       seats: range(n).map(() => ({ n: 0, done: false, time: null })),
     };
   },
@@ -58,6 +59,7 @@ export const heap: GameEngine<HeapState> = {
       if (step[1] > now + EARLY_MS || step[1] < now - LATE_MS) continue;
       const e = hpStep(w, place, step);
       if (e === 'clear') log(s, seat, 'brings hall {{n}} back online', { n: w.hall + 1 });
+      else if (e === 'late' || e === 'lost') log(s, seat, 'runs out of time in hall {{n}}', { n: w.hall + 1 });
     }
     if (m.pos !== undefined && m.hall === w.hall) {
       if (!Array.isArray(m.pos) || m.pos.length !== 3 || !m.pos.every((v: unknown) => typeof v === 'number' && Number.isFinite(v))) fail();
@@ -66,7 +68,7 @@ export const heap: GameEngine<HeapState> = {
       w.players[place].pos = [clamp(m.pos[0], h.hx), clamp(m.pos[1], h.hz), clamp(m.pos[2], 7)];
     }
     if (!hpOver(w)) return;
-    for (const x of s.coop ? s.seats : [me]) if (!x.done) Object.assign(x, { done: true, time: w.time });
+    for (const x of s.coop ? s.seats : [me]) if (!x.done) Object.assign(x, { done: true, time: hpLost(w) ? null : w.time });
   },
   saves: true,
   checkpoint: (s) => s.worlds.reduce((n, w) => n + Math.floor(w.total / SAVE_CABLES), 0),
@@ -82,7 +84,7 @@ export const heap: GameEngine<HeapState> = {
   quiet: (m) => (m?.t === 'go' && m.show !== true ? 'own' : false),
   view: (s, seat) => ({
     coop: s.coop, seats: s.seats, log: s.log,
-    stats: s.worlds.map((w) => ({ hall: w.hall, halls: w.halls, total: w.total, time: w.time })),
+    stats: s.worlds.map((w) => ({ hall: w.hall, halls: w.halls, total: w.total, time: w.time, ...(w.clock ? { lives: w.lives } : {}) })),
     own: seat === null ? null : worldOf(s, seat),
   }),
   result(s) {
@@ -91,6 +93,7 @@ export const heap: GameEngine<HeapState> = {
     const times = s.seats.map((x) => x.time ?? Infinity);
     const top = Math.min(...times);
     const ready = range(times.length).filter((i) => Number.isFinite(times[i]));
+    if (!ready.length && s.worlds.every(hpLost)) return { winners: s.coop || scores.length === 1 ? [] : best(scores), scores, reason: 'Time is up' };
     if (s.coop || scores.length === 1) return { winners: ready, scores, reason: ready.length ? 'All cables are connected' : 'Game finished' };
     if (ready.length) return { winners: ready.filter((i) => times[i] === top), scores, reason: 'The shortest playing time to the goal wins' };
     return { winners: best(scores), scores, reason: 'Most connected cables win' };

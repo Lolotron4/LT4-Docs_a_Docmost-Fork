@@ -12869,5 +12869,14 @@
   "Buildings in the way: {{n}}": "Gebäude im Weg: {{n}}",
   "Move here": "Hierher verschieben",
   "Moving the hall costs {{n}} coins.": "Die Halle zu verschieben kostet {{n}} Münzen.",
-  "Tap the new place, then confirm. Each move costs {{n}} coins. Buildings in the way are torn down, belts to the hall stay where they are.": "Tippe auf den neuen Platz und bestätige. Jedes Verschieben kostet {{n}} Münzen. Gebäude im Weg werden abgerissen, Bänder zur Halle bleiben liegen."
+  "Tap the new place, then confirm. Each move costs {{n}} coins. Buildings in the way are torn down, belts to the hall stay where they are.": "Tippe auf den neuen Platz und bestätige. Jedes Verschieben kostet {{n}} Münzen. Gebäude im Weg werden abgerissen, Bänder zur Halle bleiben liegen.",
+  "Relaxed, no time limit": "Entspannt, ohne Zeitlimit",
+  "Timer: every cable brings time": "Timer: jedes Kabel bringt Zeit",
+  "Tight timer: for experts": "Knapper Timer: für Geübte",
+  "runs out of time in hall {{n}}": "läuft in Halle {{n}} die Zeit davon",
+  "Time is up! The hall starts again, your equipment stays. Attempts left: {{n}}": "Die Zeit ist um! Die Halle beginnt von vorn, dein Ausbau bleibt. Versuche übrig: {{n}}",
+  "Attempts left: {{n}}": "Versuche übrig: {{n}}",
+  "The time has run out. You connected {{n}} cables.": "Die Zeit ist abgelaufen. Angeschlossene Kabel: {{n}}",
+  "The clock stands still during a break, but not in the shop. Every cable brings {{n}} s, at most {{m}} fit on the clock.": "In der Pause steht die Uhr, im Laden läuft sie weiter. Jedes Kabel bringt {{n}} s, mehr als {{m}} passen nicht auf die Uhr.",
+  "The clock only runs while someone plays. After the third time it runs out, the game is over.": "Die Uhr läuft nur, solange jemand spielt. Ist sie zum dritten Mal abgelaufen, ist das Spiel vorbei."
 }
