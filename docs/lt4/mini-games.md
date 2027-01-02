@@ -1,9 +1,7 @@
 # Mini-Games (LT4 v1.40.2)
 
-70 Spiele direkt im Freunde-Menü oder im Chat, mit Freunden, in Gruppen, allein oder gegen den Computer. Alles läuft auf dem
-eigenen Server, es werden keine fremden Dienste aufgerufen. Für unterwegs gibt es 68 davon auch
-[in der Client-App ohne Internet](client-app.md#spiele). Jedes Spiel lässt sich auch
-[als Block auf eine Seite setzen](spiel-block.md).
+65 Spiele direkt im Freunde-Menü oder im Chat, mit Freunden, in Gruppen, allein oder gegen den Computer. Alles läuft auf dem
+eigenen Server, es werden keine fremden Dienste aufgerufen.
 
 ## Spiele
 
@@ -60,20 +58,15 @@ eigenen Server, es werden keine fremden Dienste aufgerufen. Für unterwegs gibt 
 | Geheimschrift | 1–8 | nein | Cryptogram |
 | Planetenschwarm | 1–6 | bis zu 3 | Galcon |
 | Hardware-Klicker (ab v1.40.1) | 1–8 | nein | Clicker-Spiele |
-| Datenwerk (ab v1.40.2) | 1–8 | nein | Upload Labs |
 | Hardware-Tycoon (ab v1.40.2, Solo, Versus oder Koop) | 1–6 | bis zu 15 Konkurrenzfirmen | |
 | Rotes Telefon (ab v1.40.2, USA gegen UdSSR) | 2 | ja | |
 | Sperrstunde (ab v1.40.2) | 1–6 | nein | Zombie-Apokalypse-Simulator |
 | Datenputz (ab v1.40.1) | 1–8 | nein | Defragmentier-Spiele |
 | Neonläufer (ab v1.40.1) | 1–8 | nein | Endlosläufer wie Subway Surfers |
 | Vormarsch (ab v1.40.1) | 1–8 | Computer-Reiche | Gebiete erobern in Echtzeit |
-| Runenwerkstatt (ab v1.40.2) | 1–4 | nein | Zauberstäbe selbst bauen, Raum für Raum |
 | Sternenwacht (ab v1.40.1) | 1–4 | nein | Space Invaders und Galaga, mit Aufrüstungen nach jedem Level |
 | Schrott & Schulden (ab v1.40.2) | 1–8 | nein | Bills Must Be Paid |
-| Rubbelkiosk (ab v1.40.2, nur Spielwährung) | 1–8 | nein | Rubbellos-Spiele, Scritchy Scratchy |
 | Ewige Feinde (ab v1.40.2) | 1–4 | Computer-Gegner | Age of War |
-| Musterwerk (ab v1.40.2) | 1–6 | nein | Fabrik-Spiele mit Fließbändern |
-| Strippenzieher (ab v1.40.2) | 1–6 | nein | Kabel-Entwirr-Spiele in der Ich-Perspektive (3D) |
 | Altgeld (ab v1.40.2, in 3D) | 1–6 | nein | One Million Coins, SHRED A BILLION |
 | Kaltgang (ab v1.40.2) | 1–6 | nein | Rechenzentrum-Tycoons in 3D |
 | Hacker-Abwehr (ab v1.40.2) | 1–6 | ja | Firewall-Regeln schreiben (LF5, LF9) |
@@ -101,7 +94,7 @@ der Spielauswahl findet sie auch unter dem bekannten Namen.
   oder 120 Sekunden. Wer rät, sieht das Wort erst nach der richtigen Lösung.
 - **Schlange**: Hindernisse (keine, Steine, vier Räume, Hecken), Wände oder offener Rand, Geschwindigkeit, Runden und
   Computer-Schlangen.
-- **Steinbrecher**: 1, 3 oder 5 Leben (oder [endlos](#endlos-modus)) und die Geschwindigkeit des Balls.
+- **Steinbrecher**: 1, 3 oder 5 Leben und die Geschwindigkeit des Balls.
 - **Quizduell**: siehe unten.
 - **Kabelsalat**: 5 × 5 bis 11 × 11. Kästen mit drei Anschlüssen sind Switches.
 - **2048**: 3 × 3, 4 × 4 oder 5 × 5. Das Spiel endet, wenn nichts mehr geht, oder schon bei 512, 1024 oder 2048.
@@ -120,7 +113,7 @@ der Spielauswahl findet sie auch unter dem bekannten Namen.
 - **Kraterschlacht**: Hügel, Berge oder flaches Land, Wind (kein, mittel, stark) und Runden. Treffer sprengen Löcher ins
   Gelände. Neben der Granate gibt es fünf Waffen mit wenig Munition.
 - **Lückenfüller**: bis keine Form mehr passt, oder nach 30 bzw. 60 Formen. Alle bekommen dieselben Formen.
-- **Wasser sortieren**: 5, 8 oder 11 Farben und 1, 3 oder 5 Stufen oder [endlos](#endlos-modus). Jede Stufe ist lösbar. Die Farben tragen Zeichen. Ein
+- **Wasser sortieren**: 5, 8 oder 11 Farben und 1, 3 oder 5 Stufen. Jede Stufe ist lösbar. Die Farben tragen Zeichen. Ein
   zusätzliches Glas kostet 30 Sekunden.
 - **Grenzgänger**: Computer, Spielzeit (1 bis 5 Minuten), Geschwindigkeit und Runden.
 - **Hardware Defence**: drei Leiterbahnen (Mainboard, Serverschrank, Spirale), drei Schwierigkeiten, 10, 15 oder 25
@@ -137,7 +130,6 @@ der Spielauswahl findet sie auch unter dem bekannten Namen.
 - **Neonläufer**: siehe unten.
 - **Vormarsch**: siehe unten.
 - **Ewige Feinde**: siehe unten.
-- **Runenwerkstatt**: siehe unten.
 - **Sternenwacht**: siehe unten.
 - **Schrott & Schulden**: siehe unten.
 - **Kaltgang**: siehe unten.
@@ -146,7 +138,7 @@ der Spielauswahl findet sie auch unter dem bekannten Namen.
 - **Karten-Wesen**: siehe unten.
 
 Minensuche, Flipper, Blocksturz, Bit-Battle, Steinbrecher, 2048, Kistenschieber, Farbcode knacken, Minigolf,
-Subnetz-Rennen, Port-Alarm, Lückenfüller, Wasser sortieren, Hardware Defence, Seifenblasen, Geheimschrift, Hardware-Klicker, Datenputz, Neonläufer, Datenwerk, Schrott & Schulden, Rubbelkiosk, Paketpost und Altgeld (außer im gemeinsamen Tresor) spielt jede Person für sich, wann sie möchte. Alle haben dasselbe Feld, dieselben Steine
+Subnetz-Rennen, Port-Alarm, Lückenfüller, Wasser sortieren, Hardware Defence, Seifenblasen, Geheimschrift, Hardware-Klicker, Datenputz, Neonläufer, Schrott & Schulden, Paketpost und Altgeld (außer im gemeinsamen Tresor) spielt jede Person für sich, wann sie möchte. Alle haben dasselbe Feld, dieselben Steine
 oder dieselben Aufgaben. Bei Schlange, Malen und Raten, Quizduell, Tipp-Rennen, Grenzgänger und Planetenschwarm sind alle
 gleichzeitig dabei: Es geht los, wenn alle auf **Ich bin bereit** geklickt haben, spätestens nach 90 Sekunden.
 
@@ -186,69 +178,6 @@ Auto-Klicker auf, aber keinen eigens veränderten Browser.
 spielen > Hardware-Klicker** oder im Freunde-Menü, auch wenn der alte Chat gelöscht ist. Zwischen Speichern und Fortsetzen steht die Fabrik still,
 auch eine Spielzeit läuft nicht weiter. Beim Spielen speichert der Server zusätzlich alle 10 Minuten automatisch, die Stände
 der letzten fünf Spiele bleiben.
-
-### Datenwerk
-
-Ein Rechenzentrum aus Modulen und Kabeln aufbauen: Dateien herunterladen, veredeln und wieder hochladen.
-
-- **Verkabeln**: vom Ausgang (rechts) zum Eingang (links) ziehen oder beide Punkte antippen. Ein Ausgang darf mehrere Ziele
-  haben, ein Eingang mehrere Quellen. Module lassen sich verschieben, die Fläche auch, das Mausrad oder zwei Finger
-  vergrößern sie. Entf entfernt das ausgewählte Modul oder Kabel, Pfeiltasten verschieben das Modul.
-  Dunkelrote statt grauer Rasterpunkte zeigen, wo die Baufläche zu Ende ist.
-- **Module** (11 Arten): Download, Upload, Labor, Virenscanner, Packer, Desinfektion, Veredelung, Studio, Mediathek,
-  Verschlüsselung und KI-Training. Alle zehn Ausbaustufen verdoppelt sich der Durchsatz. Ein oranger Balken heißt
-  ausgelastet, ein blauer wartet auf das nächste Modul.
-- **Die Reihenfolge zählt**, wie in echt: In gepackte und verschlüsselte Dateien kann kein Modul hineinsehen, und
-  Verschlüsseltes lässt sich nicht mehr packen.
-- **Dateien** (9 Arten): fünf zum Herunterladen, vier baut das Studio aus zwei anderen, etwa Spielfilme aus Musik und Videos.
-- **Forschung** (26 Projekte) kostet Wissen aus dem Labor und schaltet Dateiarten, Module und Verbesserungen frei.
-- **Aufträge**: immer drei offen, für bestimmte Dateien mit bestimmten Merkmalen. Tauschen geht alle 90 Sekunden.
-- **Strom und Stellplätze** begrenzen den Ausbau. Bei zu wenig Strom läuft alles entsprechend langsamer.
-- **Umzug**: Credits, Wissen und Stufen beginnen von vorn, Aufbau und Forschung bleiben. Dafür gibt es Rechenkerne, jeder
-  bringt dauerhaft 10 % mehr Credits. Sie lassen sich außerdem für 12 Verbesserungen einsetzen.
-
-Unter **Das Spiel endet** stehen „Nie“, 30 Minuten, 1 Stunde, 1 Tag oder ein Ziel von 1 Million, 1 Milliarde oder 1 Billion
-Credits. Zu mehreren baut jede Person ihr eigenes Rechenzentrum, über **Angezeigtes Rechenzentrum** sind die der anderen zu
-sehen. Weiterlaufen bei geschlossenem Fenster, Speichern und Fortsetzen funktionieren wie beim Hardware-Klicker.
-
-### Rubbelkiosk
-
-Lose kaufen, mit Maus oder Finger freirubbeln, einlösen und vom Gewinn den Kiosk ausbauen. Bezahlt wird mit Kronkorken, einer
-reinen Spielwährung: Es gibt kein Echtgeld, nichts zu kaufen und nichts auszuzahlen. **Probelose** kosten nie etwas, pleitegehen
-geht also nicht. Wer Rubbellose als Thema trotzdem nicht möchte, schaltet das Spiel unter **Einstellungen > Freunde und Chat** ab.
-
-| Los | Regel |
-| --- | --- |
-| Probelos, Kleewiese | alle Symbole zählen zusammen |
-| Obstkorb | drei gleiche Früchte |
-| Zahlenjagd | eigene Zahlen gegen zwei Glückszahlen |
-| Wetterbericht | Sonnen zählen, Blitze ziehen ab |
-| Würfelduell | drei Duelle, drei Siege zählen doppelt |
-| Kristallhöhle | jeder Kristall erhöht den Gewinn, ein Stein nimmt alles |
-| Drei Wünsche | nur drei von neun Feldern öffnen |
-| Backstube | Gebäck mal Ofen |
-| Aquarium | volle Reihen auf 4 × 4 Feldern |
-| Sternschnuppen | Sterne zählen, Brocken halbieren, Sonnen verdoppeln |
-| Tresorknacker | drei Schlüssel, selten, aber 25-fach |
-
-- **Tisch**: Mehrere Lose liegen nebeneinander, am Anfang zwei. Größere Tische im Kiosk bieten Platz für 3, 4, 6 und 9 Lose. Ein
-  Zug mit der Maus oder dem Finger rubbelt über alle hinweg. Lose, bei denen ein Feld etwas kosten kann (Kristallhöhle, Drei
-  Wünsche, Wetterbericht, Sternschnuppen), gehen nur auf, wenn der Zug auf ihnen beginnt. Ein Klick auf den Namen vergrößert ein
-  Los. **Tisch füllen** legt auf alle freien Plätze die zuletzt gewählte Sorte, **Fertige einlösen** räumt alles ab, was ganz
-  aufgerubbelt ist.
-- **Einlösen** geht jederzeit und bringt, was gerade offen liegt. Ein unberührtes Los lässt sich zurücklegen oder gegen eine andere
-  Sorte tauschen, der Preis kommt zurück. Wer bei Wetterbericht und Sternschnuppen erst ein Eckchen
-  freirubbelt, kann schlechte Felder zugedeckt lassen. Bei Kristallhöhle und Drei Wünsche springen Felder darum sofort ganz auf.
-- **Goldene Lose** zählen fünffach, mehrere Gewinne hintereinander bringen je 5 % mehr (bis 50 %).
-- **Sterne**: Je öfter eine Sorte von Hand gerubbelt wurde, desto mehr bringt sie (acht Sterne, je 40 %).
-- **Kiosk**: acht Werkzeuge vom Fingernagel bis zum Schneeschieber, Glücksbringer, Gewinnplan, Robotermotoren und ein
-  Laubbläser, der ein ganzes Los auf einmal freipustet.
-- **Roboter** rubbeln eine Sorte von allein weiter und bringen deren Durchschnitt nach Abzug des Lospreises.
-- **Treue**: neu eröffnen und Treuepunkte bekommen, jeder erhöht alle Gewinne dauerhaft um 6 %. Dazu 16 Prämien.
-- **Album**: 24 Sticker in vier Serien und 36 Erfolge bleiben für immer.
-
-Spielende, Speichern, Weiterlaufen bei geschlossenem Fenster und Aufbewahrung sind wie beim Hardware-Klicker. Mit Tastatur:
-Tab und Enter öffnen einzelne Felder. Die Leertaste löst fertige Lose ein, sonst das zuletzt gerubbelte, und füllt danach den Tisch.
 
 ### Quizduell mit eigenen Fragen
 
@@ -594,40 +523,6 @@ Turmplätze teilt ihr euch. Mit **Doppelt** bei Gold und Erfahrung geht es schne
 Tasten: **1** bis **5** Einheiten, **Q**, **W**, **E** Türme, **R** aufsteigen, **F** Spezialangriff, **Leertaste** Pause,
 Pfeiltasten zum Umsehen. Am Handy das Schlachtfeld ziehen, der Knopf rechts unten folgt wieder dem Kampf.
 
-### Runenwerkstatt
-
-Baue deine Zauber selbst und kämpfe dich damit durch 5, 10 oder 15 Räume oder ohne Ende. Zwischen den Räumen steht die
-Werkstatt, im Raum läuft der Kampf in Echtzeit. Nach jedem fünften Raum wartet ein Boss.
-
-**Zauber bauen**: Jeder Stab hat Fassungen für Runen und wird von links nach rechts gelesen. Es gibt drei Arten:
-
-- **Geschosse** (rund) sind das, was herauskommt, zum Beispiel Funkenpfeil, Glutball oder Blitz.
-- **Verstärker** (eckig) wirken auf das nächste Geschoss: mehr Schaden, Abprallen, Lenken, Feuer, Gift, Teilen …
-- **Verbinder** (Blattform) fassen mehrere Geschosse zusammen. Der **Zünder** setzt das übernächste Geschoss dort frei,
-  wo das nächste trifft.
-
-Runen ziehen, oder erst die Rune und dann ihren neuen Platz antippen. Zwei gleiche Runen im Beutel lassen sich zweimal zu
-einer stärkeren verschmelzen. Der Übungsplatz darunter zeigt den Zauber sofort. Zu den 33 Runen kommen 9 Stäbe und
-18 Relikte, die den ganzen Lauf lang wirken.
-
-**Türen**: Vor jedem Raum wählst du, was dich erwartet: Rune, Stab, Relikt, starke Gegner, Laden oder Rast.
-
-| Steuerung | |
-| --- | --- |
-| Laufen | W A S D oder Pfeiltasten, am Handy das Steuerkreuz |
-| Zielen | mit der Maus oder von selbst, am Handy immer von selbst |
-| Ausweichen | Leertaste, am Handy der runde Knopf |
-| Stab wechseln | 1, 2, 3 oder Q |
-| Pausieren | P (allein und um die Wette) |
-
-| Art | So geht es |
-| --- | --- |
-| Gemeinsam (oder allein) | Alle kämpfen im selben Raum, jede Person hat eigene Stäbe. Über die Tür wird abgestimmt. Wer am Boden liegt, steht wieder auf, wenn jemand kurz danebensteht. Die Stäbe zielen dabei von selbst |
-| Um die Wette | Jede Person spielt dieselben Räume und Belohnungen für sich, wann sie möchte. Die meisten Punkte gewinnen |
-
-Wer das Fenster mitten im Kampf schließt, beginnt den Raum von vorn und verliert 10 Leben. Zwischen den Räumen kann ein
-Lauf beliebig lange liegen bleiben.
-
 ### Schrott & Schulden
 
 Du schuldest der Bank viel Geld und hast nur einen Schraubenschlüssel und einen Schrottplatz voller alter Geräte.
@@ -688,91 +583,10 @@ muss weg: Münzen kommen in die Schmelze, Scheine in die Konfettimühle, bezahlt
 Haufen, Marken und Ausbau gehören dann allen, jede Person trägt ihren eigenen Beutel. Speichern und Aufbewahrung sind wie beim
 Hardware-Klicker. Das 3D-Bild braucht WebGL.
 
-### Musterwerk
-
-Die Halle in der Mitte der Karte wünscht sich ein Mosaikmuster aus 3 × 3 Steinen. Die Fabrik stellt es her:
-
-| Gebäude | Taste | Wirkung | ab Auftrag |
-| --- | --- | --- | --- |
-| Band | 1 | ziehen vom Anfang bis zum Ziel; Bänder laufen zusammen, wo sie sich treffen | Start |
-| Förderer | 2 | holt Fliesen oder Farbe aus einem Vorkommen; in einer Reihe schieben sie nach vorn durch (Ausbau) | Start |
-| Fliesensäge | 3 | das Ausgesägte kommt links heraus, der Rest vorn; am Anfang die linke Spalte | 2 |
-| Schredder | 0 | schluckt alles Überflüssige | 2 |
-| Drehtisch | 4 | dreht die Fliese; am Anfang eine Vierteldrehung im Uhrzeigersinn | 3 |
-| Verteiler | 9 | gleichmäßig nach links, vorn und rechts | 4 |
-| Kreuzung | 8 | zwei Bänder ohne Mischen; entsteht beim Ziehen über ein Band von selbst | 5 |
-| Presse | 5 | Fliese von der Seite kommt über die von hinten | 6 |
-| Färbewerk | 6 | färbt alle Steine einer Fliese | 7 |
-| Spiegel | M | vertauscht links und rechts | 8 |
-| Farbmischer | 7 | Rot + Gelb = Orange, Gelb + Blau = Grün, Rot + Blau = Violett | 9 |
-| Sortierer | T | ein Muster geradeaus, alles andere nach links | 10 |
-| Tunnel | U | führt unter anderen Gebäuden hindurch; vom Eingang zum Ausgang ziehen oder für die volle Länge tippen | Ausbau |
-
-- **Aufträge**: 24 feste Muster, danach endlos zufällige. Gebäude kosten nichts. Jede gelieferte Fliese bringt Münzen,
-  frühere Muster weiter ihren alten Preis, Unbekanntes eine Münze. Münzen machen Bänder, Förderer, Werkstatt und Farbe
-  in je sieben Schritten schneller.
-- **Technik** gegen Münzen:
-
-  | Ausbau | Stufen | ab |
-  | --- | --- | --- |
-  | Größere Halle | 3 × 3, dann je Stufe ein Feld mehr bis 15 × 15; Gebäude, über die sie wächst, werden abgerissen | Start |
-  | Förderer in Reihe | 2, 3, 4, 5 Förderer schieben durch den vordersten auf ein Band | Start |
-  | Sägemuster | mittlere und rechte Spalte; Zeilen; Mitte und Ecken; Diagonalen und Schachbrett; jedes eigene Muster | 1 Auftrag |
-  | Drehwinkel | 90° links; 180°; 45° und 135° in beide Richtungen | 2 Aufträgen |
-  | Tunnel | unter 3, 5 oder 7 Feldern hindurch | 4 Aufträgen |
-
-  Sägemuster und Drehwinkel gelten je Gebäude: beim Bauen oben im Plan wählen oder später das Gebäude mit der Hand
-  antippen. Kopieren nimmt die Einstellung mit. Ein rotes Ausrufezeichen zeigt Tunnel ohne Gegenstück und Förderer, die
-  zu weit hinten in der Reihe stehen.
-- **Bedienung**: R dreht, H verschiebt, X reißt ab, C wählt einen Bereich zum Kopieren, Strg+Z nimmt Umbauten zurück.
-  Karte: Mausrad, rechte Maustaste, Pfeiltasten oder zwei Finger. Ein Rechtsklick legt das Werkzeug weg, mit der Hand
-  reißt er ein Gebäude ab.
-- **Zu mehreren**: jede Person baut auf derselben Karte ihre eigene Fabrik oder alle zusammen an einer.
-- **Ende**: nie, nach 9 oder 24 Aufträgen (kürzeste Spielzeit gewinnt) oder nach 30 bzw. 60 Minuten Spielzeit
-  (meiste Aufträge).
-- Die Fabrik läuft und die Spielzeit zählt nur, solange das Spiel offen ist. Speichern unter einem Namen geht jederzeit,
-  dazu kommt alle 10 Minuten Spielzeit ein automatischer Stand.
-- Höchstens 3.000 Gebäude pro Fabrik.
-
-### Strippenzieher
-
-Das Internet ist ausgefallen, und mitten in der Halle liegt ein Haufen Kabel. Man läuft in 3D aus der Ich-Perspektive
-durch die Halle, zieht ein Kabel heraus und steckt beide Enden dort ein, wo sie hingehören.
-
-- **Adressen**: Jeder Stecker hat eine, zum Beispiel A2-7 = Schrank A2, Anschluss 7. Sie stehen beim Anvisieren im Bild
-  und unten bei den Kabeln in der Hand. Sind beide Enden drin, verlegt sich das Kabel von selbst an der Decke.
-- **Haufen**: Je mehr Kabel darüberliegen, desto länger dauert das Herausziehen (gedrückt halten).
-- **Bedienung**: WASD oder Pfeiltasten und Maus, linke Maustaste oder E zum Ziehen, Einstecken und Reparieren, Q legt ein
-  Kabel ab, B öffnet den Laden, Esc gibt die Maus frei, Enter führt aus einer fertigen Halle in die nächste. Auf dem
-  Handy läuft der linke Daumen, der rechte sieht sich um, dazu zwei Knöpfe. Es gibt ein Vollbild.
-- **Hohe Details** (Schalter neben **Speichern**, im Vollbild in der Pause, oder **G**): schärferes Bild mit Schatten und
-  Spiegelungen, runden Kabeln mit Muster und Steckern, Schränken mit Geräten und Lüftern, Drahtrinnen und eigenen Böden und
-  Wänden je Halle. Jede Person stellt das für sich ein, der Browser merkt es sich. Ab Werk ist es aus, weil es eine gute
-  Grafikkarte braucht. Ruckelt es, wird das Bild von allein gröber und lässt die Schatten weg.
-
-| Halle | Kabel | Schränke |
-| --- | --- | --- |
-| Opas Garage | 20 | 4 |
-| Schulkeller | 45 | 6 |
-| Rathaus | 90 | 12 |
-| Rechenzentrum | 176 | 16 |
-| Internetknoten | 312 | 24 |
-
-- **Laden**: Handschuhe (schneller ziehen), Gürtel (bis acht Kabel), Schuhe, Scanner (Wegweiser, dann Markierung am
-  Anschluss), Magnet (nimmt Kabel zu denselben Schränken mit), Vertrag (mehr Geld), langer Arm.
-- **Dienste**: Alle 20 % einer Halle geht ein Dienst wieder ans Netz, bringt eine Prämie und macht es heller.
-- **Störungen**: Ab der zweiten Halle fällt nach je 15 Kabeln ein Schrank aus. Davorstellen und gedrückt halten.
-- **Zu mehreren**: zusammen in einer Halle mit gemeinsamer Kasse, die anderen sind als Figuren zu sehen. Oder um die Wette,
-  jede Person in ihrer eigenen, gleich aufgebauten Halle; dann gewinnt die kürzeste Spielzeit.
-- **Länge**: eine, zwei, drei oder alle fünf Hallen. Es gibt kein Zeitlimit und kein Verlieren.
-- Speichern unter einem Namen geht jederzeit, dazu kommt alle 25 Kabel ein automatischer Stand.
-- Die 3D-Ansicht braucht WebGL. Bei „Bewegung reduzieren“ im Betriebssystem wackelt und blinkt nichts.
-
 ### Kaltgang
 
 Ein Rechenzentrum in 3D, angefangen in einer leeren Garage. In der Übersicht von oben baust du, im Rundgang läufst du selbst
-zwischen den Racks umher. Der Unterschied zu Datenwerk: Dort fließen Dateien durch Module auf einer Fläche, hier geht es um
-den Raum mit Strom, Kabeln, Luft und Kundschaft.
+zwischen den Racks umher. Es geht um den Raum mit Strom, Kabeln, Luft und Kundschaft.
 
 1. **Rack** aufstellen und mit Prozessoren, Grafikmodulen, Speicher und Netzteilen bestücken (6 oder 10 Plätze, fünf
    Generationen). Ein Knopf füllt es passend. Module lassen sich im Rack ziehen, belegte Plätze tauschen (Tastatur: Alt + Pfeil).
@@ -896,35 +710,6 @@ oder freizuspielen.
 
 ## Spielen
 
-### Endlos-Modus
-
-20 Spiele haben in den Einstellungen die Auswahl **Endlos**. Die Partie hört dann nicht nach einer festen Zahl von Stufen oder
-Runden auf, sondern erst, wenn du **Endlos-Modus beenden** drückst. Dein Stand bis dahin zählt. Für eine Pause reicht es, das
-Fenster zu schließen.
-
-| Spiele | Einstellung | So geht es weiter |
-| --- | --- | --- |
-| Wasser sortieren, Kistenschieber | Anzahl der Stufen | nach jeder Stufe eine neue |
-| Farbcode knacken, Geheimschrift, Subnetz-Rennen, Seifenblasen | Codes, Texte, Aufgaben, Felder | nach jeder Aufgabe eine neue, bei Farbcode und Seifenblasen zählen die Punkte |
-| Kabelsalat, Minensuche, Sudoku, Solitär | Länge | nach jedem Rätsel ein neues, auch gemeinsam auf einem Feld (außer Solitär) |
-| Schlange, Grenzgänger, Planetenschwarm, Tipp-Rennen, Galgenmännchen | Runden | immer neue Runden, die Punkte zählen zusammen |
-| Quizduell | Anzahl der Fragen | sind alle Fragen dran gewesen, wird neu gemischt |
-| Blackjack | Spiele | wer pleite ist, bekommt neue Chips, sie werden am Ende abgezogen |
-| Flipper | Kugeln pro Person | immer noch eine Kugel |
-| Steinbrecher | Leben | ein verlorener Ball kostet 100 Punkte, nach Stufe 10 geht es schneller von vorn los |
-| Hardware Defence | Wellen | immer stärkere Wellen; fällt der Server aus, startet er neu und die Welle kommt noch einmal (−100 Punkte) |
-
-- **Zu mehreren**: Bei den Rätseln spielt jede Person in ihrem eigenen Tempo, alle bekommen dieselben Stufen in derselben
-  Reihenfolge. Das Ergebnis steht fest, wenn alle aufgehört haben. Bei den Runden spielen die Übrigen weiter, wenn jemand
-  aufhört. In Galgenmännchen, Quizduell und Blackjack übernimmt dann der Computer den Platz.
-- **Nicht weitergekommen?** Jede Stufe lässt sich überspringen, sie zählt dann nicht als gelöst.
-- **Kistenschieber** hat je Schwierigkeit 10 bis 12 Stufen. Danach kommen sie gedreht und gespiegelt wieder.
-- **Pause**: Hat in einer Runde niemand gespielt, wartet das Spiel, bis jemand weitermacht.
-
-Ohne festes Ende laufen außerdem Runenwerkstatt, Paketpost und Sternenwacht (bis zur Niederlage) und die Aufbauspiele wie der
-Hardware-Klicker. Blocksturz, 2048, Lückenfüller, Port-Alarm und Bit-Battle gehen ohnehin, bis nichts mehr geht. Alle Spiele mit
-Endlos-Modus zeigt der Filter **Endlos-Modus** (♾️).
-
 ### Spiel aussuchen: Ansichten und Filter
 
 Ab v1.40.1 hat die Spielauswahl drei Ansichten: **Kacheln**, **Liste** (eine Zeile pro Spiel mit Art, Personen und Dauer) und
@@ -969,22 +754,6 @@ auch früher starten, wenn genug Personen da sind. Im Chat erscheint davon nicht
 - Ist man dran und schaut gerade nicht zu, kommt eine kurze Meldung, nach 20 Sekunden zusätzlich ein
   Eintrag in der Glocke (Reiter **Chat**) und auf Wunsch eine Push-Nachricht.
 
-### Zu mehreren an einem Gerät
-
-Ab v1.40.2 könnt ihr 22 Brett-, Würfel- und Kartenspiele zusammen an einem PC, Tablet oder Handy spielen, auch in der
-[Client-App ohne Internet](client-app.md#spiele). In der Spielauswahl zeigt sie der Filter **Zu mehreren an einem Gerät** (📱).
-
-- Beim Einstellen **Zusammen an diesem Gerät** wählen. Namen sind freiwillig, bei größeren Spielen kommen mit **Person hinzufügen**
-  weitere dazu. Freie Plätze können Computer besetzen. Die anderen brauchen kein Konto.
-- **Offen**: Schach, Dame, Mühle, Backgammon, Gipfelsturm, Weltenreich, Vier in einer Reihe, Ludo, Tic-Tac-Toe, Häusermeer,
-  Fünf Würfel, Reversi, Käsekästchen, Paare finden und Blackjack.
-- **Mit verdeckten Karten oder Schiffen**: Schiffe versenken, Poker, Buntes Mau-Mau, Stapel leer!, Zehn Etappen, Elferreihe und
-  Karten-Wesen. Nach jedem Zug deckt das Spiel alles ab, bis die nächste Person auf **aufdecken** tippt. Ein Zeitlimit pro Zug
-  (Karten-Wesen) läuft dabei weiter.
-- Bei Schach und Dame dreht sich das Brett zu der Person, die dran ist. Wer sich gegenüber sitzt, schaltet das unter dem Brett ab.
-- **Rückgängig** geht bei den offenen Spielen, außer Blackjack, solange niemand aufgegeben hat. Aufgeben gilt für die Person,
-  die gerade dran ist.
-
 ### Schachfiguren aussuchen
 
 Ab v1.40.1 sucht sich beim Schach jede Person ihre eigenen Figuren aus: **Klassisch, Holz, Minimal, Kristall, Pixel,
@@ -993,7 +762,7 @@ Hardware, Tiere, Weltraum** oder **Buchstaben** (mit K, D, T, L, S und B, gut zu
 - Wer einlädt, wählt beim Einstellen des Spiels. Wer mitspielt, wählt am Brett vor dem ersten Zug.
 - Beide Designs sind für alle zu sehen, auch beim Zuschauen. Weiß bleibt hell und Schwarz dunkel.
 - Mit **Figuren ändern** über dem Brett geht es auch später noch. Das zählt nicht als Zug.
-- Gegen den Computer lassen sich dort auch seine Figuren aussuchen. An einem gemeinsamen Gerät wählt jede Seite, wenn sie dran ist.
+- Gegen den Computer lassen sich dort auch seine Figuren aussuchen.
 - Der Browser merkt sich die letzte Auswahl fürs nächste Spiel.
 
 ### Echte Würfel
@@ -1016,9 +785,9 @@ Bildschirm. Zurück geht es mit demselben Knopf oder mit **Esc**, das Spiel blei
 - Der Knopf links daneben blendet Mitspielende, Rückgängig, Aufgeben und Spielregeln ein oder aus. Bei breiten Spielen
   sind sie zuerst ausgeblendet, bei quadratischen und hohen Feldern wie Schach oder Blocksturz ist daneben Platz.
 - **Noch einmal spielen** bleibt im Vollbild.
-- Den Knopf gibt es bei den 55 Spielen, die von mehr Platz etwas haben. Ohne Vollbild bleiben Stadt Land Fluss,
+- Den Knopf gibt es bei den 51 Spielen, die von mehr Platz etwas haben. Ohne Vollbild bleiben Stadt Land Fluss,
   Galgenmännchen, Tic-Tac-Toe, Bit-Battle, Quizduell, Farbcode knacken, Fünf Würfel, Subnetz-Rennen, Port-Alarm,
-  Tipp-Rennen, Blackjack, Wasser sortieren und Geheimschrift. Strippenzieher und Kaltgang haben einen eigenen Knopf direkt im Spielfeld.
+  Tipp-Rennen, Blackjack, Wasser sortieren und Geheimschrift. Kaltgang hat einen eigenen Knopf direkt im Spielfeld.
 - Safari auf dem iPhone erlaubt Webseiten kein echtes Vollbild. Dort füllt das Spiel nur das Browserfenster.
 
 ### Musik und Soundeffekte
@@ -1041,10 +810,9 @@ Wer allein oder nur gegen Computer spielt, kann Züge zurücknehmen: mit **Rück
 auch nach dem Spielende. Beim Hardware-Tycoon sind es wegen des großen Spielstands je nach Spielstand nur etwa sechs bis zehn. Würfel und Karten fallen danach wieder gleich, ein Wurf lässt sich also nicht so
 lange wiederholen, bis er passt.
 
-Nicht möglich ist das, sobald ein zweiter Mensch an einem anderen Gerät mitspielt, bei
-[verdeckten Karten an einem Gerät](#zu-mehreren-an-einem-gerät), nach dem Aufgeben und bei Spielen in Echtzeit
+Nicht möglich ist das, sobald ein zweiter Mensch mitspielt, nach dem Aufgeben und bei Spielen in Echtzeit
 (Flipper, Blocksturz, Bit-Battle, Schlange, Steinbrecher, Quizduell, Port-Alarm, Tipp-Rennen,
-Grenzgänger, Planetenschwarm, Hardware Defence, Hardware-Klicker, Rubbelkiosk, Datenwerk, Sperrstunde, Datenputz, Neonläufer, Vormarsch, Ewige Feinde, Runenwerkstatt, Sternenwacht, Schrott & Schulden, Musterwerk, Strippenzieher, Altgeld, Kaltgang, Paketpost) sowie bei Hacker-Abwehr, Minigolf, Farbcode knacken, Subnetz-Rennen, Blackjack und
+Grenzgänger, Planetenschwarm, Hardware Defence, Hardware-Klicker, Sperrstunde, Datenputz, Neonläufer, Vormarsch, Ewige Feinde, Sternenwacht, Schrott & Schulden, Altgeld, Kaltgang, Paketpost) sowie bei Hacker-Abwehr, Minigolf, Farbcode knacken, Subnetz-Rennen, Blackjack und
 Geheimschrift. Kistenschieber, Wasser sortieren und Solitär haben eigene Knöpfe auf dem Spielfeld.
 
 ### Nach dem Spiel
@@ -1074,8 +842,6 @@ aufbewahrt werden. Gespeicherte Spielstände vom Hardware-Tycoon sind davon nich
 - Server: `apps/server/src/lt4/games`. Jedes Spiel ist eine reine Regel-Datei in `engines/`
   (Aufbau, Zug prüfen, Sicht pro Person, Ergebnis, Computer-Zug), eingetragen in `registry.ts`.
   Der Server prüft jeden Zug und schickt jeder Person nur ihre eigene Sicht.
-- Zu mehreren an einem Gerät: `shared-seats.ts` (Server und Client-App), Plätze ohne Konto stehen als `local` in `seats`.
-  Das Feld `local` in der Regel-Datei (`open` oder `hidden`) muss zu `catalog.ts` passen.
 - Ohne Chat gehört das Spiel zu einer Unterhaltung der Art `game` (`lt4_chat_conversations`): nur Mitglieder, keine
   Nachrichten, `message_id` ist leer. `ChatService.access` lässt nur die Mini-Games hinein, Chat, Dateien und Anrufe nicht.
 - Tabelle `lt4_chat_games` (Migration `20261222T090000-lt4-chat-games`), Spielstand als JSON.
@@ -1121,15 +887,6 @@ aufbewahrt werden. Gespeicherte Spielstände vom Hardware-Tycoon sind davon nich
   Zeichen; der Server spielt sie nach. Auch hier gilt: kein `Math.sin`, `Math.pow` oder `Math.random`. Die Strecke hängt nur von der Startzahl
   und der Nummer des Laufs ab, das Tempo nur vom Ort, darum passen die Geister. Ansicht mit three.js: `boards/dash-scene.ts`, Körper
   `dash-models.ts`; beides lädt `dash-board.tsx` erst beim Start eines Laufs.
-- Datenwerk: gleiches Muster wie der Hardware-Klicker, Regeln in `dataworks.ts`. `dwFlow` rechnet den Durchsatz des ganzen
-  Aufbaus aus (erst rückwärts, was jeder Eingang abnimmt, dann vorwärts, was ankommt), `dwTo` die Zeit dazwischen. Oberfläche:
-  `boards/dataworks-board.tsx`, Arbeitsfläche `dataworks-canvas.tsx`, Namen und Symbole `dataworks-names.tsx`. Spielstände
-  merken sich Listennummern: Module, Dateien, Forschung und Verbesserungen nur hinten anfügen.
-- Rubbelkiosk: Was auf einem Los steht, würfelt `scratch-tickets.ts` aus Startzahl, Losnummer und Glück aus, die Wirtschaft steht in
-  `scratch.ts` (Schritte mit Uhrzeit wie beim Klicker). `scratch-foil.tsx` ist die Rubbelschicht: Messpunkte entscheiden, ab wann ein
-  Feld offen ist, gespeichert werden nur offene Felder. Neues Los: hinten an `SCRATCH_TICKETS` anfügen, dazu Regel, Bilder und Text.
-  Die Lose auf dem Tisch stehen in `desk`, Stände der ersten Fassung mit nur einem Los (`now`) stellt `scratchFix` um.
-  Ein Spiel, das im Hintergrund weiterläuft, bekommt in `catalog.ts` `idle: true`.
 - Paketpost: `post.ts` leitet Schilder und Pakete jeder Schicht aus dem Startwert ab. Der Browser rechnet mit 20 Schritten pro
   Sekunde vor und schickt alle paar Sekunden seine Handgriffe, der Server spielt sie nach. Neue Aufgaben: `PLANS`, `postGates` und
   `KINDS` in `boards/post-names.tsx`. Der Test prüft, dass jedes Paket in genau ein Rohr passt.
@@ -1142,10 +899,6 @@ aufbewahrt werden. Gespeicherte Spielstände vom Hardware-Tycoon sind davon nich
 - Neuer Flippertisch: Aufbau und Aufträge in `packages/editor-ext/src/lib/arcade/pinball-tables.ts`, Farben und
   Hintergrund in `boards/pinball-themes.ts`, Name in `catalog.ts`. `games.spec.ts` prüft, ob alles erreichbar ist.
 - Neue Karte für Weltenreich: `engines/conquest-maps.ts` und die Auswahl in `catalog.ts`.
-- Endlos-Modus: überall der Wert 0 einer Einstellung, in der Regel-Datei und in `catalog.ts`. Für Rätsel legt `withEndless()`
-  (`endless.ts`) eine Hülle um die Regel-Datei: Jede Stufe ist eine gewöhnliche Partie mit Anzahl 1, erzeugt aus einem gemerkten
-  Startwert, damit alle dieselbe bekommen. Im Browser zeigt `endless-board.tsx` das gewöhnliche Brett je Stufe. Spiele mit Runden
-  kennen die 0 selbst (`roundsOver`, `roundPause` in `types.ts`).
 - Neues Spiel ergänzen: Regel-Datei, `registry.ts`, `catalog.ts`, Einordnung für die Filter in `library.ts` (`SHELF`), `rules.ts`, Brett und Übersetzungen, Stimmung der Musik, bei Bedarf eigene Klänge.
 - Hardware-Tycoon: Zahlen, Firmen und Ereignisse stehen in `packages/editor-ext/src/lib/arcade/tycoon-data.ts`, die Formeln
   für Server und Vorschau in `tycoon.ts` und `tycoon-extra.ts` (Regionen, Team, Dienste, Ereignisse, Patente, Ziele), der Ablauf in `engines/tycoon.ts` und `engines/tycoon-company.ts`. Spielstände und Konzepte liegen in
@@ -1158,11 +911,6 @@ aufbewahrt werden. Gespeicherte Spielstände vom Hardware-Tycoon sind davon nich
 - Rotes Telefon: Regionen, Preise, Chancen und die Prüfung der Befehle stehen in `packages/editor-ext/src/lib/arcade/redphone.ts`
   (für Server und Anzeige), Ablauf, Schlagzeilen und Computer in `engines/redphone.ts`, Namen und Texte in
   `boards/redphone-texts.ts`. Die Umrisse in `boards/redphone-map.ts` stammen aus Natural Earth (gemeinfrei). Tests: `redphone.spec.ts`.
-- Strippenzieher: Hallen und Kabel entstehen aus dem Startwert (`heap.ts`), gespeichert wird je Kabel eine Ziffer. Der
-  Browser führt Schritte mit Uhrzeit sofort aus und schickt sie gebündelt, der Server prüft Reihenfolge, Wege und Dauer.
-  Schritte, denen jemand anderes zuvorkam, zählen nur mit. Standorte gehen alle paar Sekunden mit. Die 3D-Ansicht
-  (`boards/heap-scene.ts`, three.js) lädt erst mit dem Spiel; alle Formen und Bilder entstehen im Code. Hohe Details:
-  `heap-fine.ts`, Spiegelungen, Schatten und Staub teilt es sich mit Altgeld (`vault-fine.ts`).
 - Altgeld: Regeln in `vault.ts`, jeder Schritt trägt seine Uhrzeit wie beim Hardware-Klicker. Ein Schritt, der nicht mehr geht,
   wird übersprungen und trotzdem gezählt; der Browser (`use-vault.ts`) rechnet offene Schritte auf jede Antwort wieder drauf. So
   funktioniert der gemeinsame Tresor. Bild: `boards/vault-scene.ts`, hohe Details: `vault-fine.ts` (three.js, lädt erst beim
@@ -1170,13 +918,8 @@ aufbewahrt werden. Gespeicherte Spielstände vom Hardware-Tycoon sind davon nich
 - Hacker-Abwehr: Netz, Regelprüfung, Aufträge, Angriffe und Preise stehen in `packages/editor-ext/src/lib/arcade/firewall.ts` (für
   Server und Anzeige), Ablauf und Computer in `engines/firewall.ts`, Texte in `boards/firewall-texts.ts`. Die Verbindungen eines
   Tages würfelt der Server erst beim Auswerten. Tests: `firewall.spec.ts`.
-- Musterwerk: zehn Rechenschritte pro Sekunde, nur ganze Zahlen (`patterns.ts`, `patterns-data.ts`). Der Browser rechnet
-  voraus und schickt Befehle mit Schrittnummer, der Server rechnet nach, höchstens so weit, wie Zeit vergangen ist, und
-  schickt seinen Stand zurück. Der Spielstand ist eine gepackte Zeichenkette in `lt4_chat_games`, keine Migration.
-  Gebäude, Aufträge und Ausbau stehen dort mit ihrer Nummer: Neues nur hinten anfügen. Ältere Spielstände ohne Technik
-  behalten ihre Karte, eine Halle von 4 × 4 und fünf Förderer in Reihe.
 - Kaltgang: fünf Rechenschritte pro Sekunde (`coldaisle.ts`, Geräte und Preise in `coldaisle-data.ts`), Befehle und Nachrechnen
-  wie bei Musterwerk. Spielstände merken sich Listennummern, Neues darum hinten anfügen. Das 3D-Bild steht in
+  wie beim Hardware-Klicker. Spielstände merken sich Listennummern, Neues darum hinten anfügen. Das 3D-Bild steht in
   `boards/coldaisle-scene.ts` (three.js, wie beim Redstone-Simulator nachgeladen), alle Formen sind dort aus Quadern und Zylindern
   gebaut. Bei „gemeinsam“ verschickt der Zug nebenbei, wo die Figur steht. Tests: `coldaisle.spec.ts`, das Laufen im Rundgang
   in `coldaisle-walk.test.ts`.
@@ -1193,13 +936,10 @@ aufbewahrt werden. Gespeicherte Spielstände vom Hardware-Tycoon sind davon nich
   dasselbe aus, erlaubt sind nur Grundrechenarten. Der Server hält den Stand von vor einer Sekunde und die Befehle seitdem,
   so gelten auch verspätete Befehle noch. Figuren und Festungen zeichnet `boards/feud-art.ts`, das Schlachtfeld
   `boards/feud-scene.ts`, die Namen stehen in `boards/feud-names.ts`. Tests: `feud.spec.ts`.
-- Runenwerkstatt: Zauber, Stäbe und Gegner stehen in `runes-data.ts`, der Kampf in `runes.ts` und der Lauf zwischen den Räumen
-  in `runes-run.ts` (alle in `packages/editor-ext/src/lib/arcade`). Allein und um die Wette rechnet der Browser den Raum und schickt
-  die Eingaben, der Server spielt sie nach. Gemeinsam läuft der Raum auf dem Server mit (`use-live-world.ts`). Auch hier sind nur
-  Grundrechenarten und `Math.sqrt` erlaubt. Tests: `runes.spec.ts`.
 - Sternenwacht: Werte der Gegner und Aufrüstungen stehen in `starwatch-data.ts`, das Level in `starwatch.ts` und der Aufstieg in
-  `starwatch-run.ts` (alle in `packages/editor-ext/src/lib/arcade`). Der Ablauf zwischen Browser und Server ist derselbe wie bei
-  der Runenwerkstatt, ebenso die Einschränkung auf Grundrechenarten und `Math.sqrt`. Tests: `starwatch.spec.ts`.
+  `starwatch-run.ts` (alle in `packages/editor-ext/src/lib/arcade`). Allein und um die Wette rechnet der Browser das Level und
+  schickt die Eingaben, der Server spielt sie nach. Gemeinsam läuft es auf dem Server mit (`use-live-world.ts`). Auch hier sind nur
+  Grundrechenarten und `Math.sqrt` erlaubt. Tests: `starwatch.spec.ts`.
 - Schrott & Schulden: Eine Schicht läuft in Schritten von 1/30 Sekunde. Gespeichert werden nur die Schläge (Schritt, Ort),
   Browser und Server rechnen daraus mit `scrap.ts` dieselbe Schicht aus. Auch dort sind nur Grundrechenarten und `Math.sqrt`
   erlaubt. Preise, Geräte, Werkzeuge und Rechnungen stehen oben in der Datei, Bilder in `boards/scrap-art.ts`, Texte in

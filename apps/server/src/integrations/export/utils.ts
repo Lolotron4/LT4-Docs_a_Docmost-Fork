@@ -2,7 +2,6 @@ import { jsonToNode } from 'src/collaboration/collaboration.util';
 import { Logger } from '@nestjs/common';
 import { ExportFormat } from './dto/export-dto';
 import { Node } from '@tiptap/pm/model';
-import { gameIconsToText } from '@docmost/editor-ext';
 import { validate as isValidUUID } from 'uuid';
 import * as path from 'path';
 import { Page } from '@docmost/db/types/entity.types';
@@ -26,7 +25,7 @@ export function getExportExtension(format: string) {
 }
 
 export function getPageTitle(title: string) {
-  return title ? gameIconsToText(title) : 'untitled';
+  return title ? title : 'untitled';
 }
 
 export function getSafePageTitle(title: string): string {

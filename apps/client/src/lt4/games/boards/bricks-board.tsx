@@ -44,7 +44,7 @@ export function BricksBoard(p: BoardProps) {
         <Group justify="center" gap="sm">
           {others.map((i) => (
             <Stack key={i} gap={2} align="center">
-              <Text size="xs">{nameOf(i)} · {t("Game level")} {view.seats[i].level + 1} {view.seats[i].endless ? "" : ` · ♥ ${view.seats[i].lives}`}</Text>
+              <Text size="xs">{nameOf(i)} · {t("Game level")} {view.seats[i].level + 1} · ♥ {view.seats[i].lives}</Text>
               <Mini cells={view.seats[i].cells} />
             </Stack>
           ))}
@@ -107,10 +107,8 @@ function Play({ view, busy, move }: BoardProps) {
         const before = [...cells];
         const was = { held: s.r.held, down: s.r.balls.some((b) => b.vy > 0 && b.y > PADDLE_Y - 40), shots: s.r.shots.length, until: JSON.stringify(s.r.until) };
         stepBricks(s.r, m.target, m.fire);
-        // Im Endlos-Modus gibt es keine Leben: Da klebt nach einem verlorenen Ball wieder einer am Schläger
-        const lost = !!s.r.endless && s.r.held && !was.held && s.r.level === level;
         if (s.r.level !== level) playSound("done");
-        else if (s.r.lives < lives || lost) playSound("hurt");
+        else if (s.r.lives < lives) playSound("hurt");
         else {
           const hit = before.findIndex((v, i) => v !== s.r.cells[i]);
           if (hit >= 0) playSound(before.some((v, i) => v === 8 && !s.r.cells[i]) ? "boom" : "brick", 1.5 - Math.floor(hit / BRICKS_COLS) * 0.06);
@@ -130,7 +128,7 @@ function Play({ view, busy, move }: BoardProps) {
             }
           });
         }
-        if (s.r.over || s.r.level !== level || s.r.lives !== lives || lost) send();
+        if (s.r.over || s.r.level !== level || s.r.lives !== lives) send();
       }
       s.bits = s.bits.filter((b) => (b.age += 1) < 40);
       s.bits.forEach((b) => { b.x += b.vx; b.y += b.vy; b.vy += 0.12; });
@@ -191,8 +189,8 @@ function Play({ view, busy, move }: BoardProps) {
     <Stack gap="xs" align="center">
       <Group gap="lg" justify="center">
         <Text size="sm">{t("Points")}: <b>{r.score}</b></Text>
-        <Text size="sm">{t("Game level")}: <b>{r.level + 1}{r.endless ? "" : `/${BRICKS_LEVELS.length}`}</b></Text>
-        <Text size="sm" c="pink" fw={700} aria-label={t("Lives")}>♥ {r.endless ? "∞" : r.lives}</Text>
+        <Text size="sm">{t("Game level")}: <b>{r.level + 1}/{BRICKS_LEVELS.length}</b></Text>
+        <Text size="sm" c="pink" fw={700} aria-label={t("Lives")}>♥ {r.lives}</Text>
         <Button size="compact-sm" variant="default" onClick={(e) => { e.currentTarget.blur(); setPaused((x) => !x); }}>{paused ? t("Continue") : t("Pause")}</Button>
       </Group>
       <div className={classes.bricksWrap}>

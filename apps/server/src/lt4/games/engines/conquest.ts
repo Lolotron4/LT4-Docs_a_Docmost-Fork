@@ -77,7 +77,6 @@ export const conquest: GameEngine<ConquestState> = {
   id: 'conquest',
   min: 2,
   max: 6,
-  local: 'open',
   bots: true,
   options: { map: Object.keys(WORLDS), goal: [80, 60, 100], dice: DICE_OPTION },
   setup(n, o, rng) {

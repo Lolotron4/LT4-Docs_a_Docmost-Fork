@@ -19,7 +19,6 @@ export const pairs: GameEngine<PairsState> = {
   id: 'pairs',
   min: 1,
   max: 8,
-  local: 'open',
   bots: true,
   options: { pairs: [18, 12, 24, 32] },
   setup: (n, o, rng) => {

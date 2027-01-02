@@ -1,8 +1,7 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 // "Geheimschrift": Jeder Buchstabe ist durch eine Zahl ersetzt, gleiche Zahl = gleicher Buchstabe. Der
 // Server verrät nur, was schon erraten ist.
-import { fail, GameEngine, GameOptions, log, LogEntry, range, Rng, shuffle } from '../types';
-import { withEndless } from '../endless';
+import { fail, GameEngine, log, LogEntry, range, Rng, shuffle } from '../types';
 import { CIPHER_TEXTS } from './cipher-texts';
 
 export const CIPHER_WRONG_MS = 10_000;
@@ -37,10 +36,6 @@ export interface CipherState {
   seats: Seat[];
   log: LogEntry[];
 }
-function textsOf(o: GameOptions): string[] {
-  const all = CIPHER_TEXTS[o.lang as 'de' | 'en'];
-  return o.topic === 'mixed' ? [...all.sayings, ...all.it] : all[o.topic as 'sayings' | 'it'];
-}
 const LETTER = /[A-ZÄÖÜß]/;
 function puzzle(text: string, level: string, rng: Rng): Puzzle {
   // ß hat keinen eigenen Großbuchstaben auf der Tastatur
@@ -52,7 +47,7 @@ function puzzle(text: string, level: string, rng: Rng): Puzzle {
 const over = (s: CipherState, i: number) => s.seats[i].out || s.seats[i].round >= s.puzzles.length;
 const count = (p: Seat) => p.solved.filter(Boolean).length;
 
-const plain: GameEngine<CipherState> = {
+export const cipher: GameEngine<CipherState> = {
   id: 'cipher',
   min: 1,
   max: 8,
@@ -60,8 +55,10 @@ const plain: GameEngine<CipherState> = {
   undo: false,
   options: { topic: ['mixed', 'sayings', 'it'], level: ['easy', 'medium', 'hard'], errors: [3, 5, 0], rounds: [1, 3, 5], lang: ['de', 'en'] },
   setup(n, o, rng) {
+    const all = CIPHER_TEXTS[o.lang as 'de' | 'en'];
+    const list = o.topic === 'mixed' ? [...all.sayings, ...all.it] : all[o.topic as 'sayings' | 'it'];
     return {
-      max: Number(o.errors), puzzles: shuffle(textsOf(o), rng).slice(0, Number(o.rounds)).map((x) => puzzle(x, String(o.level), rng)), log: [],
+      max: Number(o.errors), puzzles: shuffle(list, rng).slice(0, Number(o.rounds)).map((x) => puzzle(x, String(o.level), rng)), log: [],
       seats: range(n).map(() => ({ round: 0, open: [], wrong: null, errors: 0, start: null, penalty: 0, solved: [], done: null, out: false })),
     };
   },
@@ -130,10 +127,3 @@ const plain: GameEngine<CipherState> = {
   },
   auto: () => ({ t: 'giveup' }),
 };
-export const cipher = withEndless(plain, {
-  key: 'rounds',
-  solved: (s) => s.seats[0].solved[0] === true,
-  same: { of: (s) => s.puzzles[0].text, gap: (o) => Math.floor(textsOf(o).length * 0.7) },
-  start: true,
-  skip: 'show',
-});

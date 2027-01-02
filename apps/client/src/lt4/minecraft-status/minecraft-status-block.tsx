@@ -1,6 +1,6 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 /**
- * Darstellung des Server-Status-Blocks (Minecraft und andere Spiele). Wird von der Web-Version und
+ * Darstellung des Minecraft-Server-Status-Blocks. Wird von der Web-Version und
  * der LT4-Docs-App genutzt, darum nur relative Importe. Woher der Status kommt,
  * entscheidet der Aufrufer über `fetchStatus` (Web: LT4-Server, App: direkt).
  */
@@ -11,21 +11,15 @@ import {
   IconCheck,
   IconCopy,
   IconCube,
-  IconDeviceGamepad2,
-  IconLock,
   IconPencil,
   IconRefresh,
   IconUsers,
 } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import {
-  type GameId,
   type McStatusResult,
   type MinecraftStatusAttributes,
-  GAMES,
-  formatGameAddress,
   formatMcAddress,
-  normalizeGameId,
   normalizeMcEdition,
   parseMcMotd,
 } from "@docmost/editor-ext";
@@ -35,10 +29,7 @@ import classes from "./minecraft-status.module.css";
 const clsx = (...c: unknown[]) => c.filter(Boolean).join(" ");
 
 export type McFetch = (
-  attrs: Pick<
-    MinecraftStatusAttributes,
-    "host" | "port" | "edition" | "blockId" | "game" | "host2" | "port2" | "queryPort"
-  >,
+  attrs: Pick<MinecraftStatusAttributes, "host" | "port" | "edition" | "blockId">,
   force: boolean,
 ) => Promise<McStatusResult>;
 
@@ -93,31 +84,7 @@ function PingBars({ ms }: { ms: number | null }) {
   );
 }
 
-/** Was der Server braucht, damit er mehr verrät (oder überhaupt antwortet). */
-export function gameHint(t: (k: string) => string, game: GameId): string | null {
-  switch (game) {
-    case "veloren":
-      return t("Veloren answers on its query port 14006 (UDP). Older servers need query_address in settings.ron.");
-    case "terraria":
-      return t("Terraria itself only reveals that it is running. Player numbers need TShock with its REST API enabled (port 7878).");
-    case "hytale":
-      return t("Hytale itself only reveals that it is running. Player numbers need the plugin HyQuery, OneQuery or Nitrado:Query.");
-    case "palworld":
-      return t("Palworld shares player numbers through its REST API. An admin enters it once in LT4_PALWORLD_REST (see docs/lt4/server-status.md).");
-    case "7dtd":
-      return t("7 Days to Die answers Steam queries on the game port or the two ports after it (UDP).");
-    case "cs":
-      return t("Works with Counter-Strike 2, Global Offensive, Source and 1.6.");
-    default:
-      return null;
-  }
-}
-
-export function errorText(
-  t: (k: string, o?: Record<string, unknown>) => string,
-  err: McStatusResult["error"],
-  game: GameId = "minecraft",
-) {
+export function errorText(t: (k: string) => string, err: McStatusResult["error"]) {
   switch (err) {
     case "not_found":
       return t("The server address could not be found.");
@@ -126,9 +93,7 @@ export function errorText(
     case "timeout":
       return t("The server did not answer in time.");
     case "protocol":
-      return game === "minecraft"
-        ? t("Something answered, but it is not a Minecraft server.")
-        : t("Something answered, but it is not a status from {{game}}.", { game: GAMES[game].label });
+      return t("Something answered, but it is not a Minecraft server.");
     case "invalid":
       return t("The server address is invalid.");
     case "unavailable":
@@ -151,20 +116,13 @@ export default function MinecraftStatusBlock(props: Props) {
   const edition = normalizeMcEdition(attrs.edition);
   const host = String(attrs.host || "");
   const port = Number(attrs.port) || 0;
-  const game = normalizeGameId(attrs.game);
-  const isMc = game === "minecraft";
-  const both = isMc && edition === "both";
-  const host2 = String(attrs.host2 || "");
-  const port2 = Number(attrs.port2) || 0;
-  const queryPort = Number(attrs.queryPort) || 0;
-  const address = isMc
-    ? formatMcAddress(host, port, edition)
-    : formatGameAddress(host, port, GAMES[game].port);
+  const address = formatMcAddress(host, port, edition);
 
   const [result, setResult] = useState<McStatusResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
   const [editOpen, setEditOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
   const reqRef = useRef(0);
 
   const load = useCallback(
@@ -173,10 +131,7 @@ export default function MinecraftStatusBlock(props: Props) {
       const id = ++reqRef.current;
       setLoading(true);
       try {
-        const r = await fetchStatus(
-          { host, port, edition, blockId: attrs.blockId, game, host2, port2, queryPort },
-          force,
-        );
+        const r = await fetchStatus({ host, port, edition, blockId: attrs.blockId }, force);
         if (id !== reqRef.current) return;
         setResult(r);
         setFailed(null);
@@ -192,7 +147,7 @@ export default function MinecraftStatusBlock(props: Props) {
         if (id === reqRef.current) setLoading(false);
       }
     },
-    [host, port, edition, game, host2, port2, queryPort, attrs.blockId, fetchStatus],
+    [host, port, edition, attrs.blockId, fetchStatus],
   );
 
   // Erste Abfrage und bei geänderter Adresse
@@ -200,7 +155,7 @@ export default function MinecraftStatusBlock(props: Props) {
     setResult(null);
     setFailed(null);
     if (host) load(false);
-  }, [host, port, edition, game, host2, port2, queryPort]);
+  }, [host, port, edition]);
 
   // Automatisch aktualisieren, solange der Tab sichtbar ist
   useEffect(() => {
@@ -229,24 +184,23 @@ export default function MinecraftStatusBlock(props: Props) {
     }
   }, [attrs.blockId]);
 
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(address);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1500);
+    } catch {
+      /* Zwischenablage nicht erlaubt */
+    }
+  };
+
   const online = !!result?.online;
   const checking = loading && !result;
   const playersOnline = result?.playersOnline ?? 0;
   const playersMax = result?.playersMax ?? 0;
   const names = result?.players ?? [];
   const hiddenCount = Math.max(0, playersOnline - names.length);
-  const title =
-    attrs.title?.trim() ||
-    address ||
-    (isMc ? t("Minecraft server") : t("{{game}} server", { game: GAMES[game].label }));
-  const partial = !!result?.parts && result.parts.some((p) => p.online) && !result.parts.every((p) => p.online);
-  // Bei anderen Spielen heißt Schweigen oft nur: Abfrage nicht eingeschaltet
-  const silent = !isMc && !online && (result?.error === "timeout" || result?.error === "protocol");
-  // Bedrock nennt nie Namen; bei anderen Spielen nur zeigen, wenn welche kommen
-  const showsNames = isMc ? (result?.parts?.[0].online ?? edition === "java") : names.length > 0;
-  // Von Hand eingetragen gilt immer, auch wenn der Server gerade aus ist
-  const version = attrs.version?.trim() || (online ? result?.version : null);
-  const countKnown = result?.playersOnline != null;
+  const title = attrs.title?.trim() || address || t("Minecraft server");
 
   let badge = (
     <Badge color="gray" variant="light" leftSection={<Loader size={10} color="gray" />}>
@@ -255,18 +209,6 @@ export default function MinecraftStatusBlock(props: Props) {
   );
   if (!host) badge = <Badge color="gray" variant="light">{t("No address")}</Badge>;
   else if (failed && !result) badge = <Badge color="gray" variant="light">{t("Unknown")}</Badge>;
-  else if (partial)
-    badge = (
-      <Badge color="yellow" variant="light">
-        {t("Partly online")}
-      </Badge>
-    );
-  else if (silent)
-    badge = (
-      <Badge color="gray" variant="light">
-        {t("No answer")}
-      </Badge>
-    );
   else if (result && online)
     badge = (
       <Badge color="green" variant="light" leftSection={<span className={clsx(classes.dot, classes.dotOn)} />}>
@@ -292,8 +234,8 @@ export default function MinecraftStatusBlock(props: Props) {
           {result?.favicon ? (
             <img src={result.favicon} alt="" className={classes.favicon} />
           ) : (
-            <span className={classes.iconBox} data-game={game}>
-              {isMc ? <IconCube size={26} stroke={1.6} /> : <IconDeviceGamepad2 size={26} stroke={1.6} />}
+            <span className={classes.iconBox}>
+              <IconCube size={26} stroke={1.6} />
             </span>
           )}
           <div style={{ minWidth: 0 }}>
@@ -302,17 +244,11 @@ export default function MinecraftStatusBlock(props: Props) {
             </Text>
             <Group gap={6} wrap="nowrap">
               <Text size="xs" c="dimmed">
-                {!isMc
-                  ? GAMES[game].label
-                  : both
-                    ? "Java + Bedrock"
-                    : edition === "bedrock"
-                      ? "Bedrock Edition"
-                      : "Java Edition"}
+                {edition === "bedrock" ? "Bedrock Edition" : "Java Edition"}
               </Text>
-              {attrs.showVersion !== false && !both && version && (
+              {attrs.showVersion !== false && online && result?.version && (
                 <Text size="xs" c="dimmed" truncate>
-                  · {version}
+                  · {result.version}
                 </Text>
               )}
             </Group>
@@ -346,7 +282,7 @@ export default function MinecraftStatusBlock(props: Props) {
       {!host && (
         <Text size="sm" c="dimmed" py="xs">
           {canEdit
-            ? t("Enter the address of your server with the pencil.")
+            ? t("Enter the address of your Minecraft server with the pencil.")
             : t("No server address has been set yet.")}
         </Text>
       )}
@@ -364,16 +300,11 @@ export default function MinecraftStatusBlock(props: Props) {
       )}
 
       {result && !online && (
-        <div className={clsx(classes.offline, silent && classes.silent)}>
-          <Text size="sm">{errorText(t, result.error, game)}</Text>
-          {silent && (
-            <Text size="xs" c="dimmed" mt={4}>
-              {t("It may still be running.")} {canEdit && gameHint(t, game)}
-            </Text>
-          )}
+        <div className={classes.offline}>
+          <Text size="sm">{errorText(t, result.error)}</Text>
           {result.error === "blocked" && canEdit && privateHint && (
             <Text size="xs" c="dimmed" mt={4}>
-              {t("Admins can allow this with LT4_MINECRAFT_ALLOW_PRIVATE=true (see docs/lt4/server-status.md).")}
+              {t("Admins can allow this with LT4_MINECRAFT_ALLOW_PRIVATE=true (see docs/lt4/minecraft-status.md).")}
             </Text>
           )}
         </div>
@@ -384,18 +315,13 @@ export default function MinecraftStatusBlock(props: Props) {
           {attrs.showMotd !== false && result.motd && <MinecraftMotd motd={result.motd} />}
 
           <div className={classes.stats}>
-            {attrs.showPlayers !== false && countKnown && (
+            {attrs.showPlayers !== false && (
               <div className={classes.stat}>
                 <Group gap={6} wrap="nowrap">
                   <IconUsers size={16} className={classes.statIcon} />
                   <Text size="sm" fw={600}>
                     {t("{{online}} of {{max}} players", { online: playersOnline, max: playersMax })}
                   </Text>
-                  {!!result.bots && (
-                    <Text size="xs" c="dimmed">
-                      {t("including {{count}} bots", { count: result.bots })}
-                    </Text>
-                  )}
                 </Group>
                 <Progress
                   value={playersMax > 0 ? Math.min(100, (playersOnline / playersMax) * 100) : 0}
@@ -414,23 +340,7 @@ export default function MinecraftStatusBlock(props: Props) {
                 {t("Ping")}
               </Text>
             </div>
-            {attrs.showMotd !== false && !isMc && result.map && (
-              <div className={classes.statSmall}>
-                <Text size="sm">{result.map}</Text>
-                <Text size="xs" c="dimmed">
-                  {t("Map")}
-                </Text>
-              </div>
-            )}
-            {result.password && (
-              <div className={classes.statSmall}>
-                <IconLock size={16} />
-                <Text size="xs" c="dimmed">
-                  {t("Password needed")}
-                </Text>
-              </div>
-            )}
-            {(edition === "bedrock" || !isMc) && result.gameMode && (
+            {edition === "bedrock" && result.gameMode && (
               <div className={classes.statSmall}>
                 <Text size="sm">{result.gameMode}</Text>
                 <Text size="xs" c="dimmed">
@@ -440,30 +350,7 @@ export default function MinecraftStatusBlock(props: Props) {
             )}
           </div>
 
-          {result.parts && (
-            <div className={classes.editions}>
-              {result.parts.map((p) => (
-                <EditionRow
-                  key={p.edition}
-                  part={p}
-                  showPlayers={attrs.showPlayers !== false}
-                  version={
-                    attrs.showVersion !== false
-                      ? (p.edition === "bedrock" ? attrs.version2 : attrs.version)?.trim() || p.version
-                      : null
-                  }
-                />
-              ))}
-            </div>
-          )}
-
-          {!countKnown && attrs.showPlayers !== false && (
-            <Text size="xs" c="dimmed" mb={8}>
-              {t("The server is running but does not share player numbers.")} {canEdit && gameHint(t, game)}
-            </Text>
-          )}
-
-          {attrs.showPlayers !== false && attrs.showNames !== false && showsNames && playersOnline > 0 && (
+          {attrs.showPlayers !== false && attrs.showNames !== false && edition === "java" && playersOnline > 0 && (
             <div className={classes.names}>
               {names.map((n) => (
                 <span key={n} className={classes.name}>
@@ -491,11 +378,13 @@ export default function MinecraftStatusBlock(props: Props) {
       {host && (attrs.showAddress !== false || result) && (
         <Group justify="space-between" gap="xs" className={classes.footer} wrap="wrap">
           {attrs.showAddress !== false ? (
-            <Group gap="md" wrap="wrap">
-              <CopyAddress address={address} label={both ? "Java" : undefined} />
-              {both && (
-                <CopyAddress address={formatMcAddress(host2 || host, port2, "bedrock")} label="Bedrock" />
-              )}
+            <Group gap={4} wrap="nowrap" data-mc-interactive>
+              <code className={classes.address}>{address}</code>
+              <Tooltip label={copied ? t("Copied") : t("Copy address")} withArrow>
+                <ActionIcon size="sm" variant="subtle" color={copied ? "green" : "gray"} onClick={copy} aria-label={t("Copy address")}>
+                  {copied ? <IconCheck size={14} /> : <IconCopy size={14} />}
+                </ActionIcon>
+              </Tooltip>
             </Group>
           ) : (
             <span />
@@ -522,69 +411,6 @@ export default function MinecraftStatusBlock(props: Props) {
         />
       )}
     </NodeViewWrapper>
-  );
-}
-
-/** Eine Edition, wenn beide abgefragt werden */
-function EditionRow(props: { part: McStatusResult; showPlayers: boolean; version: string | null }) {
-  const { part, showPlayers, version } = props;
-  const { t } = useTranslation();
-  return (
-    <div className={classes.edition} data-mc-edition={part.edition} data-mc-online={String(part.online)}>
-      <span className={clsx(classes.dot, part.online ? classes.dotOn : classes.dotOff)} />
-      <Text size="sm" fw={600}>
-        {part.edition === "bedrock" ? "Bedrock Edition" : "Java Edition"}
-      </Text>
-      <Text size="sm" c="dimmed">
-        {(part.online
-          ? [
-              version,
-              showPlayers &&
-                t("{{online}} of {{max}} players", { online: part.playersOnline ?? 0, max: part.playersMax ?? 0 }),
-              part.latencyMs != null && `${part.latencyMs} ms`,
-            ]
-          : [version, errorText(t, part.error)]
-        )
-          .filter(Boolean)
-          .join(" · ")}
-      </Text>
-    </div>
-  );
-}
-
-function CopyAddress({ address, label }: { address: string; label?: string }) {
-  const { t } = useTranslation();
-  const [copied, setCopied] = useState(false);
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(address);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1500);
-    } catch {
-      /* Zwischenablage nicht erlaubt */
-    }
-  };
-
-  return (
-    <Group gap={4} wrap="nowrap" data-mc-interactive>
-      {label && (
-        <Text size="xs" c="dimmed">
-          {label}
-        </Text>
-      )}
-      <code className={classes.address}>{address}</code>
-      <Tooltip label={copied ? t("Copied") : t("Copy address")} withArrow>
-        <ActionIcon
-          size="sm"
-          variant="subtle"
-          color={copied ? "green" : "gray"}
-          onClick={copy}
-          aria-label={t("Copy address")}
-        >
-          {copied ? <IconCheck size={14} /> : <IconCopy size={14} />}
-        </ActionIcon>
-      </Tooltip>
-    </Group>
   );
 }
 

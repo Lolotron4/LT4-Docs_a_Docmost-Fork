@@ -1,9 +1,7 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 // Dünne Hülle um die Rust-Befehle (src-tauri/src/lib.rs).
 import { invoke } from "@tauri-apps/api/core";
-import { save } from "@tauri-apps/plugin-dialog";
-import type { GameIo, StreamHttp } from "@docmost/editor-ext";
-import type { BioStatus, LockKind, TransferInfo, TransferResult, UpdateInfo, VaultStatus } from "./types";
+import type { BioStatus, LockKind, UpdateInfo, VaultStatus } from "./types";
 
 export const vault = {
   status: () => invoke<VaultStatus>("vault_status"),
@@ -33,7 +31,7 @@ export function bioLabel(kind: BioStatus["kind"] | undefined): string {
     case "touch-id":
       return "Touch ID";
     case "face":
-      return isIOS() ? "Face ID" : "Gesichtserkennung";
+      return "Gesichtserkennung";
     default:
       return "Fingerabdruck";
   }
@@ -49,45 +47,17 @@ export const updates = {
 /** https-Adresse im Browser des Systems öffnen. */
 export const openExternal = (url: string) => invoke<void>("open_external", { url });
 
-let writesHeld: Promise<void> | null = null;
-
-/**
- * Hält alles Speichern an, bis die zurückgegebene Funktion aufgerufen wird. Beim Einlesen von App-Daten nötig, damit
- * die Oberfläche ihren alten Stand nicht über die neuen Daten schreibt.
- */
-export function holdWrites(): () => void {
-  let release = () => {};
-  writesHeld = new Promise((r) => (release = r));
-  return () => {
-    writesHeld = null;
-    release();
-  };
-}
-
-/** Schreibender Befehl an den Tresor */
-async function change(cmd: string, args: Record<string, unknown>) {
-  if (writesHeld) await writesHeld;
-  await invoke<void>(cmd, args);
-}
-
 export const data = {
   read: (name: string) => invoke<string | null>("data_read", { name }),
-  write: (name: string, content: string) => change("data_write", { name, content }),
-  remove: (name: string) => change("data_delete", { name }),
+  write: (name: string, content: string) =>
+    invoke<void>("data_write", { name, content }),
+  remove: (name: string) => invoke<void>("data_delete", { name }),
 };
 
 export const files = {
-  write: (id: string, base64: string) => change("file_write", { id, base64 }),
+  write: (id: string, base64: string) => invoke<void>("file_write", { id, base64 }),
   read: (id: string) => invoke<string | null>("file_read", { id }),
-  remove: (id: string) => change("file_delete", { id }),
-};
-
-/** Alle App-Daten in eine Datei und zurück (src-tauri/src/transfer.rs). */
-export const transfer = {
-  export: (path: string, password: string | null, meta: string) =>
-    invoke<TransferResult>("transfer_export", { path, password, meta }),
-  inspect: (path: string, password: string | null) => invoke<TransferInfo>("transfer_inspect", { path, password }),
-  import: (path: string, password: string | null) => invoke<void>("transfer_import", { path, password }),
+  remove: (id: string) => invoke<void>("file_delete", { id }),
 };
 
 export const exportWrite = (path: string, base64: string) =>
@@ -98,37 +68,8 @@ export const importRead = (path: string) => invoke<string>("import_read", { path
 export const openServerWindow = (url: string, title: string) =>
   invoke<void>("open_server_window", { url, title });
 
-/** Läuft die App auf Android? */
+/** Läuft die App auf Android? (Kein Druckdialog, Server öffnet im Browser.) */
 export const isAndroid = () => /Android/i.test(navigator.userAgent);
-
-/** Läuft die App auf iPad oder iPhone? Das iPad meldet sich als Mac, hat aber einen Touchscreen. */
-export const isIOS = () =>
-  /iPad|iPhone/i.test(navigator.userAgent) || (/Macintosh/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
-
-/** Kein Druckdialog, und der Server öffnet im Browser. */
-export const isMobileApp = () => isAndroid() || isIOS();
-
-/**
- * Fragt, wohin die Datei soll, und lässt write sie schreiben. null, wenn der Dialog abgebrochen wurde.
- * Auf iPad und iPhone andersherum: Der Dialog gibt dort nur eine fertige Datei weiter.
- */
-export async function saveFile<T>(
-  options: { title: string; defaultPath: string; filters?: { name: string; extensions: string[] }[] },
-  write: (path: string) => Promise<T>,
-): Promise<{ path: string; result: T } | null> {
-  if (!isIOS()) {
-    const path = await save(options);
-    return path ? { path, result: await write(path) } : null;
-  }
-  const name = options.defaultPath;
-  try {
-    const result = await write(await invoke<string>("share_begin", { name }));
-    const path = await save(options);
-    return path ? { path, result } : null;
-  } finally {
-    await invoke<void>("share_end", { name }).catch(() => undefined);
-  }
-}
 
 /** Druckdialog des Fensters öffnen (PDF über "Als PDF speichern"). */
 export const printPage = () => invoke<void>("print_page");
@@ -169,37 +110,6 @@ export const minecraft = {
     }),
 };
 
-/** Sendeweg für andere Spiele (game-query.ts). Rust lässt nur diese Abfragen durch. */
-export function gameIo(host: string): GameIo {
-  return {
-    tls: false,
-    udp: async (port, payload, opts = {}) => {
-      const r = await invoke<{ packets: number[][]; ms: number; localPort: number }>("game_udp", {
-        host,
-        port,
-        payload: Array.from(payload),
-        localPort: opts.localPort ?? 0,
-        timeoutMs: opts.timeoutMs ?? null,
-      });
-      return { ...r, packets: r.packets.map((p) => Uint8Array.from(p)) };
-    },
-    tcp: async (port, payload, mode, opts = {}) => {
-      const r = await invoke<{ data: number[]; ms: number }>("game_tcp", {
-        host,
-        port,
-        payload: Array.from(payload),
-        http: mode === "http",
-        timeoutMs: opts.timeoutMs ?? null,
-      });
-      return { data: Uint8Array.from(r.data), ms: r.ms };
-    },
-  };
-}
-
-/** Stream-Player: Abfrage bei YouTube, Twitch oder Odysee (src-tauri/src/stream_http.rs). */
-export const streamHttp: StreamHttp = ({ url, method = "GET", headers = {}, body }) =>
-  invoke<{ status: number; text: string }>("stream_http", { url, method, headers, body: body ?? null });
-
 /** Push: ein mit einem LT4-Server gekoppeltes Konto (Token bleibt in Rust). */
 export interface PushServer {
   id: string;
@@ -227,8 +137,6 @@ export function appDeviceLabel(): string {
   const ua = navigator.userAgent || "";
   const os = /Android/i.test(ua)
     ? "Android"
-    : isIOS()
-      ? "iPad/iPhone"
     : /Windows/i.test(ua)
       ? "Windows"
       : /Mac OS X|Macintosh/i.test(ua)

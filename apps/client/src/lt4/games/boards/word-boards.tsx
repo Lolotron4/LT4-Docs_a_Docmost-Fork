@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Badge, Button, Group, Stack, Switch, Table, Text, TextInput, Title } from "@mantine/core";
 import { useTranslation } from "react-i18next";
 import { BoardProps } from "../board-types";
-import { formatClock, SeatChips, useNow, countText } from "../parts";
+import { formatClock, SeatChips, useNow } from "../parts";
 import classes from "../games.module.css";
 
 const range = (n: number) => Array.from({ length: n }, (_, i) => i);
@@ -151,7 +151,7 @@ export function HangmanBoard({ view, game, seat, myTurn, busy, move, nameOf }: B
   return (
     <Stack gap="sm">
       <SeatChips game={game} turn={game.status === "running" ? (view.choosing ? view.setter : view.turn) : null} nameOf={nameOf} info={(i) => `${view.score[i]}${view.setter === i ? " ✏️" : ""}`} />
-      <Text ta="center" size="sm">{countText(t, "Round", view.round + 1, view.rounds)}</Text>
+      <Text ta="center" size="sm">{t("Round {{n}} of {{m}}", { n: Math.min(view.round + 1, view.rounds), m: view.rounds })}</Text>
       {view.prev && <Text ta="center" size="sm">{t("Last word")}: <b>{view.prev.word}</b> {view.prev.solver === null ? "✗" : `✓ ${nameOf(view.prev.solver)}`}</Text>}
       {game.status === "running" && (view.choosing ? (
         myTurn ? (

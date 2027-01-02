@@ -23,7 +23,7 @@ import {
   requestPermission,
 } from "@tauri-apps/plugin-notification";
 import { useStore } from "../lib/store";
-import { appDeviceLabel, errorText, isAndroid, isIOS, push, type PushServer } from "../lib/native";
+import { appDeviceLabel, errorText, isAndroid, push, type PushServer } from "../lib/native";
 import { normalizeServerUrl } from "./settings";
 
 async function ensurePermission(): Promise<boolean> {
@@ -213,9 +213,7 @@ export function PushSettings() {
         App geschlossen, kommt nichts an.
         {isAndroid()
           ? " Auf Android zuverlässiger: LT4-Docs in Chrome öffnen, als App installieren und dort Push einschalten – das geht auch bei geschlossener App."
-          : isIOS()
-            ? " iPad und iPhone halten die App an, sobald sie im Hintergrund ist. Zuverlässiger: LT4-Docs in Safari öffnen, über „Teilen“ zum Home-Bildschirm hinzufügen und dort Push einschalten."
-            : ""}
+          : ""}
       </Text>
     </Stack>
   );

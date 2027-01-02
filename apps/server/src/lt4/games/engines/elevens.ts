@@ -32,7 +32,6 @@ export const elevens: GameEngine<ElevensState> = {
   id: 'elevens',
   min: 2,
   max: 6,
-  local: 'hidden',
   bots: true,
   setup(n, _o, rng: Rng) {
     const deck = shuffle(range(80), rng);

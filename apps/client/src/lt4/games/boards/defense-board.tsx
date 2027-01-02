@@ -5,13 +5,13 @@ import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { Badge, Button, Group, SegmentedControl, Stack, Text } from "@mantine/core";
 import { useTranslation } from "react-i18next";
 import {
-  defenseAct, DefenseAct, defenseAt, DEFENSE_FALL_POINTS, DEFENSE_H, DEFENSE_HZ, DEFENSE_LEVELS, defenseRoad, DefenseRun, DefenseShot, DEFENSE_W, defenseWave, ENEMIES, EnemyKind, sellValue,
+  defenseAct, DefenseAct, defenseAt, DEFENSE_H, DEFENSE_HZ, DEFENSE_LEVELS, defenseRoad, DefenseRun, DefenseShot, DEFENSE_W, defenseWave, ENEMIES, EnemyKind, sellValue,
   startDefenseWave, stepDefense, TowerKind, TOWER_KINDS, TOWERS, towerStats, upgradeCost,
 } from "@docmost/editor-ext";
 import { BoardProps } from "../board-types";
 import { boardPixels } from "../full-screen";
 import { isTyping } from "../use-directions";
-import { SeatChips, countText } from "../parts";
+import { SeatChips } from "../parts";
 import { Aim, center, COLOR, Gone, GONE_MS, H, paintBoard, paintEnemy, paintFlow, paintGone, paintRange, paintRunner, paintServer, paintShot, paintTower, S, Shot, SHOT_MS, spot, W } from "./defense-art";
 import { playSound, SoundName } from "../game-sound";
 import classes from "../games.module.css";
@@ -136,7 +136,6 @@ export function DefenseBoard({ view, game, seat, myTurn, busy, move, nameOf }: B
         while (l.t0 >= 1 && l.on) {
           l.t0--;
           const wave = l.run.wave;
-          const falls = l.run.falls ?? 0;
           const shots: DefenseShot[] = [];
           const was = new Map(l.run.enemies.map((e) => [e.id, { k: e.k, at: spot(defenseAt(map, e.d)) }]));
           const lives = l.run.lives;
@@ -162,9 +161,8 @@ export function DefenseBoard({ view, game, seat, myTurn, busy, move, nameOf }: B
           }
           if (done) {
             Object.assign(l, { on: false, sent: true });
-            if ((l.run.falls ?? 0) > falls) playSound("boom");
-            else if (!l.run.over) playSound("done");
-            send({ t: "wave", wave, falls, acts: l.acts });
+            if (!l.run.over) playSound("done");
+            send({ t: "wave", wave, acts: l.acts });
           }
         }
       }
@@ -248,14 +246,13 @@ export function DefenseBoard({ view, game, seat, myTurn, busy, move, nameOf }: B
   const up = chosen && chosen.lv < DEFENSE_LEVELS ? upgradeCost(chosen.k, chosen.lv) : null;
   return (
     <Stack gap="xs" align="center">
-      {game.seats.length > 1 && <SeatChips game={game} turn={null} nameOf={nameOf} info={(i) => { const r = view.seats[i].run; return `${r.score} · ${t("Wave")} ${r.waves ? `${r.wave}/${r.waves}` : r.wave + 1}${view.seats[i].done ? " ✓" : ""}`; }} />}
+      {game.seats.length > 1 && <SeatChips game={game} turn={null} nameOf={nameOf} info={(i) => { const r = view.seats[i].run; return `${r.score} · ${t("Wave")} ${r.wave}/${r.waves}${view.seats[i].done ? " ✓" : ""}`; }} />}
       {run && (
         <>
           <Group gap="xs" justify="center">
-            <Badge size="lg" variant="light" color="gray" tt="none">{countText(t, "Wave", run.wave + 1, run.waves)}</Badge>
+            <Badge size="lg" variant="light" color="gray" tt="none">{t("Wave {{n}} of {{m}}", { n: Math.min(run.wave + 1, run.waves), m: run.waves })}</Badge>
             <Badge size="lg" variant="light" color="yellow" tt="none" data-money>🪙 {run.money}</Badge>
             <Badge size="lg" variant="light" color={run.lives < 8 ? "red" : "pink"} tt="none">♥ {run.lives}</Badge>
-            {!!run.falls && <Badge size="lg" variant="light" color="red" tt="none" title={t("Restarts of the server")}>🔁 {run.falls}</Badge>}
             <Badge size="lg" variant="light" tt="none">{t("Points")}: {run.score}</Badge>
           </Group>
           <canvas
@@ -295,7 +292,6 @@ export function DefenseBoard({ view, game, seat, myTurn, busy, move, nameOf }: B
               <Text size="xs" c="dimmed" ta="center">{t("Choose a device and click a free place next to the track. Click a device to upgrade or sell it. You can also build during a wave.")}</Text>
             </>
           )}
-          {game.status === "running" && !run.over && !run.waves && !!run.falls && !l!.on && <Text size="sm" ta="center">{t("If the server fails, it restarts and the wave comes again. That costs {{n}} points, your money stays.", { n: DEFENSE_FALL_POINTS })}</Text>}
           {run.over && <Text fw={700}>{run.lives ? t("The server is safe!") : t("The server has been taken over in wave {{n}}.", { n: run.wave + 1 })}</Text>}
         </>
       )}

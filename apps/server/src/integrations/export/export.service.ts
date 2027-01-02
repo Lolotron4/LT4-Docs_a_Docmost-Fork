@@ -51,8 +51,7 @@ import {
   getProsemirrorContent,
   updateUserMentionLabels,
 } from '../../common/helpers/prosemirror/utils';
-import { customEmojiNames } from '../../lt4/custom-emoji/used-emojis';
-import { gameIconsToText, htmlToMarkdown, ItemsByLabel } from '@docmost/editor-ext';
+import { htmlToMarkdown, ItemsByLabel } from '@docmost/editor-ext';
 import { validate as isValidUUID } from 'uuid';
 import { lt4ExportPlaceholder } from '../../lt4/external-storage/export-placeholder';
 import { buildLt4DocsZip } from '../../lt4/lt4docs-export/lt4docs-export';
@@ -99,7 +98,6 @@ export class ExportService {
     }
 
     const pageHtml = generateHTML(prosemirrorJson, exportExtensions);
-    const emojiNames = await customEmojiNames(this.db, page.workspaceId, pageHtml);
 
     if (format === ExportFormat.HTML) {
       return `<!DOCTYPE html>
@@ -107,7 +105,7 @@ export class ExportService {
         <head>
          <title>${getPageTitle(page.title)}</title>
         </head>
-        <body>${gameIconsToText(pageHtml, emojiNames)}</body>
+        <body>${pageHtml}</body>
       </html>`;
     }
 
@@ -116,7 +114,7 @@ export class ExportService {
         /<colgroup[^>]*>[\s\S]*?<\/colgroup>/gim,
         '',
       );
-      return gameIconsToText(htmlToMarkdown(newPageHtml), emojiNames);
+      return htmlToMarkdown(newPageHtml);
     }
 
     return;

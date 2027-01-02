@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Badge, Group, Progress, Stack, Table, Text } from "@mantine/core";
 import { useTranslation } from "react-i18next";
 import { BoardProps } from "../board-types";
-import { formatClock, PauseBar, ReadyScreen, SeatChips, SeatDot, useNow, countText } from "../parts";
+import { formatClock, PauseBar, ReadyScreen, SeatChips, SeatDot, useNow } from "../parts";
 import { playSound } from "../game-sound";
 import classes from "../games.module.css";
 
@@ -35,7 +35,7 @@ export function TypingBoard(p: BoardProps) {
   return (
     <Stack gap="sm">
       <SeatChips game={game} turn={null} nameOf={nameOf} info={(i) => `${view.score[i]}${view.gone[i] ? " 🏳️" : ""}`} />
-      {running && <Text ta="center" size="sm" c="dimmed">{countText(t, "Round", view.round + 1, view.rounds)}</Text>}
+      {running && <Text ta="center" size="sm" c="dimmed">{t("Round {{n}} of {{m}}", { n: view.round + 1, m: view.rounds })}</Text>}
       {running ? <Play key={view.round} {...p} /> : <>{results}<PauseBar {...p} /></>}
     </Stack>
   );

@@ -193,7 +193,6 @@ export const chess: GameEngine<ChessState> = {
   id: 'chess',
   min: 2,
   max: 2,
-  local: 'open',
   // Gezeichnet in apps/client/src/lt4/games/boards/chess-sets.tsx
   looks: ['classic', 'wood', 'minimal', 'crystal', 'pixel', 'hardware', 'animals', 'space', 'letters'],
   bots: true,

@@ -2,12 +2,11 @@
 // Minensuche: allein, um die Wette auf demselben Feld oder gemeinsam. Ein sicherer Anfang ist
 // aufgedeckt, und das Feld lässt sich möglichst ohne Raten lösen.
 import { fail, GameEngine, index, log, LogEntry, range, Rng, shuffle } from '../types';
-import { withEndless } from '../endless';
 
 const SIZES: Record<string, [number, number, number]> = { small: [9, 9, 10], medium: [16, 14, 36], large: [24, 16, 75] };
 const HIDDEN = -1;
 const FLAG = -2;
-export const MINE = 9;
+const MINE = 9;
 
 export function around(w: number, h: number, i: number): number[] {
   const x = i % w;
@@ -62,14 +61,11 @@ export function solvable(numbers: number[], w: number, h: number, start: number)
   }
   return numbers.every((v, i) => v === MINE || shown[i] >= 0);
 }
-/** Ohne Zeitgrenze, damit derselbe Startwert bei allen dasselbe Feld ergibt */
-const SERIES_TRIES = 60;
-/** tries = feste Zahl an Versuchen statt der Zeitgrenze */
-export function layMines(w: number, h: number, count: number, start: number, rng: Rng, tries?: number): number[] {
+export function layMines(w: number, h: number, count: number, start: number, rng: Rng): number[] {
   const keep = new Set([start, ...around(w, h, start)]);
   let numbers: number[] = [];
   const until = Date.now() + 400;
-  for (let k = 0; (tries ? k < tries : k < 300 && (k === 0 || Date.now() < until)); k++) {
+  for (let k = 0; k < 300 && (k === 0 || Date.now() < until); k++) {
     const mines = new Set(shuffle(range(w * h).filter((i) => !keep.has(i)), rng).slice(0, count));
     numbers = range(w * h).map((i) => (mines.has(i) ? MINE : around(w, h, i).filter((c) => mines.has(c)).length));
     if (solvable(numbers, w, h, start)) break;
@@ -95,16 +91,16 @@ export interface MinesState {
 const fieldOf = (s: MinesState, seat: number) => s.fields[s.coop ? 0 : seat];
 const cleared = (s: MinesState, shown: number[]) => shown.filter((v, i) => v >= 0 && s.numbers[i] !== MINE).length;
 
-const plain: GameEngine<MinesState> = {
+export const mines: GameEngine<MinesState> = {
   id: 'mines',
   min: 1,
   max: 8,
   bots: false,
   options: { size: ['small', 'medium', 'large'], mode: ['race', 'coop'], lives: [1, 3] },
-  setup(n, o, rng, now, endless) {
+  setup(n, o, rng, now) {
     const [w, h, count] = SIZES[String(o.size)];
     const start = Math.floor(h / 2) * w + Math.floor(w / 2);
-    const numbers = layMines(w, h, count, start, rng, endless ? SERIES_TRIES : undefined);
+    const numbers = layMines(w, h, count, start, rng);
     const shown = numbers.map(() => HIDDEN);
     open(numbers, shown, w, h, start);
     const coop = o.mode === 'coop';
@@ -174,4 +170,3 @@ const plain: GameEngine<MinesState> = {
   },
   auto: () => ({ t: 'giveup' }),
 };
-export const mines = withEndless(plain, { key: 'series', solved: (s) => s.done.some((d) => d !== null && d >= 0) });

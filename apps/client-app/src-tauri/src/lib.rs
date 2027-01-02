@@ -3,11 +3,8 @@
 //! den Datei-Export und das Öffnen eines Servers im eigenen Fenster.
 
 mod bio;
-mod game_query;
 mod minecraft;
 mod push;
-mod stream_http;
-mod transfer;
 mod updates;
 mod vault;
 
@@ -34,47 +31,6 @@ async fn minecraft_ping(host: String, port: u16, edition: String) -> Result<mine
     })
     .await
     .map_err(|_| "refused".to_string())?
-}
-
-/// Andere Spiele abfragen (Status-Block): ein UDP-Paket senden, Antwort lesen.
-#[tauri::command]
-async fn game_udp(
-    host: String,
-    port: u16,
-    payload: Vec<u8>,
-    local_port: u16,
-    timeout_ms: Option<u64>,
-) -> Result<game_query::UdpReply, String> {
-    tauri::async_runtime::spawn_blocking(move || game_query::udp(&host, port, &payload, local_port, timeout_ms))
-        .await
-        .map_err(|_| "refused".to_string())?
-}
-
-/// Andere Spiele abfragen (Status-Block): Terraria-Gruß oder HTTP-Statusseite.
-#[tauri::command]
-async fn game_tcp(
-    host: String,
-    port: u16,
-    payload: Vec<u8>,
-    http: bool,
-    timeout_ms: Option<u64>,
-) -> Result<game_query::TcpReply, String> {
-    tauri::async_runtime::spawn_blocking(move || game_query::tcp(&host, port, &payload, http, timeout_ms))
-        .await
-        .map_err(|_| "refused".to_string())?
-}
-
-/// Stream-Player: fragen, ob ein Kanal live ist und welche Videos er hat.
-#[tauri::command]
-async fn stream_http(
-    url: String,
-    method: String,
-    headers: std::collections::HashMap<String, String>,
-    body: Option<String>,
-) -> Result<stream_http::StreamReply, String> {
-    tauri::async_runtime::spawn_blocking(move || stream_http::request(&url, &method, headers, body))
-        .await
-        .map_err(|_| "unavailable".to_string())?
 }
 
 /// Push: gekoppelte Server auflisten (ohne Tokens).
@@ -443,155 +399,39 @@ fn export_write(
     write_user_file(&app, &path, &bytes)
 }
 
-/// iPad/iPhone: Der Speichern-Dialog kann dort nur eine fertige Datei weitergeben. Sie entsteht darum
-/// zuerst im Dokumente-Ordner der App (für andere Apps unsichtbar), den der Dialog als Quelle nimmt.
-#[cfg(target_os = "ios")]
-fn share_path(app: &AppHandle, name: &str) -> Result<PathBuf, String> {
-    let name = std::path::Path::new(name)
-        .file_name()
-        .ok_or_else(|| "Ungültiger Dateiname".to_string())?;
-    let dir = app.path().document_dir().map_err(|e| e.to_string())?;
-    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    Ok(dir.join(name))
-}
-
-#[cfg(target_os = "ios")]
-#[tauri::command]
-fn share_begin(app: AppHandle, state: State<AppState>, name: String) -> Result<String, String> {
-    current_key(&state)?;
-    Ok(share_path(&app, &name)?.to_string_lossy().into_owned())
-}
-
-/// Zwischendatei nach dem Dialog wieder löschen (sie ist unverschlüsselt).
-#[cfg(target_os = "ios")]
-#[tauri::command]
-fn share_end(app: AppHandle, name: String) -> Result<(), String> {
-    let path = share_path(&app, &name)?;
-    if path.exists() {
-        fs::remove_file(path).map_err(|e| e.to_string())?;
-    }
-    Ok(())
-}
-
-/// Reste löschen, falls die App während des Dialogs beendet wurde.
-#[cfg(target_os = "ios")]
-fn share_cleanup(app: &AppHandle) {
-    let Ok(dir) = app.path().document_dir() else { return };
-    for entry in fs::read_dir(dir).into_iter().flatten().flatten() {
-        if entry.path().is_file() {
-            let _ = fs::remove_file(entry.path());
-        }
-    }
-}
-
-#[cfg(not(target_os = "ios"))]
-#[tauri::command]
-fn share_begin() -> Result<String, String> {
-    Err("Nur auf iPad und iPhone.".into())
-}
-
-#[cfg(not(target_os = "ios"))]
-#[tauri::command]
-fn share_end() {}
-
-fn write_user_file(app: &AppHandle, path: &str, bytes: &[u8]) -> Result<(), String> {
-    use std::io::Write;
-    let mut file = create_user_file(app, path)?;
-    file.write_all(bytes).map_err(|e| e.to_string())
-}
-
-fn read_user_file(app: &AppHandle, path: &str) -> Result<Vec<u8>, String> {
-    use std::io::Read;
-    let mut out = Vec::new();
-    open_user_file(app, path)?.read_to_end(&mut out).map_err(|e| e.to_string())?;
-    Ok(out)
+#[cfg(not(target_os = "android"))]
+fn write_user_file(_app: &AppHandle, path: &str, bytes: &[u8]) -> Result<(), String> {
+    fs::write(PathBuf::from(path), bytes).map_err(|e| e.to_string())
 }
 
 #[cfg(not(target_os = "android"))]
-fn create_user_file(_app: &AppHandle, path: &str) -> Result<fs::File, String> {
-    fs::File::create(path).map_err(|e| e.to_string())
-}
-
-#[cfg(not(target_os = "android"))]
-fn open_user_file(_app: &AppHandle, path: &str) -> Result<fs::File, String> {
-    fs::File::open(path).map_err(|e| e.to_string())
+fn read_user_file(_app: &AppHandle, path: &str) -> Result<Vec<u8>, String> {
+    fs::read(PathBuf::from(path)).map_err(|e| e.to_string())
 }
 
 /// Android: Der Speichern-/Öffnen-Dialog liefert Inhalts-Adressen (content://…).
 #[cfg(target_os = "android")]
-fn create_user_file(app: &AppHandle, path: &str) -> Result<fs::File, String> {
+fn write_user_file(app: &AppHandle, path: &str, bytes: &[u8]) -> Result<(), String> {
+    use std::io::Write;
     use tauri_plugin_fs::{FilePath, FsExt, OpenOptions};
     let fp: FilePath = path.parse().map_err(|_| "Ungültiger Pfad".to_string())?;
     let mut opts = OpenOptions::new();
     opts.write(true).create(true).truncate(true);
-    app.fs().open(fp, opts).map_err(|e| e.to_string())
+    let mut file = app.fs().open(fp, opts).map_err(|e| e.to_string())?;
+    file.write_all(bytes).map_err(|e| e.to_string())
 }
 
 #[cfg(target_os = "android")]
-fn open_user_file(app: &AppHandle, path: &str) -> Result<fs::File, String> {
+fn read_user_file(app: &AppHandle, path: &str) -> Result<Vec<u8>, String> {
+    use std::io::Read;
     use tauri_plugin_fs::{FilePath, FsExt, OpenOptions};
     let fp: FilePath = path.parse().map_err(|_| "Ungültiger Pfad".to_string())?;
     let mut opts = OpenOptions::new();
     opts.read(true);
-    app.fs().open(fp, opts).map_err(|e| e.to_string())
-}
-
-// ---------- Alle App-Daten übertragen (.lt4app) ----------
-
-/// Schreibt alle App-Daten in die gewählte Datei und liest sie zur Kontrolle noch einmal.
-#[tauri::command]
-async fn transfer_export(
-    app: AppHandle,
-    path: String,
-    password: Option<String>,
-    meta: String,
-) -> Result<transfer::ExportResult, String> {
-    tauri::async_runtime::spawn_blocking(move || {
-        let key = current_key(&app.state::<AppState>())?;
-        let dir = vault_dir(&app)?;
-        let version = app.package_info().version.to_string();
-        let out = std::io::BufWriter::new(create_user_file(&app, &path)?);
-        let (mut res, out) = transfer::export(&dir, &key, &version, password.as_deref(), &meta, out)?;
-        let file = out.into_inner().map_err(|e| e.to_string())?;
-        // Manche Speicherorte auf Android (Cloud) können das nicht; die Kontrolle unten zählt.
-        let _ = file.sync_all();
-        drop(file);
-        if let Ok(file) = open_user_file(&app, &path) {
-            transfer::verify(std::io::BufReader::new(file), password.as_deref())
-                .map_err(|e| format!("Die Datei wurde nicht richtig gespeichert: {e}"))?;
-            res.verified = true;
-        }
-        Ok(res)
-    })
-    .await
-    .map_err(|e| e.to_string())?
-}
-
-/// Angaben zu einer Datei; mit Passwort auch, was drin ist. Geht auch vor dem Einrichten der App.
-#[tauri::command]
-async fn transfer_inspect(
-    app: AppHandle,
-    path: String,
-    password: Option<String>,
-) -> Result<transfer::TransferInfo, String> {
-    tauri::async_runtime::spawn_blocking(move || {
-        let file = open_user_file(&app, &path)?;
-        transfer::inspect(std::io::BufReader::new(file), password.as_deref())
-    })
-    .await
-    .map_err(|e| e.to_string())?
-}
-
-/// Ersetzt alle App-Daten durch den Inhalt der Datei. Die App-Sperre dieses Geräts bleibt.
-#[tauri::command]
-async fn transfer_import(app: AppHandle, path: String, password: Option<String>) -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(move || {
-        let key = current_key(&app.state::<AppState>())?;
-        let file = open_user_file(&app, &path)?;
-        transfer::import(&vault_dir(&app)?, &key, std::io::BufReader::new(file), password.as_deref())
-    })
-    .await
-    .map_err(|e| e.to_string())?
+    let mut file = app.fs().open(fp, opts).map_err(|e| e.to_string())?;
+    let mut out = Vec::new();
+    file.read_to_end(&mut out).map_err(|e| e.to_string())?;
+    Ok(out)
 }
 
 /// Liest eine vom Nutzer gewählte Datei (z. B. .lt4docs zum Einlesen).
@@ -612,10 +452,10 @@ fn print_page(window: tauri::WebviewWindow) -> Result<(), String> {
 #[cfg(mobile)]
 #[tauri::command]
 fn print_page() -> Result<(), String> {
-    Err("PDF-Export gibt es auf Handy und Tablet noch nicht. Bitte Word nutzen.".into())
+    Err("PDF-Export gibt es auf dem Handy noch nicht. Bitte Word nutzen.".into())
 }
 
-/// Android, iOS: Server im Browser öffnen (eigene Fenster gibt es dort nicht).
+/// Android: Server im Browser des Handys öffnen (eigene Fenster gibt es dort nicht).
 #[cfg(mobile)]
 #[tauri::command]
 async fn open_server_window(app: AppHandle, url: String, title: String) -> Result<(), String> {
@@ -665,7 +505,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init());
     #[cfg(target_os = "android")]
     let builder = builder.plugin(tauri_plugin_fs::init());
-    #[cfg(any(target_os = "android", target_os = "ios", target_os = "macos"))]
+    #[cfg(any(target_os = "android", target_os = "macos"))]
     let builder = builder.plugin(tauri_plugin_biometric::init());
     #[cfg(desktop)]
     let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
@@ -673,17 +513,10 @@ pub fn run() {
         .manage(AppState::default())
         .manage(push::PushState::default())
         .setup(|app| {
-            // Wurde ein Einlesen unterbrochen (App beendet), jetzt fertigstellen oder aufräumen.
-            if let Err(e) = vault_dir(app.handle()).and_then(|dir| transfer::recover(&dir)) {
-                eprintln!("Einlesen nicht abgeschlossen: {e}");
-            }
-            #[cfg(target_os = "ios")]
-            share_cleanup(app.handle());
             push::start(app.handle().clone());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            stream_http,
             vault_status,
             vault_create,
             vault_unlock,
@@ -699,15 +532,8 @@ pub fn run() {
             print_page,
             export_write,
             import_read,
-            share_begin,
-            share_end,
-            transfer_export,
-            transfer_inspect,
-            transfer_import,
             open_server_window,
             minecraft_ping,
-            game_udp,
-            game_tcp,
             push_list,
             push_pair,
             push_unpair,

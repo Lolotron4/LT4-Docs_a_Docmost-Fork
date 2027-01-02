@@ -38,7 +38,6 @@ export const stacks: GameEngine<StacksState> = {
   id: 'stacks',
   min: 2,
   max: 6,
-  local: 'hidden',
   bots: true,
   options: { size: [10, 15, 20, 30], piles: ['up', 'mixed', 'down'] },
   setup(n, o, rng) {

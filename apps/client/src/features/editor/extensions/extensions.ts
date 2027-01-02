@@ -88,10 +88,7 @@ import {
   Timer,
   MinecraftStatus,
   CommandBlock,
-  FactSheet,
-  GameBlock,
   MusicPlayer,
-  StreamPlayer,
   Plot,
   Geometry,
   CodeRun,
@@ -201,7 +198,6 @@ const VocabView = lazyBlockView(() => import("@/lt4/vocab/vocab-view"));
 const MatchingView = lazyBlockView(() => import("@/lt4/matching/matching-view"));
 const TimerView = lazyBlockView(() => import("@/lt4/timer/timer-view"));
 const MinecraftStatusView = lazyBlockView(() => import("@/lt4/minecraft-status/minecraft-status-view"));
-const StreamPlayerView = lazyBlockView(() => import("@/lt4/stream-player/stream-player-view"));
 const MusicPlayerView = lazyBlockView(() => import("@/lt4/music/music-player-view"));
 const PlotView = lazyBlockView(() => import("@/lt4/plot/plot-view"));
 const GeometryView = lazyBlockView(() => import("@/lt4/geometry/geometry-view"));
@@ -216,8 +212,6 @@ const NetworkView = lazyBlockView(() => import("@/lt4/network/network-view"));
 const PeriodicBlock = lazyBlockView(() => import("@/lt4/science/periodic-block"));
 const MindmapView = lazyBlockView(() => import("@/lt4/mindmap/mindmap-view"));
 const RedstoneBlock = lazyBlockView(() => import("@/lt4/redstone/redstone-block"));
-const FactSheetView = lazyBlockView(() => import("@/lt4/fact-sheet/fact-sheet-view"));
-const GameBlockView = lazyBlockView(() => import("@/lt4/games/block/game-block-view"));
 const CommandBlockView = lazyBlockView(() => import("@/lt4/command-block/command-block-view"));
 const NoteblockBlock = lazyBlockView(() => import("@/lt4/noteblock/noteblock-block"));
 const CompetenceView = lazyBlockView(() => import("@/lt4/competence/competence-view"));
@@ -578,14 +572,6 @@ export const mainExtensions = [
   MinecraftStatus.configure({
     view: MinecraftStatusView,
   }),
-  // LT4: Steckbrief (Karten mit Bezeichnung und Wert)
-  FactSheet.configure({
-    view: FactSheetView,
-  }),
-  // LT4: Mini-Game auf der Seite
-  GameBlock.configure({
-    view: GameBlockView,
-  }),
   // LT4: Minecraft-Befehle mit Vorschlägen und Prüfung (Kette von Befehlsblöcken)
   CommandBlock.configure({
     view: CommandBlockView,
@@ -593,10 +579,6 @@ export const mainExtensions = [
   // LT4: Musik-Player mit Wiedergabeliste (Dateien + Web-Streams)
   MusicPlayer.configure({
     view: MusicPlayerView,
-  }),
-  // LT4: Stream-Player mit Ersatz, solange der Stream offline ist
-  StreamPlayer.configure({
-    view: StreamPlayerView,
   }),
   // LT4: Funktionen zeichnen (Mathe) inkl. Aufgabenmodus
   Plot.configure({

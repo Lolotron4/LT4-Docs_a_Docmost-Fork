@@ -1,6 +1,5 @@
 import axios, { AxiosInstance } from "axios";
 import APP_ROUTE from "@/lib/app-route.ts";
-import { addCustomEmojis } from "@/lt4/game-icons/custom-emojis";
 import { isCloud } from "@/lib/config.ts";
 
 const api: AxiosInstance = axios.create({
@@ -23,10 +22,6 @@ api.interceptors.response.use(
         return response;
       }
     }
-
-    // LT4: eigene Emojis, die auf einer geteilten Seite vorkommen
-    const emojis = response.data?.data?.lt4Emojis;
-    if (Array.isArray(emojis)) addCustomEmojis(emojis);
 
     return response.data;
   },

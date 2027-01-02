@@ -25,17 +25,6 @@
     width: 100%;
   }
 }
-/* Im Block auf einer Seite: Mitspielende und Regeln unter dem Brett, damit es die ganze Breite behält */
-[data-game-play] .layout {
-  flex-direction: column;
-  align-items: stretch;
-}
-[data-game-play] .side {
-  width: 100%;
-}
-[data-game-play] .side[data-hidden] {
-  display: none;
-}
 .svg {
   display: block;
   margin: 0 auto;

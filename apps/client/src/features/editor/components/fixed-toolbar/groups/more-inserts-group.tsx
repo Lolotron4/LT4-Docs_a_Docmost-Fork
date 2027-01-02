@@ -7,8 +7,6 @@ import {
   IconCalendarMonth,
   IconChalkboard,
   IconAffiliate,
-  IconId,
-  IconDeviceGamepad2,
   IconMusicPlus,
   IconCaretRightFilled,
   IconChevronDown,
@@ -221,10 +219,6 @@ export const MoreInsertsGroup: FC<Props> = ({ editor, templateMode }) => {
           </Tooltip>
         )}
 
-        <Menu.Item leftSection={<IconId size={16} />} onClick={() => editor.chain().focus().insertFactSheet().run()}>
-          {t("Fact sheet")}
-        </Menu.Item>
-
         <Menu.Divider />
         <Menu.Label>{t("Diagrams")}</Menu.Label>
         <Menu.Item
@@ -308,9 +302,6 @@ export const MoreInsertsGroup: FC<Props> = ({ editor, templateMode }) => {
         </Menu.Item>
         <Menu.Item leftSection={<IconCube size={16} />} onClick={() => editor.chain().focus().insertRedstone().run()}>
           {t("Redstone simulator")}
-        </Menu.Item>
-        <Menu.Item leftSection={<IconDeviceGamepad2 size={16} />} onClick={() => editor.chain().focus().insertGameBlock().run()}>
-          {t("Mini-game")}
         </Menu.Item>
         <Menu.Item leftSection={<IconTopologyStar3 size={16} />} onClick={() => editor.chain().focus().insertNetwork().run()}>
           {t("Network simulator")}

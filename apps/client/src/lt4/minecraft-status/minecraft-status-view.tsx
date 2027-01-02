@@ -1,15 +1,37 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 /**
- * Server-Status-Block im Seiten-Editor. Der LT4-Server fragt den
- * Spielserver ab (mit Zwischenspeicher). Auf öffentlichen Freigaben
+ * Minecraft-Status-Block im Seiten-Editor. Der LT4-Server fragt den
+ * Minecraft-Server ab (mit Zwischenspeicher). Auf öffentlichen Freigaben
  * nennt der Browser nur Seite + Block, die Adresse liest der Server selbst.
  */
-import { useCallback } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { NodeViewProps } from "@tiptap/react";
 import type { McStatusResult } from "@docmost/editor-ext";
 import api from "@/lib/api-client";
-import { useEditable } from "../common/use-editable";
 import MinecraftStatusBlock, { type McFetch } from "./minecraft-status-block";
+
+/** Bearbeiten/Lesen umschalten löst keine Transaktion aus: Attribut beobachten. */
+function useEditable(editor: NodeViewProps["editor"]) {
+  const [editable, setEditable] = useState(editor.isEditable);
+  useEffect(() => {
+    let dom: HTMLElement | null = null;
+    try {
+      dom = editor.view.dom as HTMLElement;
+    } catch {
+      return;
+    }
+    const sync = () => setEditable(editor.isEditable);
+    const mo = new MutationObserver(sync);
+    mo.observe(dom, { attributes: true, attributeFilter: ["contenteditable"] });
+    editor.on("transaction", sync);
+    sync();
+    return () => {
+      mo.disconnect();
+      editor.off("transaction", sync);
+    };
+  }, [editor]);
+  return editable;
+}
 
 export default function MinecraftStatusView(props: NodeViewProps) {
   const { editor, extension } = props;
@@ -29,10 +51,6 @@ export default function MinecraftStatusView(props: NodeViewProps) {
         host: a.host,
         port: a.port || 0,
         edition: a.edition,
-        game: a.game || "minecraft",
-        host2: a.host2 || "",
-        port2: a.port2 || 0,
-        queryPort: a.queryPort || 0,
         force,
       });
       return res.data;

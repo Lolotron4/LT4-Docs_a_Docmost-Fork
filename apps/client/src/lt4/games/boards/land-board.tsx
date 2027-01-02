@@ -8,7 +8,7 @@ import { copyLand, LAND_H, LAND_W, landCounts, landOver, landPercent, landTicks,
 import { BoardProps } from "../board-types";
 import { boardPixels } from "../full-screen";
 import { SEAT_COLORS } from "../catalog";
-import { formatClock, PauseBar, ReadyScreen, SeatDot, countText } from "../parts";
+import { formatClock, PauseBar, ReadyScreen, SeatDot } from "../parts";
 import { useDirections } from "../use-directions";
 import { useLiveWorld } from "../use-live-world";
 import { playSound } from "../game-sound";
@@ -89,7 +89,7 @@ export function LandBoard(p: BoardProps) {
   }
   return (
     <Stack gap="xs">
-      {view.rounds !== 1 && <Text ta="center" size="sm">{countText(t, "Round", view.round + (view.pause || game.status !== "running" ? 0 : 1), view.rounds)} · {game.seats.map((_, i) => `${nameOf(i)}: ${view.score[i]}`).join(" · ")}</Text>}
+      {view.rounds > 1 && <Text ta="center" size="sm">{t("Round {{n}} of {{m}}", { n: Math.min(view.round + (view.pause || game.status !== "running" ? 0 : 1), view.rounds), m: view.rounds })} · {game.seats.map((_, i) => `${nameOf(i)}: ${view.score[i]}`).join(" · ")}</Text>}
       {view.pause && <PauseBar {...p}><Text fw={600}>{t("This round")}: {view.prev.map((x: number, i: number) => `${nameOf(i)} ${x} %`).join(" · ")}</Text></PauseBar>}
       <Arena key={view.start} {...p} name={name} />
     </Stack>

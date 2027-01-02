@@ -9,7 +9,7 @@ import { roundsEngine } from './rounds';
 export const planets = roundsEngine<PlanetWorld, PlanetOrder>({
   id: 'planets',
   max: 6,
-  options: { computers: [1, 0, 2, 3], level: ['medium', 'easy', 'hard'], size: ['medium', 'small', 'large'], rounds: [1, 3, 0] },
+  options: { computers: [1, 0, 2, 3], level: ['medium', 'easy', 'hard'], size: ['medium', 'small', 'large'], rounds: [1, 3] },
   // Allein braucht es mindestens einen Gegner
   world: (seed, players, computers, o) => newPlanetWorld(seed, players, players === 1 ? Math.max(1, computers) : computers, String(o.size), String(o.level)),
   copy: copyPlanets,

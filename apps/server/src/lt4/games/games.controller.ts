@@ -46,15 +46,7 @@ class CreateGameDto extends TargetDto {
   @MaxLength(20)
   look?: string;
 
-  /** Zu mehreren an diesem Gerät: Namen aller Personen, die erste ist angemeldet. Leer = Standardname */
-  @IsOptional()
-  @IsArray()
-  @ArrayMaxSize(8)
-  @IsString({ each: true })
-  @MaxLength(60, { each: true })
-  local?: string[];
-
-  /** Design der Computer-Figuren, am gemeinsamen Gerät das der zweiten Person */
+  /** Design der Computer-Figuren */
   @IsOptional()
   @IsString()
   @MaxLength(20)

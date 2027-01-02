@@ -94,7 +94,7 @@ export function WaterBoard({ view, game, seat, myTurn, busy, move, nameOf, clock
         />
       )}
       <Group justify="center" gap="md">
-        {view.levels.length > 1 && <Badge size="lg" variant="light">{t("Level {{n}} of {{m}}", { n: at + 1, m: view.levels.length })}</Badge>}
+        <Badge size="lg" variant="light">{t("Level {{n}} of {{m}}", { n: at + 1, m: view.levels.length })}</Badge>
         <Badge size="lg" variant="light">{formatClock(mine ?? now - view.started + (seat === null ? 0 : view.seats[seat].penalty))}</Badge>
         <Text size="sm">{t("Moves")}: <b>{poured}</b></Text>
       </Group>

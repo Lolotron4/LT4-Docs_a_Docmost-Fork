@@ -96,7 +96,6 @@ export const barricade: GameEngine<BarricadeState> = {
   id: 'barricade',
   min: 2,
   max: 4,
-  local: 'open',
   bots: true,
   options: { pawns: [1, 2, 3, 5], dice: DICE_OPTION },
   setup(n, o, rng) {

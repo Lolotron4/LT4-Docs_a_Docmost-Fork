@@ -2,7 +2,6 @@
 // "Seifenblasen": Der Browser rechnet vor (lib/arcade/bubbles), der Server spielt die Schüsse nach.
 import { BubblesRun, bubbleStep, newBubblesRun } from '@docmost/editor-ext';
 import { best, fail, GameEngine, log, LogEntry, range } from '../types';
-import { withEndless } from '../endless';
 
 export interface BubblesState {
   seed: number;
@@ -16,7 +15,7 @@ const end = (s: BubblesState, seat: number) => {
   log(s, seat, 'finishes with {{n}} points', { n: s.seats[seat].run.score });
 };
 const int = (v: unknown) => Number.isInteger(v) && Math.abs(v as number) <= 1000;
-const plain: GameEngine<BubblesState> = {
+export const bubbles: GameEngine<BubblesState> = {
   id: 'bubbles',
   min: 1,
   max: 8,
@@ -50,8 +49,3 @@ const plain: GameEngine<BubblesState> = {
   },
   auto: () => ({ t: 'giveup' }),
 };
-export const bubbles = withEndless(plain, {
-  key: 'fields',
-  solved: (s) => s.seats[0].run.field > 0,
-  points: (s) => s.seats[0].run.score,
-});

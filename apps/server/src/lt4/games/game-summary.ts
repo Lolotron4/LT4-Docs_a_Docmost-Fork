@@ -15,8 +15,6 @@ export interface Seat {
   away?: boolean;
   /** gewähltes Design der eigenen Figuren */
   look?: string;
-  /** Platz am gemeinsamen Gerät (shared-seats.ts): eingegebener Name. Gäste haben kein Konto, u ist dort null. */
-  local?: string;
 }
 export type GameStatus = 'open' | 'running' | 'finished' | 'cancelled';
 
@@ -46,7 +44,7 @@ export interface GameSummary {
   status: GameStatus;
   min: number;
   max: number;
-  seats: { userId: string | null; name: string | null; avatarUrl: string | null; bot: boolean; left: boolean; away: boolean; look: string | null; local: string | null }[];
+  seats: { userId: string | null; name: string | null; avatarUrl: string | null; bot: boolean; left: boolean; away: boolean; look: string | null }[];
   /** Plätze, die am Zug sind */
   active: number[];
   seq: number;
@@ -88,7 +86,7 @@ export async function summarize(db: KyselyDB, rows: GameRow[]): Promise<GameSumm
         userId: s.u,
         name: (s.u && byId.get(s.u)?.name) ?? null,
         avatarUrl: (s.u && byId.get(s.u)?.avatarUrl) ?? null,
-        bot: !!s.bot, left: !!s.left, away: !!s.away, look: s.look ?? null, local: s.local ?? null,
+        bot: !!s.bot, left: !!s.left, away: !!s.away, look: s.look ?? null,
       })),
       active: r.status === 'running' ? e.active(r.state) : [],
       seq: r.seq, turnAt: new Date(r.turnAt).toISOString(), turnMinutes: r.turnMinutes, result: r.result, createdBy: r.createdBy,

@@ -57,7 +57,6 @@ export const duel: GameEngine<DuelState> = {
   id: 'duel',
   min: 2,
   max: 2,
-  local: 'hidden',
   bots: true,
   options: { decks: ['ready', 'draft'], life: [25, 15], level: ['medium', 'easy', 'hard'], limit: [0, 60, 90, 120] },
   setup: (n, o) => ({

@@ -7,7 +7,7 @@ import { useAtom } from "jotai";
 import { useTranslation } from "react-i18next";
 import { BoardProps } from "../board-types";
 import { chessLooksAtom } from "../chess-looks";
-import { isShared, useLook } from "../games-service";
+import { useLook } from "../games-service";
 import { CHESS_SETS, chessSet, ChessPiece } from "./chess-sets";
 import classes from "../games.module.css";
 
@@ -46,17 +46,15 @@ export function SavedChessSet() {
 }
 
 /** Am Brett: Wer eingeladen wurde, sucht vor dem ersten Zug aus. Danach und für alle anderen steht dort ein Knopf. */
-export function ChessSetBar({ game, view, seat, nameOf }: BoardProps) {
+export function ChessSetBar({ game, view, seat }: BoardProps) {
   const { t } = useTranslation();
   const [, setLooks] = useAtom(chessLooksAtom);
   const look = useLook(game.id);
   const [opened, setOpened] = useState<boolean | null>(null);
   const [side, setSide] = useState<"own" | "computer">("own");
   if (seat === null || game.seats[seat].left || game.status !== "running") return null;
-  // Am gemeinsamen Gerät sucht jede Seite aus, wenn sie dran ist; gemerkte Figuren der zweiten Person gelten weiter
-  const shared = isShared(game);
   const moved = view.log.some((e: { s: number | null }) => e.s === seat);
-  if (!(opened ?? (seat === 1 && !moved && !(shared && game.seats[1].look)))) {
+  if (!(opened ?? (seat === 1 && !moved))) {
     return (
       <Group justify="flex-end">
         <Button size="compact-xs" variant="subtle" color="gray" leftSection={<IconChess size={14} />} onClick={() => setOpened(true)}>{t("Change pieces")}</Button>
@@ -65,7 +63,7 @@ export function ChessSetBar({ game, view, seat, nameOf }: BoardProps) {
   }
   const computer = game.seats[1 - seat]?.bot;
   const at = side === "computer" ? 1 - seat : seat;
-  const label = shared ? t("Pieces of {{name}}", { name: nameOf(seat) }) : side === "computer" ? t("Pieces of the computer") : t("Your chess pieces");
+  const label = side === "computer" ? t("Pieces of the computer") : t("Your chess pieces");
   return (
     <Paper withBorder p="xs" radius="md" className={classes.chessSetPanel}>
       <Stack gap="xs">
@@ -76,14 +74,14 @@ export function ChessSetBar({ game, view, seat, nameOf }: BoardProps) {
               data={[{ value: "own", label: t("Your chess pieces") }, { value: "computer", label: t("Pieces of the computer") }]}
             />
           ) : (
-            <Text size="sm" fw={600}>{moved || shared ? label : t("Choose your chess pieces")}</Text>
+            <Text size="sm" fw={600}>{moved ? label : t("Choose your chess pieces")}</Text>
           )}
           <Button size="compact-sm" onClick={() => setOpened(false)}>{t("Done")}</Button>
         </Group>
         <ChessSetPicker
           value={game.seats[at].look} white={at === 0} label={label}
           onChange={(id) => {
-            setLooks((x) => ({ ...x, [shared && seat ? "guest" : side]: id }));
+            setLooks((x) => ({ ...x, [side]: id }));
             look.mutate({ seat: at, look: id });
           }}
         />

@@ -2,7 +2,6 @@
 // Flipper: zeichnet Tisch und Kugel, rechnet mit lib/arcade/pinball und schickt am Ende die Tastendrücke.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Badge, Button, Group, Stack, Text } from "@mantine/core";
-import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import {
   BALL_R, bumperAt, FLIPPER_R, flipperTip, KEY_LEFT, KEY_PLUNGER, KEY_RIGHT, newPinballBall, PINBALL_CHARGE_TICKS, PINBALL_GATE, PINBALL_H, PINBALL_HZ,
@@ -204,8 +203,6 @@ function paint(c: C, b: PinballBall, glow: Glow, { theme, layout, back }: Look) 
   if (b.ramp >= 0) ball();
 }
 
-const ballText = (t: TFunction, n: number, m: number) => (m ? t("Ball {{n}}/{{m}}", { n, m }) : t("Ball {{n}}", { n }));
-
 export function PinballBoard(p: BoardProps) {
   const { view, game, seat, myTurn, nameOf } = p;
   const { t } = useTranslation();
@@ -213,10 +210,10 @@ export function PinballBoard(p: BoardProps) {
   return (
     <Stack gap="xs">
       {(game.seats.length > 1 || !myTurn) && (
-        <SeatChips game={game} turn={null} nameOf={nameOf} info={(i) => `${view.seats[i].table.score} · ${view.seats[i].done ? "✓" : ballText(t, view.seats[i].balls.length + 1, view.balls)}`} />
+        <SeatChips game={game} turn={null} nameOf={nameOf} info={(i) => `${view.seats[i].table.score} · ${view.seats[i].done ? "✓" : t("Ball {{n}}/{{m}}", { n: view.seats[i].balls.length + 1, m: view.balls })}`} />
       )}
       {myTurn && <Play key={me.balls.length} {...p} />}
-      {me && !myTurn && me.balls.length > 0 && <Text ta="center" size="sm">{me.balls.map((x: number, i: number) => t("Ball {{n}}: {{p}} points", { n: i + 1, p: x })).slice(-10).join(" · ")}</Text>}
+      {me && !myTurn && me.balls.length > 0 && <Text ta="center" size="sm">{me.balls.map((x: number, i: number) => t("Ball {{n}}: {{p}} points", { n: i + 1, p: x })).join(" · ")}</Text>}
     </Stack>
   );
 }
@@ -328,7 +325,7 @@ function Play({ view, seat, busy, move }: BoardProps) {
     <Stack gap="xs" align="center">
       <Group gap="lg" justify="center">
         <Text fw={800} size="lg">{score}</Text>
-        <Badge variant="light" size="lg">{ballText(t, me.balls.length + 1, view.balls)}</Badge>
+        <Badge variant="light" size="lg">{t("Ball {{n}}/{{m}}", { n: me.balls.length + 1, m: view.balls })}</Badge>
         <Text size="sm" fw={700} c="orange" miw={130} aria-live="polite">{message}</Text>
       </Group>
       <Text size="sm" ta="center">🎯 {t("Mission {{n}}", { n: mission.mission + 1 })}: <b>{t(GOAL_TEXT[goal])}</b> ({mission.progress}/{count})</Text>

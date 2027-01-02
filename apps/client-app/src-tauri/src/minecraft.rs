@@ -25,9 +25,9 @@ pub struct McRaw {
 }
 
 /// Fehler als Code, wie ihn die Oberfläche kennt (refused, timeout, …).
-pub(crate) type McResult<T> = Result<T, String>;
+type McResult<T> = Result<T, String>;
 
-pub(crate) fn resolve(host: &str, port: u16) -> McResult<SocketAddr> {
+fn resolve(host: &str, port: u16) -> McResult<SocketAddr> {
     let addrs: Vec<SocketAddr> = (host, port)
         .to_socket_addrs()
         .map_err(|_| "not_found".to_string())?
@@ -40,7 +40,7 @@ pub(crate) fn resolve(host: &str, port: u16) -> McResult<SocketAddr> {
         .ok_or_else(|| "not_found".to_string())
 }
 
-pub(crate) fn io_code(e: &std::io::Error) -> String {
+fn io_code(e: &std::io::Error) -> String {
     match e.kind() {
         std::io::ErrorKind::TimedOut | std::io::ErrorKind::WouldBlock => "timeout".into(),
         _ => "refused".into(),

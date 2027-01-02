@@ -6,7 +6,6 @@ import { EnvironmentService } from '../environment/environment.service';
 import { InjectQueue } from '@nestjs/bullmq';
 import { QueueName, QueueJob } from '../queue/constants';
 import { Queue } from 'bullmq';
-import { gameIconsToEmoji } from '@docmost/editor-ext';
 import { render } from '@react-email/render';
 
 @Injectable()
@@ -28,11 +27,6 @@ export class MailService {
         pretty: true,
       });
       message.text = await render(message.template, { plainText: true });
-    }
-
-    // LT4: Mailprogramme kennen die Schrift der Game-Icons nicht
-    for (const part of ['subject', 'html', 'text'] as const) {
-      if (message[part]) message[part] = gameIconsToEmoji(message[part]);
     }
 
     let from = this.environmentService.getMailFromAddress();

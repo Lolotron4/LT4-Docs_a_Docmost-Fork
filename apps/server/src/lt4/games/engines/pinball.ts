@@ -10,7 +10,6 @@ interface Seat {
   done: boolean;
 }
 export interface PinballState {
-  /** 0 = endlos */
   balls: number;
   seats: Seat[];
   log: LogEntry[];
@@ -22,7 +21,7 @@ export const pinball: GameEngine<PinballState> = {
   max: 8,
   bots: false,
   undo: false,
-  options: { table: Object.keys(PINBALL_TABLES), balls: [3, 5, 1, 0] },
+  options: { table: Object.keys(PINBALL_TABLES), balls: [3, 5, 1] },
   setup: (n, o) => ({
     balls: Number(o.balls), log: [], seats: range(n).map(() => ({ table: newPinballTable(String(o.table)), balls: [], done: false })),
   }),
@@ -40,7 +39,7 @@ export const pinball: GameEngine<PinballState> = {
     me.balls.push(b!.score - me.table.score);
     me.table = pinballTableOf(b!);
     log(s, seat, 'Ball {{n}}: {{p}} points', { n: me.balls.length, p: me.balls[me.balls.length - 1] });
-    if (s.balls && me.balls.length >= s.balls) me.done = true;
+    if (me.balls.length >= s.balls) me.done = true;
   },
   view: (s) => ({ balls: s.balls, seats: s.seats, log: s.log }),
   result(s) {

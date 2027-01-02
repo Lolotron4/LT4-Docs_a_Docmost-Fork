@@ -2,7 +2,6 @@
 // "Kabelsalat": Kabelstücke drehen, bis alle Geräte am Router hängen. Allein, um die Wette oder gemeinsam.
 import { cablesMissing, cableTurn, newCables } from '@docmost/editor-ext';
 import { fail, GameEngine, index, log, LogEntry, range } from '../types';
-import { withEndless } from '../endless';
 
 const SIZES: Record<string, number> = { medium: 7, small: 5, large: 9, huge: 11 };
 export interface CablesState {
@@ -25,7 +24,7 @@ export function turnsTo(from: number, to: number): number {
   for (let k = 0; k < 4; k++, v = cableTurn(v)) if (v === to) return Math.min(k, 4 - k);
   return 0;
 }
-const plain: GameEngine<CablesState> = {
+export const cables: GameEngine<CablesState> = {
   id: 'cables',
   min: 1,
   max: 8,
@@ -71,4 +70,3 @@ const plain: GameEngine<CablesState> = {
   },
   auto: () => ({ t: 'giveup' }),
 };
-export const cables = withEndless(plain, { key: 'series', solved: (s) => s.done.some((d) => d !== null && d >= 0) });

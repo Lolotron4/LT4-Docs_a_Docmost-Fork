@@ -8,7 +8,6 @@ const LETTER = /^[A-ZÄÖÜ]$/;
 export interface HangmanState {
   byPlayers: boolean;
   lang: string;
-  /** 0 = endlos */
   rounds: number;
   round: number;
   /** wer das Wort ausgedacht hat (null = Liste) */
@@ -34,10 +33,8 @@ export function normalizeWord(raw: unknown): string {
 const solved = (s: HangmanState) => [...s.word!].every((c) => !LETTER.test(c) || s.guessed.includes(c));
 
 function listWord(s: HangmanState, rng: Rng) {
-  const all = WORDS[s.lang].map(normalizeWord);
-  // Im Endlos-Modus kommen die ältesten Wörter irgendwann wieder
-  if (all.every((w) => s.used.includes(w))) s.used = s.used.slice(-Math.floor(all.length / 2));
-  const w = pick(all.filter((x) => !s.used.includes(x)), rng);
+  const list = WORDS[s.lang].map(normalizeWord).filter((w) => !s.used.includes(w));
+  const w = pick(list, rng);
   s.used.push(w);
   return w;
 }
@@ -65,7 +62,7 @@ function endRound(s: HangmanState, solver: number | null, rng: Rng) {
     if (s.setter !== null) s.score[s.setter] += 5;
   } else log(s, solver, 'solves the word {{word}}', { word: s.word! });
   s.round++;
-  if (s.rounds && s.round >= s.rounds) s.over = true;
+  if (s.round >= s.rounds) s.over = true;
   else startRound(s, rng);
 }
 
@@ -74,7 +71,7 @@ export const hangman: GameEngine<HangmanState> = {
   min: 1,
   max: 8,
   bots: true,
-  options: { source: ['players', 'list'], lang: ['de', 'en'], rounds: [1, 2, 3, 0] },
+  options: { source: ['players', 'list'], lang: ['de', 'en'], rounds: [1, 2, 3] },
   setup(n, o, rng) {
     const byPlayers = o.source !== 'list';
     if (byPlayers && n < 2) throw new GameError('To play alone, choose words from the list');
@@ -136,12 +133,7 @@ export const hangman: GameEngine<HangmanState> = {
     wrong: s.wrong, maxWrong: MAX_WRONG, score: s.score, prev: s.prev, log: s.log,
   }),
   result: (s) =>
-    s.over ? { winners: s.score.length > 1 && Math.max(...s.score) === Math.min(...s.score) ? [] : best(s.score), scores: s.score, reason: s.rounds ? 'All rounds played' : 'Endless mode ended' } : null,
-  leave(s, seat, rest) {
-    if (s.rounds) return false;
-    log(s, seat, 'gives up');
-    if (!rest) s.over = true;
-  },
+    s.over ? { winners: s.score.length > 1 && Math.max(...s.score) === Math.min(...s.score) ? [] : best(s.score), scores: s.score, reason: 'All rounds played' } : null,
   auto(s, _seat, rng) {
     if (s.word === null) return { word: listWord(s, rng) };
     // Passende Wörter aus der Liste, sonst häufige Buchstaben

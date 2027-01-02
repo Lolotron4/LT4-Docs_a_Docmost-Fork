@@ -26,7 +26,7 @@ function resetFieldDrag() {
  * Teil des Feldes). Darum: solange die Maustaste in einem Feld gedrückt ist,
  * ist der Block nicht ziehbar.
  */
-export function lt4UnlockBlockDrag(field: Element) {
+function unlockBlockDrag(field: Element) {
   const blocks: HTMLElement[] = [];
   let el: HTMLElement | null = field.parentElement;
   while (el && !el.classList?.contains('ProseMirror')) {
@@ -59,7 +59,7 @@ export function lt4IsInTextField(target: EventTarget | null): boolean {
 export function lt4FieldDragStop(event: Event): boolean | null {
   const type = event.type;
   if (type === 'mousedown') {
-    if (lt4IsInTextField(event.target)) lt4UnlockBlockDrag(event.target as Element);
+    if (lt4IsInTextField(event.target)) unlockBlockDrag(event.target as Element);
     return null;
   }
   if (type !== 'drop' && !type.startsWith('drag')) return null;

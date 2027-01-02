@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button, Group, Paper, Progress, Stack, Text } from "@mantine/core";
 import { useTranslation } from "react-i18next";
 import { BoardProps } from "../board-types";
-import { PauseBar, ReadyScreen, SeatChips, SeatDot, useNow, countText } from "../parts";
+import { PauseBar, ReadyScreen, SeatChips, SeatDot, useNow } from "../parts";
 import { playSound, useSoundOn } from "../game-sound";
 import classes from "../games.module.css";
 
@@ -38,7 +38,7 @@ export function QuizBoard(p: BoardProps) {
   }, []);
   useSoundOn(`${view.phase}|${view.at}`, () => !!item?.c && seat !== null && (view.gained[seat] > 0 ? "good" : "error"));
   if (view.phase === "ready") {
-    return <ReadyScreen {...p}>{view.count ? t("{{n}} questions. Choose the right answer, quick answers count more.", { n: view.count }) : t("Questions until you stop. Choose the right answer, quick answers count more.")}</ReadyScreen>;
+    return <ReadyScreen {...p}>{t("{{n}} questions. Choose the right answer, quick answers count more.", { n: view.count })}</ReadyScreen>;
   }
   const left = view.start + view.limit * 1000 - now;
   const open = !!item.c;
@@ -48,7 +48,7 @@ export function QuizBoard(p: BoardProps) {
     <Stack gap="sm" maw={680} mx="auto" w="100%">
       {game.seats.length > 1 && <SeatChips game={game} turn={null} nameOf={nameOf} info={(i) => `${view.score[i]}${view.phase === "ask" && view.answered[i] ? " ✓" : ""}`} />}
       <Group justify="space-between">
-        <Text size="sm">{countText(t, "Question", view.at + 1, view.count)}</Text>
+        <Text size="sm">{t("Question {{n}} of {{m}}", { n: view.at + 1, m: view.count })}</Text>
         {seat !== null && <Text size="sm">{t("Points")}: <b>{view.score[seat]}</b> · ✓ {view.right[seat]}</Text>}
       </Group>
       <Progress
@@ -80,7 +80,7 @@ export function QuizBoard(p: BoardProps) {
         <Stack gap="xs">
           {seat !== null && <Text ta="center" fw={700} c={gained ? "green" : "red"} aria-live="polite">{gained ? t("Correct! +{{n}} points", { n: gained }) : view.mine ? t("Not correct") : t("The time is up")}</Text>}
           {item.e && <Text size="sm" ta="center">{item.e}</Text>}
-          {view.pause && <PauseBar {...p} label={!view.count || view.at + 1 < view.count ? "Next question" : "Show the result"} />}
+          {view.pause && <PauseBar {...p} label={view.at + 1 < view.count ? "Next question" : "Show the result"} />}
         </Stack>
       )}
     </Stack>

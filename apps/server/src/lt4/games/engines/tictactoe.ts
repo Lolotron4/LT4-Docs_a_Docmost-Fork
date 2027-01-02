@@ -42,7 +42,6 @@ export const tictactoe: GameEngine<TicTacToeState> = {
   id: 'tictactoe',
   min: 2,
   max: 2,
-  local: 'open',
   bots: true,
   options: { rounds: [1, 3, 5] },
   setup(_n, o) {

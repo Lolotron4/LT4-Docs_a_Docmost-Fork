@@ -1,7 +1,7 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 // Gerüst für Echtzeitspiele mit mehreren Runden (Grenzgänger, Planetenschwarm): Der Server hält den Stand
 // von vor einer Sekunde und die Eingaben seitdem, damit verspätete Eingaben noch gelten.
-import { fail, GameEngine, GameOptions, log, LogEntry, Pause, pauseEnds, pauseReady, range, Rng, roundPause, roundsOver, waiting } from '../types';
+import { fail, GameEngine, GameOptions, log, LogEntry, newPause, Pause, pauseReady, range, Rng, waiting } from '../types';
 
 export const LATE_MS = 1000;
 const COUNTDOWN_MS = 3500;
@@ -18,8 +18,6 @@ export interface RoundsState<W, I> {
   computers: number;
   options: GameOptions;
   gone: boolean[];
-  /** Hat in dieser Runde schon jemand gespielt? */
-  busy?: boolean;
   pause: Pause | null;
   start: number;
   base: W | null;
@@ -55,7 +53,6 @@ export function roundsEngine<W extends { tick: number }, I extends RoundInput>(g
   type S = RoundsState<W, I>;
   function begin(s: S, rng: Rng, now: number) {
     s.pause = null;
-    s.busy = false;
     s.start = now + COUNTDOWN_MS;
     s.turns = [];
     s.base = g.world(rng.int(1_000_000_000), s.score.length, s.computers, s.options);
@@ -70,8 +67,8 @@ export function roundsEngine<W extends { tick: number }, I extends RoundInput>(g
     s.prev.forEach((p, i) => (s.score[i] = Math.round((s.score[i] + p) * 10) / 10));
     s.round++;
     log(s, null, 'Round {{n}} is over', { n: s.round });
-    if (roundsOver(s)) s.over = true;
-    else s.pause = roundPause(s, now);
+    if (s.round >= s.rounds || s.gone.every(Boolean)) s.over = true;
+    else s.pause = newPause(s.gone, now);
   }
   return {
     id: g.id,
@@ -119,16 +116,15 @@ export function roundsEngine<W extends { tick: number }, I extends RoundInput>(g
         if (s.pause || s.over) return;
         const k = Math.max(s.base!.tick, Math.min(m.k, g.ticks(s.base, now - s.start, s.options) + 4));
         if (s.turns.filter((t) => t.s === seat).length > 60) fail();
-        s.busy = true;
         s.turns = [...(g.single ? s.turns.filter((t) => t.k !== k || t.s !== seat) : s.turns), { ...extra, k, s: seat } as I];
         return;
       }
       if (!s.pause) fail();
-      if (pauseReady(s.pause!, seat, m, now)) begin(s, rng, now);
+      if (pauseReady(s.pause!, seat, m)) begin(s, rng, now);
     },
     deadline(s) {
       if (s.over) return null;
-      if (s.pause) return s.score.length === 1 && !s.round ? null : pauseEnds(s.pause);
+      if (s.pause) return s.score.length === 1 && !s.round ? null : s.pause.until;
       const w = g.copy(s.base!);
       g.run(w, s.turns, w.tick + AHEAD);
       return s.start + g.time(w, w.tick);

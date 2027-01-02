@@ -1,7 +1,6 @@
 import {
   Badge,
   createTheme,
-  DEFAULT_THEME,
   CSSVariablesResolver,
   MantineColorsTuple,
   Portal,
@@ -9,7 +8,6 @@ import {
   Tooltip,
   v8CssVariablesResolver,
 } from "@mantine/core";
-import "./lt4/game-icons/game-icons.css";
 
 // Without a target every Portal finds the shared node with a document-wide
 // querySelector, and each closed tooltip and popover on a page mounts one.
@@ -44,15 +42,7 @@ const red: MantineColorsTuple = [
   "#93151b",
 ];
 
-// LT4: Game-Icons und eigene Emojis sind Schriftzeichen, darum steht ihre Schrift in
-// jeder Schriftliste. Sie muss vorn stehen: Hinten zeigt Chromium das erste Zeichen
-// dauerhaft leer. Andere Zeichen berührt sie dank unicode-range nicht.
-const withGameIcons = (fonts: string) => `"LT4 Game Icons", ${fonts}`;
-
 export const theme = createTheme({
-  fontFamily: withGameIcons(DEFAULT_THEME.fontFamily),
-  fontFamilyMonospace: withGameIcons(DEFAULT_THEME.fontFamilyMonospace),
-  headings: { fontFamily: withGameIcons(DEFAULT_THEME.headings.fontFamily) },
   colors: {
     blue,
     red,

@@ -53,19 +53,14 @@ import { bubbles } from './engines/bubbles';
 import { cipher } from './engines/cipher';
 import { planets } from './engines/planets';
 import { clicker } from './engines/clicker';
-import { dataworks } from './engines/dataworks';
 import { tycoon } from './engines/tycoon';
 import { redphone } from './engines/redphone';
 import { outbreak } from './engines/outbreak';
 import { sweep } from './engines/sweep';
 import { dash } from './engines/dash';
 import { march } from './engines/march';
-import { runes } from './engines/runes';
 import { scrap } from './engines/scrap';
-import { scratch } from './engines/scratch';
 import { vault } from './engines/vault';
-import { patterns } from './engines/patterns';
-import { heap } from './engines/heap';
 import { coldaisle } from './engines/coldaisle';
 import { firewall } from './engines/firewall';
 import { post } from './engines/post';
@@ -78,7 +73,7 @@ export const GAMES: GameEngine[] = [
   pairs, poker, colors, stacks, stages, solitaire, elevens, categories, hangman, sudoku,
   tictactoe, estate, mines, pinball, blocks, bitbattle, drawing, snake, bricks, quizduel, cables,
   merge, crates, codebreaker, fivedice, reversi, dots, golf, subnets, ports, typing,
-  blackjack, craters, gaps, water, land, defense, bubbles, cipher, planets, clicker, tycoon, redphone, outbreak, sweep, march, runes, dataworks, scrap, scratch, patterns, heap, vault, coldaisle, firewall, post, starwatch, dash, duel, feud,
+  blackjack, craters, gaps, water, land, defense, bubbles, cipher, planets, clicker, tycoon, redphone, outbreak, sweep, march, scrap, vault, coldaisle, firewall, post, starwatch, dash, duel, feud,
 ];
 const byId = new Map(GAMES.map((g) => [g.id, g]));
 export const GAME_IDS = GAMES.map((g) => g.id);

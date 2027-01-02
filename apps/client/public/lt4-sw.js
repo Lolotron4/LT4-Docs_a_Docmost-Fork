@@ -131,11 +131,6 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(networkFirst(request, FILE_CACHE, true));
     return;
   }
-  // Schriften der eigenen Emojis: ändern sich nie, offline weiter sichtbar
-  if (path.startsWith("/api/lt4-emojis/font/")) {
-    event.respondWith(cacheFirst(request, FILE_CACHE));
-    return;
-  }
   if (path.startsWith("/api/")) return;
 
   if (request.mode === "navigate") {

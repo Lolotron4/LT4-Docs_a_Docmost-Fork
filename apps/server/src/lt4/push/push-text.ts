@@ -3,8 +3,6 @@
 // damit sie sich leicht testen lassen. Die Texte entsprechen denen in der
 // Glocke (apps/client/.../notification-item.tsx), nur ohne Formatierung.
 
-import { gameIconsToEmoji } from '@docmost/editor-ext';
-
 export const PUSH_CATEGORIES = [
   'mentions',
   'chat',
@@ -141,9 +139,6 @@ export type PushTextInput = {
 };
 
 export type PushText = { title: string; body: string };
-
-/** Game-Icons gibt es außerhalb von LT4-Docs nicht, dort steht 🎮. */
-const plain = (p: PushText): PushText => ({ title: gameIconsToEmoji(p.title), body: gameIconsToEmoji(p.body) });
 
 type Lang = 'de' | 'en';
 
@@ -304,7 +299,7 @@ function homeworkText(body: string, data: Record<string, any>, lang: Lang): Push
         month: 'numeric',
         timeZone: 'UTC',
       });
-  return plain({ title: (title || 'LT4-Docs').slice(0, 120), body: (date ? `${body} (${date})` : body).slice(0, 240) });
+  return { title: (title || 'LT4-Docs').slice(0, 120), body: (date ? `${body} (${date})` : body).slice(0, 240) };
 }
 
 export function renderPushText(input: PushTextInput): PushText {
@@ -321,7 +316,7 @@ export function renderPushText(input: PushTextInput): PushText {
     .replace('{count}', String(data.importedRows ?? ''));
   if (input.type === 'lt4.homework') return homeworkText(body, data, pushLang(input.locale));
   const title = input.pageTitle !== null ? input.pageTitle.trim() || t.untitled : 'LT4-Docs';
-  return plain({ title: title.slice(0, 120), body: body.slice(0, 240) });
+  return { title: title.slice(0, 120), body: body.slice(0, 240) };
 }
 
 export function pushTestText(locale: string | null | undefined): PushText {

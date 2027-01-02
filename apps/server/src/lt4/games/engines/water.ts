@@ -2,7 +2,6 @@
 // "Wasser sortieren": gespielt wird im Browser, der Server spielt die Schritte jeder Stufe nach.
 import { newWater, runWater, WATER_COLORS, waterDone, waterExtra, WaterTubes } from '@docmost/editor-ext';
 import { fail, GameEngine, log, LogEntry, range } from '../types';
-import { withEndless } from '../endless';
 
 const MAX_STEPS = 4000;
 /** So viel Zeit kostet ein zusätzliches Glas */
@@ -22,7 +21,7 @@ export interface WaterState {
 }
 const count = (p: Seat) => p.solved.filter((n) => n >= 0).length;
 
-const plain: GameEngine<WaterState> = {
+export const water: GameEngine<WaterState> = {
   id: 'water',
   min: 1,
   max: 8,
@@ -79,4 +78,3 @@ const plain: GameEngine<WaterState> = {
   },
   auto: () => ({ t: 'giveup' }),
 };
-export const water = withEndless(plain, { key: 'count', solved: (s) => s.seats[0].solved[0] >= 0, skip: 'next' });

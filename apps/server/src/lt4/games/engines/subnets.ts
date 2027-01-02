@@ -2,7 +2,6 @@
 // "Subnetz-Rennen": Netzadresse, Broadcast, Hosts und Teilnetze ausrechnen (Lernfeld 5). Alle haben
 // dieselben Aufgaben; die Uhr läuft pro Person ab dem eigenen Start.
 import { fail, GameEngine, log, LogEntry, pick, range, Rng } from '../types';
-import { withEndless } from '../endless';
 
 export const SUBNET_WRONG_MS = 10_000;
 export const SUBNET_REVEAL_MS = 60_000;
@@ -26,8 +25,6 @@ export interface SubnetsState {
     penalty: number;
     /** beim letzten Prüfen falsche Felder */
     wrong: Field[];
-    /** hat sich eine Lösung zeigen lassen */
-    shown?: boolean;
     /** Zeit samt Strafen, -1 = aufgegeben */
     done: number | null;
   }[];
@@ -76,16 +73,15 @@ function makeTask(level: string, i: number, rng: Rng): SubnetTask {
   return { kind, ip: toIp(net + 1 + rng.int(size - 2)), prefix, n: 0, k: 0, ask };
 }
 
-const plain: GameEngine<SubnetsState> = {
+export const subnets: GameEngine<SubnetsState> = {
   id: 'subnets',
   min: 1,
   max: 8,
   bots: false,
   undo: false,
   options: { level: ['easy', 'medium', 'hard'], count: [5, 3, 10] },
-  setup: (n, o, rng, _now, endless) => ({
-    // Die Art wechselt der Reihe nach, im Endlos-Modus (immer nur eine Aufgabe) zufällig
-    tasks: range(Number(o.count)).map((i) => makeTask(String(o.level), endless ? rng.int(3) : i, rng)), log: [],
+  setup: (n, o, rng) => ({
+    tasks: range(Number(o.count)).map((i) => makeTask(String(o.level), i, rng)), log: [],
     seats: range(n).map(() => ({ start: null, at: 0, penalty: 0, wrong: [], done: null })),
   }),
   active: (s) => range(s.seats.length).filter((i) => s.seats[i].done === null),
@@ -109,10 +105,8 @@ const plain: GameEngine<SubnetsState> = {
         me.penalty += SUBNET_WRONG_MS;
         return;
       }
-    } else if (m.t === 'reveal') {
-      me.penalty += SUBNET_REVEAL_MS;
-      me.shown = true;
-    } else fail();
+    } else if (m.t === 'reveal') me.penalty += SUBNET_REVEAL_MS;
+    else fail();
     me.wrong = [];
     me.at++;
     if (me.at < s.tasks.length) return;
@@ -138,9 +132,3 @@ const plain: GameEngine<SubnetsState> = {
   },
   auto: () => ({ t: 'giveup' }),
 };
-export const subnets = withEndless(plain, {
-  key: 'count',
-  // Wer sich die Lösung zeigen lässt, hat die Aufgabe nicht gelöst
-  solved: (s) => s.seats[0].done !== null && s.seats[0].done >= 0 && !s.seats[0].shown,
-  start: true,
-});

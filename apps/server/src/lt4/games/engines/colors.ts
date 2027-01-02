@@ -74,7 +74,6 @@ export const colors: GameEngine<ColorsState> = {
   id: 'colors',
   min: 2,
   max: 8,
-  local: 'hidden',
   bots: true,
   options: { rounds: [1, 3, 5], stack: [true, false] },
   setup(n, o, rng) {

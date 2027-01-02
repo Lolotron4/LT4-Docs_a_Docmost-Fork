@@ -63,7 +63,6 @@ export const reversi: GameEngine<ReversiState> = {
   id: 'reversi',
   min: 2,
   max: 2,
-  local: 'open',
   bots: true,
   options: { level: ['medium', 'easy', 'hard'] },
   setup(_n, o) {

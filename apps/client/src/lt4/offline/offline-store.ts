@@ -1,5 +1,4 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
-import { forgetCustomEmojis } from "@/lt4/game-icons/custom-emojis";
 /**
  * Offline-Speicher für Seiten (IndexedDB "lt4-offline").
  *
@@ -290,7 +289,6 @@ export async function clearOfflineData(): Promise<void> {
   } catch {
     /* Abmelden darf daran nie scheitern */
   }
-  forgetCustomEmojis();
   try {
     navigator.serviceWorker?.controller?.postMessage({ type: "lt4-clear" });
     await caches?.delete?.("lt4-files");

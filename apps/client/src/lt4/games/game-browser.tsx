@@ -7,9 +7,8 @@ import { useTranslation } from "react-i18next";
 import { LT4_VERSION } from "../version";
 import { GameInfo, GAMES } from "./catalog";
 import {
-  filterCount, filterGames, GameFilter, gamesById, hasComputer, hasCoop, hasEndless, isNew, KINDS, LENGTHS, NO_FILTER, PACES, SHELF, SORTS, sortGames, useGameShelf, View,
+  filterCount, filterGames, GameFilter, gamesById, hasComputer, hasCoop, isNew, KINDS, LENGTHS, NO_FILTER, PACES, SHELF, SORTS, sortGames, useGameShelf, View,
 } from "./library";
-import { ONE_DEVICE } from "./place";
 import classes from "./game-browser.module.css";
 
 const VIEW_ICONS: { id: View; label: string; icon: ReactNode }[] = [
@@ -49,7 +48,7 @@ export function GameBrowser({ disabledGames, filter, onFilter, onPick }: {
       data={values.map((v) => ({ value: v.id, label: t(v.label) }))} onChange={(v) => set({ [key]: v } as Partial<GameFilter>)}
     />
   );
-  const toggle = (key: "favorite" | "computer" | "device" | "coop" | "endless" | "fresh", label: string) => (
+  const toggle = (key: "favorite" | "computer" | "coop" | "fresh", label: string) => (
     <Chip size="xs" checked={filter[key]} onChange={(on) => set({ [key]: on })}>{label}</Chip>
   );
   return (
@@ -92,13 +91,11 @@ export function GameBrowser({ disabledGames, filter, onFilter, onPick }: {
       </div>
       <Stack gap="xs" visibleFrom={more ? undefined : "sm"}>
         <div className={classes.selects}>
-          {!ONE_DEVICE && (
-            <Select
-              size="xs" label={t("How many of you are playing?")} placeholder={t("Any")} clearable comboboxProps={{ zIndex: 500 }} value={filter.people ? String(filter.people) : null}
-              data={[1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({ value: String(n), label: n === 1 ? t("Just me") : t("{{n}} people", { n }) }))}
-              onChange={(v) => set({ people: v ? Number(v) : null })}
-            />
-          )}
+          <Select
+            size="xs" label={t("How many of you are playing?")} placeholder={t("Any")} clearable comboboxProps={{ zIndex: 500 }} value={filter.people ? String(filter.people) : null}
+            data={[1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({ value: String(n), label: n === 1 ? t("Just me") : t("{{n}} people", { n }) }))}
+            onChange={(v) => set({ people: v ? Number(v) : null })}
+          />
           {select("length", "Duration", LENGTHS)}
           {select("pace", "How you play", PACES)}
           <Select
@@ -109,9 +106,7 @@ export function GameBrowser({ disabledGames, filter, onFilter, onPick }: {
         <Group gap={6}>
           {toggle("favorite", `⭐ ${t("Favorites")}`)}
           {toggle("computer", `🤖 ${t("Against the computer")}`)}
-          {toggle("device", `📱 ${t("Together on one device")}`)}
-          {!ONE_DEVICE && toggle("coop", `🤝 ${t("Together as a team")}`)}
-          {toggle("endless", `♾️ ${t("Endless mode")}`)}
+          {toggle("coop", `🤝 ${t("Together as a team")}`)}
           {games.some((g) => isNew(g, LT4_VERSION)) && toggle("fresh", `✨ ${t("New")}`)}
         </Group>
       </Stack>
@@ -136,7 +131,7 @@ export function GameBrowser({ disabledGames, filter, onFilter, onPick }: {
           {filter.favorite && !favorites.length ? t("No favorites yet. Click the star on a game to keep it here.") : t("No games found")}
         </Text>
       )}
-      <Text size="xs" c="dimmed">🤖 {t("= can also be played against the computer")}  · 📱 {t("= can be played by several people on one device")} {!ONE_DEVICE && ` · 🤝 ${t("= can be played together as a team")}`} · ♾️ {t("= can be played in endless mode")} · {t("Durations are approximate.")}</Text>
+      <Text size="xs" c="dimmed">🤖 {t("= can also be played against the computer")} · 🤝 {t("= can be played together as a team")} · {t("Durations are approximate.")}</Text>
     </Stack>
   );
 }
@@ -162,7 +157,7 @@ function GameSet({ games, view, favorites, onStar, onPick }: { games: GameInfo[]
         const fresh = isNew(g, LT4_VERSION) && <Badge size="xs" variant="light" className={classes.fresh}>{t("New")}</Badge>;
         const length = LENGTHS.find((l) => l.id === SHELF[g.id]?.length);
         const kind = KINDS.find((k) => k.id === SHELF[g.id]?.kinds[0]);
-        const signs = `${hasComputer(g) ? "🤖" : ""}${g.local ? "📱" : ""}${!ONE_DEVICE && hasCoop(g) ? "🤝" : ""}${hasEndless(g) ? "♾️" : ""}`;
+        const signs = `${hasComputer(g) ? "🤖" : ""}${hasCoop(g) ? "🤝" : ""}`;
         return (
           <div key={g.id} className={classes.item}>
             <UnstyledButton className={classes.pick} data-game={g.id} title={view === "icons" ? t(g.about) : undefined} onClick={() => onPick(g)}>

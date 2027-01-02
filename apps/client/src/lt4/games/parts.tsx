@@ -2,7 +2,6 @@
 // Gemeinsame Bausteine der Spielbretter: Würfel, Punktetafel, Pause zwischen Runden.
 import { ReactNode, useEffect, useRef, useState } from "react";
 import { Badge, Button, Group, Paper, Stack, Text } from "@mantine/core";
-import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { BoardProps } from "./board-types";
 import { SEAT_COLORS } from "./catalog";
@@ -126,10 +125,6 @@ export function SeatChips({ game, turn, nameOf, info }: { game: BoardProps["game
   );
 }
 
-/** „Runde 2 von 5“, im Endlos-Modus (m = 0) nur „Runde 2“ */
-export const countText = (t: TFunction, what: "Round" | "Question" | "Hand" | "Wave" | "Level", n: number, m: number) =>
-  m ? t(`${what} {{n}} of {{m}}`, { n: Math.min(n, m), m }) : t(`${what} {{n}}`, { n });
-
 export function useNow(active: boolean, offset: number, every = 250) {
   const [now, setNow] = useState(() => Date.now() + offset);
   useEffect(() => {
@@ -160,8 +155,7 @@ export function PauseBar({ view, seat, busy, move, clockOffset, label = "Next ro
               {t(label)}
             </Button>
           )}
-          {/* Im Endlos-Modus wartet das Spiel, wenn in der letzten Runde niemand gespielt hat */}
-          {view.pause.until > 0 && <Badge variant="light">{formatClock(view.pause.until - now)}</Badge>}
+          <Badge variant="light">{formatClock(view.pause.until - now)}</Badge>
         </Group>
       </Stack>
     </Paper>

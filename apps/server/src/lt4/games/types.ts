@@ -44,11 +44,6 @@ export interface GameEngine<S = any> {
   textOptions?: Record<string, number>;
   /** Designs, die sich jede Person für die eigenen Figuren aussucht (nur Aussehen). Das erste ist der Standard. */
   looks?: string[];
-  /**
-   * Zu mehreren an einem Gerät spielbar (shared-seats.ts). 'hidden' = es gibt verdeckte Karten oder Schiffe, vor dem
-   * Weitergeben wird das Feld abgedeckt. Auch in apps/client/src/lt4/games/catalog.ts eintragen.
-   */
-  local?: 'open' | 'hidden';
   /** Computer-Mitspieler möglich? */
   bots: boolean;
   /** extra = vorab geladene Daten (GameRow.state eines offenen Spiels), z. B. Fragen aus Seiten */
@@ -71,11 +66,8 @@ export interface GameEngine<S = any> {
   replaceable?(s: S): boolean;
   /** false = eigene Züge lassen sich nicht zurücknehmen (Echtzeit oder eigene Lösung) */
   undo?: boolean;
-  /**
-   * Aufgeben regelt das Spiel selbst (statt „die andere Seite gewinnt“), false = doch wie üblich.
-   * rest = so viele Menschen spielen noch mit
-   */
-  leave?(s: S, seat: number, rest: number): void | boolean;
+  /** Aufgeben regelt das Spiel selbst (statt „die andere Seite gewinnt“) */
+  leave?(s: S, seat: number): void;
   /** Spielstände lassen sich speichern und in einem Chat wieder laden (game-saves.service.ts) */
   saves?: boolean;
   /** Ändert sich der Wert, legt der Server einen automatischen Spielstand an */
@@ -148,27 +140,10 @@ export interface Pause {
 }
 export const PAUSE_MS = 20_000;
 export const newPause = (skip: boolean[], now: number): Pause => ({ ready: [...skip], until: now + PAUSE_MS });
-/**
- * true = alle bereit. In einer Pause ohne Ende (siehe roundPause) setzt die erste Person, die weiterspielt, die Uhr
- * wieder in Gang; Computer (auto) zählen dafür nicht.
- */
-export function pauseReady(p: Pause, seat: number, m: any, now = 0): boolean {
+/** true = alle bereit */
+export function pauseReady(p: Pause, seat: number, m: any): boolean {
   if (m?.t !== 'next') fail('Wait for the next round');
   p.ready[seat] = true;
-  if (!p.until && !m.auto) p.until = now + PAUSE_MS;
   return p.ready.every(Boolean);
 }
-/** Wann es von allein weitergeht, null = gar nicht */
-export const pauseEnds = (p: Pause): number | null => p.until || null;
-/**
- * Pause nach einer Runde. Im Endlos-Modus bleibt das Spiel stehen (until 0), wenn in der Runde niemand etwas gemacht
- * hat, sonst liefe eine verlassene Partie auf dem Server ewig weiter.
- */
-export function roundPause(s: { rounds: number; busy?: boolean; gone: boolean[] }, now: number): Pause {
-  const p = newPause(s.gone, now);
-  if (!s.rounds && !s.busy) p.until = 0;
-  return p;
-}
-/** rounds 0 = endlos: vorbei ist es erst, wenn alle aufgehört haben */
-export const roundsOver = (s: { rounds: number; round: number; gone: boolean[] }) => (s.rounds > 0 && s.round >= s.rounds) || s.gone.every(Boolean);
 export const waiting = (p: Pause) => range(p.ready.length).filter((i) => !p.ready[i]);

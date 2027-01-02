@@ -145,7 +145,6 @@ export const stages: GameEngine<StagesState> = {
   id: 'stages',
   min: 2,
   max: 6,
-  local: 'hidden',
   bots: true,
   options: { stages: [5, 10] },
   setup(n, o, rng) {

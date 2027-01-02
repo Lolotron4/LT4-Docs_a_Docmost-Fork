@@ -1,5 +1,3 @@
-import { GAME_ICONS } from "@docmost/editor-ext";
-import { CUSTOM_PREFIX, pickableCustomEmojis } from "@/lt4/game-icons/custom-emojis";
 import { CommandProps, EmojiMartFrequentlyType, EmojiMenuItemType } from "./types";
 
 export const LOCAL_STORAGE_FREQUENT_KEY = "emoji-mart.frequently";
@@ -19,27 +17,18 @@ export const DEFAULT_FREQUENTLY_USED_EMOJI_MART = `{
 
 export type EmojiIndexEntry = { id: string; name: string; native: string };
 
-export const isGameIcon = (id: string) => /^(game|gaming)_/.test(id) || id.startsWith(CUSTOM_PREFIX);
-
 let _emojiIndex: EmojiIndexEntry[] | null = null;
 
 export const buildEmojiIndex = async (): Promise<EmojiIndexEntry[]> => {
-  // LT4: eigene Emojis können sich jederzeit ändern, darum nicht im Zwischenspeicher
-  return [...pickableCustomEmojis(), ...(await buildFixedIndex())];
-};
-
-const buildFixedIndex = async (): Promise<EmojiIndexEntry[]> => {
   if (_emojiIndex) return _emojiIndex;
   const { default: data } = await import('@slidoapp/emoji-mart-data');
   _emojiIndex = (Object.values((data as any).emojis) as any[])
-    // Nach dem Öffnen des Wählers stehen die Game-Icons auch in diesen Daten
-    .filter((e) => e.id && e.name && e.skins?.[0]?.native && !isGameIcon(e.id))
+    .filter((e) => e.id && e.name && e.skins?.[0]?.native)
     .map((e) => ({
       id: e.id as string,
       name: (e.name as string).toLowerCase(),
       native: e.skins[0].native as string,
-    }))
-    .concat(GAME_ICONS.map((i) => ({ id: i.id, name: i.search, native: i.native })));
+    }));
   return _emojiIndex;
 };
 
@@ -83,16 +72,10 @@ export type EmojiCategory = { id: string; emojis: EmojiIndexEntry[] };
 let _cats: EmojiCategory[] | null = null;
 
 export const getEmojiCategories = async (): Promise<EmojiCategory[]> => {
-  const custom = pickableCustomEmojis();
-  const fixed = await getFixedCategories();
-  return custom.length ? [...fixed, { id: "custom", emojis: custom }] : fixed;
-};
-
-const getFixedCategories = async (): Promise<EmojiCategory[]> => {
   if (_cats) return _cats;
   const [{ default: data }, index] = await Promise.all([
     import("@slidoapp/emoji-mart-data"),
-    buildFixedIndex(),
+    buildEmojiIndex(),
   ]);
   const byId = new Map(index.map((e) => [e.id, e]));
   _cats = ((data as any).categories as { id: string; emojis: string[] }[])
@@ -102,10 +85,6 @@ const getFixedCategories = async (): Promise<EmojiCategory[]> => {
         .map((id) => byId.get(id))
         .filter((e): e is EmojiIndexEntry => !!e),
     }))
-    .filter((c) => c.emojis.length > 0)
-    .concat([
-      { id: "games", emojis: index.filter((e) => e.id.startsWith("game_")) },
-      { id: "gaming", emojis: index.filter((e) => e.id.startsWith("gaming_")) },
-    ]);
+    .filter((c) => c.emojis.length > 0);
   return _cats;
 };

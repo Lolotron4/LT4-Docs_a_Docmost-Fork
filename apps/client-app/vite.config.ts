@@ -24,29 +24,9 @@ function localBaseService(): Plugin {
   };
 }
 
-// Mini-Games: Bretter und Regeln kommen unverändert aus apps/client und apps/server (lt4/games). Was dort Server,
-// Freunde oder Node.js braucht, ersetzen die Dateien in src/games.
-function localGameParts(): Plugin {
-  const swaps: [string, RegExp, string][] = [
-    ["/apps/client/src/lt4/games/", /(^|\/)friends\/friends-service$/, "friends.ts"],
-    ["/apps/client/src/lt4/games/", /(^|\/)friends\/page-link-picker$/, "page-link-picker.tsx"],
-    ["/apps/client/src/lt4/games/", /(^|\/)place$/, "place.ts"],
-    ["/apps/server/src/lt4/games/", /(^|\/)undo-random$/, "undo-random.ts"],
-  ];
-  return {
-    name: "lt4-local-games",
-    enforce: "pre",
-    resolveId(source, importer) {
-      const from = importer?.replace(/\\/g, "/");
-      const swap = from && swaps.find(([dir, name]) => from.includes(dir) && name.test(source));
-      return swap ? path.resolve(root, "src/games", swap[2]) : null;
-    },
-  };
-}
-
 // LT4-Docs Client (Tauri). Läuft im System-WebView, Port fest für `tauri dev`.
 export default defineConfig({
-  plugins: [localBaseService(), localGameParts(), react(), lt4Pyodide(), lt4Compilers({ selfHost: false })],
+  plugins: [localBaseService(), react(), lt4Pyodide(), lt4Compilers({ selfHost: false })],
   clearScreen: false,
   server: { port: 1420, strictPort: true },
   envPrefix: ["VITE_", "TAURI_"],
@@ -68,7 +48,6 @@ export default defineConfig({
       "i18next",
       "dayjs",
       "katex",
-      "jotai",
       "@tiptap/core",
       "@tiptap/react",
       "@tiptap/pm",

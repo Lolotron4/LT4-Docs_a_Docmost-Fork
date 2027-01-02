@@ -12,7 +12,6 @@ import {
   IconPlug,
   IconShieldLock,
   IconSparkles,
-  IconMoodSmile,
   IconWebhook,
   IconClockPause,
   IconSpeakerphone,
@@ -141,12 +140,6 @@ const groupedData: DataGroup[] = [
         icon: IconHistory,
         path: "/settings/audit-log",
         permission: "audit",
-      },
-      {
-        label: "Emojis",
-        icon: IconMoodSmile,
-        path: "/settings/emojis",
-        permission: "emojis",
       },
       {
         label: "Webhooks",

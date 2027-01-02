@@ -7,7 +7,7 @@ import { copyPlanets, PLANETS_H, PLANETS_W, PLANET_SHARES, PLANET_TICK, planetAl
 import { BoardProps } from "../board-types";
 import { boardPixels } from "../full-screen";
 import { SEAT_COLORS } from "../catalog";
-import { PauseBar, ReadyScreen, SeatDot, countText } from "../parts";
+import { PauseBar, ReadyScreen, SeatDot } from "../parts";
 import { isTyping } from "../use-directions";
 import { useLiveWorld } from "../use-live-world";
 import { playSound } from "../game-sound";
@@ -151,7 +151,7 @@ export function PlanetsBoard(p: BoardProps) {
   }
   return (
     <Stack gap="xs">
-      {view.rounds !== 1 && <Text ta="center" size="sm">{countText(t, "Round", view.round + (view.pause || game.status !== "running" ? 0 : 1), view.rounds)} · {game.seats.map((_, i) => `${nameOf(i)}: ${view.score[i]}`).join(" · ")}</Text>}
+      {view.rounds > 1 && <Text ta="center" size="sm">{t("Round {{n}} of {{m}}", { n: Math.min(view.round + (view.pause || game.status !== "running" ? 0 : 1), view.rounds), m: view.rounds })} · {game.seats.map((_, i) => `${nameOf(i)}: ${view.score[i]}`).join(" · ")}</Text>}
       {view.pause && (
         <PauseBar {...p}><Text fw={600}>{view.prev.some(Boolean) ? t("{{name}} wins the round", { name: view.prev.flatMap((x: number, i: number) => (x ? [nameOf(i)] : [])).join(", ") }) : t("The computer wins the round")}</Text></PauseBar>
       )}

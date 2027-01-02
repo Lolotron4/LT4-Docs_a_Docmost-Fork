@@ -39,10 +39,8 @@
 #   LT4_BACKUP_SKIP_CHECK  true spielt auch fremde Sicherungen vollständig ein (Standard: false).
 #                  Nur kurz für Sicherungen setzen, denen du voll vertraust.
 #                  Sicherungen liegen in DATA_DIR/docmost/lt4-backups (Anleitung: docs/lt4/sicherungen.md)
-#   LT4_MINECRAFT_ALLOW_PRIVATE  true = Server-Status-Block darf auch Server im eigenen
-#                  Netz abfragen (192.168.x.x, 10.x, Docker-Namen …). Standard false (docs/lt4/server-status.md)
-#   LT4_PALWORLD_REST  Spielerzahlen von Palworld im Server-Status-Block:
-#                  Adresse im Block|REST-Adresse|Admin-Passwort, mehrere mit ; getrennt (docs/lt4/server-status.md)
+#   LT4_MINECRAFT_ALLOW_PRIVATE  true = Minecraft-Status-Block darf auch Server im eigenen
+#                  Netz abfragen (192.168.x.x, 10.x, Docker-Namen …). Standard false (docs/lt4/minecraft-status.md)
 #   ALLOWED_PRIVATE_NETWORKS  Private Netze, die der Server abfragen darf (Link-Vorschau,
 #                  Musik-Player "Stream prüfen"/"Jetzt läuft"), z. B. 192.168.1.0/24 oder all.
 #                  Standard: keine (docs/lt4/musik-player.md)
@@ -116,7 +114,6 @@ services:
       DISABLE_VERSION_CHECK: ${DISABLE_VERSION_CHECK:-false}
       DISABLE_LINK_PREVIEWS: ${DISABLE_LINK_PREVIEWS:-false}
       LT4_MINECRAFT_ALLOW_PRIVATE: ${LT4_MINECRAFT_ALLOW_PRIVATE:-false}
-      LT4_PALWORLD_REST: ${LT4_PALWORLD_REST:-}
       ALLOWED_PRIVATE_NETWORKS: ${ALLOWED_PRIVATE_NETWORKS:-none}
       LT4_PUSH_ENABLED: ${LT4_PUSH_ENABLED:-true}
       LT4_CHAT_RETENTION_DAYS: ${LT4_CHAT_RETENTION_DAYS:-30}

@@ -1,7 +1,5 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 // Spieleliste: Namen, Symbole, Suchwörter und Einstellungen. Namen und Grafiken sind eigene.
-import { ONE_DEVICE } from "./place";
-
 export interface OptionDef {
   key: string;
   label: string;
@@ -21,10 +19,6 @@ export interface GameInfo {
   about: string;
   players: [number, number];
   bots: boolean;
-  /** Zu mehreren an einem Gerät spielbar; "hidden" = verdeckte Karten, vor dem Weitergeben wird abgedeckt. Wie im Server (engines/*) */
-  local?: "open" | "hidden";
-  /** Farben der beiden Seiten, wenn sie nicht den Platzfarben entsprechen */
-  sides?: [string, string];
   /** zusätzliche Suchwörter, damit man das Spiel auch unter bekannten Namen findet */
   search: string;
   /** Spielstände lassen sich speichern und laden */
@@ -39,24 +33,20 @@ const v = (value: string | number | boolean, label = String(value)) => ({ value,
 const YES_NO = (yes: string, no: string) => [v(true, yes), v(false, no)];
 /** Echte Würfel auf dem Tisch: Das Ergebnis wird eingetippt */
 const DICE: OptionDef = { key: "dice", label: "Dice", values: [v("app", "The app rolls"), v("own", "Real dice (enter the result)")] };
-/** Endlos-Modus: überall der Wert 0, es geht weiter, bis man selbst aufhört */
-const ENDLESS = v(0, "Endless");
-/** Für Spiele, bei denen eine Partie sonst aus genau einem Rätsel besteht */
-const SERIES: OptionDef = { key: "series", label: "Length", values: [v(1, "One game"), v(0, "Endless: one after the other")] };
 const LEVELS = [v("easy", "Easy"), v("medium", "Medium"), v("hard", "Hard")];
 const ROUNDS: OptionDef = { key: "rounds", label: "Rounds", values: [v(1), v(3), v(5)] };
 
 export const GAMES: GameInfo[] = [
-  { id: "chess", sides: ["White", "Black"], full: "tall", name: "Chess", icon: "♞", about: "Checkmate the king", players: [2, 2], bots: true, local: "open", search: "schach chess" },
-  { id: "checkers", sides: ["White", "Black"], full: "tall", name: "Checkers", icon: "⛂", about: "Jump over all enemy pieces", players: [2, 2], bots: true, local: "open", search: "dame checkers draughts" },
-  { id: "mill", full: "tall", name: "Nine Men's Morris", icon: "⊞", about: "Three in a row takes a piece", players: [2, 2], bots: true, local: "open", search: "mühle muehle mill morris" },
-  { id: "backgammon", full: "wide", name: "Backgammon", icon: "🎲", about: "Race your checkers home", players: [2, 2], bots: true, local: "open", search: "backgammon", options: [DICE] },
+  { id: "chess", full: "tall", name: "Chess", icon: "♞", about: "Checkmate the king", players: [2, 2], bots: true, search: "schach chess" },
+  { id: "checkers", full: "tall", name: "Checkers", icon: "⛂", about: "Jump over all enemy pieces", players: [2, 2], bots: true, search: "dame checkers draughts" },
+  { id: "mill", full: "tall", name: "Nine Men's Morris", icon: "⊞", about: "Three in a row takes a piece", players: [2, 2], bots: true, search: "mühle muehle mill morris" },
+  { id: "backgammon", full: "wide", name: "Backgammon", icon: "🎲", about: "Race your checkers home", players: [2, 2], bots: true, search: "backgammon", options: [DICE] },
   {
-    id: "barricade", full: "wide", name: "Summit Storm", icon: "⛰️", about: "Climb the summit past the barriers", players: [2, 4], bots: true, local: "open", search: "malefiz barricade sperrstein gipfelsturm",
+    id: "barricade", full: "wide", name: "Summit Storm", icon: "⛰️", about: "Climb the summit past the barriers", players: [2, 4], bots: true, search: "malefiz barricade sperrstein gipfelsturm",
     options: [{ key: "pawns", label: "Pawns needed on the summit", values: [v(1, "1 pawn"), v(2, "2 pawns"), v(3, "3 pawns"), v(5, "All 5 pawns (long)")] }, DICE],
   },
   {
-    id: "conquest", full: "wide", name: "World Realm", icon: "🗺️", about: "Conquer territories with armies", players: [2, 6], bots: true, local: "open", search: "risiko risk weltenreich",
+    id: "conquest", full: "wide", name: "World Realm", icon: "🗺️", about: "Conquer territories with armies", players: [2, 6], bots: true, search: "risiko risk weltenreich",
     options: [
       {
         key: "map", label: "World map",
@@ -70,49 +60,49 @@ export const GAMES: GameInfo[] = [
     ],
   },
   { id: "pool", full: "wide", name: "Pool billiards", icon: "🎱", about: "8-ball with real physics", players: [2, 2], bots: true, search: "pool billard billiard 8-ball" },
-  { id: "connect4", full: "tall", name: "Four in a Row", icon: "🔴", about: "Drop discs, connect four", players: [2, 2], bots: true, local: "open", search: "vier gewinnt connect four" },
+  { id: "connect4", full: "tall", name: "Four in a Row", icon: "🔴", about: "Drop discs, connect four", players: [2, 2], bots: true, search: "vier gewinnt connect four" },
   {
-    id: "ludo", full: "tall", name: "Ludo", icon: "🏠", about: "Bring all four pawns home", players: [2, 8], bots: true, local: "open", search: "mensch ärgere dich nicht aergere ludo rausgeworfen",
+    id: "ludo", full: "tall", name: "Ludo", icon: "🏠", about: "Bring all four pawns home", players: [2, 8], bots: true, search: "mensch ärgere dich nicht aergere ludo rausgeworfen",
     options: [{ key: "board", label: "Board size", values: [v("auto", "Fits the number of players"), v(4, "4 colors"), v(6, "6 colors"), v(8, "8 colors")] }, DICE],
   },
   {
-    id: "battleship", full: "wide", name: "Battleships", icon: "🚢", about: "Find and sink the hidden fleet", players: [2, 2], bots: true, local: "hidden", search: "schiffe versenken battleship",
+    id: "battleship", full: "wide", name: "Battleships", icon: "🚢", about: "Find and sink the hidden fleet", players: [2, 2], bots: true, search: "schiffe versenken battleship",
     options: [
       { key: "fleet", label: "Fleet", values: [v("normal", "5 ships"), v("large", "10 ships")] },
       { key: "again", label: "After a hit", values: YES_NO("Shoot again", "The other side's turn") },
     ],
   },
   {
-    id: "pairs", full: "wide", name: "Find the Pairs", icon: "🃏", about: "Turn over cards and remember them", players: [1, 8], bots: true, local: "open", search: "memory paare finden",
+    id: "pairs", full: "wide", name: "Find the Pairs", icon: "🃏", about: "Turn over cards and remember them", players: [1, 8], bots: true, search: "memory paare finden",
     options: [{ key: "pairs", label: "Pairs", values: [v(18), v(12), v(24), v(32)] }],
   },
   {
-    id: "poker", full: "wide", name: "Poker", icon: "♠️", about: "Texas Hold'em with play chips", players: [2, 8], bots: true, local: "hidden", search: "poker texas holdem",
+    id: "poker", full: "wide", name: "Poker", icon: "♠️", about: "Texas Hold'em with play chips", players: [2, 8], bots: true, search: "poker texas holdem",
     options: [
       { key: "chips", label: "Starting chips", values: [v(1000), v(500), v(2000)] },
       { key: "hands", label: "Hands", values: [v(15), v(10), v(25), v(0, "Until one person has all chips")] },
     ],
   },
   {
-    id: "colors", full: "wide", name: "Colorful Crazy Eights", icon: "🌀", about: "Match color or number, get rid of your cards", players: [2, 8], bots: true, local: "hidden", search: "uno mau mau mau-mau farbwirbel letzte karte",
+    id: "colors", full: "wide", name: "Colorful Crazy Eights", icon: "🌀", about: "Match color or number, get rid of your cards", players: [2, 8], bots: true, search: "uno mau mau mau-mau farbwirbel letzte karte",
     options: [ROUNDS, { key: "stack", label: "Penalty cards", values: YES_NO("Can be passed on", "Draw right away") }],
   },
   {
-    id: "stacks", full: "wide", name: "Empty Stack!", icon: "📚", about: "Empty your stockpile first", players: [2, 6], bots: true, local: "hidden", search: "skip-bo skipbo stapellauf stapel leer",
+    id: "stacks", full: "wide", name: "Empty Stack!", icon: "📚", about: "Empty your stockpile first", players: [2, 6], bots: true, search: "skip-bo skipbo stapellauf stapel leer",
     options: [
       { key: "size", label: "Stockpile", values: [v(10), v(15), v(20), v(30)] },
       { key: "piles", label: "Shared piles", values: [v("up", "4 piles from 1 to 12"), v("mixed", "2 piles from 1 to 12, 2 from 12 to 1"), v("down", "4 piles from 12 to 1")] },
     ],
   },
   {
-    id: "stages", full: "wide", name: "Ten Stages", icon: "🏁", about: "Complete stage after stage with sets and runs", players: [2, 6], bots: true, local: "hidden", search: "phase 10 zehn etappen",
+    id: "stages", full: "wide", name: "Ten Stages", icon: "🏁", about: "Complete stage after stage with sets and runs", players: [2, 6], bots: true, search: "phase 10 zehn etappen",
     options: [{ key: "stages", label: "Length", values: [v(5, "5 stages (short)"), v(10, "10 stages")] }],
   },
   {
     id: "solitaire", full: "tall", name: "Solitaire", icon: "♣️", about: "Alone or as a race with the same cards", players: [1, 8], bots: false, search: "solitär solitaer klondike patience",
-    options: [{ key: "draw", label: "Cards per draw", values: [v(1, "1 card"), v(3, "3 cards")] }, SERIES],
+    options: [{ key: "draw", label: "Cards per draw", values: [v(1, "1 card"), v(3, "3 cards")] }],
   },
-  { id: "elevens", full: "wide", name: "Row of Elevens", icon: "1️⃣", about: "Build rows starting from the 11", players: [2, 6], bots: true, local: "hidden", search: "elfer raus elferreihe" },
+  { id: "elevens", full: "wide", name: "Row of Elevens", icon: "1️⃣", about: "Build rows starting from the 11", players: [2, 6], bots: true, search: "elfer raus elferreihe" },
   {
     id: "categories", name: "City Country River", icon: "✍️", about: "Find words with one letter against the clock", players: [2, 8], bots: false, search: "stadt land fluss",
     options: [
@@ -124,9 +114,9 @@ export const GAMES: GameInfo[] = [
   {
     id: "hangman", name: "Hangman", icon: "🪢", about: "Guess the word letter by letter", players: [1, 8], bots: true, search: "galgenmännchen galgenmaennchen",
     options: [
-      { key: "source", label: "Words", values: ONE_DEVICE ? [v("list", "From the word list")] : [v("players", "Players take turns choosing"), v("list", "From the word list")] },
+      { key: "source", label: "Words", values: [v("players", "Players take turns choosing"), v("list", "From the word list")] },
       { key: "lang", label: "Language of the word list", values: [v("de", "German"), v("en", "English")] },
-      { key: "rounds", label: "Rounds per person", values: [v(1), v(2), v(3), ENDLESS] },
+      { key: "rounds", label: "Rounds per person", values: [v(1), v(2), v(3)] },
     ],
   },
   {
@@ -136,12 +126,11 @@ export const GAMES: GameInfo[] = [
       { key: "level", label: "Difficulty", values: LEVELS },
       { key: "mode", label: "Game mode", values: [v("race", "Race: same puzzle for everyone"), v("coop", "Together on one board")] },
       { key: "help", label: "Mistakes", values: YES_NO("Show right away", "Do not show") },
-      SERIES,
     ],
   },
-  { id: "tictactoe", name: "Tic-Tac-Toe", icon: "⭕", about: "Three in a row on nine fields", players: [2, 2], bots: true, local: "open", search: "tictactoe tic tac toe drei gewinnt xo", options: [ROUNDS] },
+  { id: "tictactoe", name: "Tic-Tac-Toe", icon: "⭕", about: "Three in a row on nine fields", players: [2, 2], bots: true, search: "tictactoe tic tac toe drei gewinnt xo", options: [ROUNDS] },
   {
-    id: "estate", full: "tall", name: "Sea of Houses", icon: "🏘️", about: "Buy plots, build houses and collect rent", players: [2, 6], bots: true, local: "open", search: "monopoly häusermeer haeusermeer immobilien straßen",
+    id: "estate", full: "tall", name: "Sea of Houses", icon: "🏘️", about: "Buy plots, build houses and collect rent", players: [2, 6], bots: true, search: "monopoly häusermeer haeusermeer immobilien straßen",
     options: [{ key: "rounds", label: "Length", values: [v(30, "30 rounds"), v(15, "15 rounds (short)"), v(50, "50 rounds"), v(0, "Until all others are bankrupt (at most 150 rounds)")] }, DICE],
   },
   {
@@ -150,14 +139,13 @@ export const GAMES: GameInfo[] = [
       { key: "size", label: "Board size", values: [v("small", "9 × 9, 10 mines"), v("medium", "16 × 14, 36 mines"), v("large", "24 × 16, 75 mines")] },
       { key: "mode", label: "Game mode", values: [v("race", "Race: same field for everyone"), v("coop", "Together on one board")] },
       { key: "lives", label: "Mines hit until the end", values: [v(1), v(3)] },
-      SERIES,
     ],
   },
   {
     id: "pinball", full: "tall", name: "Pinball", icon: "🕹️", about: "Keep the ball in play and collect points", players: [1, 8], bots: false, search: "flipper pinball",
     options: [
       { key: "table", label: "Pinball table", values: [v("space", "Outer space"), v("jungle", "Jungle temple"), v("neon", "Neon city"), v("volcano", "Volcano"), v("ocean", "Deep sea"), v("polar", "Polar station")] },
-      { key: "balls", label: "Balls per person", values: [v(3), v(5), v(1), ENDLESS] },
+      { key: "balls", label: "Balls per person", values: [v(3), v(5), v(1)] },
     ],
   },
   {
@@ -180,13 +168,13 @@ export const GAMES: GameInfo[] = [
       { key: "field", label: "Obstacles", values: [v("empty", "None"), v("stones", "Stones"), v("rooms", "Four rooms"), v("maze", "Hedges")] },
       { key: "walls", label: "Edge of the field", values: YES_NO("Walls: touching them ends the round", "Open: you come back in on the other side") },
       { key: "speed", label: "Speed", values: [v("normal", "Medium"), v("slow", "Slow"), v("fast", "Fast")] },
-      { key: "rounds", label: "Rounds (alone one or endless)", values: [v(3), v(1), v(5), ENDLESS] },
+      { key: "rounds", label: "Rounds (alone always one)", values: [v(3), v(1), v(5)] },
     ],
   },
   {
     id: "bricks", full: "tall", name: "Brick Breaker", icon: "🏓", about: "Smash all bricks with ball and paddle, ten levels", players: [1, 8], bots: false, search: "steinbrecher breakout arkanoid brick breaker",
     options: [
-      { key: "lives", label: "Lives", values: [v(3), v(5), v(1), v(0, "Endless: lost balls cost points")] },
+      { key: "lives", label: "Lives", values: [v(3), v(5), v(1)] },
       { key: "speed", label: "Speed", values: [v("normal", "Medium"), v("slow", "Slow"), v("fast", "Fast")] },
     ],
   },
@@ -198,7 +186,7 @@ export const GAMES: GameInfo[] = [
         values: [v("mixed", "Mixed"), v("it", "IT and networks"), v("general", "General knowledge"), v("science", "Math and science"), v("pages", "From my pages")],
       },
       { key: "pages", label: "Pages with quiz questions, flashcards or vocabulary", pages: 5, when: (o) => o.topic === "pages" },
-      { key: "count", label: "Number of questions", values: [v(10), v(5), v(15), v(20), ENDLESS] },
+      { key: "count", label: "Number of questions", values: [v(10), v(5), v(15), v(20)] },
       { key: "limit", label: "Time per question", values: [v(20, "20 seconds"), v(10, "10 seconds"), v(30, "30 seconds"), v(60, "1 minute")] },
       { key: "lang", label: "Language", values: [v("de", "German"), v("en", "English")], when: (o) => o.topic !== "pages" },
     ],
@@ -208,7 +196,6 @@ export const GAMES: GameInfo[] = [
     options: [
       { key: "size", label: "Board size", values: [v("medium", "7 × 7"), v("small", "5 × 5"), v("large", "9 × 9"), v("huge", "11 × 11")] },
       { key: "mode", label: "Game mode", values: [v("race", "Race: same puzzle for everyone"), v("coop", "Together on one board")] },
-      SERIES,
     ],
   },
   {
@@ -220,7 +207,7 @@ export const GAMES: GameInfo[] = [
   },
   {
     id: "crates", full: "tall", name: "Crate Pusher", icon: "📦", about: "Push all crates onto the targets", players: [1, 8], bots: false, search: "kistenschieber sokoban lager",
-    options: [{ key: "pack", label: "Difficulty", values: LEVELS }, { key: "count", label: "Number of levels", values: [v(3), v(1), v(5), ENDLESS] }],
+    options: [{ key: "pack", label: "Difficulty", values: LEVELS }, { key: "count", label: "Number of levels", values: [v(3), v(1), v(5)] }],
   },
   {
     id: "codebreaker", name: "Crack the Color Code", icon: "🔐", about: "Find the secret colors with few tries", players: [1, 8], bots: false, search: "farbcode knacken mastermind superhirn",
@@ -228,16 +215,16 @@ export const GAMES: GameInfo[] = [
       { key: "length", label: "Length of the code", values: [v(4), v(5), v(3)] },
       { key: "colors", label: "Colors", values: [v(6), v(8)] },
       { key: "repeat", label: "Same color several times", values: YES_NO("Allowed", "Not allowed") },
-      { key: "rounds", label: "Codes per person", values: [v(1), v(3), v(5), ENDLESS] },
+      { key: "rounds", label: "Codes per person", values: [v(1), v(3), v(5)] },
     ],
   },
-  { id: "fivedice", name: "Five Dice", icon: "🎲", about: "Roll three times and fill 13 fields", players: [1, 8], bots: true, local: "open", search: "kniffel kniffeln yahtzee fünf würfel fuenf wuerfel pasch", options: [DICE] },
+  { id: "fivedice", name: "Five Dice", icon: "🎲", about: "Roll three times and fill 13 fields", players: [1, 8], bots: true, search: "kniffel kniffeln yahtzee fünf würfel fuenf wuerfel pasch", options: [DICE] },
   {
-    id: "reversi", full: "tall", name: "Reversi", icon: "⚫", about: "Enclose pieces and turn them over", players: [2, 2], bots: true, local: "open", search: "reversi othello",
+    id: "reversi", full: "tall", name: "Reversi", icon: "⚫", about: "Enclose pieces and turn them over", players: [2, 2], bots: true, search: "reversi othello",
     options: [{ key: "level", label: "Strength of the computer", values: [v("medium", "Medium"), v("easy", "Easy"), v("hard", "Hard")] }],
   },
   {
-    id: "dots", full: "tall", name: "Dots and Boxes", icon: "🔲", about: "Draw lines and close boxes", players: [2, 6], bots: true, local: "open", search: "käsekästchen kaesekaestchen dots boxes",
+    id: "dots", full: "tall", name: "Dots and Boxes", icon: "🔲", about: "Draw lines and close boxes", players: [2, 6], bots: true, search: "käsekästchen kaesekaestchen dots boxes",
     options: [{ key: "size", label: "Board size", values: [v(5, "5 × 5"), v(4, "4 × 4"), v(7, "7 × 7")] }],
   },
   {
@@ -248,7 +235,7 @@ export const GAMES: GameInfo[] = [
     id: "subnets", name: "Subnet Race", icon: "🌐", about: "Calculate subnets faster than the others (LF5)", players: [1, 8], bots: false, search: "subnetz rennen subnetting ipv4 netzadresse broadcast lf5 lernfeld 5",
     options: [
       { key: "level", label: "Difficulty", values: [v("easy", "Easy: /24 to /28"), v("medium", "Medium: up to /30 and host ranges"), v("hard", "Hard: large networks and splitting")] },
-      { key: "count", label: "Tasks", values: [v(5), v(3), v(10), ENDLESS] },
+      { key: "count", label: "Tasks", values: [v(5), v(3), v(10)] },
     ],
   },
   {
@@ -263,13 +250,13 @@ export const GAMES: GameInfo[] = [
     options: [
       { key: "topic", label: "Texts", values: [v("mixed", "Mixed"), v("it", "IT and technology")] },
       { key: "length", label: "Length", values: [v("medium", "Medium"), v("short", "Short"), v("long", "Long")] },
-      { key: "rounds", label: "Rounds", values: [v(3), v(1), v(5), ENDLESS] },
+      { key: "rounds", label: "Rounds", values: [v(3), v(1), v(5)] },
       { key: "lang", label: "Language", values: [v("de", "German"), v("en", "English")] },
     ],
   },
   {
-    id: "blackjack", name: "Blackjack", icon: "🂡", about: "Get closer to 21 than the dealer, with play chips", players: [1, 6], bots: true, local: "open", search: "blackjack black jack 17 und 4 siebzehn und vier 21 einundzwanzig",
-    options: [{ key: "chips", label: "Starting chips", values: [v(500), v(200), v(1000)] }, { key: "hands", label: "Hands", values: [v(10), v(5), v(20), ENDLESS] }],
+    id: "blackjack", name: "Blackjack", icon: "🂡", about: "Get closer to 21 than the dealer, with play chips", players: [1, 6], bots: true, search: "blackjack black jack 17 und 4 siebzehn und vier 21 einundzwanzig",
+    options: [{ key: "chips", label: "Starting chips", values: [v(500), v(200), v(1000)] }, { key: "hands", label: "Hands", values: [v(10), v(5), v(20)] }],
   },
   {
     id: "craters", full: "wide", name: "Crater Clash", icon: "💥", about: "Aim over the hills and blast craters into the ground", players: [2, 6], bots: true, search: "worms shellshock live kraterschlacht artillerie panzer gorillas scorched earth",
@@ -285,7 +272,7 @@ export const GAMES: GameInfo[] = [
   },
   {
     id: "water", name: "Sort the Water", icon: "🧪", about: "Pour until each glass has only one color", players: [1, 8], bots: false, search: "watersort water sort wasser sortieren farben gläser reagenzglas",
-    options: [{ key: "level", label: "Difficulty", values: [v("easy", "Easy: 5 colors"), v("medium", "Medium: 8 colors"), v("hard", "Hard: 11 colors")] }, { key: "count", label: "Number of levels", values: [v(3), v(1), v(5), ENDLESS] }],
+    options: [{ key: "level", label: "Difficulty", values: [v("easy", "Easy: 5 colors"), v("medium", "Medium: 8 colors"), v("hard", "Hard: 11 colors")] }, { key: "count", label: "Number of levels", values: [v(3), v(1), v(5)] }],
   },
   {
     id: "land", full: "wide", name: "Border Runner", icon: "🚩", about: "Walk around land and make it yours", players: [1, 8], bots: false, search: "land.io landio paper.io splix grenzgänger grenzgaenger gebiet erobern",
@@ -293,7 +280,7 @@ export const GAMES: GameInfo[] = [
       { key: "computers", label: "Computer players", values: [v(3), v(0, "None"), v(1), v(2), v(5)] },
       { key: "minutes", label: "Playing time", values: [v(2, "2 minutes"), v(1, "1 minute"), v(3, "3 minutes"), v(5, "5 minutes")] },
       { key: "speed", label: "Speed", values: [v("normal", "Medium"), v("slow", "Slow"), v("fast", "Fast")] },
-      { key: "rounds", label: "Rounds", values: [v(1), v(3), ENDLESS] },
+      { key: "rounds", label: "Rounds", values: [v(1), v(3)] },
     ],
   },
   {
@@ -301,14 +288,14 @@ export const GAMES: GameInfo[] = [
     options: [
       { key: "map", label: "Circuit board", values: [v("board", "Mainboard"), v("rack", "Server rack (long track)"), v("spiral", "Spiral")] },
       { key: "level", label: "Difficulty", values: [v("medium", "Medium"), v("easy", "Easy"), v("hard", "Hard")] },
-      { key: "waves", label: "Waves", values: [v(15), v(10, "10 (short)"), v(25, "25 (long)"), v(0, "Endless: a failed server restarts")] },
+      { key: "waves", label: "Waves", values: [v(15), v(10, "10 (short)"), v(25, "25 (long)")] },
     ],
   },
   {
     id: "bubbles", full: "tall", name: "Soap Bubbles", icon: "🫧", about: "Shoot bubbles, three of a color pop", players: [1, 8], bots: false, search: "bubble shooter puzzle bobble seifenblasen kugeln",
     options: [
       { key: "level", label: "Difficulty", values: [v("medium", "Medium: 5 colors"), v("easy", "Easy: 4 colors"), v("hard", "Hard: 6 colors")] },
-      { key: "fields", label: "Fields to clear", values: [v(2), v(1), v(4), ENDLESS] },
+      { key: "fields", label: "Fields to clear", values: [v(2), v(1), v(4)] },
     ],
   },
   {
@@ -317,7 +304,7 @@ export const GAMES: GameInfo[] = [
       { key: "topic", label: "Texts", values: [v("mixed", "Mixed"), v("sayings", "Sayings"), v("it", "IT and technology")] },
       { key: "level", label: "Difficulty", values: [v("easy", "Easy: almost half of the letters given"), v("medium", "Medium: a quarter given"), v("hard", "Hard: hardly any given")] },
       { key: "errors", label: "Mistakes per text", values: [v(3), v(5), v(0, "Any number, 10 seconds each")] },
-      { key: "rounds", label: "Number of texts", values: [v(1), v(3), v(5), ENDLESS] },
+      { key: "rounds", label: "Number of texts", values: [v(1), v(3), v(5)] },
       { key: "lang", label: "Language", values: [v("de", "German"), v("en", "English")] },
     ],
   },
@@ -327,7 +314,7 @@ export const GAMES: GameInfo[] = [
       { key: "computers", label: "Computer players (alone at least one)", values: [v(1), v(0, "None"), v(2), v(3)] },
       { key: "level", label: "Strength of the computer", values: [v("medium", "Medium"), v("easy", "Easy"), v("hard", "Hard")] },
       { key: "size", label: "Number of planets", values: [v("medium", "Medium"), v("small", "Few"), v("large", "Many")] },
-      { key: "rounds", label: "Rounds", values: [v(1), v(3), ENDLESS] },
+      { key: "rounds", label: "Rounds", values: [v(1), v(3)] },
     ],
   },
   {
@@ -341,32 +328,6 @@ export const GAMES: GameInfo[] = [
         ],
       },
       { key: "guard", label: "Auto-clicker protection", values: [v("on", "On: overheats when an auto-clicker clicks"), v("off", "Off")] },
-    ],
-  },
-  {
-    id: "dataworks", full: "wide", saves: true, idle: true, name: "Data Works", icon: "🗄️", about: "Connect modules with cables and grow a data center that keeps running on its own", players: [1, 8], bots: false,
-    search: "datenwerk upload labs idle incremental knoten kabel dateien download server rechenzentrum automatisierung",
-    options: [
-      {
-        key: "end", label: "The game ends",
-        values: [
-          v("never", "Never: your data center stays"), v("m30", "After 30 minutes"), v("m60", "After 1 hour"), v("m1440", "After 1 day"),
-          v("c6", "At 1 million credits"), v("c9", "At 1 billion credits"), v("c12", "At 1 trillion credits (long)"),
-        ],
-      },
-    ],
-  },
-  {
-    id: "scratch", full: "wide", saves: true, idle: true, name: "Scratch Kiosk", icon: "🎟️", about: "Scratch tickets, collect bottle caps and expand your kiosk", players: [1, 8], bots: false,
-    search: "rubbelkiosk rubbellos rubbellose rubbeln lose scratchcard scratch card scritchy scratchy idle incremental clicker klicker kronkorken",
-    options: [
-      {
-        key: "end", label: "The game ends",
-        values: [
-          v("never", "Never: your kiosk stays"), v("m10", "After 10 minutes"), v("m30", "After 30 minutes"), v("m60", "After 1 hour"), v("m1440", "After 1 day"),
-          v("c6", "At 1 million bottle caps"), v("c9", "At 1 billion bottle caps"), v("c12", "At 1 trillion bottle caps (long)"),
-        ],
-      },
     ],
   },
   {
@@ -449,37 +410,12 @@ export const GAMES: GameInfo[] = [
     ],
   },
   {
-    id: "runes", full: "wide", name: "Rune Workshop", icon: "🪄", about: "Build your own spells from runes and fight your way room by room", players: [1, 4], bots: false,
-    search: "runenwerkstatt zauberhandwerk magicraft zauber zauberstab magie magic wand spell craft runen roguelike dungeon noita boss",
-    options: [
-      { key: "mode", label: "Mode", values: [v("coop", "Together through the same rooms (or alone)"), v("versus", "Compete: everyone on their own, same rooms and rewards")] },
-      { key: "level", label: "Difficulty", values: [v("medium", "Medium"), v("easy", "Easy"), v("hard", "Hard")] },
-      { key: "rooms", label: "Length", values: [v(15, "15 rooms, three bosses"), v(10, "10 rooms, two bosses"), v(5, "5 rooms, one boss (short)"), v(0, "Endless")] },
-    ],
-  },
-  {
     id: "scrap", full: "wide", saves: true, name: "Scrap and Debt", icon: "🧾", about: "Take old devices apart, pay your bills and get rid of the loan", players: [1, 8], bots: false,
     search: "schrott schulden bills must be paid rechnungen bezahlen kredit schrottplatz sparschwein hammer incremental roguelite pleite",
     options: [
       { key: "loan", label: "Loan", values: [v("medium", "€500,000"), v("short", "€20,000 (short)"), v("long", "€20 million (long)")] },
       { key: "level", label: "Bills", values: [v("medium", "Normal"), v("easy", "Low"), v("hard", "High")] },
       { key: "days", label: "The game ends", values: [v(0, "When the loan is paid off"), v(15, "After 15 days (short)"), v(30, "After 30 days")] },
-    ],
-  },
-  {
-    id: "patterns", full: "wide", saves: true, idle: true, name: "Pattern Works", icon: "🧩", about: "Build a factory with belts and machines that makes mosaic tiles", players: [1, 6], bots: false,
-    search: "musterwerk shapez formen fabrik factory factorio automatisierung automation fließband förderband belts muster mosaik fliesen",
-    options: [
-      { key: "mode", label: "With several people", values: [v("own", "Everyone builds their own factory"), v("coop", "Together: one factory for all")] },
-      { key: "end", label: "The game ends", values: [v("never", "Never: your factory stays"), v("o9", "After 9 orders"), v("o24", "After all 24 fixed orders (long)"), v("m30", "After 30 minutes of playing time"), v("m60", "After 1 hour of playing time")] },
-    ],
-  },
-  {
-    id: "heap", saves: true, idle: true, name: "Wire Puller", icon: "🔌", about: "Walk through a 3D hall, untangle a huge heap of cables and bring the internet back", players: [1, 6], bots: false,
-    search: "strippenzieher untangle the internet kabel kabelsalat entwirren netzwerk rechenzentrum datacenter 3d ego perspektive first person koop",
-    options: [
-      { key: "mode", label: "With several people", values: [v("coop", "Together in one hall"), v("own", "Race: everyone has their own hall")] },
-      { key: "halls", label: "Length", values: [v(5, "All five halls (long)"), v(1, "Only the garage (short)"), v(2, "Two halls"), v(3, "Three halls")] },
     ],
   },
   {
@@ -534,7 +470,7 @@ export const GAMES: GameInfo[] = [
     ],
   },
   {
-    id: "duel", full: "wide", name: "Card Creatures", icon: "🐉", about: "Play creatures and spells and defeat the leader of the other side", players: [2, 2], bots: true, local: "hidden",
+    id: "duel", full: "wide", name: "Card Creatures", icon: "🐉", about: "Play creatures and spells and defeat the leader of the other side", players: [2, 2], bots: true,
     search: "karten-wesen kartenwesen hearthstone sammelkarten kartenduell duell magic yugioh pokemon tcg ccg trading card game deck deckbau wesen zauber",
     options: [
       { key: "decks", label: "Decks", values: [v("ready", "Ready-made or your own"), v("draft", "Draft: put it together card by card")] },
@@ -561,10 +497,3 @@ export const isIdle = (id: string) => !!gameInfo(id)?.idle;
 
 /** Spielfarben der Plätze 0–7, gut unterscheidbar; dazu steht überall die Platznummer oder der Name. */
 export const SEAT_COLORS = ["#e03131", "#1971c2", "#2f9e44", "#f08c00", "#9c36b5", "#0c8599", "#e64980", "#5c4033"];
-
-export type GameOptions = Record<string, string | number | boolean>;
-/** Einstellungen aus einem Block, sonst die Standardwerte. Werte, die es nicht (mehr) gibt, fallen weg. */
-export const startOptions = (game: GameInfo, preset: GameOptions = {}): GameOptions =>
-  Object.fromEntries(
-    (game.options ?? []).map((o) => [o.key, o.values ? (o.values.find((v) => v.value === preset[o.key]) ?? o.values[0]).value : typeof preset[o.key] === "string" ? preset[o.key] : ""]),
-  );

@@ -87,13 +87,9 @@ export default function ReadonlyPageEditor({
             ext.name === "minecraftStatus" && shareId && pageId
             ? ext.configure({ sharePageId: pageId })
             : // LT4: Musik-Player auf Freigaben ohne Server-Abfragen/Hochladen
-              // und Mini-Games nur als Hinweis, gespielt wird mit Konto
-              (ext.name === "musicPlayer" || ext.name === "gameBlock") && (shareId || spaceSlug)
+              ext.name === "musicPlayer" && (shareId || spaceSlug)
               ? ext.configure({ shared: true })
-              : // LT4: Stream-Player auf Freigaben über Seite + Block abfragen
-                ext.name === "streamPlayer" && (shareId || spaceSlug)
-                ? ext.configure(shareId && pageId ? { sharePageId: pageId } : { noLookup: true })
-                : ext,
+              : ext,
       );
 
     return [

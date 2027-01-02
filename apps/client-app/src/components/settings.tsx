@@ -5,7 +5,6 @@ import {
   Alert,
   Badge,
   Button,
-  Divider,
   Group,
   Modal,
   Radio,
@@ -25,7 +24,6 @@ import type { BioStatus, LockKind, ServerEntry, VaultStatus } from "../lib/types
 import { LOCK_LABELS, LockSetup } from "./lock";
 import { useAppVersion } from "../lib/use-app-version";
 import { PushSettings } from "./push-settings";
-import { ExportAppData, ImportAppData } from "./transfer";
 import { UpdateSettings } from "./updates";
 
 /** Normalisiert eine eingegebene Server-Adresse (https:// ergänzen, Pfad entfernen). */
@@ -300,11 +298,6 @@ function DataSettings({ onWiped }: { onWiped: () => void }) {
   const [word, setWord] = useState("");
   return (
     <Stack>
-      <ExportAppData />
-      <Divider />
-      <ImportAppData />
-      <Divider />
-      <Text fw={600}>Alles löschen</Text>
       <Text size="sm">
         Alle Seiten, Bilder, Datenbanken, Antworten in Aufgaben-Blöcken (z. B. Anwesenheit im
         Sitzplan) und Einstellungen liegen verschlüsselt nur auf diesem Gerät (XChaCha20-Poly1305). Hier kannst
@@ -343,10 +336,9 @@ export function SettingsModal({
   onWiped: () => void;
   initialTab?: string;
 }) {
-  const [tab, setTab] = useState<string | null>(initialTab);
   return (
     <Modal opened={opened} onClose={onClose} title="Einstellungen" size="lg">
-      <Tabs value={tab} onChange={setTab} keepMounted={false}>
+      <Tabs defaultValue={initialTab} keepMounted={false}>
         <Tabs.List mb="md">
           <Tabs.Tab value="lock">App-Sperre</Tabs.Tab>
           <Tabs.Tab value="servers">Server</Tabs.Tab>
@@ -364,7 +356,7 @@ export function SettingsModal({
           <PushSettings />
         </Tabs.Panel>
         <Tabs.Panel value="updates">
-          <UpdateSettings onExport={() => setTab("data")} />
+          <UpdateSettings />
         </Tabs.Panel>
         <Tabs.Panel value="data">
           <DataSettings onWiped={onWiped} />

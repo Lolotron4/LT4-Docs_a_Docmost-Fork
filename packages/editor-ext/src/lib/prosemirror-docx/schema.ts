@@ -43,9 +43,7 @@ import { normalizeVocabEntries, vocabUsableEntries } from '../vocab/vocab-utils'
 import { matchingTask, matchingToPlainLines } from '../matching/matching-utils';
 import { timerToPlainText } from '../timer/timer-utils';
 import { mcStatusToPlainText } from '../minecraft-status/minecraft-status-utils';
-import { gameBlockToPlainLines } from '../game-block/game-block-utils';
 import { mcCommandLines, normalizeMcEntries } from '../command-block/command-block-utils';
-import { factRowHref, normalizeFactBaseline, normalizeFactCards, viewFactCards } from '../fact-sheet/fact-sheet-utils';
 import { plotToPlainText } from '../plot/plot-utils';
 import { geometryToPlainText } from '../geometry/geometry-utils';
 import { CODE_RUN_LANGUAGE_LABEL, codeRunBlocksSummary, normalizeCodeRunLanguage } from '../code-run/code-run-utils';
@@ -60,7 +58,6 @@ import { networkToPlainText } from '../network/network-model';
 import { periodicToPlainText } from '../science/periodic';
 import { mindmapToLines } from '../mindmap/mindmap-utils';
 import { noteblockToPlainText } from '../noteblock/noteblock-utils';
-import { streamPlayerToPlainText } from '../stream-player/stream-player-utils';
 import { musicPlayerToPlainText, normalizeMusicTrack } from '../music-player/music-player-utils';
 
 export type DocxImageResolver = OptionsAsync['getImageBuffer'];
@@ -610,11 +607,6 @@ export const defaultAsyncNodes: NodeSerializerAsync = {
   musicCover() {
     // Albumbild: in Word nur die Titelliste
   },
-  // LT4: Stream-Player als Zeile mit Adresse (abspielen geht nur online)
-  streamPlayer(state, node) {
-    state.text(streamPlayerToPlainText(node.attrs as any), { bold: true });
-    state.closeBlock(node);
-  },
   // LT4: Minecraft-Server-Status als Zeile mit Adresse (Live-Status gibt es nur online)
   minecraftStatus(state, node) {
     state.text(mcStatusToPlainText(node.attrs as any), { bold: true });
@@ -631,49 +623,6 @@ export const defaultAsyncNodes: NodeSerializerAsync = {
       if (l.command) state.text(l.command, { font: { name: 'Courier New' } } as any);
       state.closeBlock(node);
     }
-  },
-  // LT4: Steckbrief: je Karte eine Überschrift, darunter "Bezeichnung: Wert"
-  factSheet(state, node) {
-    const a = node.attrs as any;
-    const head = [a.title, a.asOf && `Stand ${a.asOf}`].filter(Boolean).join(' – ');
-    if (head) {
-      state.text(head, { bold: true });
-      state.closeBlock(node);
-    }
-    for (const c of viewFactCards(normalizeFactCards(a.cards), normalizeFactBaseline(a.baseline))) {
-      if (c.card.title) {
-        state.text(c.card.title, { bold: true, strike: c.change === 'removed' });
-        state.closeBlock(node);
-      }
-      for (const { row, change, oldLabel, oldValue } of c.rows) {
-        const strike = change === 'removed';
-        if (row.kind === 'heading') {
-          state.text(row.label, { italics: true, strike });
-        } else {
-          if (row.label) state.text(`${row.label}: `, { bold: true, strike });
-          if (oldLabel || oldValue) {
-            state.text(oldValue || oldLabel, { strike: true });
-            state.text(' → ');
-          }
-          const href = strike ? null : factRowHref(row);
-          if (href && /^(https?|mailto):/i.test(href)) {
-            state.current.push(
-              new ExternalHyperlink({ link: href, children: [new TextRun({ text: row.value, style: 'Hyperlink' })] }),
-            );
-          } else {
-            state.text(row.value, { strike });
-          }
-        }
-        state.closeBlock(node);
-      }
-    }
-  },
-  // LT4: Mini-Game: Name und Hinweis, gespielt wird nur auf der Seite
-  gameBlock(state, node) {
-    gameBlockToPlainLines(node.attrs as any).forEach((line, i) => {
-      state.text(line, { bold: !i });
-      state.closeBlock(node);
-    });
   },
   pageBreak(state, node) {
     state.closeBlock(node, { pageBreakBefore: true });

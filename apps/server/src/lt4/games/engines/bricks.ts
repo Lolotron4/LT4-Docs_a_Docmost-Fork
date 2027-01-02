@@ -19,7 +19,7 @@ export const bricks: GameEngine<BricksState> = {
   max: 8,
   bots: false,
   undo: false,
-  options: { lives: [3, 5, 1, 0], speed: ['normal', 'slow', 'fast'] },
+  options: { lives: [3, 5, 1], speed: ['normal', 'slow', 'fast'] },
   setup(n, o, rng) {
     const run = newBricksRun(rng.int(1_000_000_000), Number(o.lives), String(o.speed));
     return { log: [], seats: range(n).map(() => ({ run: structuredClone(run), done: false })) };
@@ -40,7 +40,7 @@ export const bricks: GameEngine<BricksState> = {
   },
   view: (s, seat) => ({
     levels: BRICKS_LEVELS.length, log: s.log, run: seat === null ? null : s.seats[seat].run,
-    seats: s.seats.map(({ run, done }) => ({ done, score: run.score, level: run.level, lives: run.lives, endless: !!run.endless, cells: run.cells.join('') })),
+    seats: s.seats.map(({ run, done }) => ({ done, score: run.score, level: run.level, lives: run.lives, cells: run.cells.join('') })),
   }),
   result(s) {
     if (s.seats.some((x) => !x.done)) return null;

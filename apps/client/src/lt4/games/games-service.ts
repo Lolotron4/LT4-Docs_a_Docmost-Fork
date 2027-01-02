@@ -22,8 +22,6 @@ export interface IGameSeat {
   away: boolean;
   /** gewähltes Design der Figuren, null = Standard */
   look: string | null;
-  /** Platz am gemeinsamen Gerät: eingegebener Name, leer = Standardname; null = gewöhnlicher Platz */
-  local: string | null;
 }
 export interface IGame {
   id: string;
@@ -50,7 +48,7 @@ export interface IGame {
 export type GameTarget = { conversationId: string } | { invite: string[] };
 export interface IGameState {
   game: IGame;
-  /** eigener Platz, null = nur zuschauen. Am gemeinsamen Gerät der Platz, der gerade dran ist */
+  /** eigener Platz, null = nur zuschauen */
   seat: number | null;
   /** Uhrzeit des Servers beim Abruf */
   now: number;
@@ -62,14 +60,8 @@ export interface IGameState {
 export const GAME_KEY = "lt4-game";
 export const MY_GAMES_KEY = "lt4-my-games";
 
-/** Spielen hier mehrere Personen an einem Gerät? */
-export const isShared = (game: Pick<IGame, "seats">) => game.seats.some((s) => typeof s.local === "string");
-
 /** Geöffnetes Spielfenster (Spiel-ID). */
 export const openGameAtom: PrimitiveAtom<string | null> = atom<string | null>(null) as PrimitiveAtom<string | null>;
-
-/** Spiel, das gerade in einem Block auf der Seite läuft. Höchstens eines, damit Tasten eindeutig bleiben. */
-export const inlineGameAtom: PrimitiveAtom<{ block: string; id: string } | null> = atom<{ block: string; id: string } | null>(null) as PrimitiveAtom<{ block: string; id: string } | null>;
 
 const post = async <T>(url: string, body: object = {}) => (await api.post<T>(`/lt4-games/${url}`, body)).data;
 
@@ -108,11 +100,9 @@ export function useCreateGame() {
       options: Record<string, unknown>;
       bots: number;
       turnMinutes: number;
-      /** Namen aller Personen an diesem Gerät */
-      local?: string[];
     }) => {
       const looks = savedLooks();
-      return post<{ id: string; status: IGame["status"] }>("create", { ...input, look: looks.own, botLook: input.local ? looks.guest : looks.computer });
+      return post<{ id: string; status: IGame["status"] }>("create", { ...input, look: looks.own, botLook: looks.computer });
     },
     onError,
   });
