@@ -15,10 +15,14 @@ import {
   normalizeFactBaseline,
   normalizeFactCards,
   normalizeFactColumns,
-  viewFactCards,
+  normalizeFactSections,
+  readFactContent,
+  viewFactSections,
   type FactBaseline,
   type FactCard,
   type FactRowView,
+  type FactSection,
+  type FactSectionView,
 } from './fact-sheet-utils';
 
 export interface FactSheetAttributes {
@@ -30,6 +34,8 @@ export interface FactSheetAttributes {
   columns: number;
   cards: FactCard[];
   baseline: FactBaseline | null;
+  /** Erst ab zwei Abschnitten gefüllt; title, asOf und columns sind immer die des ersten */
+  sections: FactSection[];
 }
 
 export interface FactSheetOptions {
@@ -69,6 +75,32 @@ function rowSpec({ row, change, oldLabel, oldValue }: FactRowView): any[] {
   return out;
 }
 
+function sectionSpec({ section, cards }: FactSectionView): any[] {
+  const { title, asOf } = section;
+  const head = [title && ['strong', {}, title], asOf && `${title ? ' – ' : ''}Stand ${asOf}`].filter(Boolean);
+  const specs = cards.map((c) => {
+    const out: any[] = ['div', { class: 'lt4-fact-card' }];
+    if (c.card.title) out.push(['p', {}, [c.change === 'removed' ? 's' : 'strong', {}, c.card.title]]);
+    let list: any[] | null = null;
+    for (const r of c.rows) {
+      if (r.row.kind === 'heading') {
+        list = null;
+        out.push(['p', {}, [r.change === 'removed' ? 's' : 'strong', {}, r.row.label]]);
+        continue;
+      }
+      if (!list) out.push((list = ['ul', {}]));
+      list.push(rowSpec(r));
+    }
+    return out;
+  });
+  return [
+    'div',
+    { class: 'lt4-fact-section' },
+    ...(head.length ? [['p', {}, ...head]] : []),
+    ['div', { class: 'lt4-fact-cards' }, ...specs],
+  ];
+}
+
 export const FactSheet = Node.create<FactSheetOptions>({
   name: 'factSheet',
   group: 'block',
@@ -103,6 +135,14 @@ export const FactSheet = Node.create<FactSheetOptions>({
           'data-cards': JSON.stringify(normalizeFactCards(attrs.cards)),
         }),
       },
+      sections: {
+        default: [],
+        parseHTML: (el: HTMLElement) => normalizeFactSections(parseJson(el.getAttribute('data-sections'))),
+        renderHTML: (attrs: Record<string, any>) => {
+          const sections = normalizeFactSections(attrs.sections);
+          return sections.length ? { 'data-sections': JSON.stringify(sections) } : {};
+        },
+      },
       baseline: {
         default: null,
         parseHTML: (el: HTMLElement) => normalizeFactBaseline(parseJson(el.getAttribute('data-baseline'))),
@@ -119,23 +159,7 @@ export const FactSheet = Node.create<FactSheetOptions>({
   },
 
   renderHTML({ node, HTMLAttributes }) {
-    const a = node.attrs as FactSheetAttributes;
-    const head = [a.title && ['strong', {}, a.title], a.asOf && `${a.title ? ' – ' : ''}Stand ${a.asOf}`].filter(Boolean);
-    const cards = viewFactCards(normalizeFactCards(a.cards), normalizeFactBaseline(a.baseline)).map((c) => {
-      const out: any[] = ['div', { class: 'lt4-fact-card' }];
-      if (c.card.title) out.push(['p', {}, [c.change === 'removed' ? 's' : 'strong', {}, c.card.title]]);
-      let list: any[] | null = null;
-      for (const r of c.rows) {
-        if (r.row.kind === 'heading') {
-          list = null;
-          out.push(['p', {}, [r.change === 'removed' ? 's' : 'strong', {}, r.row.label]]);
-          continue;
-        }
-        if (!list) out.push((list = ['ul', {}]));
-        list.push(rowSpec(r));
-      }
-      return out;
-    });
+    const rows = viewFactSections(readFactContent(node.attrs));
     return [
       'div',
       mergeAttributes(
@@ -143,14 +167,12 @@ export const FactSheet = Node.create<FactSheetOptions>({
         this.options.HTMLAttributes,
         HTMLAttributes,
       ),
-      ...(head.length ? [['p', {}, ...head]] : []),
-      ...(cards.length ? [['div', { class: 'lt4-fact-cards' }, ...cards]] : []),
+      ...rows.map((row) => ['div', { class: 'lt4-fact-row' }, ...row.map(sectionSpec)]),
     ] as any;
   },
 
   renderText({ node }) {
-    const a = node.attrs as FactSheetAttributes;
-    return factSheetToPlainText(String(a.title ?? ''), String(a.asOf ?? ''), normalizeFactCards(a.cards));
+    return factSheetToPlainText(readFactContent(node.attrs));
   },
 
   addNodeView() {
@@ -174,7 +196,7 @@ export const FactSheet = Node.create<FactSheetOptions>({
         ({ commands }) =>
           commands.insertContent({
             type: this.name,
-            attrs: { title: '', asOf: '', columns: 0, cards: [], baseline: null, ...opts, blockId: createFactId() },
+            attrs: { title: '', asOf: '', columns: 0, cards: [], baseline: null, sections: [], ...opts, blockId: createFactId() },
           }),
     };
   },

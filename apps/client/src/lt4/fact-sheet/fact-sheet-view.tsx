@@ -5,28 +5,15 @@
  */
 import { useMemo } from "react";
 import { NodeViewWrapper, type NodeViewProps } from "@tiptap/react";
-import {
-  normalizeFactBaseline,
-  normalizeFactCards,
-  normalizeFactColumns,
-  stopFieldDragStart,
-} from "@docmost/editor-ext";
+import { readFactContent, stopFieldDragStart, writeFactContent, type FactContent } from "@docmost/editor-ext";
 import { useEditable } from "../code-run/use-editable";
-import FactEdit, { type FactContent } from "./fact-edit";
+import FactEdit from "./fact-edit";
 import FactRead from "./fact-read";
 import classes from "./fact-sheet.module.css";
 
-const readContent = (attrs: Record<string, any>): FactContent => ({
-  title: String(attrs.title ?? ""),
-  asOf: String(attrs.asOf ?? ""),
-  columns: normalizeFactColumns(attrs.columns),
-  cards: normalizeFactCards(attrs.cards),
-  baseline: normalizeFactBaseline(attrs.baseline),
-});
-
 export default function FactSheetView({ node, editor, getPos, updateAttributes, deleteNode }: NodeViewProps) {
   const canEdit = useEditable(editor);
-  const content = useMemo(() => readContent(node.attrs), [node.attrs]);
+  const content = useMemo(() => readFactContent(node.attrs), [node.attrs]);
 
   /**
    * Immer auf dem neuesten Stand des Dokuments ändern, damit gleichzeitiges
@@ -37,7 +24,7 @@ export default function FactSheetView({ node, editor, getPos, updateAttributes, 
       const pos = getPos();
       const cur = typeof pos === "number" ? editor.state.doc.nodeAt(pos) : null;
       if (!cur || cur.type.name !== "factSheet" || cur.attrs.blockId !== node.attrs.blockId) return;
-      updateAttributes(fn(readContent(cur.attrs)));
+      updateAttributes(writeFactContent(fn(readFactContent(cur.attrs))));
     } catch {
       /* Block wurde gerade gelöscht */
     }
@@ -58,7 +45,7 @@ export default function FactSheetView({ node, editor, getPos, updateAttributes, 
           onUndo={() => (editor.commands as any).undo?.()}
         />
       ) : (
-        <FactRead {...content} />
+        <FactRead content={content} />
       )}
     </NodeViewWrapper>
   );

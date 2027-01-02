@@ -13,19 +13,30 @@ Im Editor `/` tippen und **Steckbrief** wählen (Suchbegriffe: steckbrief, setup
 | Person | Über mich, Favoriten, Schule und Beruf |
 | Minecraft-Server-Infos | Beitreten, Welt, Technik |
 
-Über **Karten aus Vorlage** lassen sich später weitere Karten dazuholen. Bis zu 30 Karten mit je 100 Zeilen sind möglich.
+Über **Karten aus Vorlage** lassen sich später weitere Karten dazuholen. Bis zu 60 Karten mit je 100 Zeilen sind möglich.
 
 ## Ausfüllen
 
 - Direkt in die Karte klicken und schreiben. `Enter` springt von der Bezeichnung zum Wert und danach in eine neue Zeile, `Umschalt+Enter` macht im Feld einen Umbruch. `Rücktaste` in einer leeren Zeile löscht sie.
-- **Stand**: oben rechts frei eintragen oder mit dem Kalender-Knopf auf den aktuellen Monat setzen.
+- **Stand**: neben der Überschrift frei eintragen oder mit dem Kalender-Knopf auf den aktuellen Monat setzen.
 - **⋯ an einer Zeile**: Link, Symbol, verschieben, Zeile oder Zwischenüberschrift darunter einfügen, kopieren, löschen.
 - **⋯ an einer Karte**: Symbol, verschieben, als Text kopieren, duplizieren, löschen.
-- **⋯ oben rechts**: Karten pro Reihe (automatisch oder 1 bis 6), alles als Text kopieren, Block löschen.
-- **Verschieben**: Karten und Zeilen am Griff (⠿) ziehen, auch in eine andere Karte und auch mit dem Finger. Mit der Tastatur: Griff anwählen und Pfeiltasten drücken.
-- Gelöschte Zeilen und Karten holt **Rückgängig** unter den Karten zehn Sekunden lang zurück.
+- **⋯ neben dem Stand**: Karten pro Reihe (automatisch oder 1 bis 6), als Text kopieren, löschen und alles rund um Abschnitte.
+- **Verschieben**: Karten und Zeilen am Griff (⠿) ziehen, auch in eine andere Karte oder einen anderen Abschnitt und auch mit dem Finger. Mit der Tastatur: Griff anwählen und Pfeiltasten drücken.
+- Gelöschte Zeilen, Karten und Abschnitte holt **Rückgängig** unter den Karten zehn Sekunden lang zurück.
 
 **Zeilen ohne Wert** sehen nur Schreibende. Vorlagen müssen also nicht ganz ausgefüllt werden.
+
+## Mehrere Abschnitte
+
+Ein Steckbrief kann mehrere Haupt-Überschriften haben, jede mit eigenem Stand, eigenen Karten und eigener Zahl von Karten pro Reihe. Dafür gibt es unten im Block zwei Knöpfe:
+
+- **Abschnitt darunter** beginnt eine neue Reihe.
+- **Abschnitt daneben** setzt die Überschrift rechts neben die letzte. Bis zu drei Abschnitte passen nebeneinander.
+
+Ein neuer Abschnitt startet mit einer Vorlage, einer leeren Karte oder einer Karte, die man hineinzieht. Unter **⋯ neben dem Stand** lassen sich Abschnitte auch dazwischen einfügen, neben den Abschnitt darüber oder in eine neue Reihe stellen, tauschen und löschen. Möglich sind bis zu 20 Abschnitte.
+
+Auf schmalen Bildschirmen stehen alle Abschnitte untereinander. Lesende sehen nur Abschnitte, in denen etwas ausgefüllt ist.
 
 ## Ansehen
 
@@ -34,7 +45,7 @@ Lesende sehen nur die Karten. Ein Klick auf einen Wert kopiert ihn, z. B. eine S
 ## Alt und neu vergleichen
 
 1. Den alten Stand eintragen und **Alt und neu vergleichen** anklicken. Der Block merkt sich diesen Stand.
-2. Danach ganz normal ändern. Geänderte Werte sind gelb markiert und zeigen den alten Wert durchgestrichen, Neues ist grün, Gelöschtes rot. Verschieben zählt nicht als Änderung.
+2. Danach ganz normal ändern. Geänderte Werte sind gelb markiert und zeigen den alten Wert durchgestrichen, Neues ist grün, Gelöschtes rot. Verschieben zählt nicht als Änderung. Bei mehreren Abschnitten den Stand des geänderten Abschnitts selbst anpassen.
 
 Das Datum des alten Stands steht unten neben „Verglichen mit“ und lässt sich ändern. Einzelne alte Werte lassen sich unter **⋯ > Alter Wert** von Hand eintragen. **Ab jetzt neu vergleichen** nimmt den jetzigen Stand als alten, **Vergleich beenden** entfernt die Markierungen und den gemerkten Stand.
 

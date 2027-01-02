@@ -11,9 +11,11 @@ export type FactDragKind = "card" | "row";
 export interface FactDrop {
   /** Zeile: Zielkarte */
   cardId: string;
+  /** Karte: Zielabschnitt */
+  sectionId: string;
   /** Stelle, gezählt ohne das gezogene Element */
   index: number;
-  /** Element, an dem die Markierung sitzt, "" = am Ende der Karte */
+  /** Element, an dem die Markierung sitzt, "" = am Ende der Karte bzw. leerer Abschnitt */
   anchorId: string;
   side: "before" | "after";
   /** Karten liegen nebeneinander (Markierung senkrecht) */
@@ -52,14 +54,19 @@ export function findFactDrop(root: HTMLElement, kind: FactDragKind, id: string, 
         null,
       );
   if (kind === "card") {
-    const cards = all.filter((el) => el.dataset.factCard !== id);
+    const section = nearest([...root.querySelectorAll<HTMLElement>("[data-fact-section]")])?.el;
+    if (!section) return null;
+    const sectionId = section.dataset.factSection!;
+    const inSection = all.filter((el) => section.contains(el));
+    const cards = inSection.filter((el) => el.dataset.factCard !== id);
     const hit = nearest(cards);
-    if (!hit) return null;
+    if (!hit) return { cardId: "", sectionId, index: 0, anchorId: "", side: "after", inline: false };
     const { rect, el } = hit;
-    const inline = all.some((a) => a !== el && Math.abs(a.getBoundingClientRect().top - rect.top) < 4);
+    const inline = inSection.some((a) => a !== el && Math.abs(a.getBoundingClientRect().top - rect.top) < 4);
     const after = inline ? x > rect.left + rect.width / 2 : y > rect.top + rect.height / 2;
     return {
       cardId: "",
+      sectionId,
       index: cards.indexOf(el) + (after ? 1 : 0),
       anchorId: el.dataset.factCard!,
       side: after ? "after" : "before",
@@ -76,6 +83,7 @@ export function findFactDrop(root: HTMLElement, kind: FactDragKind, id: string, 
   const index = at < 0 ? rows.length : at;
   return {
     cardId: hit.el.dataset.factCard!,
+    sectionId: "",
     index,
     anchorId: rows[index]?.dataset.factRow ?? "",
     side: "before",

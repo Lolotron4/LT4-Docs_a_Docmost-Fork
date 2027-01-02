@@ -6959,5 +6959,17 @@
   "The page is still being saved. Please try again in a few seconds.": "The page is still being saved. Please try again in a few seconds.",
   "This game is for one person only": "This game is for one person only",
   "Others are still playing here. You can watch until they are done.": "Others are still playing here. You can watch until they are done.",
-  "Start the next round on the page": "Start the next round on the page"
+  "Start the next round on the page": "Start the next round on the page",
+  "Add section below": "Add section below",
+  "Add section beside": "Add section beside",
+  "Copy section as text": "Copy section as text",
+  "Delete section": "Delete section",
+  "Place beside the section above": "Place beside the section above",
+  "Section": "Section",
+  "Section below": "Section below",
+  "Section beside": "Section beside",
+  "Start a new row": "Start a new row",
+  "Swap with next section": "Swap with next section",
+  "Swap with previous section": "Swap with previous section",
+  "MM/YYYY": "MM/YYYY"
 }

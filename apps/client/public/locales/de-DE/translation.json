@@ -12924,5 +12924,17 @@
   "The page is still being saved. Please try again in a few seconds.": "Die Seite wird noch gespeichert. Versuche es in ein paar Sekunden noch einmal.",
   "This game is for one person only": "Dieses Spiel ist nur für eine Person",
   "Others are still playing here. You can watch until they are done.": "Hier spielen noch andere. Du kannst zuschauen, bis sie fertig sind.",
-  "Start the next round on the page": "Starte die nächste Runde auf der Seite"
+  "Start the next round on the page": "Starte die nächste Runde auf der Seite",
+  "Add section below": "Abschnitt darunter einfügen",
+  "Add section beside": "Abschnitt daneben einfügen",
+  "Copy section as text": "Abschnitt als Text kopieren",
+  "Delete section": "Abschnitt löschen",
+  "Place beside the section above": "Neben den Abschnitt darüber stellen",
+  "Section": "Abschnitt",
+  "Section below": "Abschnitt darunter",
+  "Section beside": "Abschnitt daneben",
+  "Start a new row": "In eine neue Reihe stellen",
+  "Swap with next section": "Mit nächstem Abschnitt tauschen",
+  "Swap with previous section": "Mit vorherigem Abschnitt tauschen",
+  "MM/YYYY": "MM/JJJJ"
 }

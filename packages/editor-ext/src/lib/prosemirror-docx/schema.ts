@@ -45,7 +45,7 @@ import { timerToPlainText } from '../timer/timer-utils';
 import { mcStatusToPlainText } from '../minecraft-status/minecraft-status-utils';
 import { gameBlockToPlainLines } from '../game-block/game-block-utils';
 import { mcCommandLines, normalizeMcEntries } from '../command-block/command-block-utils';
-import { factRowHref, normalizeFactBaseline, normalizeFactCards, viewFactCards } from '../fact-sheet/fact-sheet-utils';
+import { factRowHref, factSectionHead, readFactContent, viewFactSections } from '../fact-sheet/fact-sheet-utils';
 import { plotToPlainText } from '../plot/plot-utils';
 import { geometryToPlainText } from '../geometry/geometry-utils';
 import { CODE_RUN_LANGUAGE_LABEL, codeRunBlocksSummary, normalizeCodeRunLanguage } from '../code-run/code-run-utils';
@@ -634,46 +634,40 @@ export const defaultAsyncNodes: NodeSerializerAsync = {
   },
   // LT4: Steckbrief: je Karte eine Überschrift, darunter "Bezeichnung: Wert"
   factSheet(state, node) {
-    const a = node.attrs as any;
-    const head = [a.title, a.asOf && `Stand ${a.asOf}`].filter(Boolean).join(' – ');
-    if (head) {
-      state.text(head, { bold: true });
-      state.closeBlock(node);
-    }
-    for (const c of viewFactCards(normalizeFactCards(a.cards), normalizeFactBaseline(a.baseline))) {
-      if (c.card.title) {
-        state.text(c.card.title, { bold: true, strike: c.change === 'removed' });
+    for (const { section, cards } of viewFactSections(readFactContent(node.attrs)).flat()) {
+      const head = factSectionHead(section);
+      if (head) {
+        state.text(head, { bold: true });
         state.closeBlock(node);
       }
-      for (const { row, change, oldLabel, oldValue } of c.rows) {
-        const strike = change === 'removed';
-        if (row.kind === 'heading') {
-          state.text(row.label, { italics: true, strike });
-        } else {
-          if (row.label) state.text(`${row.label}: `, { bold: true, strike });
-          if (oldLabel || oldValue) {
-            state.text(oldValue || oldLabel, { strike: true });
-            state.text(' → ');
-          }
-          const href = strike ? null : factRowHref(row);
-          if (href && /^(https?|mailto):/i.test(href)) {
-            state.current.push(
-              new ExternalHyperlink({ link: href, children: [new TextRun({ text: row.value, style: 'Hyperlink' })] }),
-            );
-          } else {
-            state.text(row.value, { strike });
-          }
+      for (const c of cards) {
+        if (c.card.title) {
+          state.text(c.card.title, { bold: true, strike: c.change === 'removed' });
+          state.closeBlock(node);
         }
-        state.closeBlock(node);
+        for (const { row, change, oldLabel, oldValue } of c.rows) {
+          const strike = change === 'removed';
+          if (row.kind === 'heading') {
+            state.text(row.label, { italics: true, strike });
+          } else {
+            if (row.label) state.text(`${row.label}: `, { bold: true, strike });
+            if (oldLabel || oldValue) {
+              state.text(oldValue || oldLabel, { strike: true });
+              state.text(' → ');
+            }
+            const href = strike ? null : factRowHref(row);
+            if (href && /^(https?|mailto):/i.test(href)) {
+              state.current.push(
+                new ExternalHyperlink({ link: href, children: [new TextRun({ text: row.value, style: 'Hyperlink' })] }),
+              );
+            } else {
+              state.text(row.value, { strike });
+            }
+          }
+          state.closeBlock(node);
+        }
       }
     }
-  },
-  // LT4: Mini-Game: Name und Hinweis, gespielt wird nur auf der Seite
-  gameBlock(state, node) {
-    gameBlockToPlainLines(node.attrs as any).forEach((line, i) => {
-      state.text(line, { bold: !i });
-      state.closeBlock(node);
-    });
   },
   pageBreak(state, node) {
     state.closeBlock(node, { pageBreakBefore: true });
