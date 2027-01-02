@@ -16,7 +16,7 @@ import { SeatChips } from "../parts";
 import { SaveButton } from "../tycoon-saves";
 import { useDataworks } from "../use-dataworks";
 import { CanvasHandle, DataworksCanvas, DwPick } from "./dataworks-canvas";
-import { FILES, fileOf, GOALS, keyIcons, KINDS, LABS, PERKS, TAGS } from "./dataworks-names";
+import { FILES, fileOf, GOALS, keyIcons, KINDS, LABS, percent, PERKS, TAGS } from "./dataworks-names";
 import classes from "./dataworks.module.css";
 
 const CABLE_ERRORS = {
@@ -194,7 +194,7 @@ export function DataworksBoard({ view, game, seat, myTurn, busy, move, nameOf, c
           <Group justify="space-between">
             <div>
               <Text size="sm" fw={600}>{t("Cable")}</Text>
-              <Text size="xs">{flow.cables[cable].wrong ? t("The files on this cable do not fit here.") : flow.cables[cable].mb > 0 ? <>{keyIcons(flow.cables[cable].key)} {t(fileOf(flow.cables[cable].key).name)} · {big(flow.cables[cable].mb, 1)} MB/s · {t("{{n}} files per second", { n: big(flow.cables[cable].files, 2) })}</> : t("Nothing is running here.")}</Text>
+              <Text size="xs">{flow.cables[cable].wrong ? t("The files on this cable do not fit here.") : flow.cables[cable].mb > 0 ? <>{flow.cables[cable].mix.length > 1 ? flow.cables[cable].mix.map(([file, share]) => `${FILES[DW_FILES[file].id].icon} ${t(FILES[DW_FILES[file].id].name)} ${percent(share)}`).join(", ") : <>{keyIcons(flow.cables[cable].key)} {t(fileOf(flow.cables[cable].key).name)}</>} · {big(flow.cables[cable].mb, 1)} MB/s · {t("{{n}} files per second", { n: big(flow.cables[cable].files, 2) })}</> : t("Nothing is running here.")}</Text>
             </div>
             <Button size="xs" color="red" variant="light" disabled={!can} onClick={() => remove({ cable: r.cables[cable] })}>{t("Unplug")}</Button>
           </Group>

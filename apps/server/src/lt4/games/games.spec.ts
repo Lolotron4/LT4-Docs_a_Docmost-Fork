@@ -1313,6 +1313,26 @@ describe('Mini-Games: die neun Neuen', () => {
       expect(go('y', 0, 0, 20, 1)).toBeNull();
     });
 
+    it('teilt den Platz an einem Eingang gleichmäßig auf und zeigt, was gemischt ankommt', () => {
+      const { r } = rich();
+      const node = (id: number, kind: string, level: number, set = 0) => ({ id, k: no(kind), level, x: 0, y: 0, set });
+      // zwei Downloads, der Virenscanner und die Desinfektion teilen sich eine zu kleine Veredelung
+      r.nodes = [node(1, 'down', 10, 0), node(2, 'down', 10, 1), node(3, 'scan', 20), node(4, 'clean', 10), node(5, 'plus', 14), node(6, 'up', 20)];
+      r.cables = [[1, 0, 3, 0], [2, 0, 3, 0], [3, 0, 5, 0], [3, 1, 4, 0], [4, 0, 5, 0], [5, 0, 6, 0]];
+      const f = dwFlow(r);
+      expect(f.nodes[5].state).toBe('full');
+      expect(f.cables[0].mb).toBeCloseTo(f.cables[1].mb, 6);
+      expect(f.cables[4].mb).toBeCloseTo(f.nodes[4].use, 6);
+      expect(f.cables[0].mix).toEqual([[0, 1]]);
+      expect(f.cables[2].mix.map(([file]) => file).sort()).toEqual([0, 1]);
+      for (const [, share] of f.cables[2].mix) expect(share).toBeCloseTo(0.5, 6);
+      // ein schwacher Zulieferer bekommt alles, was er schafft, der andere den Rest
+      r.nodes = r.nodes.map((n) => (n.id === 1 ? { ...n, level: 1 } : n));
+      const g = dwFlow(r);
+      expect(g.cables[0].mb).toBeCloseTo(g.nodes[1].cap, 6);
+      expect(g.cables[1].mb).toBeCloseTo(Math.min(g.nodes[2].cap, g.nodes[3].use - g.nodes[1].cap), 6);
+    });
+
     it('beginnt klein, lässt sich vergrößern und nimmt alten Ständen keinen Platz', () => {
       const r = newDwRun();
       const go = (kind: DwStep[0], ...v: number[]) => dwStep(r, 5, [kind, r.t || 1000, ...v]);

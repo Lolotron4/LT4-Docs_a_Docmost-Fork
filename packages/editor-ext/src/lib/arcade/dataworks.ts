@@ -339,6 +339,8 @@ export interface DwCableFlow {
   files: number;
   /** häufigste Sorte, -1 = leer */
   key: number;
+  /** Dateiarten mit ihrem Anteil an den MB, größter zuerst */
+  mix: [file: number, share: number][];
   /** alles, was ankommt, passt nicht */
   wrong: boolean;
 }
@@ -395,6 +397,16 @@ function ordered(nodes: DwNode[], cables: DwCable[]): DwNode[] {
   return out;
 }
 
+/** Teilt room gerecht auf: Wer weniger braucht, bekommt alles, der Rest teilt sich gleichmäßig auf die anderen auf */
+function fair(room: number, offers: [cable: number, mb: number][]): [cable: number, mb: number][] {
+  let left = room;
+  return [...offers].sort((a, b) => a[1] - b[1] || a[0] - b[0]).map(([i, mb], j) => {
+    const part = Math.min(mb, left / (offers.length - j));
+    left -= part;
+    return [i, part];
+  });
+}
+
 function compute(r: DwRun): DwFlow {
   const order = ordered(r.nodes, r.cables);
   const used = r.nodes.reduce((sum, n) => sum + dwWatt(r, n.k, n.level), 0);
@@ -407,8 +419,13 @@ function compute(r: DwRun): DwFlow {
   let limits = new Map<string, number>();
   let flow!: DwFlow;
   const studios = r.nodes.some((n) => n.k === K.studio);
+  const into = new Map<string, number[]>();
+  r.cables.forEach((c, i) => into.set(`${c[2]}.${c[3]}`, [...(into.get(`${c[2]}.${c[3]}`) ?? []), i]));
+  const shared = [...into.values()].some((l) => l.length > 1);
+  /** Platz, der für Kabel an einem gemeinsamen Eingang freigehalten wird, aus dem vorigen Durchgang */
+  let kept = new Map<number, number>();
 
-  for (let round = 0; round < (studios ? 4 : 1); round++) {
+  for (let round = 0; round < (studios ? 6 : shared ? 4 : 1); round++) {
     // Rückwärts: Wie viel MB/s nimmt jeder Eingang höchstens ab?
     const want = new Map<number, number>();
     const room = new Map<string, number>();
@@ -432,21 +449,30 @@ function compute(r: DwRun): DwFlow {
       } else room.set(`${n.id}.0`, take);
     }
 
+    const full = new Map(room);
+    /** So viel könnte jedes Kabel liefern, wenn am Ende genug Platz wäre */
+    const offer = new Map<number, number>();
+    const sent = new Set<number>();
     // Vorwärts: Dateien verteilen
-    flow = { nodes: {}, cables: r.cables.map(() => ({ mb: 0, files: 0, key: -1, wrong: false })), sold: [], credits: 0, know: 0, media: 0, data: 0, used, supply, speed };
+    flow = { nodes: {}, cables: r.cables.map(() => ({ mb: 0, files: 0, key: -1, mix: [], wrong: false })), sold: [], credits: 0, know: 0, media: 0, data: 0, used, supply, speed };
     const inbox = new Map<string, Stream>();
     const mbOf = (s: Stream) => [...s].reduce((sum, [key, f]) => sum + f * dwSize(r, key), 0);
     const send = (id: number, out: number, stream: Stream) => {
       const mb = mbOf(stream);
       if (!mb) return;
-      const list = (from.get(`${id}.${out}`) ?? []).map((i) => ({ i, to: `${r.cables[i][2]}.${r.cables[i][3]}` })).sort((a, b) => room.get(a.to)! - room.get(b.to)! || a.i - b.i);
+      const list = (from.get(`${id}.${out}`) ?? []).map((i) => {
+        const to = `${r.cables[i][2]}.${r.cables[i][3]}`;
+        const others = into.get(to)!.reduce((sum, j) => sum + (j === i || sent.has(j) ? 0 : (kept.get(j) ?? 0)), 0);
+        return { i, to, most: Math.max(0, room.get(to)! - others) };
+      }).sort((a, b) => a.most - b.most || a.i - b.i);
       let left = mb;
-      list.forEach(({ i, to }, j) => {
+      list.forEach(({ i, to, most }, j) => {
         const [, , target, input] = r.cables[i];
-        const share = Math.min(room.get(to)!, left / (list.length - j));
+        const share = Math.min(most, left / (list.length - j));
         const node = dwNode(r, target)!;
         const box = inbox.get(to) ?? new Map();
         const cable = flow.cables[i];
+        const files = new Map<number, number>();
         let top = 0;
         for (const [key, f] of stream) {
           if (!accepts(node, input, key)) continue;
@@ -454,11 +480,15 @@ function compute(r: DwRun): DwFlow {
           add(box, key, part);
           cable.files += part;
           cable.mb += part * dwSize(r, key);
+          add(files, dwFile(key), part * dwSize(r, key));
           if (part > top) [top, cable.key] = [part, key];
         }
+        if (cable.mb) cable.mix = [...files].map(([file, n]): [number, number] => [file, n / cable.mb]).sort((a, b) => b[1] - a[1] || a[0] - b[0]);
         cable.wrong = ![...stream.keys()].some((key) => accepts(node, input, key));
         inbox.set(to, box);
         room.set(to, Math.max(0, room.get(to)! - share));
+        sent.add(i);
+        offer.set(i, left / (list.length - j));
         left -= share;
       });
     };
@@ -515,6 +545,7 @@ function compute(r: DwRun): DwFlow {
       };
     }
     limits = next;
+    kept = new Map([...into].flatMap(([to, l]) => (l.length > 1 ? fair(full.get(to)!, l.map((i) => [i, offer.get(i) ?? 0])) : [])));
   }
   return flow;
 }

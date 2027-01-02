@@ -195,6 +195,8 @@ Ein Rechenzentrum aus Modulen und Kabeln aufbauen: Dateien herunterladen, verede
   haben, ein Eingang mehrere Quellen. Module lassen sich verschieben, die Fläche auch, das Mausrad oder zwei Finger
   vergrößern sie. Entf entfernt das ausgewählte Modul oder Kabel, Pfeiltasten verschieben das Modul.
   Dunkelrote statt grauer Rasterpunkte zeigen, wo die Baufläche zu Ende ist.
+- **Dateien mischen**: Mehrere Kabel an einem Eingang teilen sich den Platz gleichmäßig. Jede Datei behält ihre Art und ihren
+  Preis. Gemischte Kabel zeigen die Dateiarten mit ihrem Anteil an den MB.
 - **Mehrere Module verschieben**: mit gedrückter Umschalttaste einen Rahmen ziehen oder Module anklicken, Strg + A wählt
   alle aus. Ohne Tastatur geht es über den Knopf mit dem Auswahlrahmen. Dann ein ausgewähltes Modul ziehen oder die
   Pfeiltasten nehmen, Kabel bleiben stecken.

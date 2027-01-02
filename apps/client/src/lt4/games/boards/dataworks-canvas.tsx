@@ -6,7 +6,7 @@ import { ActionIcon, Group } from "@mantine/core";
 import { IconFocusCentered, IconMarquee2, IconMinus, IconPlus } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import { dwArea, DW_AREA, DwCable, DW_FILES, DwFlow, DW_KINDS, DwNode, DW_NODE, dwPlace, dwRoom, DwRun, dwShift } from "@docmost/editor-ext";
-import { fileOf, FILES, keyIcons, KINDS } from "./dataworks-names";
+import { fileOf, FILES, keyIcons, KINDS, mixIcons } from "./dataworks-names";
 import classes from "./dataworks.module.css";
 
 const { w: NODE_W, h: NODE_H } = DW_NODE;
@@ -326,7 +326,7 @@ export function DataworksCanvas({ r, flow, can, pick, onPick, marked, onMark, on
                 <path d={d} className={classes.touch} />
                 <path d={d} className={classes.cable} stroke={color} />
                 {f.mb > 0 && <path d={d} className={classes.dots} />}
-                {(on || f.wrong || Math.hypot(b[0] - a[0], b[1] - a[1]) > 130) && <text x={(a[0] + b[0]) / 2} y={(a[1] + b[1]) / 2 - 8} className={classes.rate}>{f.wrong ? "✕" : f.mb > 0 ? `${keyIcons(f.key)} ${big(f.mb, 1)} MB/s` : ""}</text>}
+                {(on || f.wrong || Math.hypot(b[0] - a[0], b[1] - a[1]) > 130) && <text x={(a[0] + b[0]) / 2} y={(a[1] + b[1]) / 2 - 8} className={classes.rate}>{f.wrong ? "✕" : f.mb > 0 ? `${f.mix.length > 1 ? mixIcons(f.mix) : keyIcons(f.key)} · ${big(f.mb, 1)} MB/s` : ""}</text>}
               </g>
             );
           })}
