@@ -80,6 +80,8 @@ export const pwUpgradeCost = (kind: number, level: number): number | null =>
 export const pwUpgradeFrom = (kind: number): number => [0, 0, 0, 0, 0, 0, 1, 2, 4][kind];
 /** Ausbau in Spielständen von vor der Technik: Halle 4 × 4, Förderer schoben ohne Grenze durch */
 export const PW_OLD_TECH = [1, 4, 0, 0, 0];
+/** Preis für jedes Verschieben der Halle */
+export const PW_MOVE_PRICE = 150;
 /** Kantenlänge der Halle */
 export const pwHallSize = (level: number) => 3 + level;
 /** So viele Förderer schieben höchstens hintereinander durch */

@@ -724,6 +724,9 @@ Die Halle in der Mitte der Karte wünscht sich ein Mosaikmuster aus 3 × 3 Stein
   Sägemuster und Drehwinkel gelten je Gebäude: beim Bauen oben im Plan wählen oder später das Gebäude mit der Hand
   antippen. Kopieren nimmt die Einstellung mit. Ein rotes Ausrufezeichen zeigt Tunnel ohne Gegenstück und Förderer, die
   zu weit hinten in der Reihe stehen.
+- **Halle verschieben**: für je 150 Münzen an jeden Platz der Karte, auch auf ein Vorkommen. Werkzeug B wählen oder die
+  Halle mit der Hand antippen, dann auf den neuen Platz tippen und bestätigen. Rot markierte Gebäude darunter werden abgerissen, Bänder
+  zum alten Platz bleiben liegen. Zurücknehmen mit Strg+Z geht dabei nicht.
 - **Bedienung**: R dreht, H verschiebt, X reißt ab, C wählt einen Bereich zum Kopieren, Strg+Z nimmt Umbauten zurück.
   Karte: Mausrad, rechte Maustaste, Pfeiltasten oder zwei Finger. Ein Rechtsklick legt das Werkzeug weg, mit der Hand
   reißt er ein Gebäude ab.

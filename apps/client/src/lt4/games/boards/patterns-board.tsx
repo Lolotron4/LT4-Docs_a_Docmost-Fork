@@ -5,7 +5,7 @@ import { ActionIcon, Badge, Button, Group, Progress, Stack, Text, Tooltip, useCo
 import { IconArrowBackUp, IconHome, IconMinus, IconPlus, IconRotateClockwise } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import {
-  PW, PW_BATCH, PW_CUT, PW_CUTS, PW_DX, PW_DY, PW_HZ, PW_KINDS, PW_MAX, PW_SIZE, PW_TECH, PW_TURNS, PW_UPGRADES, pwAvailable, pwCanBuild, pwCell, pwHall, pwHallSize, pwHasSetting, PwKind, pwNext, pwOrder, pwOver, PwPlaced as Placed,
+  PW, PW_BATCH, PW_CUT, PW_CUTS, PW_DX, PW_DY, PW_HZ, PW_KINDS, PW_MAX, PW_MOVE_PRICE, PW_SIZE, PW_TECH, PW_TURNS, PW_UPGRADES, pwAvailable, pwCanBuild, pwCell, pwHall, pwHallBox, pwHallMoves, pwHallSize, pwHasSetting, PwKind, pwNext, pwOrder, pwOver, PwPlaced as Placed,
   pwRowMax, pwRowPlace, pwTunnelEnd, pwTunnelMax, pwUnlocked, pwUpgradeCost, pwUpgradeFrom, PwWorld,
 } from "@docmost/editor-ext";
 import { formatBig } from "../big-number";
@@ -20,7 +20,7 @@ import { cutPicture, Ghost, kindName, Look, paintFactory, PatternPicture, turnTe
 import { BUILDINGS, COLOR_NAMES, ORDER_HINTS, ORDER_NAMES, SAW_STEPS, TURNER_STEPS, UPGRADE_HINTS, UPGRADE_NAMES } from "./patterns-names";
 import classes from "./patterns.module.css";
 
-type Tool = PwKind | "hand" | "remove" | "select" | "paste";
+type Tool = PwKind | "hand" | "remove" | "select" | "paste" | "move";
 interface Clip {
   w: number;
   h: number;
@@ -42,6 +42,7 @@ const EXTRA: [Tool, string, string, string, string][] = [
   ["hand", "✋", "Move and view", "Drag to move the map, tap a building to set or turn it.", "H"],
   ["remove", "🧨", "Tear down", "Drag over buildings to remove them. Buildings cost nothing.", "X"],
   ["select", "⬚", "Select and copy", "Drag a frame around a part of the factory to copy or remove it.", "C"],
+  ["move", "🏠", "Move the hall", "Tap the new place, then confirm. Each move costs {{n}} coins. Buildings in the way are torn down, belts to the hall stay where they are.", "B"],
 ];
 const MIN_Z = 4;
 const MAX_Z = 64;
@@ -132,6 +133,8 @@ function Factory({ view, game, seat, myTurn, busy, move }: BoardProps) {
   const [area, setArea] = useState<[number, number] | null>(null);
   const [clip, setClip] = useState<Clip | null>(null);
   const [mark, setMark] = useState<number | null>(null);
+  /** Gewählter Platz für die Halle, noch nicht bestätigt */
+  const [spot, setSpot] = useState<number | null>(null);
   const [news, setNews] = useState<{ id: number; text: string; good: boolean }[]>([]);
   const [rate, setRate] = useState<number | null>(null);
   const [undos, setUndos] = useState(0);
@@ -207,11 +210,24 @@ function Factory({ view, game, seat, myTurn, busy, move }: BoardProps) {
   };
   const choose = (x: Tool) => {
     if (x !== "hand" && !can) return;
+    if (x === "move" && f.world().coins < PW_MOVE_PRICE) {
+      say(t("Moving the hall costs {{n}} coins.", { n: PW_MOVE_PRICE }));
+      return playSound("error");
+    }
     setTool(x);
     setMark(null);
+    setSpot(null);
     if (x !== "select") setArea(null);
     trail.current = [];
     playSound("tick");
+  };
+  const moveHall = (cell: number) => {
+    const w = f.world();
+    if (w.coins < PW_MOVE_PRICE || !pwHallMoves(w, cell)) return playSound("error");
+    f.act(["m", cell]);
+    setHud(hudOf(w, false));
+    choose("hand");
+    playSound("place");
   };
   const place = (cell: number) => {
     const w = f.world();
@@ -243,11 +259,15 @@ function Factory({ view, game, seat, myTurn, busy, move }: BoardProps) {
     const z = Math.max(MIN_Z, Math.min(MAX_Z, l.z * k));
     setLook({ z, x: cx - ((cx - l.x) / l.z) * z, y: cy - ((cy - l.y) / l.z) * z });
   };
-  const home = (z = START_Z) => setLook({ z, x: (box.current.width - PW_SIZE * z) / 2, y: (box.current.height - PW_SIZE * z) / 2 });
+  const home = (z = START_Z) => {
+    const hall = pwHallBox(f.world());
+    setLook({ z, x: box.current.width / 2 - (hall.x + hall.size / 2) * z, y: box.current.height / 2 - (hall.y + hall.size / 2) * z });
+  };
   const ghost = (w: PwWorld): Ghost | null => {
-    const at = hover.current;
+    const at = hover.current ?? (tool === "move" ? spot : null);
     if (!can || at === null || tool === "hand" || tool === "select") return null;
     if (tool === "remove") return w.kind[at] ? { cells: [[at, 0, 0]], ok: () => false } : null;
+    if (tool === "move") return { cells: [], ok: () => w.coins >= PW_MOVE_PRICE && pwHallMoves(w, spot ?? at), hall: spot ?? at };
     const ok = (cell: number, kind: number) => pwCanBuild(w, cell, kind);
     if (tool === "paste") return { cells: clipAt(at), ok: (c, k) => ok(c, k) && !w.kind[c] };
     if (tool === "tunnel") return { cells: tunnelPlan(w, trail.current[0] ?? at, at, rot), ok };
@@ -340,7 +360,7 @@ function Factory({ view, game, seat, myTurn, busy, move }: BoardProps) {
     trail.current = before.length ? (tool === "belt" ? extend(before, cell) : [...before, cell]) : [cell];
     if (tool === "select") setArea([trail.current[0], cell]);
     else if (tool === "remove") change([], before.length ? extend([before[before.length - 1]], cell) : [cell]) && playSound("take");
-    else if (!["belt", "paste", "tunnel"].includes(tool)) place(cell);
+    else if (!["belt", "paste", "tunnel", "move"].includes(tool)) place(cell);
   };
   const down = (e: React.PointerEvent) => {
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -403,11 +423,16 @@ function Factory({ view, game, seat, myTurn, busy, move }: BoardProps) {
           const plan = tunnelPlan(w, trail.current[0], trail.current[trail.current.length - 1], rot);
           playSound(plan.length === 2 && plan.every(([c, k]) => pwCanBuild(w, c, k)) && change(plan, []) ? "place" : "error");
         }
+        if (tool === "move" && cell !== null) {
+          const moves = pwHallMoves(w, cell);
+          setSpot(moves ? cell : null);
+          playSound(moves ? "tick" : "error");
+        }
         if (tool === "paste" && cell !== null) playSound(change(clipAt(cell).filter(([c]) => !w.kind[c]), []) ? "place" : "error");
       } else if (!d.moved && cell !== null) {
         if (d.button === 2 && tool !== "hand") choose("hand");
         else if (d.button === 2 && can) change([], [cell]) && playSound("take");
-        else if (d.button === 0) setMark(f.world().kind[cell] ? cell : null);
+        else if (d.button === 0) setMark(f.world().kind[cell] || pwHall(f.world(), cell) ? cell : null);
       }
     }
     trail.current = [];
@@ -480,10 +505,12 @@ function Factory({ view, game, seat, myTurn, busy, move }: BoardProps) {
   };
 
   const w = f.world();
+  /** So viele Gebäude stehen am gewählten Platz im Weg */
+  const crushed = spot === null ? 0 : w.kind.reduce((n, k, i) => n + (k && pwHall(w, i, spot) ? 1 : 0), 0);
   const marked = mark !== null && w.kind[mark] ? kindName(w.kind[mark]) : null;
   const hint = tool === "paste" ? "Tap where the copy should go. Occupied fields stay as they are." : (EXTRA.find((x) => x[0] === tool)?.[3] ?? BUILDINGS[tool as PwKind][1]);
   const rows = Array.from({ length: 3 }, (_, y) => Array.from({ length: 3 }, (_, x) => t(COLOR_NAMES[pwCell(order.pattern, y * 3 + x)])).join(" ")).join(", ");
-  const showTurn = can && (tool === "paste" || !["hand", "remove", "select"].includes(tool));
+  const showTurn = can && (tool === "paste" || !["hand", "remove", "select", "move"].includes(tool));
   return (
     <>
       <div className={classes.order} data-order={hud.order}>
@@ -513,6 +540,17 @@ function Factory({ view, game, seat, myTurn, busy, move }: BoardProps) {
               </div>
             ) : can && (tool === "saw" || tool === "turner") && levels[PW_TECH[tool]] > 0 ? (
               <div data-setup={tool}><SettingPicks kind={tool} level={levels[PW_TECH[tool]]} value={setup[tool]} pick={(n) => setSetup((x) => ({ ...x, [tool]: n }))} /></div>
+            ) : tool === "move" && can && spot !== null ? (
+              <div data-spot>
+                <Button size="compact-xs" disabled={hud.coins < PW_MOVE_PRICE} onClick={() => moveHall(spot)}>{t("Move here")} · 🪙 {PW_MOVE_PRICE}</Button>
+                <Button size="compact-xs" variant="default" onClick={() => setSpot(null)}>{t("Cancel")}</Button>
+                {crushed > 0 && <span>🧨 {t("Buildings in the way: {{n}}", { n: crushed })}</span>}
+              </div>
+            ) : tool === "hand" && can && mark !== null && pwHall(w, mark) ? (
+              <div data-inspect="hall">
+                <b>{t("Hall")}</b>
+                <Button size="compact-xs" variant="default" disabled={hud.coins < PW_MOVE_PRICE} onClick={() => choose("move")}>{t("Move the hall")} · 🪙 {PW_MOVE_PRICE}</Button>
+              </div>
             ) : tool === "hand" && marked && can && (
               <div data-inspect={marked}>
                 <b>{t(BUILDINGS[marked][0])}</b>
@@ -550,7 +588,7 @@ function Factory({ view, game, seat, myTurn, busy, move }: BoardProps) {
               <button key={k} type="button" data-tool={k} aria-pressed={tool === k} onClick={(e) => { e.currentTarget.blur(); choose(k); }}><PatternPicture kind={k} size={26} />{t(BUILDINGS[k][0])}<kbd>{BUILDINGS[k][2]}</kbd></button>
             ))}
           </div>
-          <Text size="xs" c="dimmed" ta="center">{t(hint)}{showTurn && tool !== "belt" ? ` ${t("Press R to turn.")}` : ""}{tool === "hand" ? "" : ` ${t("Move the map with the right mouse button or two fingers.")}`}</Text>
+          <Text size="xs" c="dimmed" ta="center">{t(hint, { n: PW_MOVE_PRICE })}{showTurn && tool !== "belt" ? ` ${t("Press R to turn.")}` : ""}{tool === "hand" ? "" : ` ${t("Move the map with the right mouse button or two fingers.")}`}</Text>
         </>
       )}
 

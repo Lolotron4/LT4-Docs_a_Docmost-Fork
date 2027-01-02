@@ -7,15 +7,13 @@
 // eine volle Schlange im selben Schritt nachrückt.
 import { arcadeRandom } from "./blocks";
 import {
-  PW, PW_BELT_SPEED, PW_CUT, PW_GROUND, PW_KINDS, PW_MAX, PW_OLD_TECH, PW_ORDERS, PW_PAINT, PW_SPEED, PW_TECH, PW_UPGRADES, PW_WORK, pwDye, pwHallSize, pwHasSetting, pwIsPaint, PwKind, pwMirror, pwMix, pwOrder, pwPress,
+  PW, PW_BELT_SPEED, PW_CUT, PW_GROUND, PW_KINDS, PW_MAX, PW_MOVE_PRICE, PW_OLD_TECH, PW_ORDERS, PW_PAINT, PW_SPEED, PW_TECH, PW_UPGRADES, PW_WORK, pwDye, pwHallSize, pwHasSetting, pwIsPaint, PwKind, pwMirror, pwMix, pwOrder, pwPress,
   pwRotate, pwRowMax, pwSaw, pwSettingOk, pwTunnelMax, pwUnlocked, pwUpgradeCost, pwUpgradeFrom,
 } from "./patterns-data";
 
 export const PW_HZ = 10;
 export const PW_SIZE = 120;
 const N = PW_SIZE * PW_SIZE;
-/** Erstes Feld der Halle in beide Richtungen; sie liegt in der Mitte und wächst abwechselnd nach links oben und rechts unten */
-export const pwHallAt = (size: number) => PW_SIZE / 2 - (size >> 1);
 /** Größte Halle; auf neuen Karten bleibt so viel Platz und ein Rand für Bänder frei von Vorkommen */
 const HALL_MAX = 15;
 /** Richtungen 0 rechts, 1 unten, 2 links, 3 oben */
@@ -33,7 +31,9 @@ export type PwCommand =
   /** Ausbauen */
   | ["u", number, number]
   /** Sortierer (0 = lernt das nächste Muster), Säge oder Drehtisch einstellen */
-  | ["f", number, number, number];
+  | ["f", number, number, number]
+  /** Halle verschieben: neue Mitte */
+  | ["m", number, number];
 /** So viele Felder darf ein Befehl höchstens ändern */
 export const PW_BATCH = 500;
 
@@ -41,6 +41,8 @@ export interface PwSave {
   seed: number;
   /** Fassung der Karte; fehlt bei Spielständen von vor der wachsenden Halle */
   map?: number;
+  /** Mitte der Halle; fehlt, solange sie in der Mitte der Karte steht */
+  home?: number;
   t: number;
   /** Ende nach so vielen Aufträgen bzw. Schritten, 0 = ohne */
   goal: number;
@@ -75,11 +77,23 @@ export interface PwWorld extends Omit<PwSave, "b"> {
 }
 
 // ------------------------------------------------------------------ Karte
-export function pwHall(w: Pick<PwWorld, "lvl">, cell: number) {
+type HallPlace = Pick<PwWorld, "lvl" | "home">;
+/** Linke obere Ecke und Kantenlänge der Halle. Sie wächst abwechselnd nach links oben und rechts unten und bleibt immer ganz auf der Karte */
+export function pwHallBox(w: HallPlace, home = w.home ?? N / 2 + PW_SIZE / 2): { x: number; y: number; size: number } {
   const size = pwHallSize(w.lvl[PW_TECH.hall]);
-  const x = (cell % PW_SIZE) - pwHallAt(size);
-  const y = Math.floor(cell / PW_SIZE) - pwHallAt(size);
-  return x >= 0 && y >= 0 && x < size && y < size;
+  const from = (mid: number) => Math.max(0, Math.min(PW_SIZE - size, mid - (size >> 1)));
+  return { x: from(home % PW_SIZE), y: from(Math.floor(home / PW_SIZE)), size };
+}
+export function pwHall(w: HallPlace, cell: number, home?: number) {
+  const box = pwHallBox(w, home);
+  const x = (cell % PW_SIZE) - box.x;
+  const y = Math.floor(cell / PW_SIZE) - box.y;
+  return x >= 0 && y >= 0 && x < box.size && y < box.size;
+}
+/** Ob die Halle mit dieser Mitte woanders stünde als jetzt */
+export function pwHallMoves(w: HallPlace, home: number) {
+  const [now, then] = [pwHallBox(w), pwHallBox(w, home)];
+  return now.x !== then.x || now.y !== then.y;
 }
 /** Nachbarfeld in Richtung d, -1 = Rand */
 export function pwNext(cell: number, d: number) {
@@ -155,8 +169,8 @@ export function pwSave(w: PwWorld): PwSave {
     out.push(x.map((n) => (n ? n.toString(36) : "")).join(","));
     last = i;
   }
-  const { seed, map, t, goal, limit, lvl, order, have, coins, sold, earned } = w;
-  return { seed, ...(map ? { map } : {}), t, goal, limit, lvl: [...lvl], order, have, coins, sold, earned, b: out.join(";") };
+  const { seed, map, home, t, goal, limit, lvl, order, have, coins, sold, earned } = w;
+  return { seed, ...(map ? { map } : {}), ...(home === undefined ? {} : { home }), t, goal, limit, lvl: [...lvl], order, have, coins, sold, earned, b: out.join(";") };
 }
 
 // ----------------------------------------------------------------- Befehle
@@ -171,6 +185,11 @@ function clear(w: PwWorld, cell: number) {
   if (w.kind[cell]) w.count--;
   for (const list of [w.kind, w.dir, w.a, w.b, w.c, w.d, w.w, w.f]) list[cell] = 0;
 }
+/** Reißt ab, was unter der Halle steht; Bänder zu ihr enden danach einfach davor */
+function clearHall(w: PwWorld) {
+  for (let cell = 0; cell < N; cell++) if (w.kind[cell] && pwHall(w, cell)) clear(w, cell);
+  w.list = null;
+}
 /** Führt den Befehl aus, soweit er gerade möglich ist */
 export function pwApply(w: PwWorld, x: PwCommand) {
   if (x[0] === "u") {
@@ -178,9 +197,13 @@ export function pwApply(w: PwWorld, x: PwCommand) {
     if (cost === null || w.coins < cost || w.order < pwUpgradeFrom(x[2])) return;
     w.coins -= cost;
     w.lvl[x[2]]++;
-    // Die Halle wächst über das, was neben ihr steht; Bänder zu ihr enden danach einfach ein Feld früher
-    if (x[2] === PW_TECH.hall) for (let cell = 0; cell < N; cell++) if (w.kind[cell] && pwHall(w, cell)) clear(w, cell);
+    if (x[2] === PW_TECH.hall) clearHall(w);
     w.list = null;
+  } else if (x[0] === "m") {
+    if (w.coins < PW_MOVE_PRICE || !pwHallMoves(w, x[2])) return;
+    w.coins -= PW_MOVE_PRICE;
+    w.home = x[2];
+    clearHall(w);
   } else if (x[0] === "f") {
     if (pwSettingOk(w.lvl, w.kind[x[2]], x[3])) w.b[x[2]] = x[3];
   } else if (x[0] === "d") {
@@ -212,6 +235,7 @@ const int = (n: unknown, max: number) => Number.isInteger(n) && (n as number) >=
 export function pwValid(x: unknown): x is PwCommand {
   if (!Array.isArray(x) || !int(x[1], 2 ** 40)) return false;
   if (x[0] === "u") return int(x[2], PW_UPGRADES.length);
+  if (x[0] === "m") return int(x[2], N);
   if (x[0] === "f") return int(x[2], N) && int(x[3], PW_PAINT + 8);
   if (!Array.isArray(x[2]) || !x[2].length || x[2].length > PW_BATCH) return false;
   if (x[0] === "d") return x[2].every((c) => int(c, N));
