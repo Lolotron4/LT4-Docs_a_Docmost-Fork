@@ -61,6 +61,8 @@ export default function HeapStage({ view, game, seat, myTurn, busy, move, nameOf
   const [, setSeen] = useState("");
   const [hud, setHud] = useState<Hud>({ aim: null, work: 0, way: null, left: null });
   const [mode, setMode] = useState<Mode>("paused");
+  /** Mauszeiger mit Absicht frei, das Spiel läuft weiter */
+  const [loose, setLoose] = useState(false);
   const [news, setNews] = useState<{ id: number; text: string; kind: "good" | "bad" | "info" }[]>([]);
   /** Zugabe auf die Uhr, blitzt kurz auf */
   const [bonus, setBonus] = useState<{ id: number; s: number } | null>(null);
@@ -192,6 +194,7 @@ export default function HeapStage({ view, game, seat, myTurn, busy, move, nameOf
   // ------------------------------------------------------------------ Steuerung
   const play = () => {
     setMode("play");
+    setLoose(false);
     stage.current?.focus({ preventScroll: true });
     if (touch) return;
     // Ohne Mausfang (manche Browser) dreht man sich mit gedrückter Maustaste
@@ -200,6 +203,23 @@ export default function HeapStage({ view, game, seat, myTurn, busy, move, nameOf
     } catch {
       /* siehe oben */
     }
+  };
+  /** Nur den Mauszeiger freigeben: keine Pause, das Vollbild bleibt. Noch einmal oder ein Klick in die Halle fängt ihn wieder */
+  const free = () => {
+    if (over) return;
+    if (mode !== "play" || loose) return play();
+    release();
+    setLoose(true);
+    live.current.loose = true;
+    if (document.pointerLockElement) document.exitPointerLock();
+  };
+  const screen = async () => {
+    const caught = !!document.pointerLockElement;
+    await toggle()?.catch(() => {});
+    // Manche Browser geben beim Wechsel die Maus frei: wieder fangen, sonst bleibt es bei der Pause
+    if (caught) setTimeout(() => {
+      if (!document.pointerLockElement && canvas.current && !live.current.over) void Promise.resolve(canvas.current.requestPointerLock()).then(() => document.pointerLockElement && setMode("play"), () => {});
+    }, 150);
   };
   const shop = () => {
     if (document.pointerLockElement) document.exitPointerLock();
@@ -237,8 +257,8 @@ export default function HeapStage({ view, game, seat, myTurn, busy, move, nameOf
     beep.current = left;
     return left;
   };
-  const live = useRef({ tick, refine, next, begin, release, work, drop, shop, play, report, refresh, mode, speed, over, view, game, nameOf });
-  live.current = { tick, refine, next, begin, release, work, drop, shop, play, report, refresh, mode, speed, over, view, game, nameOf };
+  const live = useRef({ loose, tick, refine, free, screen, next, begin, release, work, drop, shop, play, report, refresh, mode, speed, over, view, game, nameOf });
+  live.current = { loose, tick, refine, free, screen, next, begin, release, work, drop, shop, play, report, refresh, mode, speed, over, view, game, nameOf };
 
   useEffect(() => {
     let s: HeapScene;
@@ -306,6 +326,11 @@ export default function HeapStage({ view, game, seat, myTurn, busy, move, nameOf
       if (isTyping(e) || e.ctrlKey || e.metaKey || e.altKey) return;
       const l = live.current;
       if (k === "b" && !e.repeat) l.shop();
+      else if (k === "f") {
+        if (!e.repeat) void l.screen();
+      } else if (k === "m") {
+        if (!e.repeat) l.free();
+      }
       else if (k === "g" && l.mode !== "shop") {
         if (!e.repeat) l.refine();
       } else if (l.mode === "shop" && k === "escape") l.shop();
@@ -330,6 +355,7 @@ export default function HeapStage({ view, game, seat, myTurn, busy, move, nameOf
     const lock = () => {
       if (document.pointerLockElement) return;
       lost();
+      if (live.current.loose) return;
       setMode((m) => (m === "play" ? "paused" : m));
     };
     const turn = (e: MouseEvent) => {
@@ -364,6 +390,7 @@ export default function HeapStage({ view, game, seat, myTurn, busy, move, nameOf
   const fingers = useRef(new Map<number, { x: number; y: number; walk: boolean }>());
   const pointerDown = (e: React.PointerEvent) => {
     if (e.pointerType === "mouse" && document.pointerLockElement) return e.button === 0 ? begin() : e.button === 2 ? drop() : undefined;
+    if (e.pointerType === "mouse" && loose) return play();
     if (e.pointerType !== "mouse") setTouch(true);
     e.currentTarget.setPointerCapture(e.pointerId);
     const r = e.currentTarget.getBoundingClientRect();
@@ -433,7 +460,8 @@ export default function HeapStage({ view, game, seat, myTurn, busy, move, nameOf
           <div className={classes.side}>
             <span className={classes.box}><b>{count(w.coins)} €</b></span>
             <button type="button" className={classes.key} data-new={best || undefined} onClick={shop} {...stop}>🛒 {t("Shop")} <kbd>B</kbd></button>
-            <button type="button" className={classes.key} onClick={() => void toggle()} aria-label={t("Full screen")} title={t("Full screen")}>⛶</button>
+            {!touch && !over && mode === "play" && <button type="button" className={classes.key} data-new={loose || undefined} onClick={free} aria-label={t("Free the mouse")} aria-pressed={loose} title={t("Free the mouse")} {...stop}>🖱 <kbd>M</kbd></button>}
+            <button type="button" className={classes.key} onClick={() => void screen()} aria-label={t("Full screen")} title={t("Full screen")} {...stop}>⛶ <kbd>F</kbd></button>
           </div>
         </div>
         {hud.left !== null && !cleared && (
@@ -449,7 +477,7 @@ export default function HeapStage({ view, game, seat, myTurn, busy, move, nameOf
         {mode === "play" && (
           <>
             <div className={classes.cross} data-hit={fits || aim?.t === "cable" || (aim?.t === "rack" && w.broken === aim.i) || undefined} style={{ "--work": hud.work } as React.CSSProperties} />
-            {hint && <div className={classes.hint}>{hint}</div>}
+            {loose ? <div className={classes.hint}>{t("The mouse is free. Click into the hall or press M to go on.")}</div> : hint && <div className={classes.hint}>{hint}</div>}
           </>
         )}
         <div className={classes.news} aria-live="polite">{news.map((n) => <span key={n.id} data-kind={n.kind}>{n.text}</span>)}</div>
@@ -492,7 +520,8 @@ export default function HeapStage({ view, game, seat, myTurn, busy, move, nameOf
                         <li><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> {t("walk, mouse: look around")}</li>
                         <li>{t("Hold the left mouse button or")} <kbd>E</kbd>: {t("pull a cable, repair a rack")}</li>
                         <li>{t("Click on a port: plug in")}</li>
-                        <li><kbd>Q</kbd>: {t("put a cable down")} · <kbd>B</kbd>: {t("Shop")} · <kbd>G</kbd>: {t("High detail")} · <kbd>Esc</kbd>: {t("free the mouse")}</li>
+                        <li><kbd>Q</kbd>: {t("put a cable down")} · <kbd>B</kbd>: {t("Shop")} · <kbd>G</kbd>: {t("High detail")}</li>
+                        <li><kbd>F</kbd>: {t("Full screen")} · <kbd>M</kbd>: {t("free the mouse")}</li>
                       </>
                     )}
                   </ul>

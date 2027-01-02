@@ -12936,5 +12936,7 @@
   "Start a new row": "In eine neue Reihe stellen",
   "Swap with next section": "Mit nächstem Abschnitt tauschen",
   "Swap with previous section": "Mit vorherigem Abschnitt tauschen",
-  "MM/YYYY": "MM/JJJJ"
+  "MM/YYYY": "MM/JJJJ",
+  "The mouse is free. Click into the hall or press M to go on.": "Die Maus ist frei. Klick in die Halle oder drück M, um weiterzumachen.",
+  "Free the mouse": "Maus freigeben"
 }
