@@ -141,8 +141,8 @@ export interface FwAttack {
   by?: FwUpgradeId;
 }
 export const FW_ATTACKS: FwAttack[] = [
-  { id: "scan", from: 1, s: "net", d: "scan", p: "", n: 4, dmg: 6, hit: "web" },
-  { id: "worm", from: 1, s: "inet", d: "web", p: "telnet", n: 3, dmg: 9, hit: "web" },
+  { id: "scan", from: 1, s: "net", d: "scan", p: "", n: 4, dmg: 6, hit: "web", by: "honeypot" },
+  { id: "worm", from: 1, s: "inet", d: "web", p: "telnet", n: 3, dmg: 9, hit: "web", by: "honeypot" },
   { id: "rdp", from: 1, s: "inet", d: "lan", p: "rdp", n: 2, dmg: 14, hit: "lan", by: "mfa" },
   { id: "dbsteal", from: 2, s: "inet", d: "db", p: "pg", n: 2, dmg: 22, hit: "db" },
   { id: "trojan", from: 2, s: "lan", d: "inet", p: "irc", n: 2, dmg: 14, hit: "lan", by: "train" },
@@ -152,12 +152,12 @@ export const FW_ATTACKS: FwAttack[] = [
   { id: "sqli", from: 3, s: "inet", d: "web", p: "https", n: 2, dmg: 15, hit: "web", by: "waf" },
   { id: "spam", from: 3, s: "net", d: "mail", p: "smtp", n: 3, dmg: 11, hit: "mail", by: "spam" },
   { id: "phish", from: 4, s: "inet", d: "mail", p: "smtp", n: 2, dmg: 12, hit: "lan", by: "spam" },
-  { id: "exfil", from: 4, s: "db", d: "inet", p: "https", n: 2, dmg: 20, hit: "db" },
-  { id: "snoop", from: 5, s: "guest", d: "files", p: "smb", n: 2, dmg: 16, hit: "files" },
-  { id: "hop", from: 5, s: "web", d: "files", p: "smb", n: 2, dmg: 20, hit: "files" },
-  { id: "hopdb", from: 5, s: "web", d: "db", p: "ssh", n: 2, dmg: 18, hit: "db" },
+  { id: "exfil", from: 4, s: "db", d: "inet", p: "https", n: 2, dmg: 20, hit: "db", by: "dlp" },
+  { id: "snoop", from: 5, s: "guest", d: "files", p: "smb", n: 2, dmg: 16, hit: "files", by: "segment" },
+  { id: "hop", from: 5, s: "web", d: "files", p: "smb", n: 2, dmg: 20, hit: "files", by: "segment" },
+  { id: "hopdb", from: 5, s: "web", d: "db", p: "ssh", n: 2, dmg: 18, hit: "db", by: "segment" },
   { id: "vpnforce", from: 6, s: "net", d: "vpn", p: "wg", n: 3, dmg: 13, hit: "vpn", by: "mfa" },
-  { id: "leak", from: 8, s: "files", d: "inet", p: "https", n: 2, dmg: 20, hit: "files" },
+  { id: "leak", from: 8, s: "files", d: "inet", p: "https", n: 2, dmg: 20, hit: "files", by: "dlp" },
   { id: "ghost", from: 5, s: "old", d: "old", p: "", n: 2, dmg: 24, hit: "web" },
 ];
 export const fwAttack = (id: string) => FW_ATTACKS.find((a) => a.id === id);
@@ -169,28 +169,65 @@ export const fwRaids = (day: number, days: number) => (day < 2 ? [] : FW_ATTACKS
 
 // ---------------------------------------------------------------- Ausbau
 
-export type FwUpgradeId = "slots" | "waf" | "ddos" | "spam" | "mfa" | "train" | "ips" | "backup" | "intel";
+export type FwUpgradeId =
+  | "slots" | "intel" | "ips" | "autoban" | "honeypot"
+  | "waf" | "ddos" | "spam" | "mfa" | "train" | "segment" | "dlp"
+  | "patch" | "backup" | "spare"
+  | "crisis" | "insure" | "service" | "cert";
 /** Preise in Tausend Euro je Stufe; stop = Chance in %, einen passenden Angriff trotz Freigabe aufzuhalten */
 export const FW_UPGRADES: Record<FwUpgradeId, { icon: string; cost: number[]; stop?: number[] }> = {
-  slots: { icon: "📋", cost: [10, 16, 24, 34] },
-  waf: { icon: "🧱", cost: [20, 34], stop: [60, 90] },
-  ddos: { icon: "🌊", cost: [18, 32], stop: [60, 90] },
-  spam: { icon: "📬", cost: [16, 28], stop: [60, 90] },
-  mfa: { icon: "🔑", cost: [16, 28], stop: [60, 95] },
-  train: { icon: "🎓", cost: [12, 22], stop: [60, 90] },
-  ips: { icon: "🛡️", cost: [30, 48, 70], stop: [20, 35, 50] },
-  backup: { icon: "💾", cost: [18, 32] },
+  slots: { icon: "📋", cost: [10, 16, 24, 34, 46] },
   intel: { icon: "🔭", cost: [12, 22] },
+  ips: { icon: "🛡️", cost: [30, 48, 70], stop: [20, 35, 50] },
+  autoban: { icon: "🚫", cost: [18, 34] },
+  honeypot: { icon: "🍯", cost: [12, 22, 34], stop: [60, 85, 98] },
+  waf: { icon: "🧱", cost: [20, 34, 48], stop: [60, 90, 98] },
+  ddos: { icon: "🌊", cost: [18, 32, 44], stop: [60, 90, 98] },
+  spam: { icon: "📬", cost: [16, 28, 40], stop: [60, 90, 98] },
+  mfa: { icon: "🔑", cost: [16, 28], stop: [60, 95] },
+  train: { icon: "🎓", cost: [12, 22, 32], stop: [60, 90, 98] },
+  segment: { icon: "🧩", cost: [16, 28, 40], stop: [60, 85, 98] },
+  dlp: { icon: "🚰", cost: [16, 28, 40], stop: [60, 85, 98] },
+  patch: { icon: "🩹", cost: [16, 28, 42] },
+  backup: { icon: "💾", cost: [18, 32, 46] },
+  spare: { icon: "🔁", cost: [20, 34] },
+  crisis: { icon: "📣", cost: [18, 32] },
+  insure: { icon: "🧾", cost: [12, 24] },
+  service: { icon: "🤝", cost: [16, 30, 46] },
+  cert: { icon: "📜", cost: [14, 28] },
 };
+/** Reihenfolge und Überschriften der Ausbau-Liste */
+export const FW_UPGRADE_GROUPS: { id: string; list: FwUpgradeId[] }[] = [
+  { id: "wall", list: ["slots", "intel", "ips", "autoban", "honeypot"] },
+  { id: "guard", list: ["waf", "ddos", "spam", "mfa", "train", "segment", "dlp"] },
+  { id: "devices", list: ["patch", "backup", "spare"] },
+  { id: "office", list: ["crisis", "insure", "service", "cert"] },
+];
 export const FW_UPGRADE_IDS = Object.keys(FW_UPGRADES) as FwUpgradeId[];
-export type FwLevels = Record<FwUpgradeId, number>;
-export const fwSlots = (up: FwLevels) => 5 + up.slots * 2;
-export const fwUpgradePrice = (up: FwLevels, id: FwUpgradeId): number | null => FW_UPGRADES[id].cost[up[id]] ?? null;
+/** Partien von früher kennen die neueren Ausbauten noch nicht, darum immer über fwLevel lesen */
+export type FwLevels = Partial<Record<FwUpgradeId, number>>;
+export const fwLevel = (up: FwLevels, id: FwUpgradeId) => up[id] ?? 0;
+export const fwSlots = (up: FwLevels) => 5 + fwLevel(up, "slots") * 2;
+export const fwUpgradePrice = (up: FwLevels, id: FwUpgradeId): number | null => FW_UPGRADES[id].cost[fwLevel(up, id)] ?? null;
 /** Erholung aller Geräte pro Tag */
-export const fwHeal = (up: FwLevels) => 8 + up.backup * 8;
-/** So viel Schaden kommt bei den internen Servern noch an */
-export const fwBackupShare = (up: FwLevels) => [1, 0.7, 0.45][up.backup];
-export const fwStop = (up: FwLevels, id: FwUpgradeId | undefined) => (id && up[id] ? FW_UPGRADES[id].stop?.[up[id] - 1] ?? 0 : 0);
+export const fwHeal = (up: FwLevels) => 8 + fwLevel(up, "backup") * 8;
+/** Anteil des Schadens, der nach Updates und Sicherungen noch ankommt */
+export const fwDamageShare = (up: FwLevels, target: FwAsset) =>
+  [1, 0.85, 0.7, 0.55][fwLevel(up, "patch")] * (target === "db" || target === "files" ? [1, 0.7, 0.45, 0.3][fwLevel(up, "backup")] : 1);
+export const fwStop = (up: FwLevels, id: FwUpgradeId | undefined) => (id ? FW_UPGRADES[id].stop?.[fwLevel(up, id) - 1] ?? 0 : 0);
+/** So viele Verbindungen eines Angriffs kommen durch, bevor die automatische Sperre greift */
+export const fwBanAfter = (up: FwLevels) => [Infinity, 2, 1][fwLevel(up, "autoban")];
+/** Ersatzgeräte: Stufe 1 für die DMZ, Stufe 2 für alle */
+export const fwSpare = (up: FwLevels, h: FwAsset) => fwLevel(up, "spare") > (ZONE_OF[h] === "dmz" ? 0 : 1);
+export const FW_SPARE_HP = 40;
+/** Anteil des Vertrauens, den durchgekommene Angriffe noch kosten */
+export const fwTrustShare = (up: FwLevels) => [1, 0.75, 0.5][fwLevel(up, "crisis")];
+/** Versicherung: Tausend Euro je durchgekommener Verbindung und Höchstbetrag am Tag */
+export const fwInsurance = (up: FwLevels) => [[0, 0], [2, 8], [4, 16]][fwLevel(up, "insure")];
+/** Feste Einnahme pro Tag */
+export const fwService = (up: FwLevels) => [0, 3, 7, 12][fwLevel(up, "service")];
+/** Zusätzliches Geld und Vertrauen an einem perfekten Tag */
+export const fwCert = (up: FwLevels) => [[0, 0], [5, 1], [11, 2]][fwLevel(up, "cert")];
 
 /** Zeile im Protokoll eines Tages */
 export interface FwEntry {

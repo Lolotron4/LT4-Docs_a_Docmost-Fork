@@ -828,8 +828,8 @@ Dateiserver), Büro und Gäste-WLAN. Jede Verbindung muss an der Firewall vorbei
 
 - **Angreifernetze**: Bis zu drei Netze greifen immer wieder an. Auf Leicht oder mit Aufklärung Stufe 2 steht ihre Maske
   dabei, sonst findest du sie aus den Adressen. Kundschaft und Dienstleister sitzen zum Teil im selben /24.
-- **Ausbau**: mehr Plätze für Regeln (5 bis 13), Technik gegen einzelne Angriffsarten, Angriffserkennung, Sicherungen und
-  Aufklärung. Präparierte Webanfragen und gefälschte E-Mails sehen aus wie gewollte Verbindungen, dagegen hilft nur Technik.
+- **Ausbau**: 19 Verbesserungen in vier Gruppen (Tabelle unten). Präparierte Webanfragen und gefälschte E-Mails sehen aus wie
+  gewollte Verbindungen, dagegen hilft nur Technik. Was gegen einen gemeldeten Angriff von heute hilft, ist markiert.
 - **Ende**: Ohne Vertrauen wirst du entlassen. Allein gewinnst du, wenn du den letzten Tag überstehst. Jeder fünfte und der
   letzte Tag bringt einen Großangriff.
 - **Zu mehreren**: Alle bekommen dieselben Verbindungen und planen gleichzeitig, die meisten Punkte gewinnen. Mit „Sich
@@ -838,6 +838,13 @@ Dateiserver), Büro und Gäste-WLAN. Jede Verbindung muss an der Firewall vorbei
   Regel zu einem Auftrag an.
 - Angefangene Regeln merkt sich der Server beim Bearbeiten. Es wird nichts ins echte Netz geschickt, alle Adressen stammen aus
   Bereichen für Dokumentation und Tests.
+
+| Gruppe | Ausbau (Stufen) |
+| --- | --- |
+| Firewall und Erkennung | Mehr Regeln (5, bis 15 Plätze), Aufklärung (2), Angriffserkennung (3), Automatische Sperre (2), Köderserver (3) |
+| Schutz gegen einzelne Angriffe | Web-Filter (3), Lastschutz (3), Mail-Filter (3), Zweiter Faktor (2), Schulung (3), Netztrennung (3), Abflussschutz (3) |
+| Geräte | Updates (3, weniger Schaden), Sicherungen (3), Ersatzgeräte (2, kein Ausfall) |
+| Firma und Budget | Notfallplan (2, weniger Vertrauensverlust), Cyberversicherung (2), Servicevertrag (3, festes Geld pro Tag), Sicherheitszertifikat (2, mehr für perfekte Tage) |
 
 ### Paketpost
 

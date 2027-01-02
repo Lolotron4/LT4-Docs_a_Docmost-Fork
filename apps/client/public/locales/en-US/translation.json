@@ -6773,5 +6773,7 @@
   "Names have 2 to 32 letters, digits, _ or -.": "Names have 2 to 32 letters, digits, _ or -.",
   "There is already an emoji with this name.": "There is already an emoji with this name.",
   "There are already too many emojis.": "There are already too many emojis.",
-  "The picture could not be read.": "The picture could not be read."
+  "The picture could not be read.": "The picture could not be read.",
+  "Helps against an attack today": "Helps against an attack today",
+  "Included in the budget": "Included in the budget"
 }
