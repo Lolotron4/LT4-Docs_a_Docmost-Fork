@@ -360,6 +360,17 @@ export class FileManagerService {
     };
   }
 
+  /** Audiodateien, die auf Seiten des Bereichs eingebaut sind und die die Person hören darf. */
+  async audioInSpace(user: User, workspaceId: string, spaceId: string, limit: number) {
+    const spaceIds = await this.visibleSpaceIds(user, spaceId);
+    const { rows } = await sql<VisibleRow>`${await this.visibleCte(user, workspaceId, spaceIds)}
+      select * from vis
+      where kind = 'audio' and type = 'file' and status = 'used' and page_deleted_at is null
+      order by lower(coalesce(page_title, '')), page_id, lower(file_name), id
+      limit ${limit}`.execute(this.db);
+    return rows;
+  }
+
   /** Bereiche mit sichtbaren Dateien einer Art (ohne Papierkorb) und deren Anzahl. */
   async spacesWithKind(user: User, workspace: Workspace, kind: FileKind, mine: boolean, exts?: string[]) {
     const spaceIds = await this.visibleSpaceIds(user);

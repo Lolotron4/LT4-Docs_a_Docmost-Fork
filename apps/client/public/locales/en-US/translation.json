@@ -6889,5 +6889,16 @@
   "Computer players: {{n}}": "Computer players: {{n}}",
   "Close game": "Close game",
   "This game needs several people and only works in LT4-Docs on the web.": "This game needs several people and only works in LT4-Docs on the web.",
-  "e.g. Who gets past level 5?": "e.g. Who gets past level 5?"
+  "e.g. Who gets past level 5?": "e.g. Who gets past level 5?",
+  "Exclude from the player": "Exclude from the player",
+  "Only for me": "Only for me",
+  "For everyone in this space": "For everyone in this space",
+  "For everyone": "For everyone",
+  "Excluded from the player ({{count}})": "Excluded from the player ({{count}})",
+  "Include again": "Include again",
+  "All audio files of this space are excluded from the player.": "All audio files of this space are excluded from the player.",
+  "There are no audio files on the pages of this space yet.": "There are no audio files on the pages of this space yet.",
+  "You have no playlists or saved albums yet.": "You have no playlists or saved albums yet.",
+  "Manage playlists and albums": "Manage playlists and albums",
+  "Playlists and albums": "Playlists and albums"
 }

@@ -35,6 +35,7 @@ import {
 import { NotificationPopover } from "@/features/notification/components/notification-popover.tsx";
 import { workspaceAtom } from "@/features/user/atoms/current-user-atom.ts";
 import { FriendsButton } from "@/lt4/friends/friends-button.tsx";
+import { MusicButton } from "@/lt4/music/music-button.tsx";
 
 const links = [
   { link: APP_ROUTE.HOME, label: "Home" },
@@ -113,7 +114,7 @@ export function AppHeader() {
           </Group>
         </div>
 
-        <Group px={"xl"} wrap="nowrap">
+        <Group px={{ base: 0, sm: "xl" }} wrap="nowrap">
           {aiChatEnabled && (
             <>
               <UnstyledButton
@@ -157,6 +158,7 @@ export function AppHeader() {
               </Tooltip>
             </>
           )}
+          <MusicButton />
           <FriendsButton />
           <NotificationPopover />
           {isCloud() && isTrial && trialDaysLeft !== 0 && (

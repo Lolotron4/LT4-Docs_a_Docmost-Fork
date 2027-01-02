@@ -117,10 +117,13 @@ export function useMusicLists() {
   });
 }
 
+export const fetchMusicList = (id: string) =>
+  id === GAME_ALBUM_ID ? gameAlbum() : post<IMusicListInfo>("/music/lists/info", { id });
+
 export function useMusicList(id: string) {
   return useQuery({
     queryKey: [KEY, "info", id, i18n.language],
-    queryFn: () => (id === GAME_ALBUM_ID ? gameAlbum() : post<IMusicListInfo>("/music/lists/info", { id })),
+    queryFn: () => fetchMusicList(id),
     retry: false,
   });
 }

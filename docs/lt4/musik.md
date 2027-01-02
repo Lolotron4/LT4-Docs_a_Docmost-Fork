@@ -10,6 +10,27 @@ Er lässt sich auch in den [Mini-Games](mini-games.md#musik-und-soundeffekte) be
 | Anlegen | jede Person | Rollenrecht „Alben anlegen“ (standardmäßig jede Rolle) |
 | Ändern und löschen | die Person selbst | wer das Album angelegt hat, sonst Rollenrecht „Alben verwalten“ |
 
+## Musik-Player in der Kopfzeile (ab v1.40.2)
+
+In jedem Bereich steht oben neben dem Freunde-Menü eine Note. Sie öffnet den Musik-Player als Seitenleiste:
+
+- **Dieser Bereich**: alle Audiodateien, die auf Seiten des Bereichs eingebaut sind, im Musik-Player oder als einzelne
+  Audiodatei. Jede Person sieht nur Dateien von Seiten, die sie öffnen darf. Dateien, die auf keiner Seite mehr stehen,
+  fehlen.
+- **Playlisten und Alben**: die eigenen Playlisten und gespeicherten Alben zum direkten Abspielen.
+
+Ein Punkt an der Note zeigt, dass gerade Musik läuft. Nach dem Schließen geht es im Mini-Player weiter.
+
+### Einzelne Dateien ausschließen
+
+Aufnahmen wie Hörverstehen-Aufgaben passen nicht zwischen die Musik. Unter **⋮ am Titel → Vom Player ausschließen**:
+
+- **Nur für mich**: fehlt nur bei dir, geht auch mit reinem Leserecht.
+- **Für alle im Bereich**: fehlt bei allen. Das kann, wer im Bereich Seiten bearbeiten darf.
+
+Auf der Seite selbst und in Playlisten bleibt die Datei abspielbar. Unter **Vom Player ausgeschlossen** am Ende der Liste
+holt der Pfeil sie zurück. Wer nur lesen darf, sieht dort nur die selbst ausgeschlossenen.
+
 ## Gespeicherte Alben
 
 Das Lesezeichen am Album (oder **Speichern** im geöffneten Album) legt es unter **Gespeicherte Alben** ab. Die Auswahl gilt

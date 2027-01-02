@@ -12822,5 +12822,15 @@
   "Computer players: {{n}}": "Computer-Mitspieler: {{n}}",
   "Close game": "Spiel schließen",
   "This game needs several people and only works in LT4-Docs on the web.": "Dieses Spiel braucht mehrere Personen und geht nur in LT4-Docs im Browser.",
-  "e.g. Who gets past level 5?": "z. B. Wer schafft es über Stufe 5?"
+  "e.g. Who gets past level 5?": "z. B. Wer schafft es über Stufe 5?",
+  "Exclude from the player": "Vom Player ausschließen",
+  "Only for me": "Nur für mich",
+  "For everyone in this space": "Für alle im Bereich",
+  "Excluded from the player ({{count}})": "Vom Player ausgeschlossen ({{count}})",
+  "Include again": "Wieder aufnehmen",
+  "All audio files of this space are excluded from the player.": "Alle Audiodateien dieses Bereichs sind vom Player ausgeschlossen.",
+  "There are no audio files on the pages of this space yet.": "Auf den Seiten dieses Bereichs gibt es noch keine Audiodateien.",
+  "You have no playlists or saved albums yet.": "Du hast noch keine Playlisten oder gespeicherten Alben.",
+  "Manage playlists and albums": "Playlisten und Alben verwalten",
+  "Playlists and albums": "Playlisten und Alben"
 }
