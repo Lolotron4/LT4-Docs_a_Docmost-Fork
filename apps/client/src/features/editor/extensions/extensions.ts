@@ -88,6 +88,7 @@ import {
   Timer,
   MinecraftStatus,
   CommandBlock,
+  FactSheet,
   MusicPlayer,
   StreamPlayer,
   Plot,
@@ -214,6 +215,7 @@ const NetworkView = lazyBlockView(() => import("@/lt4/network/network-view"));
 const PeriodicBlock = lazyBlockView(() => import("@/lt4/science/periodic-block"));
 const MindmapView = lazyBlockView(() => import("@/lt4/mindmap/mindmap-view"));
 const RedstoneBlock = lazyBlockView(() => import("@/lt4/redstone/redstone-block"));
+const FactSheetView = lazyBlockView(() => import("@/lt4/fact-sheet/fact-sheet-view"));
 const CommandBlockView = lazyBlockView(() => import("@/lt4/command-block/command-block-view"));
 const NoteblockBlock = lazyBlockView(() => import("@/lt4/noteblock/noteblock-block"));
 const CompetenceView = lazyBlockView(() => import("@/lt4/competence/competence-view"));
@@ -573,6 +575,10 @@ export const mainExtensions = [
   // LT4: Minecraft-Server-Status (live, Abfrage über den LT4-Server)
   MinecraftStatus.configure({
     view: MinecraftStatusView,
+  }),
+  // LT4: Steckbrief (Karten mit Bezeichnung und Wert)
+  FactSheet.configure({
+    view: FactSheetView,
   }),
   // LT4: Minecraft-Befehle mit Vorschlägen und Prüfung (Kette von Befehlsblöcken)
   CommandBlock.configure({

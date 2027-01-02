@@ -7,6 +7,7 @@ import {
   IconCalendarMonth,
   IconChalkboard,
   IconAffiliate,
+  IconId,
   IconMusicPlus,
   IconCaretRightFilled,
   IconChevronDown,
@@ -218,6 +219,10 @@ export const MoreInsertsGroup: FC<Props> = ({ editor, templateMode }) => {
             </Menu.Item>
           </Tooltip>
         )}
+
+        <Menu.Item leftSection={<IconId size={16} />} onClick={() => editor.chain().focus().insertFactSheet().run()}>
+          {t("Fact sheet")}
+        </Menu.Item>
 
         <Menu.Divider />
         <Menu.Label>{t("Diagrams")}</Menu.Label>
