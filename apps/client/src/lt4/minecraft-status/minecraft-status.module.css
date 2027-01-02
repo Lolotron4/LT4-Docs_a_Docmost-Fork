@@ -37,7 +37,15 @@
   background: linear-gradient(180deg, #6aa84f 0 30%, #8b5a2b 30% 100%);
 }
 
+.iconBox[data-game="veloren"] { background: linear-gradient(180deg, #3b7a8c, #24445c); }
+.iconBox[data-game="terraria"] { background: linear-gradient(180deg, #4b9b46, #7a5230); }
+.iconBox[data-game="hytale"] { background: linear-gradient(180deg, #3d6fb4, #1f2f55); }
+.iconBox[data-game="palworld"] { background: linear-gradient(180deg, #2fa7c9, #1a5f86); }
+.iconBox[data-game="7dtd"] { background: linear-gradient(180deg, #8f2b25, #3a1512); }
+.iconBox[data-game="cs"] { background: linear-gradient(180deg, #d08a24, #5b4326); }
+
 .dot {
+  flex-shrink: 0;
   display: inline-block;
   width: 8px;
   height: 8px;
@@ -162,6 +170,27 @@
   margin-bottom: 8px;
   border-radius: 6px;
   background: var(--mantine-color-red-light);
+}
+
+.silent {
+  background: var(--mantine-color-default-hover);
+}
+
+.editions {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.edition {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  padding: 6px 12px;
+  border-radius: 6px;
+  background: var(--mantine-color-default-hover);
 }
 
 .footer {

@@ -1,6 +1,7 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 // Sudoku in mehreren Größen: um die Wette (alle dasselbe Rätsel), allein oder gemeinsam auf einem Feld.
 import { fail, GameEngine, index, log, LogEntry, range, Rng, shuffle } from '../types';
+import { withEndless } from '../endless';
 
 /** Seitenlänge -> Größe der Kästchen (Breite, Höhe) */
 const BOXES: Record<number, [number, number]> = { 4: [2, 2], 6: [3, 2], 9: [3, 3], 12: [4, 3], 16: [4, 4] };
@@ -140,7 +141,7 @@ export interface SudokuState {
 }
 const gridOf = (s: SudokuState, seat: number) => s.grids[s.coop ? 0 : seat];
 
-export const sudoku: GameEngine<SudokuState> = {
+const plain: GameEngine<SudokuState> = {
   id: 'sudoku',
   min: 1,
   max: 8,
@@ -194,3 +195,4 @@ export const sudoku: GameEngine<SudokuState> = {
   },
   auto: () => ({ t: 'giveup' }),
 };
+export const sudoku = withEndless(plain, { key: 'series', solved: (s) => s.done.some((d) => d !== null && d >= 0) });

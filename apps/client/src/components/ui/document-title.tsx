@@ -1,5 +1,6 @@
 import React from "react";
 import { Helmet } from "react-helmet-async";
+import { gameIconsToEmoji } from "@docmost/editor-ext";
 import { getAppName } from "@/lib/config.ts";
 
 type DocumentTitleProps = {
@@ -22,7 +23,7 @@ export function DocumentTitle({
 
   return (
     <Helmet>
-      <title>{documentTitle}</title>
+      <title>{gameIconsToEmoji(documentTitle)}</title>
       {children}
     </Helmet>
   );

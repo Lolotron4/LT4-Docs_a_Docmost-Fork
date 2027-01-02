@@ -144,6 +144,7 @@ export const backgammon: GameEngine<BackgammonState> = {
   id: 'backgammon',
   min: 2,
   max: 2,
+  local: 'open',
   bots: true,
   options: { dice: DICE_OPTION },
   setup(_n, o, rng) {

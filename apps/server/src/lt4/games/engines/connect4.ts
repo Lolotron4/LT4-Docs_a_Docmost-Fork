@@ -55,6 +55,7 @@ export const connect4: GameEngine<Connect4State> = {
   id: 'connect4',
   min: 2,
   max: 2,
+  local: 'open',
   bots: true,
   setup: () => ({ board: Array(W * H).fill(-1), turn: 0, last: null, line: [], over: null, log: [] }),
   active: (s) => (s.over ? [] : [s.turn]),

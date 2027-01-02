@@ -155,6 +155,7 @@ export const poker: GameEngine<PokerState> = {
   id: 'poker',
   min: 2,
   max: 8,
+  local: 'hidden',
   bots: true,
   options: { chips: [1000, 500, 2000], hands: [15, 10, 25, 0] },
   setup(count, o, rng) {

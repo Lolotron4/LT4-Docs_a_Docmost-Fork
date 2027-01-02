@@ -9,7 +9,7 @@ import { copySnakes, runSnakes, SNAKE_FIELDS, SNAKE_H, SNAKE_W, SnakeDir, snakes
 import { BoardProps } from "../board-types";
 import { boardPixels } from "../full-screen";
 import { SEAT_COLORS } from "../catalog";
-import { PauseBar, ReadyScreen, SeatChips } from "../parts";
+import { PauseBar, ReadyScreen, SeatChips, countText } from "../parts";
 import { playSound } from "../game-sound";
 import classes from "../games.module.css";
 
@@ -33,7 +33,7 @@ export function SnakeBoard(p: BoardProps) {
   return (
     <Stack gap="xs">
       <SeatChips game={game} turn={null} nameOf={nameOf} info={(i) => `${view.score[i] + (running ? (live[i] ?? 0) : 0)}${view.gone[i] ? " 🏳️" : ""}`} />
-      {view.rounds > 1 && <Text ta="center" size="sm">{t("Round {{n}} of {{m}}", { n: Math.min(view.round + (running ? 1 : 0), view.rounds), m: view.rounds })}</Text>}
+      {view.rounds !== 1 && <Text ta="center" size="sm">{countText(t, "Round", view.round + (running ? 1 : 0), view.rounds)}</Text>}
       {view.pause && (
         <PauseBar {...p}>
           <Text fw={600}>{t("This round")}: {view.prev.map((x: number, i: number) => `${nameOf(i)} +${x}`).join(" · ")}</Text>

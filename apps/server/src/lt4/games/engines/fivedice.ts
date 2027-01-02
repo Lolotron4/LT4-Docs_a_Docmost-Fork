@@ -47,6 +47,7 @@ export const fivedice: GameEngine<FiveDiceState> = {
   id: 'fivedice',
   min: 1,
   max: 8,
+  local: 'open',
   bots: true,
   options: { dice: DICE_OPTION },
   setup: (n, o) => ({ own: o.dice === 'own', sheets: range(n).map(() => Array(DICE_FIELDS).fill(null)), turn: 0, dice: null, rolls: 0, kept: Array(5).fill(false), log: [] }),

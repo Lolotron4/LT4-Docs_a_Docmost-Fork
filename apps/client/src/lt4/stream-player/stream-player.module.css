@@ -1,0 +1,138 @@
+/* LT4-Fork: Stream-Player-Block */
+.wrapper {
+  margin: 1rem 0;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: var(--mantine-radius-md);
+  background: var(--mantine-color-body);
+  user-select: none;
+}
+
+/* Regeln des Editors für Absätze und Links gelten hier nicht */
+.wrapper p {
+  margin: 0;
+}
+
+.wrapper a {
+  border-bottom: 0 !important;
+}
+
+.selected {
+  outline: 2px solid var(--mantine-primary-color-filled);
+  outline-offset: 1px;
+}
+
+.header {
+  padding-bottom: 8px;
+}
+
+.icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  color: #fff;
+  background: #495057;
+}
+
+.icon[data-platform="twitch"] { background: #9146ff; }
+.icon[data-platform="youtube"] { background: #d90b0b; }
+.icon[data-platform="odysee"] { background: #c2185b; }
+
+.banner {
+  padding: 6px 10px;
+  margin-bottom: 8px;
+  border-radius: var(--mantine-radius-sm);
+  background: var(--mantine-color-red-light);
+}
+
+.frame {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: var(--mantine-radius-md);
+  background: #0f0e13;
+}
+
+.frame iframe,
+.frame video {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: #000;
+}
+
+.stage {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: safe center;
+  overflow: auto;
+  padding: 16px;
+  border: 1px solid rgba(120, 140, 170, 0.28);
+  border-radius: inherit;
+  background:
+    radial-gradient(ellipse 34% 42% at 31% 30%, rgba(120, 22, 48, 0.3), transparent),
+    radial-gradient(ellipse 34% 46% at 80% 80%, rgba(82, 98, 148, 0.42), transparent),
+    linear-gradient(135deg, #090d12, #110f15 45%, #100f16);
+}
+
+.offline {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  max-width: 100%;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #a3adbd;
+}
+
+.offlineDot {
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #9aa5b8;
+  box-shadow: 0 0 0 4px rgba(154, 165, 184, 0.24);
+}
+
+.offlineTitle {
+  font-size: 18px;
+  font-weight: 700;
+  color: #fff;
+  overflow-wrap: anywhere;
+}
+
+.offlineText {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.offlineLinks {
+  margin-top: 8px;
+}
+
+.offlineLinks a {
+  color: #8fb4ff;
+  text-decoration: none;
+}
+
+.offlineLinks a:hover {
+  text-decoration: underline;
+}
+
+@media print {
+  .frame {
+    display: none;
+  }
+}

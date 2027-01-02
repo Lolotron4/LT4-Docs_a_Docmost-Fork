@@ -38,6 +38,7 @@ export const LT4_PERMISSIONS = [
   "chat_all",
   "grades",
   "attendance",
+  "emojis",
   "webhooks",
   "backups",
   "storage",
@@ -92,7 +93,7 @@ export const PERMISSION_GROUPS: {
   items: Lt4Permission[];
 }[] = [
   { label: "Visibility", levels: [MEMBER_LEVEL, GROUP_LEVEL], items: ["members_email", "members_invites"] },
-  { label: "Workspace", items: ["settings", "announcements", "webhooks", "audit", "page_stats", "files_use", "files", "history_delete", "backups", "storage", "scim"] },
+  { label: "Workspace", items: ["settings", "announcements", "emojis", "webhooks", "audit", "page_stats", "files_use", "files", "history_delete", "backups", "storage", "scim"] },
   { label: "People", items: ["members", "groups", "roles", "edit_timeouts", "presence_all", "friends", "chat_all"] },
   { label: "Pages", items: ["pages_root", "pages_delete", "pages_copy"] },
   { label: "Content and tools", items: ["spaces", "shares_unrestricted", "assignments", "homework", "grades", "attendance", "albums_create", "albums", "templates_create", "templates", "ai_use", "ai_manage", "api_use", "api"] },
@@ -171,6 +172,10 @@ export const PERMISSION_LABELS: Record<
   announcements: {
     label: "Manage announcements",
     description: "Create, change and remove banners for the workspace",
+  },
+  emojis: {
+    label: "Manage own emojis",
+    description: "Upload, rename, hide and delete own emojis for the workspace",
   },
   templates_create: {
     label: "Create templates",

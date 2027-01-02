@@ -38,7 +38,11 @@ import {
   IconArrowsSort,
   IconHourglassHigh,
   IconBrandMinecraft,
+  IconBroadcast,
+  IconServer2,
   IconTerminal2,
+  IconId,
+  IconDeviceGamepad2,
   IconPlaylist,
   IconRadio,
   IconTriangle,
@@ -448,6 +452,15 @@ const CommandGroups: SlashMenuGroupedItemsType = {
         editor.chain().focus().deleteRange(range).insertWordHunt().run(),
     },
     {
+      // LT4: Steckbrief (Karten mit Bezeichnung und Wert, Vorlagen im Block)
+      title: "Fact sheet",
+      description: "Cards side by side with labels and values, e.g. PC setup, server or profile.",
+      searchTerms: ["steckbrief", "karten", "karte", "setup", "pc", "hardware", "server", "person", "profil", "datenblatt", "übersicht", "eigenschaften", "infos", "minecraft", "specs", "fact", "sheet", "profile", "cards"],
+      icon: IconId,
+      command: ({ editor, range }: CommandProps) =>
+        editor.chain().focus().deleteRange(range).insertFactSheet().run(),
+    },
+    {
       // LT4: Timer für Arbeitsphasen und Countdown bis Termin
       title: "Timer",
       description: "Countdown for work phases that everyone sees live.",
@@ -466,6 +479,15 @@ const CommandGroups: SlashMenuGroupedItemsType = {
         editor.chain().focus().deleteRange(range).insertMinecraftStatus().run(),
     },
     {
+      // LT4: derselbe Block für andere Spiele (Auswahl im Dialog)
+      title: "Game server status",
+      description: "Shows live whether a server for Veloren, Terraria, Hytale, Palworld, 7 Days to Die or Counter-Strike is online.",
+      searchTerms: ["server", "status", "spiel", "game", "veloren", "terraria", "hytale", "palworld", "7 days to die", "7dtd", "counter-strike", "cs2", "csgo", "steam", "online", "ping"],
+      icon: IconServer2,
+      command: ({ editor, range }: CommandProps) =>
+        editor.chain().focus().deleteRange(range).insertMinecraftStatus({ game: "veloren" }).run(),
+    },
+    {
       // LT4: Befehlsblock-Editor (Vorschläge, Prüfung, Kette)
       title: "Command blocks",
       description: "Minecraft commands with colors, suggestions and checking.",
@@ -482,6 +504,15 @@ const CommandGroups: SlashMenuGroupedItemsType = {
       icon: IconPlaylist,
       command: ({ editor, range }: CommandProps) =>
         editor.chain().focus().deleteRange(range).insertMusicPlayer({ open: "files" }).run(),
+    },
+    {
+      // LT4: Stream-Player (Twitch, YouTube, Odysee, HLS) mit Ersatz bei Offline
+      title: "Stream player",
+      description: "Shows a live stream, or a video or message while it is offline.",
+      searchTerms: ["stream", "livestream", "live", "player", "video", "twitch", "youtube", "odysee", "vod", "hls", "m3u8", "obs", "offline", "kanal"],
+      icon: IconBroadcast,
+      command: ({ editor, range }: CommandProps) =>
+        editor.chain().focus().deleteRange(range).insertStreamPlayer().run(),
     },
     {
       // LT4: Webradio = Musik-Player, der gleich mit "Stream hinzufügen" startet
@@ -837,6 +868,15 @@ const CommandGroups: SlashMenuGroupedItemsType = {
       icon: IconCube,
       command: ({ editor, range }: CommandProps) =>
         editor.chain().focus().deleteRange(range).insertRedstone().run(),
+    },
+    {
+      // LT4: Mini-Game zum Spielen direkt auf der Seite
+      title: "Mini-game",
+      description: "Put a game on the page that everyone can play right there.",
+      searchTerms: ["spiel", "spiele", "mini-game", "minigame", "minispiel", "game", "games", "zocken", "schach", "sudoku", "quiz", "snake", "tetris", "pause"],
+      icon: IconDeviceGamepad2,
+      command: ({ editor, range }: CommandProps) =>
+        editor.chain().focus().deleteRange(range).insertGameBlock().run(),
     },
     {
       title: "Network simulator",

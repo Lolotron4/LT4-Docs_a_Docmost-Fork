@@ -1,5 +1,5 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
-// Kaltgang im Browser: Das Rechenzentrum läuft hier sofort weiter, Befehle gehen gesammelt mit
+// Kaltgang im Browser (Muster wie use-patterns.ts): Das Rechenzentrum läuft hier sofort weiter, Befehle gehen gesammelt mit
 // ihrer Schrittnummer an den Server. Aus seiner Antwort wird der Stand neu aufgebaut und bis jetzt weitergerechnet.
 import { useCallback, useEffect, useRef } from "react";
 import { CA_HZ, caApply, CaCommand, caLoad, caOver, caRun, CaSave, caStep, CaWorld } from "@docmost/editor-ext";

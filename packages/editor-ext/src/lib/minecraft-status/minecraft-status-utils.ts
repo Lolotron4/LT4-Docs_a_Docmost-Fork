@@ -1,16 +1,44 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 /**
- * Hilfsfunktionen für den Minecraft-Server-Status-Block ("minecraftStatus").
+ * Hilfsfunktionen für den Server-Status-Block ("minecraftStatus"), der mit
+ * Minecraft angefangen hat und inzwischen auch andere Spiele kennt (GAMES).
  * Die eigentliche Abfrage (Server List Ping) macht der LT4-Server bzw. die
  * LT4-Docs-App; hier liegt alles, was beide gleich brauchen: Adresse lesen,
  * Antworten in ein gemeinsames Ergebnis umwandeln, MOTD-Farbcodes zerlegen.
  */
 
-export type McEdition = 'java' | 'bedrock';
+/** "both": Java und Bedrock gleichzeitig (z. B. mit Geyser oder zwei Servern) */
+export type McEdition = 'java' | 'bedrock' | 'both';
+
+export type GameId = 'minecraft' | 'veloren' | 'terraria' | 'hytale' | 'palworld' | '7dtd' | 'cs';
+
+export interface GameDef {
+  label: string;
+  /** Port, mit dem man dem Spiel beitritt */
+  port: number;
+  /** Eigener Port für die Abfrage, null = ergibt sich aus dem Spielport */
+  queryPort: number | null;
+}
+
+export const GAMES: Record<GameId, GameDef> = {
+  minecraft: { label: 'Minecraft', port: 25565, queryPort: null },
+  veloren: { label: 'Veloren', port: 14004, queryPort: 14006 },
+  terraria: { label: 'Terraria', port: 7777, queryPort: 7878 },
+  hytale: { label: 'Hytale', port: 5520, queryPort: null },
+  palworld: { label: 'Palworld', port: 8211, queryPort: 27015 },
+  '7dtd': { label: '7 Days to Die', port: 26900, queryPort: null },
+  cs: { label: 'Counter-Strike', port: 27015, queryPort: null },
+};
+export const GAME_IDS = Object.keys(GAMES) as GameId[];
+
+export function normalizeGameId(v: unknown): GameId {
+  return GAME_IDS.includes(v as GameId) ? (v as GameId) : 'minecraft';
+}
 
 export const MC_DEFAULT_PORT: Record<McEdition, number> = {
   java: 25565,
   bedrock: 19132,
+  both: 25565,
 };
 
 export const MC_REFRESH_CHOICES_SEC = [30, 60, 120, 300];
@@ -23,11 +51,12 @@ export type McErrorCode =
   | 'blocked' // private Adresse, auf dem Server nicht erlaubt
   | 'refused' // Verbindung abgelehnt / Server aus
   | 'timeout' // keine Antwort
-  | 'protocol' // Antwort ist kein Minecraft-Status
+  | 'protocol' // Antwort passt nicht zum Spiel
   | 'unavailable'; // Abfrage hier nicht möglich (z. B. ohne Anmeldung)
 
 export interface McStatusResult {
   online: boolean;
+  game: GameId;
   edition: McEdition;
   /** Abgefragter Name (ohne Port) */
   host: string;
@@ -44,9 +73,15 @@ export interface McStatusResult {
   motd: string;
   /** data:image/png;base64,… (nur Java) */
   favicon: string | null;
-  /** Nur Bedrock: Spielmodus / Welt */
+  /** Spielmodus / Welt oder Karte, soweit bekannt */
   gameMode: string | null;
   map: string | null;
+  /** Steam-Abfrage: Bots, in playersOnline enthalten */
+  bots: number | null;
+  /** Passwort zum Beitreten nötig? null = unbekannt */
+  password: boolean | null;
+  /** Nur bei Edition "both": Ergebnis je Edition (Java, Bedrock) */
+  parts: McStatusResult[] | null;
   checkedAt: string;
   error: McErrorCode | null;
 }
@@ -59,6 +94,7 @@ export function emptyMcResult(
 ): McStatusResult {
   return {
     online: false,
+    game: 'minecraft',
     edition,
     host,
     port,
@@ -72,13 +108,34 @@ export function emptyMcResult(
     favicon: null,
     gameMode: null,
     map: null,
+    bots: null,
+    password: null,
+    parts: null,
     checkedAt: new Date().toISOString(),
     error,
   };
 }
 
+export function emptyGameResult(
+  game: GameId,
+  host: string,
+  port: number,
+  error: McErrorCode | null,
+): McStatusResult {
+  return { ...emptyMcResult('java', host, port, error), game };
+}
+
+/**
+ * Beide Editionen zu einem Ergebnis: Oben stehen die Angaben der Java-Edition
+ * (mit Namen und Symbol), ist sie aus, die der Bedrock-Edition.
+ */
+export function combineMcEditions(java: McStatusResult, bedrock: McStatusResult): McStatusResult {
+  const main = java.online || !bedrock.online ? java : bedrock;
+  return { ...main, edition: 'both', parts: [java, bedrock] };
+}
+
 export function normalizeMcEdition(v: unknown): McEdition {
-  return v === 'bedrock' ? 'bedrock' : 'java';
+  return v === 'bedrock' || v === 'both' ? v : 'java';
 }
 
 const HOST_RE = /^(?=.{1,253}$)(?!-)[a-z0-9_-]{1,63}(?<!-)(\.(?!-)[a-z0-9_-]{1,63}(?<!-))*\.?$/i;
@@ -127,11 +184,15 @@ export function parseMcAddress(input: string): { host: string; port: number } | 
   return { host, port };
 }
 
-export function formatMcAddress(host: string, port: number, edition: McEdition): string {
+export function formatGameAddress(host: string, port: number, defaultPort: number): string {
   if (!host) return '';
   const h = host.includes(':') ? `[${host}]` : host;
-  if (!port || port === MC_DEFAULT_PORT[edition]) return h;
+  if (!port || port === defaultPort) return h;
   return `${h}:${port}`;
+}
+
+export function formatMcAddress(host: string, port: number, edition: McEdition): string {
+  return formatGameAddress(host, port, MC_DEFAULT_PORT[edition]);
 }
 
 // ---------------------------------------------------------------- MOTD
@@ -396,10 +457,28 @@ export function mcStatusToPlainText(attrs: {
   host?: string;
   port?: number;
   edition?: string;
+  game?: string;
+  host2?: string;
+  port2?: number;
 }): string {
+  const game = normalizeGameId(attrs.game);
+  if (game !== 'minecraft') {
+    const { label: name, port } = GAMES[game];
+    const a = formatGameAddress(String(attrs.host || ''), Number(attrs.port) || 0, port);
+    const l = attrs.title?.trim() || `${name}-Server`;
+    return a ? `${l}: ${a} (${name})` : l;
+  }
   const edition = normalizeMcEdition(attrs.edition);
   const addr = formatMcAddress(String(attrs.host || ''), Number(attrs.port) || 0, edition);
   const label = attrs.title?.trim() || 'Minecraft-Server';
+  if (edition === 'both' && addr) {
+    const second = formatMcAddress(
+      String(attrs.host2 || attrs.host || ''),
+      Number(attrs.port2) || 0,
+      'bedrock',
+    );
+    return `${label}: ${addr} (Java), ${second} (Bedrock)`;
+  }
   const ed = edition === 'bedrock' ? 'Bedrock' : 'Java';
   return addr ? `${label}: ${addr} (${ed})` : label;
 }

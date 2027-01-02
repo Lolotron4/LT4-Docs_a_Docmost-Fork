@@ -1,8 +1,9 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 // "Kistenschieber": Kisten auf die Ziele schieben. Gespielt wird im Browser, der Server spielt die
 // Schritte jeder Stufe nach.
-import { CRATE_LEVELS, crateSolved, runCrates } from '@docmost/editor-ext';
+import { crateLevel, CRATE_LEVELS, crateSolved, CRATE_TURN, runCrates } from '@docmost/editor-ext';
 import { fail, GameEngine, log, LogEntry, range, shuffle } from '../types';
+import { withEndless } from '../endless';
 
 const MAX_STEPS = 5000;
 interface Seat {
@@ -24,18 +25,18 @@ const at = (p: Seat) => p.solved.length;
 /** Summe aus gelösten Stufen (übersprungene stehen mit -1 in der Liste) */
 const count = (p: Seat) => p.solved.filter((n) => n >= 0).length;
 
-export const crates: GameEngine<CratesState> = {
+const plain: GameEngine<CratesState> = {
   id: 'crates',
   min: 1,
   max: 8,
   bots: false,
   undo: false,
   options: { pack: Object.keys(CRATE_LEVELS), count: [3, 1, 5] },
-  setup(n, o, rng, now) {
+  setup(n, o, rng, now, endless) {
     const pack = String(o.pack);
     const all = range(CRATE_LEVELS[pack].length);
     return {
-      pack, levels: shuffle(all, rng).slice(0, Number(o.count)).sort((a, b) => a - b), started: now, log: [],
+      pack, levels: shuffle(all, rng).slice(0, Number(o.count)).sort((a, b) => a - b).map((i) => i + (endless ? CRATE_TURN * rng.int(8) : 0)), started: now, log: [],
       seats: range(n).map(() => ({ solved: [], steps: '', skipped: 0, done: null })),
     };
   },
@@ -59,7 +60,7 @@ export const crates: GameEngine<CratesState> = {
       return next(-1);
     }
     if (m.t !== 'steps' || typeof m.steps !== 'string' || m.steps.length > MAX_STEPS || !/^[urdl]*$/.test(m.steps)) fail();
-    const field = runCrates(CRATE_LEVELS[s.pack][s.levels[at(me)]], m.steps);
+    const field = runCrates(crateLevel(s.pack, s.levels[at(me)]), m.steps);
     if (!field) fail();
     me.steps = m.steps;
     if (!crateSolved(field!)) return;
@@ -83,3 +84,10 @@ export const crates: GameEngine<CratesState> = {
   },
   auto: () => ({ t: 'giveup' }),
 };
+export const crates = withEndless(plain, {
+  key: 'count',
+  solved: (s) => s.seats[0].solved[0] >= 0,
+  // Je Schwierigkeit gibt es nur zehn bis zwölf Stufen: erst nach einigen anderen kommt eine gedreht oder gespiegelt wieder
+  same: { of: (s) => String(s.levels[0] % CRATE_TURN), gap: () => 7 },
+  skip: 'next',
+});

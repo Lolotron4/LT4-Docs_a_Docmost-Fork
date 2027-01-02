@@ -1,19 +1,22 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 /**
- * Status-Abfrage für den Minecraft-Block mit kurzem Zwischenspeicher: Schauen
- * 30 Leute gleichzeitig auf dieselbe Seite, fragt der Server den
- * Minecraft-Server trotzdem nur einmal je 30 Sekunden.
+ * Status-Abfrage für den Server-Status-Block (Minecraft und andere Spiele) mit
+ * kurzem Zwischenspeicher: Schauen 30 Leute gleichzeitig auf dieselbe Seite,
+ * wird der Spielserver trotzdem nur einmal je 30 Sekunden gefragt.
  */
 import { BadRequestException, HttpException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
 import { FastifyRequest } from 'fastify';
 import {
-  type McEdition,
   type McStatusResult,
+  clampMcPort,
+  combineMcEditions,
+  normalizeGameId,
   normalizeMcEdition,
   parseMcAddress,
 } from '@docmost/editor-ext';
 import { ShareService } from '../../core/share/share.service';
 import { ShareGuardService } from '../share-guard/share-guard.service';
+import { queryGameServer } from './game-io';
 import { queryMinecraft } from './minecraft-ping';
 
 const ONLINE_TTL_MS = 30_000;
@@ -21,6 +24,17 @@ const OFFLINE_TTL_MS = 15_000;
 const MAX_CACHE = 500;
 /** Neue (nicht zwischengespeicherte) Abfragen pro Person/IP und Minute */
 const MAX_FRESH_PER_MIN = 30;
+
+export interface StatusInput {
+  host: string;
+  port?: number;
+  edition?: string;
+  game?: string;
+  host2?: string;
+  port2?: number;
+  queryPort?: number;
+  force?: boolean;
+}
 
 type CacheEntry = { at: number; result: McStatusResult };
 
@@ -68,14 +82,27 @@ export class MinecraftService {
   }
 
   async status(
-    input: { host: string; port?: number; edition?: string; force?: boolean },
+    input: StatusInput,
     who: string,
   ): Promise<McStatusResult> {
+    const game = normalizeGameId(input.game);
+    const edition = normalizeMcEdition(input.edition);
+    if (game === 'minecraft' && edition === 'both') {
+      const { host, port, force } = input;
+      const [java, bedrock] = await Promise.all([
+        this.status({ host, port, edition: 'java', force }, who),
+        this.status({ host: input.host2 || host, port: input.port2, edition: 'bedrock', force }, who),
+      ]);
+      return combineMcEditions(java, bedrock);
+    }
     const raw = input.port ? `${input.host}:${input.port}` : input.host;
     const addr = parseMcAddress(raw);
     if (!addr) throw new BadRequestException('Invalid server address');
-    const edition: McEdition = normalizeMcEdition(input.edition);
-    const key = `${edition}|${addr.host}|${addr.port}`;
+    const queryPort = clampMcPort(input.queryPort);
+    const key =
+      game === 'minecraft'
+        ? `${edition}|${addr.host}|${addr.port}`
+        : `${game}|${addr.host}|${addr.port}|${queryPort}`;
     const now = Date.now();
     const hit = this.cache.get(key);
     // "Jetzt prüfen" darf den Speicher nach 5 s umgehen, nicht öfter
@@ -85,12 +112,12 @@ export class MinecraftService {
     if (running) return running;
 
     this.rateLimit(who);
-    const p = queryMinecraft({
-      host: addr.host,
-      port: addr.port,
-      edition,
-      allowPrivate: minecraftAllowPrivate(),
-    })
+    const target = { host: addr.host, port: addr.port, allowPrivate: minecraftAllowPrivate() };
+    const p = (
+      game === 'minecraft'
+        ? queryMinecraft({ ...target, edition: edition === 'bedrock' ? 'bedrock' : 'java' })
+        : queryGameServer({ ...target, game, queryPort })
+    )
       .then((result) => {
         this.cache.set(key, { at: Date.now(), result });
         if (this.cache.size > MAX_CACHE) {
@@ -117,7 +144,15 @@ export class MinecraftService {
     const attrs = findMinecraftBlocks(page.content).get(dto.blockId);
     if (!attrs?.host) throw new NotFoundException('Block not found');
     return this.status(
-      { host: String(attrs.host), port: Number(attrs.port) || 0, edition: attrs.edition },
+      {
+        host: String(attrs.host),
+        port: Number(attrs.port) || 0,
+        edition: attrs.edition,
+        game: attrs.game,
+        host2: attrs.host2 ? String(attrs.host2) : undefined,
+        port2: Number(attrs.port2) || 0,
+        queryPort: Number(attrs.queryPort) || 0,
+      },
       `ip:${req.ip}`,
     );
   }

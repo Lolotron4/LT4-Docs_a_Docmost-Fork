@@ -109,6 +109,7 @@ export const checkers: GameEngine<CheckersState> = {
   id: 'checkers',
   min: 2,
   max: 2,
+  local: 'open',
   bots: true,
   setup: () => {
     let board = '';

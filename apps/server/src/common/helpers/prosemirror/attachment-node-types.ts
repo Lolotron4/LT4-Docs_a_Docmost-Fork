@@ -12,6 +12,8 @@ const ATTACHMENT_NODE_TYPES = [
   'musicTrack',
   // LT4: Albumbild im Musik-Player
   'musicCover',
+  // LT4: hochgeladenes Ersatzvideo im Stream-Player
+  'streamPlayer',
 ];
 
 export function isAttachmentNode(nodeType: string): boolean {

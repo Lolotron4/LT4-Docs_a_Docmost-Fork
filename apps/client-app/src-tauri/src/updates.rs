@@ -5,7 +5,8 @@
 //! (Format des Tauri-Updaters, plus eigener Abschnitt `lt4` mit APK- und
 //! Release-Adressen). Windows, macOS und das Linux-AppImage installieren neue
 //! Versionen selbst (signiert, geprüft mit dem öffentlichen Schlüssel aus
-//! tauri.conf.json). Android und das .deb-Paket bekommen einen Download-Link.
+//! tauri.conf.json). Android und das .deb-Paket bekommen einen Download-Link,
+//! auf dem iPad kommen Updates über AltStore (altstore.json im selben Release).
 
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -189,7 +190,7 @@ pub async fn install(app: AppHandle) -> Result<(), String> {
 
 #[cfg(mobile)]
 pub async fn install(_app: AppHandle) -> Result<(), String> {
-    Err("Auf dem Handy bitte die neue APK herunterladen.".into())
+    Err("Auf diesem Gerät installiert sich die App nicht selbst neu.".into())
 }
 
 #[cfg(test)]

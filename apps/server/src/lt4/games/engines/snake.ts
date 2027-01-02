@@ -2,7 +2,7 @@
 // "Schlange": alle gleichzeitig auf einem Feld. Schritte rechnet lib/arcade/snake; hier liegen nur der
 // gesicherte Stand (eine Sekunde zurück), die Richtungswechsel seitdem und die Runden.
 import { copySnakes, newSnakeWorld, runSnakes, SNAKE_LATE_MS, SnakeDir, snakesOver, snakeTicks, snakeTime, SnakeTurn, SnakeWorld } from '@docmost/editor-ext';
-import { best, fail, GameEngine, index, log, LogEntry, newPause, Pause, pauseReady, range, Rng, waiting } from '../types';
+import { best, fail, GameEngine, index, log, LogEntry, Pause, pauseEnds, pauseReady, range, Rng, roundPause, roundsOver, waiting } from '../types';
 
 const COUNTDOWN_MS = 3500;
 const FIRST_WAIT_MS = 90_000;
@@ -19,6 +19,8 @@ export interface SnakeState {
   computers: number;
   /** ausgestiegen */
   gone: boolean[];
+  /** Hat in dieser Runde schon jemand gespielt? */
+  busy?: boolean;
   pause: Pause | null;
   /** Zeitpunkt des ersten Schritts */
   start: number;
@@ -33,6 +35,7 @@ export interface SnakeState {
 
 function begin(s: SnakeState, rng: Rng, now: number) {
   s.pause = null;
+  s.busy = false;
   s.start = now + COUNTDOWN_MS;
   s.turns = [];
   s.base = newSnakeWorld(rng.int(1_000_000_000), s.score.length, s.computers, s.field, s.walls, s.speed);
@@ -52,8 +55,8 @@ function advance(s: SnakeState, now: number) {
   s.prev.forEach((p, i) => (s.score[i] += p));
   s.round++;
   log(s, null, 'Round {{n}} is over', { n: s.round });
-  if (s.round >= s.rounds || s.gone.every(Boolean)) s.over = true;
-  else s.pause = newPause(s.gone, now);
+  if (roundsOver(s)) s.over = true;
+  else s.pause = roundPause(s, now);
 }
 
 export const snake: GameEngine<SnakeState> = {
@@ -63,11 +66,11 @@ export const snake: GameEngine<SnakeState> = {
   bots: false,
   undo: false,
   options: {
-    rounds: [3, 1, 5], computers: [0, 1, 2, 3], field: ['empty', 'stones', 'rooms', 'maze'], walls: [true, false], speed: ['normal', 'slow', 'fast'],
+    rounds: [3, 1, 5, 0], computers: [0, 1, 2, 3], field: ['empty', 'stones', 'rooms', 'maze'], walls: [true, false], speed: ['normal', 'slow', 'fast'],
   },
   setup: (n, o, _rng, now) => ({
-    // Ganz allein gibt es nur eine Runde: so weit wie möglich
-    rounds: n === 1 && !o.computers ? 1 : Number(o.rounds), round: 0, field: String(o.field), walls: !!o.walls, speed: String(o.speed),
+    // Ganz allein gibt es nur eine Runde (so weit wie möglich), außer im Endlos-Modus
+    rounds: n === 1 && !o.computers && o.rounds ? 1 : Number(o.rounds), round: 0, field: String(o.field), walls: !!o.walls, speed: String(o.speed),
     computers: Math.min(Number(o.computers), 8 - n), gone: Array(n).fill(false), pause: { ready: Array(n).fill(false), until: now + FIRST_WAIT_MS },
     start: 0, base: null, turns: [], score: Array(n).fill(0), prev: null, over: false, log: [],
   }),
@@ -98,16 +101,17 @@ export const snake: GameEngine<SnakeState> = {
       advance(s, now);
       if (s.pause || s.over) return;
       const k = Math.max(s.base!.tick, Math.min(m.k, snakeTicks(s.speed, now - s.start) + 4));
+      s.busy = true;
       s.turns = [...s.turns.filter((t) => t.k !== k || t.s !== seat), { k, s: seat, d }];
       return;
     }
     if (!s.pause) fail();
-    if (pauseReady(s.pause!, seat, m)) begin(s, rng, now);
+    if (pauseReady(s.pause!, seat, m, now)) begin(s, rng, now);
   },
   deadline(s) {
     if (s.over) return null;
     // Allein wartet das Spiel vor der ersten Runde, bis jemand auf Start drückt
-    if (s.pause) return s.score.length === 1 && !s.round ? null : s.pause.until;
+    if (s.pause) return s.score.length === 1 && !s.round ? null : pauseEnds(s.pause);
     const w = copySnakes(s.base!);
     runSnakes(w, s.turns, w.tick + AHEAD, snakesOver);
     return s.start + snakeTime(s.speed, w.tick);

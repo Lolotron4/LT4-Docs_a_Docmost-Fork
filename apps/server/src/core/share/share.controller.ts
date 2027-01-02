@@ -10,6 +10,7 @@ import {
   Post,
   Req,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
 import { FastifyRequest } from 'fastify';
 import {
@@ -43,9 +44,11 @@ import {
   IAuditService,
 } from '../../integrations/audit/audit.service';
 import { ApiKeyScope } from '../../common/decorators/api-key-scope.decorator';
+import { ShareEmojisInterceptor } from '../../lt4/custom-emoji/share-emojis.interceptor';
 import { guestProtection } from '../../lt4/page-policy/page-policy-gate';
 
 @UseGuards(JwtAuthGuard)
+@UseInterceptors(ShareEmojisInterceptor) // LT4: eigene Emojis für Gäste
 @Controller('shares')
 export class ShareController {
   constructor(
