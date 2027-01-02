@@ -756,8 +756,9 @@ durch die Halle, zieht ein Kabel heraus und steckt beide Enden dort ein, wo sie 
   und unten bei den Kabeln in der Hand. Sind beide Enden drin, verlegt sich das Kabel von selbst an der Decke.
 - **Haufen**: Je mehr Kabel darüberliegen, desto länger dauert das Herausziehen (gedrückt halten).
 - **Bedienung**: WASD oder Pfeiltasten und Maus, linke Maustaste oder E zum Ziehen, Einstecken und Reparieren, Q legt ein
-  Kabel ab, B öffnet den Laden, Esc gibt die Maus frei, Enter führt aus einer fertigen Halle in die nächste. Auf dem
-  Handy läuft der linke Daumen, der rechte sieht sich um, dazu zwei Knöpfe. Es gibt ein Vollbild.
+  Kabel ab, B öffnet den Laden, Enter führt aus einer fertigen Halle in die nächste. F schaltet das Vollbild um. M gibt
+  nur die Maus frei, das Spiel läuft weiter; noch einmal M oder ein Klick in die Halle fängt sie wieder. Esc öffnet die Pause. Auf dem
+  Handy läuft der linke Daumen, der rechte sieht sich um, dazu zwei Knöpfe.
 - **Zeitlimit** (Auswahl beim Spielstart): **Entspannt** ohne Uhr, **Timer** oder **knapper Timer**. Mit Uhr startet jede
   Halle mit 1:30 (knapp: 1:00), jedes Kabel und jede Reparatur bringt 10 s (7 s) dazu, höchstens 2:00 (1:30) passen auf die
   Uhr. Packen mehrere in einer Halle mit an, bringt ein Kabel etwas weniger. In der Pause steht die Uhr, im Laden läuft sie
