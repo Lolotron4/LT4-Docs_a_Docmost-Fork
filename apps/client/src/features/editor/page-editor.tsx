@@ -422,20 +422,6 @@ function CollabPageEditor({
                 return true;
               }
             }
-            if (
-              [
-                "ArrowUp",
-                "ArrowDown",
-                "ArrowLeft",
-                "ArrowRight",
-                "Enter",
-              ].includes(event.key)
-            ) {
-              const emojiCommand = document.querySelector("#emoji-command");
-              if (emojiCommand) {
-                return true;
-              }
-            }
           },
         },
         handlePaste: (_view, event) => {

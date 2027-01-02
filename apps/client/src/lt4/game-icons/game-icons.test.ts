@@ -1,8 +1,7 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 import { describe, expect, it } from "vitest";
-import { GAME_ICONS, gameIconById, gameIconsToEmoji, gameIconsToText, searchGameIcons } from "@docmost/editor-ext";
-import { getEmojiItems } from "@/features/editor/components/emoji-menu/emoji-items";
-import { getEmojiCategories } from "@/features/editor/components/emoji-menu/utils";
+import { GAME_ICONS, gameIconById, gameIconsToEmoji, gameIconsToText } from "@docmost/editor-ext";
+import { gameIconCategories } from "./picker-category";
 
 const mc = gameIconById("game_minecraft")!;
 
@@ -19,25 +18,16 @@ describe("Game-Icons", () => {
     expect(gameIconById("gaming_minecart")!.native.codePointAt(0)).toBe(0xf743b);
   });
 
-  it("findet Spiele nach Namen, Kürzel und Thema", () => {
-    expect(searchGameIcons("terra")[0].id).toBe("game_terraria");
-    expect(searchGameIcons("gta")[0].id).toBe("game_gta");
-    expect(searchGameIcons("assassin's")[0].id).toBe("game_assassinscreed");
-    expect(searchGameIcons("pickaxe").map((i) => i.id)).toContain("gaming_pick");
-  });
-
   it("ersetzt Zeichen außerhalb von LT4-Docs", () => {
     expect(gameIconsToText(`Server ${mc.native} 🎉`)).toBe("Server Minecraft 🎉");
     expect(gameIconsToEmoji(`${mc.native} Server`)).toBe("🎮 Server");
     expect(gameIconsToText("\u{F77FF}")).toBe("🎮");
   });
 
-  it("erscheint im Doppelpunkt-Menü", async () => {
-    expect((await getEmojiItems({ query: "mine" }))[0].id).toBe("game_minecraft");
-    const rocket = (await getEmojiItems({ query: "rocket" })).map((i) => i.id);
-    expect(rocket).toContain("rocket");
-    expect(rocket).toContain("game_rocketleague");
-    const cats = await getEmojiCategories();
-    expect(cats.slice(-2).map((c) => [c.id, c.emojis.length])).toEqual([["games", 80], ["gaming", 60]]);
+  it("ist im Wähler nach Namen und Thema suchbar", () => {
+    const [games, items] = gameIconCategories({ custom: "", games: "Spiele", items: "Symbole" }, true);
+    expect([games.emojis.length, items.emojis.length]).toEqual([80, 60]);
+    expect(games.emojis.find((e) => e.id === "game_gta")?.keywords).toContain("gta");
+    expect(items.emojis.find((e) => e.id === "gaming_pick")?.keywords).toContain("pickaxe");
   });
 });

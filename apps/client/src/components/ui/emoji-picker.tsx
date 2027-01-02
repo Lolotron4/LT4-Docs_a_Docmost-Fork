@@ -45,6 +45,22 @@ const Picker = lazyWithPrefetch(async () => {
   };
 });
 
+/** LT4: der Wähler ohne Knopf, auch für das Emoji-Menü im Editor. Braucht ein <Suspense>. */
+export function EmojiPanel({ onEmojiSelect }: { onEmojiSelect: (emoji: any) => void }) {
+  const { t, i18n } = useTranslation();
+  const { colorScheme } = useMantineColorScheme();
+  return (
+    <Picker
+      onEmojiSelect={onEmojiSelect}
+      gameIconNames={{ custom: t("Own emojis"), games: t("Video games"), items: t("Gaming symbols") }}
+      german={!!i18n.language?.startsWith("de")}
+      perLine={8}
+      skinTonePosition="search"
+      theme={colorScheme}
+    />
+  );
+}
+
 export interface EmojiPickerInterface {
   onEmojiSelect: (emoji: any) => void;
   icon: ReactNode;
@@ -65,9 +81,8 @@ function EmojiPicker({
   readOnly,
   actionIconProps,
 }: EmojiPickerInterface) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const [opened, handlers] = useDisclosure(false);
-  const { colorScheme } = useMantineColorScheme();
   const [target, setTarget] = useState<HTMLElement | null>(null);
   const [dropdown, setDropdown] = useState<HTMLDivElement | null>(null);
 
@@ -153,14 +168,7 @@ function EmojiPicker({
       </Popover.Target>
       <Suspense fallback={null}>
         <Popover.Dropdown bg="000" style={{ border: "none" }} ref={setDropdown}>
-          <Picker
-            onEmojiSelect={handleEmojiSelect}
-            gameIconNames={{ custom: t("Own emojis"), games: t("Video games"), items: t("Gaming symbols") }}
-            german={!!i18n.language?.startsWith("de")}
-            perLine={8}
-            skinTonePosition="search"
-            theme={colorScheme}
-          />
+          <EmojiPanel onEmojiSelect={handleEmojiSelect} />
           {removeEmojiAction && (
             <Button
               variant="default"

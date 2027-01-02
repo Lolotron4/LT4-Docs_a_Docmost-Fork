@@ -1,7 +1,5 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 import { beforeEach, describe, expect, it } from "vitest";
-import { getEmojiItems } from "@/features/editor/components/emoji-menu/emoji-items";
-import { getEmojiCategories } from "@/features/editor/components/emoji-menu/utils";
 import { addCustomEmojis, forgetCustomEmojis, setCustomEmojis } from "./custom-emojis";
 import { emojiNameFrom } from "./custom-emoji-service";
 import { forgetOldCustomEmojis, gameIconCategories } from "./picker-category";
@@ -19,26 +17,24 @@ describe("Eigene Emojis", () => {
     expect(emojiNameFrom("….png", [])).toBe("emoji");
   });
 
-  it("erscheint in Menü und Wähler, ausgeblendete nicht", async () => {
+  it("erscheint in Menü und Wähler, ausgeblendete nicht", () => {
     setCustomEmojis([
       { id: ID, code: 0xf8000, name: "Logo" },
       { id: ID, code: 0xf8001, name: "LogoAlt", hidden: true },
     ]);
-    expect((await getEmojiItems({ query: "logo" })).map((i) => i.id)).toEqual(["ws_Logo"]);
-    expect((await getEmojiCategories()).at(-1)?.emojis).toHaveLength(1);
+    expect(gameIconCategories(names, true)[0].emojis.map((e) => e.id)).toEqual(["ws_Logo"]);
     expect(gameIconCategories(names, true).map((c) => c.id)).toEqual(["lt4_custom", "lt4_games", "lt4_items"]);
     // Ausgeblendete brauchen trotzdem ihr Bild
     expect(faces()).toContain("U+f8001");
     setCustomEmojis([]);
-    expect(await getEmojiItems({ query: "logo" })).toEqual([]);
     expect(gameIconCategories(names, true)).toHaveLength(2);
   });
 
-  it("übernimmt für Gäste nur Bilder, keine Auswahl", async () => {
+  it("übernimmt für Gäste nur Bilder, keine Auswahl", () => {
     addCustomEmojis([{ id: ID, code: 0xf8000 }, { id: 'x");}', code: 0xf8002 }]);
     expect(faces()).toContain(`/api/lt4-emojis/font/${ID}`);
     expect(faces()).not.toContain("U+f8002");
-    expect((await getEmojiCategories()).map((c) => c.id)).not.toContain("custom");
+    expect(gameIconCategories(names, true)).toHaveLength(2);
   });
 
   it("räumt alte Einträge aus den Daten des Wählers", () => {
