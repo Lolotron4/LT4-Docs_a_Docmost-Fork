@@ -9,6 +9,8 @@ const SEND_MS = 350;
 const WALK_MS = 2_500;
 /** So oft sehen die anderen beim Wettlauf den Zwischenstand */
 const SHOW_MS = 15_000;
+/** Reine Zeitmeldungen haben es nicht eilig */
+const TICK_SEND_MS = 8_000;
 const RETRY_MS = 2_500;
 const CHUNK = 50;
 
@@ -76,12 +78,13 @@ export function useHeap({ own, n, place, busy, active, coop, others, clockOffset
     post();
     s.due += Math.min(15_000, s.tries * 2_000);
   };
-  const live = useRef({ beat, post });
-  live.current = { beat, post };
+  const live = useRef({ beat, post, active });
+  live.current = { beat, post, active };
   useEffect(() => {
     if (!active) return;
     const timer = setInterval(() => live.current.beat(), 100);
-    const save = () => g.current!.queue.length && live.current.post();
+    // Ist das Spiel gerade zu Ende gegangen, nimmt der Server nichts mehr an
+    const save = () => live.current.active && g.current!.queue.length && live.current.post();
     const hide = () => document.hidden && save();
     document.addEventListener("visibilitychange", hide);
     return () => {
@@ -94,6 +97,8 @@ export function useHeap({ own, n, place, busy, active, coop, others, clockOffset
   return {
     here,
     world: () => g.current!.w,
+    /** Uhrzeit des Servers */
+    now: () => Math.round(Date.now() + clockOffset),
     act: (kind: HpStep[0], value = 0) => {
       const s = g.current!;
       if (!active) return null;
@@ -101,7 +106,7 @@ export function useHeap({ own, n, place, busy, active, coop, others, clockOffset
       const e = hpStep(s.w, place, step);
       if (!e) return null;
       s.queue.push(step);
-      s.due = Math.min(s.due, performance.now() + SEND_MS);
+      s.due = Math.min(s.due, performance.now() + (e === "tick" ? TICK_SEND_MS : SEND_MS));
       return e;
     },
     /** Alles sofort an den Server schicken, z. B. vor dem Speichern */

@@ -5,7 +5,7 @@ import { Button, Slider, Switch, Text } from "@mantine/core";
 import { useFullscreenElement } from "@mantine/hooks";
 import { useTranslation } from "react-i18next";
 import {
-  hpAddress, hpCarry, hpCleared, hpCost, hpDone, hpHall, HP_FIX_MS, HP_HALLS, hpOver, hpPay, hpPullMs, hpScanner, hpServices, hpTangle, HP_UPGRADES, HpWorld,
+  hpAddress, hpBonus, hpCarry, hpCleared, hpCost, hpDone, hpHall, HP_CLOCKS, HP_FIX_MS, HP_HALLS, hpLeft, HP_LIVES, hpLost, hpOver, HP_TICK_MS, hpPay, hpPullMs, hpScanner, hpServices, hpTangle, HP_UPGRADES, HpWorld,
 } from "@docmost/editor-ext";
 import { BoardProps } from "../board-types";
 import { SEAT_COLORS } from "../catalog";
@@ -24,7 +24,12 @@ interface Hud {
   work: number;
   /** Scanner: Richtung in Grad und Entfernung */
   way: { a: number; turn: number; away: number } | null;
+  /** Restzeit in Sekunden, nur mit Uhr */
+  left: number | null;
 }
+/** Ab so vielen Sekunden wird es eng */
+const HURRY = 20;
+const clockText = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 type Mode = "paused" | "play" | "shop";
 const STICK = 46;
 const SPEED_KEY = "lt4-heap-look";
@@ -45,7 +50,7 @@ const readFine = () => {
   }
 };
 /** Unveränderlicher Ausschnitt des Stands für React */
-const signature = (w: HpWorld) => [w.hall, w.c, w.coins, w.up.join(), w.broken, w.players.map((p) => p.hold.join()).join(";")].join("|");
+const signature = (w: HpWorld) => [w.hall, w.lives, w.c, w.coins, w.up.join(), w.broken, w.players.map((p) => p.hold.join()).join(";")].join("|");
 
 export default function HeapStage({ view, game, seat, myTurn, busy, move, nameOf, clockOffset }: BoardProps) {
   const { t } = useTranslation();
@@ -54,14 +59,16 @@ export default function HeapStage({ view, game, seat, myTurn, busy, move, nameOf
   const active = myTurn && game.status === "running";
   const f = useHeap({ own: view.own, n: view.seats[seat!].n, place, busy, active, coop: view.coop, others: game.seats.length > 1, clockOffset, send: move });
   const [, setSeen] = useState("");
-  const [hud, setHud] = useState<Hud>({ aim: null, work: 0, way: null });
+  const [hud, setHud] = useState<Hud>({ aim: null, work: 0, way: null, left: null });
   const [mode, setMode] = useState<Mode>("paused");
   const [news, setNews] = useState<{ id: number; text: string; kind: "good" | "bad" | "info" }[]>([]);
+  /** Zugabe auf die Uhr, blitzt kurz auf */
+  const [bonus, setBonus] = useState<{ id: number; s: number } | null>(null);
   const [speed, setSpeed] = useState(readLook);
   /** hohe Details, nur für diese Person auf diesem Gerät; ein Wechsel baut das Bild neu auf */
   const [fine, setFine] = useState(readFine);
   /** Standort und Blick über den Wechsel hinweg */
-  const spot = useRef<{ hall: number; at: [number, number, number, number] } | null>(null);
+  const spot = useRef<{ hall: number; lives?: number; at: [number, number, number, number] } | null>(null);
   const [failed, setFailed] = useState(false);
   const [touch, setTouch] = useState(() => window.matchMedia?.("(pointer: coarse)").matches ?? false);
   const [stick, setStick] = useState<{ x: number; y: number; dx: number; dy: number } | null>(null);
@@ -88,15 +95,21 @@ export default function HeapStage({ view, game, seat, myTurn, busy, move, nameOf
 
   // ----------------------------------------------------------------- Handlungen
   /** Meldungen zu allem, was sich im Stand getan hat, auch durch andere */
-  const was = useRef({ hall: w.hall, services: hpServices(w), broken: w.broken, cleared });
+  const was = useRef({ hall: w.hall, lives: w.lives, services: hpServices(w), broken: w.broken, cleared });
   const report = () => {
     const now = f.world();
     const old = was.current;
-    const next = { hall: now.hall, services: hpServices(now), broken: now.broken, cleared: hpCleared(now) };
+    const next = { hall: now.hall, lives: now.lives, services: hpServices(now), broken: now.broken, cleared: hpCleared(now) };
     was.current = next;
     if (next.hall !== old.hall) {
       job.current = null;
       return say(t("New hall: {{name}}", { name: t(HALL_NAMES[next.hall]) }), "info");
+    }
+    if (next.lives !== old.lives) {
+      job.current = null;
+      playSound(next.lives ? "error" : "lose");
+      if (next.lives) say(t("Time is up! The hall starts again, your equipment stays. Attempts left: {{n}}", { n: next.lives }), "bad");
+      return;
     }
     if (next.services > old.services) say(t("Back online: {{name}}", { name: t(SERVICE_NAMES[next.hall][next.services - 1]) }), "good");
     if (next.broken >= 0 && next.broken !== old.broken) {
@@ -106,8 +119,12 @@ export default function HeapStage({ view, game, seat, myTurn, busy, move, nameOf
     if (next.cleared && !old.cleared) playSound("win");
   };
   const act = (kind: "g" | "p" | "d" | "u" | "r" | "n", value: number, sound: SoundName) => {
+    const before = hpLeft(f.world(), f.now());
     const e = f.act(kind, value);
     if (!e) return null;
+    if (e === "late" || e === "lost") return refresh(), null;
+    const more = Math.round((hpLeft(f.world(), f.now()) - before) / 1000);
+    if (f.world().clock && kind !== "n" && more > 0) setBonus({ id: nextNews.current++, s: more });
     playSound(e === "service" ? "done" : e === "done" ? "good" : sound, e === "done" ? 1 + Math.random() * 0.12 : 1);
     refresh();
     return e;
@@ -204,8 +221,24 @@ export default function HeapStage({ view, game, seat, myTurn, busy, move, nameOf
       /* ohne Speicher gilt es bis zum Schließen */
     }
   };
-  const live = useRef({ refine, next, begin, release, work, drop, shop, play, report, refresh, mode, speed, over, view, game, nameOf });
-  live.current = { refine, next, begin, release, work, drop, shop, play, report, refresh, mode, speed, over, view, game, nameOf };
+  /** Die Uhr läuft, solange man in der Halle oder im Laden ist; in der Pause steht sie */
+  const ticked = useRef(0);
+  const beep = useRef(0);
+  const tick = (now: number): number | null => {
+    const world = f.world();
+    if (!world.clock) return null;
+    const runs = mode !== "paused" && !over && !hpCleared(world);
+    if (runs && (now - ticked.current > HP_TICK_MS || hpLeft(world, f.now()) === 0)) {
+      ticked.current = now;
+      f.act("t", 0);
+    }
+    const left = Math.ceil((runs ? hpLeft(f.world(), f.now()) : f.world().left!) / 1000);
+    if (runs && left <= 10 && left !== beep.current) playSound("tick");
+    beep.current = left;
+    return left;
+  };
+  const live = useRef({ tick, refine, next, begin, release, work, drop, shop, play, report, refresh, mode, speed, over, view, game, nameOf });
+  live.current = { tick, refine, next, begin, release, work, drop, shop, play, report, refresh, mode, speed, over, view, game, nameOf };
 
   useEffect(() => {
     let s: HeapScene;
@@ -226,7 +259,7 @@ export default function HeapStage({ view, game, seat, myTurn, busy, move, nameOf
       s.setWorld(f.world(), place, mates.map((i: number) => ({ seat: i, color: SEAT_COLORS[i], name: name(i) })));
     };
     world();
-    if (spot.current?.hall === f.world().hall) [s.x, s.z, s.yaw, s.pitch] = spot.current.at;
+    if (spot.current?.hall === f.world().hall && spot.current.lives === f.world().lives) [s.x, s.z, s.yaw, s.pitch] = spot.current.at;
     measure();
     const watch = new ResizeObserver(measure);
     watch.observe(stage.current!);
@@ -248,17 +281,19 @@ export default function HeapStage({ view, game, seat, myTurn, busy, move, nameOf
       const done = live.current.mode === "play" ? live.current.work(performance.now()) : 0;
       if (now - hudAt < 70) return;
       hudAt = now;
+      const left = live.current.tick(now);
+      s.hurry = left !== null && left <= HURRY && live.current.mode !== "paused";
       live.current.report();
       live.current.refresh();
       const goal = hpScanner(f.world()) ? s.targets()[0] : undefined;
-      const next: Hud = { aim: s.aim, work: Math.round(done * 50) / 50, way: goal ? { a: goal.a, turn: Math.round((s.bearing(goal.a) * 180) / Math.PI / 3) * 3, away: Math.round(goal.away) } : null };
+      const next: Hud = { left, aim: s.aim, work: Math.round(done * 50) / 50, way: goal ? { a: goal.a, turn: Math.round((s.bearing(goal.a) * 180) / Math.PI / 3) * 3, away: Math.round(goal.away) } : null };
       setHud((x) => (JSON.stringify(x) === JSON.stringify(next) ? x : next));
     };
     id = requestAnimationFrame(loop);
     return () => {
       cancelAnimationFrame(id);
       watch.disconnect();
-      spot.current = { hall: f.world().hall, at: [s.x, s.z, s.yaw, s.pitch] };
+      spot.current = { hall: f.world().hall, lives: f.world().lives, at: [s.x, s.z, s.yaw, s.pitch] };
       s.dispose();
       scene.current = null;
     };
@@ -401,6 +436,13 @@ export default function HeapStage({ view, game, seat, myTurn, busy, move, nameOf
             <button type="button" className={classes.key} onClick={() => void toggle()} aria-label={t("Full screen")} title={t("Full screen")}>⛶</button>
           </div>
         </div>
+        {hud.left !== null && !cleared && (
+          <div className={classes.clock} data-hurry={(hud.left <= HURRY && mode !== "paused") || undefined} role="timer" aria-label={t("Time left")}>
+            <b>{clockText(hud.left)}</b>
+            <span title={t("Attempts left: {{n}}", { n: w.lives })} aria-label={t("Attempts left: {{n}}", { n: w.lives })}>{"♥".repeat(w.lives ?? 0)}<i>{"♥".repeat(HP_LIVES - (w.lives ?? 0))}</i></span>
+            {bonus && <em key={bonus.id}>+{bonus.s} s</em>}
+          </div>
+        )}
         {hud.way && mode === "play" && (
           <div className={classes.way}><i style={{ transform: `rotate(${hud.way.turn}deg)` }}>➤</i> {hpAddress(h, hud.way.a)} · {hud.way.away} m</div>
         )}
@@ -439,7 +481,7 @@ export default function HeapStage({ view, game, seat, myTurn, busy, move, nameOf
         {mode === "paused" && !cleared && (
           <div className={classes.cover} onClick={() => !over && play()}>
             <div className={classes.sheet} onClick={(e) => e.stopPropagation()}>
-              {over ? <b>{t("Game over")}</b> : (
+              {over ? <><b>{t("Game over")}</b>{hpLost(w) && <span>{t("The time has run out. You connected {{n}} cables.", { n: w.total })}</span>}</> : (
                 <>
                   <Button size="md" onClick={play} data-autofocus>{t("Enter the hall")}</Button>
                   <ul>
@@ -454,6 +496,7 @@ export default function HeapStage({ view, game, seat, myTurn, busy, move, nameOf
                       </>
                     )}
                   </ul>
+                  {w.clock && <span className={classes.dim}>{t("The clock stands still during a break, but not in the shop. Every cable brings {{n}} s, at most {{m}} fit on the clock.", { n: Math.round(hpBonus(w, f.now()) / 1000), m: clockText(HP_CLOCKS[w.clock].max / 1000) })}</span>}
                   <label className={classes.speed}>
                     {t("Turning speed")}
                     <Slider min={1} max={10} value={speed} label={null} aria-label={t("Turning speed")} onChange={(v) => { setSpeed(v); try { localStorage.setItem(SPEED_KEY, String(v)); } catch { /* ohne Speicher gilt es bis zum Schließen */ } }} />
@@ -494,7 +537,7 @@ export default function HeapStage({ view, game, seat, myTurn, busy, move, nameOf
           id={game.id} game="heap" suggestion={t("{{n}} cables connected", { n: w.total })} onOpen={f.sync}
           hint={t("You can continue the saved game from the friends menu or in any chat: Play a game. It stays even if the chat is deleted. The game is also saved automatically every 25 cables.")}
         />
-        <Text size="xs" c="dimmed">{t("Work in the hall only continues while someone plays. There is no time limit.")}</Text>
+        <Text size="xs" c="dimmed">{w.clock ? t("The clock only runs while someone plays. After the third time it runs out, the game is over.") : t("Work in the hall only continues while someone plays. There is no time limit.")}</Text>
       </div>
     </>
   );

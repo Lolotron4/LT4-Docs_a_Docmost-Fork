@@ -7,7 +7,7 @@ import {
   AmbientLight, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CapsuleGeometry, CatmullRomCurve3, Color, DirectionalLight, Fog, Group, InstancedMesh, Matrix4, Mesh,
   MeshBasicMaterial, MeshLambertMaterial, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, PointLight, RepeatWrapping, RingGeometry, Scene, SphereGeometry, Sprite, SpriteMaterial, SRGBColorSpace, TorusGeometry, Vector3, WebGLRenderer, type WebGLRenderTarget,
 } from "three";
-import { hpAddress, hpDone, hpHall, HpHall, HP_COLS, hpInHeap, hpPort, hpRandom, HP_RACK, hpReach, hpScanner, hpSpeed, HpWorld } from "@docmost/editor-ext";
+import { hpAddress, hpDone, hpHall, HpHall, HP_COLS, hpInHeap, hpLost, hpPort, hpRandom, HP_RACK, hpReach, hpScanner, hpSpeed, HpWorld } from "@docmost/editor-ext";
 import { CABLE_COLORS, HALL_COLORS } from "./heap-names";
 import { carton, dress, fittings, glows, plugs, rackBase, rackPort, repeated, surfaces, vents } from "./heap-fine";
 import { Dust, refine, reflections, Shade } from "./vault-fine";
@@ -220,6 +220,8 @@ export class HeapScene {
   private world!: HpWorld;
   private place = 0;
   private h!: HpHall;
+  /** Halle und Versuch, die gerade zu sehen sind */
+  private shown = "";
   private hall = -1;
   private racks: Rack[] = [];
   private heap = new Map<number, HeapCable>();
@@ -258,6 +260,8 @@ export class HeapScene {
   private m = new Matrix4();
   private d = new Vector3();
   aim: HeapAim = null;
+  /** Die Zeit ist fast um: das rote Licht pulsiert schneller */
+  hurry = false;
 
   constructor(el: HTMLCanvasElement, private readonly fine = false) {
     this.renderer = new WebGLRenderer({ canvas: el, antialias: true, powerPreference: "high-performance" });
@@ -298,7 +302,8 @@ export class HeapScene {
   setWorld(w: HpWorld, place: number, mates: HeapMate[]) {
     this.world = w;
     this.place = place;
-    if (w.hall !== this.hall) this.build();
+    // Nach abgelaufener Zeit beginnt dieselbe Halle von vorn
+    if (`${w.hall}:${w.lives}` !== this.shown && !(w.hall === this.hall && hpLost(w))) this.build();
     const state = `${w.c}|${w.players.map((p) => p.hold.join()).join(";")}|${w.broken}|${w.up.join()}`;
     if (state !== this.state) {
       this.state = state;
@@ -329,6 +334,7 @@ export class HeapScene {
     this.lines.clear();
     this.racks = [];
     this.hall = w.hall;
+    this.shown = `${w.hall}:${w.lives}`;
     this.light = -1;
     this.h = hpHall(w.seed, w.hall);
     const h = this.h;
@@ -772,8 +778,8 @@ export class HeapScene {
       const turn = ((((m.goal[2] - r.y) % 6.2832) + 9.4248) % 6.2832) - 3.1416;
       r.y += turn * k;
     }
-    const pulse = this.calm ? 0.6 : 0.5 + 0.5 * Math.sin(now / 550);
-    this.alarm.intensity = (1 - this.light) ** 1.5 * (3 + 9 * pulse);
+    const pulse = this.calm ? 0.6 : 0.5 + 0.5 * Math.sin(now / (this.hurry ? 160 : 550));
+    this.alarm.intensity = Math.max((1 - this.light) ** 1.5, this.hurry ? 0.7 : 0) * (3 + 9 * pulse);
     if (this.shade) {
       this.shade.follow(this.x, this.z, this.yaw + Math.PI);
       const at = this.shade.light.position.toArray().join();
