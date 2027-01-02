@@ -7,9 +7,9 @@ import { useTranslation } from "react-i18next";
 import {
   factRowHref,
   factSheetToPlainText,
-  viewFactCards,
-  type FactBaseline,
-  type FactCard,
+  viewFactSections,
+  type FactCardView,
+  type FactContent,
   type FactRowView,
 } from "@docmost/editor-ext";
 import { useClipboard } from "../../hooks/use-clipboard";
@@ -97,76 +97,99 @@ function ReadRow({ view }: { view: FactRowView }) {
 export const gridStyle = (columns: number) =>
   ({ "--fact-min": columns ? `calc((100% - ${(columns - 1) * 14}px) / ${columns})` : "230px" }) as React.CSSProperties;
 
-export default function FactRead({
-  title,
-  asOf,
-  columns,
-  cards,
-  baseline,
-}: {
-  title: string;
-  asOf: string;
-  columns: number;
-  cards: FactCard[];
-  baseline: FactBaseline | null;
-}) {
+/** Abschnitte einer Reihe nebeneinander, bei wenig Platz untereinander */
+export const rowStyle = (count: number) =>
+  ({ "--fact-beside": `calc((100% - ${(count - 1) * 24}px) / ${count})` }) as React.CSSProperties;
+
+function ReadCard({ view }: { view: FactCardView }) {
+  const { card, change, oldTitle, rows } = view;
+  return (
+    <section className={clsx(classes.card, (change === "new" || change === "removed") && classes[`${change}Card`])}>
+      {(card.title || card.icon) && (
+        <div className={classes.cardTitle} role="heading" aria-level={3}>
+          <FactIcon name={card.icon} size={20} />
+          {change === "removed" ? <s>{card.title}</s> : card.title}
+          {oldTitle && <s className={classes.old}>{oldTitle}</s>}
+        </div>
+      )}
+      {rows.map((r) => (
+        <ReadRow key={r.row.id} view={r} />
+      ))}
+    </section>
+  );
+}
+
+export default function FactRead({ content }: { content: FactContent }) {
   const { t } = useTranslation();
   const [showChanges, setShowChanges] = useState(true);
   const { copied, copy } = useClipboard({ timeout: 1500 });
-  const view = viewFactCards(cards, showChanges ? baseline : null);
-  const before = baseline?.asOf ? ` ${baseline.asOf}` : "";
+  const { baseline, sections } = content;
+  const rows = viewFactSections(content, showChanges);
 
-  return (
-    <>
+  const actions = (
+    <span className={clsx(classes.actions, classes.noPrint)} data-fact-interactive>
+      {baseline && (
+        <Switch
+          size="xs"
+          checked={showChanges}
+          onChange={(e) => setShowChanges(e.currentTarget.checked)}
+          label={baseline.asOf ? t("Changes since{{date}}", { date: ` ${baseline.asOf}` }) : t("Show changes")}
+        />
+      )}
+      {rows.length > 0 && (
+        <Tooltip label={copied ? t("Copied") : t("Copy all as text")} withinPortal>
+          <ActionIcon
+            variant="subtle"
+            size="sm"
+            color={copied ? "teal" : "gray"}
+            onClick={() => copy(factSheetToPlainText(content))}
+            aria-label={t("Copy all as text")}
+          >
+            {copied ? <IconCheck size={16} /> : <IconClipboardText size={16} />}
+          </ActionIcon>
+        </Tooltip>
+      )}
+    </span>
+  );
+  const header = (title: string, asOf: string, first: boolean) =>
+    title || asOf || first ? (
       <div className={classes.header}>
-        {title && <span className={classes.title}>{title}</span>}
+        {title && (
+          <span className={classes.title} role="heading" aria-level={2}>
+            {title}
+          </span>
+        )}
         {asOf && <span className={classes.asOf}>{t("As of {{date}}", { date: asOf })}</span>}
-        <span className={clsx(classes.actions, classes.noPrint)} data-fact-interactive>
-          {baseline && (
-            <Switch
-              size="xs"
-              checked={showChanges}
-              onChange={(e) => setShowChanges(e.currentTarget.checked)}
-              label={before ? t("Changes since{{date}}", { date: before }) : t("Show changes")}
-            />
-          )}
-          {view.length > 0 && (
-            <Tooltip label={copied ? t("Copied") : t("Copy all as text")} withinPortal>
-              <ActionIcon
-                variant="subtle"
-                size="sm"
-                color={copied ? "teal" : "gray"}
-                onClick={() => copy(factSheetToPlainText(title, asOf, cards))}
-                aria-label={t("Copy all as text")}
-              >
-                {copied ? <IconCheck size={16} /> : <IconClipboardText size={16} />}
-              </ActionIcon>
-            </Tooltip>
-          )}
-        </span>
+        {first && actions}
       </div>
-      {view.length ? (
-        <div className={classes.grid} style={gridStyle(columns)}>
-          {view.map((c) => (
-            <section key={c.card.id} className={clsx(classes.card, c.change !== "same" && c.change !== "changed" && classes[`${c.change}Card`])}>
-              {(c.card.title || c.card.icon) && (
-                <div className={classes.cardTitle} role="heading" aria-level={3}>
-                  <FactIcon name={c.card.icon} size={20} />
-                  {c.change === "removed" ? <s>{c.card.title}</s> : c.card.title}
-                  {c.oldTitle && <s className={classes.old}>{c.oldTitle}</s>}
-                </div>
-              )}
-              {c.rows.map((r) => (
-                <ReadRow key={r.row.id} view={r} />
-              ))}
-            </section>
-          ))}
-        </div>
-      ) : (
+    ) : null;
+
+  if (!rows.length) {
+    return (
+      <>
+        {header(sections[0].title, sections[0].asOf, true)}
         <Text size="sm" c="dimmed">
           {t("Nothing entered yet.")}
         </Text>
-      )}
+      </>
+    );
+  }
+  return (
+    <>
+      {rows.map((row, r) => (
+        <div key={row[0].section.id} className={classes.sectionRow} style={rowStyle(row.length)}>
+          {row.map(({ section, cards }, i) => (
+            <div key={section.id} className={classes.section}>
+              {header(section.title, section.asOf, r === 0 && i === row.length - 1)}
+              <div className={classes.grid} style={gridStyle(section.columns)}>
+                {cards.map((c) => (
+                  <ReadCard key={c.card.id} view={c} />
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      ))}
     </>
   );
 }

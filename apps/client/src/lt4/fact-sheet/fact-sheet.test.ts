@@ -8,7 +8,15 @@ import {
   createFactRow,
   FactSheet,
   factHref,
+  factSectionRows,
   factSheetToPlainText,
+  insertFactSection,
+  moveFactSection,
+  readFactContent,
+  removeFactSection,
+  viewFactSections,
+  writeFactContent,
+  type FactSection,
   htmlToMarkdown,
   moveFactCard,
   moveFactRow,
@@ -104,16 +112,59 @@ describe("Steckbrief", () => {
     const ext = [Document, Paragraph, Text, FactSheet.configure({ view: () => null })];
     const now = cards();
     now[1].rows[0].link = "https://example.org/lg";
-    const attrs = { blockId: "b", title: "Mein Setup", asOf: "07/2026", columns: 3, cards: now, baseline: { asOf: "", cards: cards() } };
+    const attrs = { blockId: "b", title: "Mein Setup", asOf: "07/2026", columns: 3, cards: now, baseline: { asOf: "", cards: cards() }, sections: [] as FactSection[] };
     const doc = { type: "doc", content: [{ type: "factSheet", attrs }] };
     const html = generateHTML(doc, ext);
     expect(generateJSON(html, ext)).toEqual(doc);
     const md = htmlToMarkdown(html);
     expect(md).toContain("**CPU:** Ryzen 7 5700G");
     expect(md).toContain("[LG](https://example.org/lg)");
-    expect(factSheetToPlainText("Mein Setup", "07/2026", now)).toBe(
+    expect(factSheetToPlainText(readFactContent(attrs))).toBe(
       "Mein Setup – Stand 07/2026\n\nPC\nCPU: Ryzen 7 5700G\nGPU: RTX 3070\n\nSpeicher\nSSD: SanDisk 2 TB\n\nMonitore\nLinks: LG (https://example.org/lg)",
     );
+  });
+
+  describe("Abschnitte", () => {
+    const sec = (id: string, beside = false): FactSection => ({ id, title: id, asOf: "", columns: 0, beside });
+    const layout = (l: FactSection[]) => factSectionRows(l).map((r) => r.map((x) => x.id).join("")).join("/");
+
+    it("liest alte Blöcke als einen Abschnitt und speichert sie unverändert", () => {
+      const old = { title: "Setup", asOf: "07/2026", columns: 2, cards: cards(), baseline: null };
+      const content = readFactContent(old);
+      expect(content.sections).toEqual([{ id: "main", title: "Setup", asOf: "07/2026", columns: 2, beside: false }]);
+      expect(content.cards.every((c) => c.section === "main")).toBe(true);
+      expect(writeFactContent({ sections: content.sections })).toEqual({ title: "Setup", asOf: "07/2026", columns: 2, sections: [] });
+    });
+
+    it("fügt ein, tauscht und löscht, höchstens drei nebeneinander", () => {
+      let l = [sec("a")];
+      l = insertFactSection(l, "a", sec("b"), true);
+      l = insertFactSection(l, "a", sec("c"), false);
+      expect(layout(l)).toBe("ab/c");
+      l = insertFactSection(l, "a", sec("d"), true);
+      expect(layout(l)).toBe("adb/c");
+      expect(insertFactSection(l, "a", sec("e"), true)).toBe(l);
+      expect(layout(moveFactSection(l, "c", -1))).toBe("adc/b");
+      expect(layout(removeFactSection(l, "a"))).toBe("db/c");
+      expect(layout(removeFactSection(l, "c"))).toBe("adb");
+      expect(removeFactSection([sec("a")], "a")).toHaveLength(1);
+      const four = readFactContent({ sections: ["a", "b", "c", "d"].map((x) => sec(x, true)) }).sections;
+      expect(layout(four)).toBe("abc/d");
+      expect(four.map((x) => x.beside)).toEqual([false, true, true, false]);
+    });
+
+    it("zeigt Karten im richtigen Abschnitt, auch gelöschte und verwaiste", () => {
+      const list = cards();
+      list[1].section = "b";
+      const attrs = { sections: [sec("a"), sec("b", true), sec("leer")], cards: list, baseline: { asOf: "", cards: list } };
+      const ids = (a: any) =>
+        viewFactSections(readFactContent(a)).map((r) => r.map((x) => [x.section.id, ...x.cards.map((c) => c.card.id)]));
+      expect(ids(attrs)).toEqual([[["a", "pc"], ["b", "mon"]]]);
+      expect(ids({ ...attrs, cards: list.slice(0, 1) })).toEqual([[["a", "pc"], ["b", "mon"]]]);
+      expect(ids({ ...attrs, sections: [sec("a")] })).toEqual([[["a", "pc", "mon"]]]);
+      const moved = moveFactCard(readFactContent(attrs).cards, "pc", 0, "b");
+      expect(ids({ ...attrs, cards: moved })).toEqual([[["b", "pc", "mon"]]]);
+    });
   });
 
   it("Vorlagen nutzen vorhandene Symbole, Schlüssel sind eindeutig", () => {

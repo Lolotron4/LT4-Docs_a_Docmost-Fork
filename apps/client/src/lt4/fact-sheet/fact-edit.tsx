@@ -6,49 +6,48 @@ import {
 } from "@mantine/core";
 import {
   IconArrowBackUp, IconArrowDown, IconArrowLeft, IconArrowRight, IconArrowUp, IconArrowsDiff, IconCalendarCheck,
-  IconClipboardText, IconCopy, IconDots, IconGripVertical, IconHeading, IconId, IconPlus, IconTemplate, IconTrash, IconX,
+  IconClipboardText, IconCopy, IconDots, IconGripVertical, IconHeading, IconId, IconLayoutColumns, IconLayoutRows, IconPlus, IconTemplate, IconTrash, IconX,
 } from "@tabler/icons-react";
 import { useClipboard } from "../../hooks/use-clipboard";
 import { useTranslation } from "react-i18next";
 import {
   cloneFactCard,
   createFactCard,
-  createFactId,
   createFactRow,
+  createFactSection,
   factCardToPlainText,
   factHref,
+  factSectionRows,
   factSheetToPlainText,
   FACT_LABEL_MAX,
+  FACT_MAX_BESIDE,
   FACT_MAX_CARDS,
   FACT_MAX_COLUMNS,
   FACT_MAX_ROWS,
+  FACT_MAX_SECTIONS,
   FACT_VALUE_MAX,
+  insertFactSection,
   isFactRowFilled,
   moveFactCard,
   moveFactRow,
+  moveFactSection,
+  removeFactSection,
   setFactBaselineValue,
   viewFactCards,
-  type FactBaseline,
   type FactCard,
+  type FactContent,
   type FactRow,
   type FactRowView,
+  type FactSection,
 } from "@docmost/editor-ext";
 import { FACT_ICONS } from "./fact-icons";
-import { clsx, FactIcon, gridStyle } from "./fact-read";
+import { clsx, FactIcon, gridStyle, rowStyle } from "./fact-read";
 import { factTemplates, type FactTemplate } from "./fact-templates";
 import { useDraft } from "./use-draft";
 import { useFactDrag } from "./use-fact-drag";
 import classes from "./fact-sheet.module.css";
 
 const UNDO_MS = 10_000;
-
-export interface FactContent {
-  title: string;
-  asOf: string;
-  columns: number;
-  cards: FactCard[];
-  baseline: FactBaseline | null;
-}
 
 interface FieldProps {
   value: string;
@@ -209,7 +208,7 @@ export default function FactEdit({
   onUndo: () => void;
 }) {
   const { t } = useTranslation();
-  const { title, asOf, columns, cards, baseline } = content;
+  const { sections, cards, baseline } = content;
   const root = useRef<HTMLDivElement>(null);
   const clipboard = useClipboard();
   const templates = useMemo(() => factTemplates(t), [t]);
@@ -219,6 +218,9 @@ export default function FactEdit({
     setCards((l) => l.map((c) => (c.id === id ? { ...c, ...(typeof patch === "function" ? patch(c) : patch) } : c)));
   const patchRow = (id: string, patch: Partial<FactRow>) =>
     setCards((l) => l.map((c) => ({ ...c, rows: c.rows.map((r) => (r.id === id ? { ...r, ...patch } : r)) })));
+
+  const patchSection = (id: string, patch: Partial<FactSection>) =>
+    change((now) => ({ sections: now.sections.map((s) => (s.id === id ? { ...s, ...patch } : s)) }));
 
   // Nach dem Einfügen in das neue Feld springen
   const wanted = useRef<string | null>(null);
@@ -263,15 +265,44 @@ export default function FactEdit({
         patchCard(card.id, (c) => ({ rows: [...c.rows.slice(0, index), row, ...c.rows.slice(index)] })),
     });
   };
-  const addCards = (fresh: FactCard[], tpl?: FactTemplate) => {
+  const addCards = (section: FactSection, fresh: FactCard[], tpl?: FactTemplate) => {
     const first = fresh[0];
     if (first) wanted.current = first.title && first.rows[0] ? `${first.rows[0].id}:value` : `${first.id}:title`;
     change((now) => ({
-      cards: [...now.cards, ...fresh].slice(0, FACT_MAX_CARDS),
-      ...(tpl && !now.title && !now.cards.length ? { title: tpl.title } : {}),
+      cards: [...now.cards, ...fresh.map((c) => ({ ...c, section: section.id }))].slice(0, FACT_MAX_CARDS),
+      ...(tpl && !now.cards.some((c) => c.section === section.id)
+        ? { sections: now.sections.map((s) => (s.id === section.id && !s.title ? { ...s, title: tpl.title } : s)) }
+        : {}),
     }));
   };
-  const removeCard = (card: FactCard, index: number) => {
+  const addSection = (nextTo: string, beside: boolean) => {
+    const fresh = createFactSection();
+    wanted.current = `${fresh.id}:title`;
+    change((now) => ({ sections: insertFactSection(now.sections, nextTo, fresh, beside) }));
+  };
+  const removeSection = (section: FactSection) => {
+    const at = sections.findIndex((s) => s.id === section.id);
+    const next = sections[at + 1];
+    const own = cards.filter((c) => c.section === section.id);
+    change((now) => ({
+      sections: removeFactSection(now.sections, section.id),
+      cards: now.cards.filter((c) => c.section !== section.id),
+    }));
+    if (!section.title.trim() && !own.length) return;
+    setDeleted({
+      text: t("“{{name}}” deleted", { name: section.title || t("Section") }),
+      restore: () =>
+        change((now) => {
+          const list = now.sections.map((s) => (next && s.id === next.id ? { ...s, beside: next.beside } : s));
+          return {
+            sections: [...list.slice(0, at), section, ...list.slice(at)],
+            cards: [...now.cards, ...own],
+          };
+        }),
+    });
+  };
+  const removeCard = (card: FactCard) => {
+    const index = cards.findIndex((c) => c.id === card.id);
     setCards((l) => l.filter((c) => c.id !== card.id));
     if (!card.title.trim() && !card.rows.some(isFactRowFilled)) return;
     setDeleted({
@@ -281,7 +312,7 @@ export default function FactEdit({
   };
 
   const { drag, start } = useFactDrag(root, (kind, id, drop) =>
-    setCards((l) => (kind === "card" ? moveFactCard(l, id, drop.index) : moveFactRow(l, id, drop.cardId, drop.index))),
+    setCards((l) => (kind === "card" ? moveFactCard(l, id, drop.index, drop.sectionId) : moveFactRow(l, id, drop.cardId, drop.index))),
   );
   const stepRow = (card: FactCard, row: FactRow, by: number) => {
     const at = card.rows.findIndex((r) => r.id === row.id) + by;
@@ -294,9 +325,14 @@ export default function FactEdit({
   };
   const keepState = () =>
     change((now) => ({
-      baseline: { asOf: now.asOf, cards: now.cards },
+      baseline: {
+        // Haben die Abschnitte verschiedene Stände, gibt es kein gemeinsames Datum
+        asOf: new Set(now.sections.map((s) => s.asOf)).size === 1 ? now.sections[0].asOf : "",
+        cards: now.cards,
+      },
       // Ab jetzt beginnt der neue Stand
-      ...(now.asOf ? { asOf: month() } : {}),
+      // bei mehreren Abschnitten bleibt jeder Stand, wie er ist: geändert wird meist nur einer
+      sections: now.sections.length === 1 ? now.sections.map((s) => (s.asOf ? { ...s, asOf: month() } : s)) : now.sections,
     }));
 
   const diff = useMemo(() => {
@@ -449,7 +485,7 @@ export default function FactEdit({
     );
   };
 
-  const cardView = (card: FactCard, index: number) => {
+  const cardView = (card: FactCard, index: number, count: number) => {
     const drop = drag?.kind === "card" && drag.drop?.anchorId === card.id ? drag.drop : null;
     const name = card.title || t("Card");
     const rowEnd = drag?.kind === "row" && drag.drop?.cardId === card.id && !drag.drop.anchorId;
@@ -510,7 +546,7 @@ export default function FactEdit({
                 <Divider />
                 <Group gap={2} wrap="nowrap" justify="space-between">
                   <Act label={t("Move left")} icon={<IconArrowLeft size={16} />} disabled={index === 0} onClick={() => setCards((l) => moveFactCard(l, card.id, index - 1))} />
-                  <Act label={t("Move right")} icon={<IconArrowRight size={16} />} disabled={index === cards.length - 1} onClick={() => setCards((l) => moveFactCard(l, card.id, index + 1))} />
+                  <Act label={t("Move right")} icon={<IconArrowRight size={16} />} disabled={index === count - 1} onClick={() => setCards((l) => moveFactCard(l, card.id, index + 1))} />
                   <Act label={t("Copy as text")} icon={<IconClipboardText size={16} />} onClick={() => clipboard.copy(factCardToPlainText(card))} />
                   <Act
                     label={t("Duplicate")}
@@ -518,7 +554,7 @@ export default function FactEdit({
                     disabled={cards.length >= FACT_MAX_CARDS}
                     onClick={() => setCards((l) => l.flatMap((c) => (c.id === card.id ? [c, cloneFactCard(c)] : [c])))}
                   />
-                  <Act label={t("Delete")} icon={<IconTrash size={16} />} danger onClick={() => removeCard(card, index)} />
+                  <Act label={t("Delete")} icon={<IconTrash size={16} />} danger onClick={() => removeCard(card)} />
                 </Group>
               </Stack>
             </Popover.Dropdown>
@@ -540,6 +576,229 @@ export default function FactEdit({
     );
   };
 
+  const sectionRows = factSectionRows(sections);
+  const sectionView = (section: FactSection, row: FactSection[]) => {
+    const own = cards.filter((c) => c.section === section.id);
+    const gone = diff.goneCards.filter((c) => c.section === section.id);
+    const at = sections.findIndex((s) => s.id === section.id);
+    const name = section.title || t("Section");
+    const several = sections.length > 1;
+    const full = sections.length >= FACT_MAX_SECTIONS;
+    const above = sectionRows[sectionRows.indexOf(row) - 1];
+    const starts = row[0].id === section.id;
+    const dropHere = drag?.kind === "card" && drag.drop?.sectionId === section.id && !drag.drop.anchorId;
+    return (
+      <div
+        key={section.id}
+        data-fact-section={section.id}
+        className={clsx(classes.section, several && !own.length && !gone.length && classes.noPrint)}
+      >
+        <div className={classes.header}>
+          <IconId size={20} className={clsx(classes.headerIcon, classes.noPrint)} aria-hidden />
+          <div className={classes.titleField}>
+            <Field
+              field={`${section.id}:title`}
+              value={section.title}
+              label={t("Title")}
+              placeholder={t("Title of the fact sheet")}
+              className={classes.title}
+              max={FACT_LABEL_MAX}
+              onCommit={(v) => patchSection(section.id, { title: v })}
+            />
+          </div>
+          <div className={clsx(classes.asOf, classes.asOfEdit, !section.asOf && classes.noPrint)}>
+            <span>{t("As of")}</span>
+            <Field
+              value={section.asOf}
+              label={t("As of (date)")}
+              placeholder={t("MM/YYYY")}
+              className={classes.asOfField}
+              max={60}
+              onCommit={(v) => patchSection(section.id, { asOf: v.trim() })}
+            />
+            <Tooltip label={t("Set to this month")} withinPortal>
+              <ActionIcon
+                size="sm"
+                variant="subtle"
+                color="gray"
+                className={classes.noPrint}
+                onClick={() => patchSection(section.id, { asOf: month() })}
+                aria-label={t("Set to this month")}
+              >
+                <IconCalendarCheck size={16} />
+              </ActionIcon>
+            </Tooltip>
+          </div>
+          <Menu withinPortal position="bottom-end" shadow="md" width={270}>
+            <Menu.Target>
+              <ActionIcon
+                variant="subtle"
+                color="gray"
+                className={classes.noPrint}
+                aria-label={several ? t("Edit “{{name}}”", { name }) : t("Options")}
+              >
+                <IconDots size={18} />
+              </ActionIcon>
+            </Menu.Target>
+            <Menu.Dropdown>
+              <Menu.Label>{t("Cards per row")}</Menu.Label>
+              <SegmentedControl
+                size="xs"
+                fullWidth
+                value={String(section.columns)}
+                onChange={(v) => patchSection(section.id, { columns: Number(v) })}
+                data={[
+                  { value: "0", label: "Auto" },
+                  ...Array.from({ length: FACT_MAX_COLUMNS }, (_, i) => ({ value: String(i + 1), label: String(i + 1) })),
+                ]}
+                aria-label={t("Cards per row")}
+              />
+              <Menu.Divider />
+              <Menu.Item
+                leftSection={<IconLayoutRows size={16} />}
+                disabled={full}
+                onClick={() => addSection(section.id, false)}
+              >
+                {t("Add section below")}
+              </Menu.Item>
+              <Menu.Item
+                leftSection={<IconLayoutColumns size={16} />}
+                disabled={full || row.length >= FACT_MAX_BESIDE}
+                onClick={() => addSection(section.id, true)}
+              >
+                {t("Add section beside")}
+              </Menu.Item>
+              {several && (
+                <>
+                  {at > 0 && (
+                    <Menu.Item
+                      leftSection={starts ? <IconLayoutColumns size={16} /> : <IconLayoutRows size={16} />}
+                      disabled={starts && above.length + row.length > FACT_MAX_BESIDE}
+                      onClick={() => patchSection(section.id, { beside: starts })}
+                    >
+                      {starts ? t("Place beside the section above") : t("Start a new row")}
+                    </Menu.Item>
+                  )}
+                  <Menu.Item
+                    leftSection={<IconArrowUp size={16} />}
+                    disabled={at === 0}
+                    onClick={() => change((now) => ({ sections: moveFactSection(now.sections, section.id, -1) }))}
+                  >
+                    {t("Swap with previous section")}
+                  </Menu.Item>
+                  <Menu.Item
+                    leftSection={<IconArrowDown size={16} />}
+                    disabled={at === sections.length - 1}
+                    onClick={() => change((now) => ({ sections: moveFactSection(now.sections, section.id, 1) }))}
+                  >
+                    {t("Swap with next section")}
+                  </Menu.Item>
+                </>
+              )}
+              <Menu.Divider />
+              {several && (
+                <Menu.Item
+                  leftSection={<IconClipboardText size={16} />}
+                  onClick={() => clipboard.copy(factSheetToPlainText(content, section.id))}
+                >
+                  {t("Copy section as text")}
+                </Menu.Item>
+              )}
+              <Menu.Item
+                leftSection={<IconClipboardText size={16} />}
+                onClick={() => clipboard.copy(factSheetToPlainText(content))}
+              >
+                {t("Copy all as text")}
+              </Menu.Item>
+              {several && (
+                <Menu.Item color="red" leftSection={<IconTrash size={16} />} onClick={() => removeSection(section)}>
+                  {t("Delete section")}
+                </Menu.Item>
+              )}
+              <Menu.Item color="red" leftSection={<IconTrash size={16} />} onClick={onDelete}>
+                {t("Delete block")}
+              </Menu.Item>
+            </Menu.Dropdown>
+          </Menu>
+        </div>
+
+        {(own.length > 0 || gone.length > 0) && (
+          <div className={classes.grid} style={gridStyle(section.columns)}>
+            {own.map((c, i) => cardView(c, i, own.length))}
+            {gone.map((c) => (
+              <section key={c.id} className={clsx(classes.card, classes.removedCard)}>
+                <div className={classes.cardTitle}>
+                  <s>{c.title || t("Card")}</s>
+                  <Button
+                    size="compact-xs"
+                    variant="subtle"
+                    ml="auto"
+                    className={classes.noPrint}
+                    onClick={() => setCards((l) => [...l, c].slice(0, FACT_MAX_CARDS))}
+                  >
+                    {t("Restore")}
+                  </Button>
+                </div>
+                {c.rows.map((r) => (
+                  <GoneRow key={r.id} row={r} />
+                ))}
+              </section>
+            ))}
+          </div>
+        )}
+
+        {own.length ? (
+          <Group gap="xs" className={clsx(classes.foot, classes.noPrint)}>
+            <Button
+              size="compact-sm"
+              variant="light"
+              leftSection={<IconPlus size={15} />}
+              disabled={cards.length >= FACT_MAX_CARDS}
+              onClick={() => addCards(section, [createFactCard()])}
+            >
+              {t("Card")}
+            </Button>
+            <Menu withinPortal shadow="md" position="bottom-start">
+              <Menu.Target>
+                <Button
+                  size="compact-sm"
+                  variant="subtle"
+                  color="gray"
+                  leftSection={<IconTemplate size={15} />}
+                  disabled={cards.length >= FACT_MAX_CARDS}
+                >
+                  {t("Cards from template")}
+                </Button>
+              </Menu.Target>
+              <Menu.Dropdown>{templateItems((tpl) => addCards(section, tpl.cards(), tpl)).slice(0, -1)}</Menu.Dropdown>
+            </Menu>
+          </Group>
+        ) : (
+          <div className={clsx(classes.chooser, classes.noPrint, dropHere && classes.dropInto)}>
+            <Text size="sm" c="dimmed" ta="center" mb={8}>
+              {t("Start with a template or with an empty card:")}
+            </Text>
+            <Group gap="xs" justify="center">
+              {templates.map((tpl) => (
+                <Button
+                  key={tpl.key}
+                  size="xs"
+                  variant="default"
+                  leftSection={tpl.icon ? <FactIcon name={tpl.icon} /> : <IconPlus size={16} />}
+                  onClick={() => addCards(section, tpl.cards(), tpl)}
+                >
+                  {tpl.key === "empty" ? t("Empty card") : tpl.name}
+                </Button>
+              ))}
+            </Group>
+          </div>
+        )}
+      </div>
+    );
+  };
+  const lastRow = sectionRows[sectionRows.length - 1];
+  const last = lastRow[lastRow.length - 1];
+
   return (
     <div
       ref={root}
@@ -553,111 +812,11 @@ export default function FactEdit({
         }
       }}
     >
-      <div className={classes.header}>
-        <IconId size={20} className={clsx(classes.headerIcon, classes.noPrint)} aria-hidden />
-        <div className={classes.titleField}>
-          <Field
-            value={title}
-            label={t("Title")}
-            placeholder={t("Title of the fact sheet")}
-            className={classes.title}
-            max={FACT_LABEL_MAX}
-            onCommit={(v) => change(() => ({ title: v }))}
-          />
+      {sectionRows.map((row) => (
+        <div key={row[0].id} className={classes.sectionRow} style={rowStyle(row.length)}>
+          {row.map((s) => sectionView(s, row))}
         </div>
-        <div className={clsx(classes.asOf, classes.asOfEdit, !asOf && classes.noPrint)}>
-          <span>{t("As of")}</span>
-          <Field
-            value={asOf}
-            label={t("As of (date)")}
-            placeholder={month()}
-            className={classes.asOfField}
-            max={60}
-            onCommit={(v) => change(() => ({ asOf: v.trim() }))}
-          />
-          <Tooltip label={t("Set to this month")} withinPortal>
-            <ActionIcon
-              size="sm"
-              variant="subtle"
-              color="gray"
-              className={classes.noPrint}
-              onClick={() => change(() => ({ asOf: month() }))}
-              aria-label={t("Set to this month")}
-            >
-              <IconCalendarCheck size={16} />
-            </ActionIcon>
-          </Tooltip>
-        </div>
-        <Menu withinPortal position="bottom-end" shadow="md" width={250}>
-          <Menu.Target>
-            <ActionIcon variant="subtle" color="gray" className={classes.noPrint} aria-label={t("Options")}>
-              <IconDots size={18} />
-            </ActionIcon>
-          </Menu.Target>
-          <Menu.Dropdown>
-            <Menu.Label>{t("Cards per row")}</Menu.Label>
-            <SegmentedControl
-              size="xs"
-              fullWidth
-              value={String(columns)}
-              onChange={(v) => change(() => ({ columns: Number(v) }))}
-              data={[
-                { value: "0", label: "Auto" },
-                ...Array.from({ length: FACT_MAX_COLUMNS }, (_, i) => ({ value: String(i + 1), label: String(i + 1) })),
-              ]}
-              aria-label={t("Cards per row")}
-            />
-            <Menu.Divider />
-            <Menu.Item
-              leftSection={<IconClipboardText size={16} />}
-              onClick={() => clipboard.copy(factSheetToPlainText(title, asOf, cards))}
-            >
-              {t("Copy all as text")}
-            </Menu.Item>
-            <Menu.Item color="red" leftSection={<IconTrash size={16} />} onClick={onDelete}>
-              {t("Delete block")}
-            </Menu.Item>
-          </Menu.Dropdown>
-        </Menu>
-      </div>
-
-      {cards.length ? (
-        <div className={classes.grid} style={gridStyle(columns)}>
-          {cards.map(cardView)}
-          {diff.goneCards.map((c) => (
-            <section key={c.id} className={clsx(classes.card, classes.removedCard)}>
-              <div className={classes.cardTitle}>
-                <s>{c.title || t("Card")}</s>
-                <Button size="compact-xs" variant="subtle" ml="auto" className={classes.noPrint} onClick={() => setCards((l) => [...l, c].slice(0, FACT_MAX_CARDS))}>
-                  {t("Restore")}
-                </Button>
-              </div>
-              {c.rows.map((r) => (
-                <GoneRow key={r.id} row={r} />
-              ))}
-            </section>
-          ))}
-        </div>
-      ) : (
-        <div className={clsx(classes.chooser, classes.noPrint)}>
-          <Text size="sm" c="dimmed" ta="center" mb={8}>
-            {t("Start with a template or with an empty card:")}
-          </Text>
-          <Group gap="xs" justify="center">
-            {templates.map((tpl) => (
-              <Button
-                key={tpl.key}
-                size="xs"
-                variant="default"
-                leftSection={tpl.icon ? <FactIcon name={tpl.icon} /> : <IconPlus size={16} />}
-                onClick={() => addCards(tpl.cards(), tpl)}
-              >
-                {tpl.key === "empty" ? t("Empty card") : tpl.name}
-              </Button>
-            ))}
-          </Group>
-        </div>
-      )}
+      ))}
 
       {deleted && (
         <Group gap="xs" className={clsx(classes.undo, classes.noPrint)} role="status">
@@ -676,25 +835,28 @@ export default function FactEdit({
         </Group>
       )}
 
-      {cards.length > 0 && (
-        <Group gap="xs" className={clsx(classes.foot, classes.noPrint)}>
+      {(cards.length > 0 || sections.length > 1) && (
+        <Group gap="xs" className={clsx(classes.blockFoot, classes.noPrint)}>
           <Button
             size="compact-sm"
-            variant="light"
-            leftSection={<IconPlus size={15} />}
-            disabled={cards.length >= FACT_MAX_CARDS}
-            onClick={() => addCards([createFactCard({ id: createFactId() })])}
+            variant="subtle"
+            color="gray"
+            leftSection={<IconLayoutRows size={15} />}
+            disabled={sections.length >= FACT_MAX_SECTIONS}
+            onClick={() => addSection(last.id, false)}
           >
-            {t("Card")}
+            {t("Section below")}
           </Button>
-          <Menu withinPortal shadow="md" position="bottom-start">
-            <Menu.Target>
-              <Button size="compact-sm" variant="subtle" color="gray" leftSection={<IconTemplate size={15} />} disabled={cards.length >= FACT_MAX_CARDS}>
-                {t("Cards from template")}
-              </Button>
-            </Menu.Target>
-            <Menu.Dropdown>{templateItems((tpl) => addCards(tpl.cards(), tpl)).slice(0, -1)}</Menu.Dropdown>
-          </Menu>
+          <Button
+            size="compact-sm"
+            variant="subtle"
+            color="gray"
+            leftSection={<IconLayoutColumns size={15} />}
+            disabled={sections.length >= FACT_MAX_SECTIONS || lastRow.length >= FACT_MAX_BESIDE}
+            onClick={() => addSection(last.id, true)}
+          >
+            {t("Section beside")}
+          </Button>
           {baseline ? (
             <Group gap={6} className={classes.compare}>
               <IconArrowsDiff size={15} aria-hidden />

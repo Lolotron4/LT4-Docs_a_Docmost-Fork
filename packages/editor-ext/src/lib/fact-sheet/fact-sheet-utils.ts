@@ -4,6 +4,8 @@
  * Bezeichnung und Wert, dazu Zwischenüberschriften. Für den Vergleich alt/neu
  * merkt sich der Block einen früheren Stand (baseline); Zeilen gehören über
  * ihre id zusammen, darum zählt Verschieben nicht als Änderung.
+ * Karten stehen in Abschnitten mit eigener Haupt-Überschrift und eigenem Stand,
+ * bis zu drei Abschnitte nebeneinander.
  */
 
 export type FactRowKind = 'row' | 'heading';
@@ -22,7 +24,21 @@ export interface FactCard {
   id: string;
   title: string;
   icon: string;
+  /** id des Abschnitts, leer = erster Abschnitt */
+  section: string;
   rows: FactRow[];
+}
+
+/** Abschnitt mit Haupt-Überschrift */
+export interface FactSection {
+  id: string;
+  title: string;
+  /** "Stand", freier Text wie 07/2026 */
+  asOf: string;
+  /** Karten pro Reihe, 0 = automatisch */
+  columns: number;
+  /** Steht rechts neben dem Abschnitt davor statt darunter */
+  beside: boolean;
 }
 
 /** Gemerkter früherer Stand für den Vergleich */
@@ -31,7 +47,10 @@ export interface FactBaseline {
   cards: FactCard[];
 }
 
-export const FACT_MAX_CARDS = 30;
+export const FACT_MAX_CARDS = 60;
+export const FACT_MAX_SECTIONS = 20;
+/** So viele Abschnitte passen nebeneinander */
+export const FACT_MAX_BESIDE = 3;
 export const FACT_MAX_ROWS = 100;
 export const FACT_MAX_COLUMNS = 6;
 export const FACT_LABEL_MAX = 200;
@@ -46,7 +65,7 @@ export function createFactRow(init: Partial<FactRow> = {}): FactRow {
 }
 
 export function createFactCard(init: Partial<FactCard> = {}): FactCard {
-  return { id: createFactId(), title: '', icon: '', rows: [createFactRow()], ...init };
+  return { id: createFactId(), title: '', icon: '', section: '', rows: [createFactRow()], ...init };
 }
 
 /** Kopie mit neuen ids, für "Duplizieren" */
@@ -74,6 +93,7 @@ export function normalizeFactCards(raw: unknown): FactCard[] {
       id: unique(c.id, `c${ci}`),
       title: text(c.title, FACT_LABEL_MAX),
       icon: iconKey(c.icon),
+      section: text(c.section, 40),
       rows: (Array.isArray(c.rows) ? c.rows : [])
         .filter((r: any) => r && typeof r === 'object')
         .slice(0, FACT_MAX_ROWS)
@@ -97,6 +117,118 @@ export function normalizeFactBaseline(raw: unknown): FactBaseline | null {
 export function normalizeFactColumns(v: unknown): number {
   const n = Math.round(Number(v));
   return Number.isFinite(n) && n > 0 ? Math.min(n, FACT_MAX_COLUMNS) : 0;
+}
+
+/** Der Abschnitt, der auch ohne gespeicherte Abschnitte da ist */
+export const FACT_MAIN_SECTION = 'main';
+
+export function createFactSection(init: Partial<FactSection> = {}): FactSection {
+  return { id: createFactId(), title: '', asOf: '', columns: 0, beside: false, ...init };
+}
+
+export function normalizeFactSections(raw: unknown): FactSection[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  let inRow = 0;
+  return raw
+    .filter((s) => s && typeof s === 'object')
+    .slice(0, FACT_MAX_SECTIONS)
+    .map((s: any, i) => {
+      let id = text(s.id || `s${i}`, 40);
+      while (seen.has(id)) id += '_';
+      seen.add(id);
+      const beside = i > 0 && s.beside === true && inRow < FACT_MAX_BESIDE;
+      inRow = beside ? inRow + 1 : 1;
+      return {
+        id,
+        title: text(s.title, FACT_LABEL_MAX),
+        asOf: text(s.asOf, 60),
+        columns: normalizeFactColumns(s.columns),
+        beside,
+      };
+    });
+}
+
+/** Inhalt des Blocks: mindestens ein Abschnitt, jede Karte gehört zu einem davon */
+export interface FactContent {
+  sections: FactSection[];
+  cards: FactCard[];
+  baseline: FactBaseline | null;
+}
+
+/**
+ * Attribute -> Inhalt. Blöcke mit nur einem Abschnitt speichern ihn in title,
+ * asOf und columns (so wie Blöcke aus der Zeit vor den Abschnitten).
+ */
+export function readFactContent(attrs: Record<string, any>): FactContent {
+  const stored = normalizeFactSections(attrs.sections);
+  const sections = stored.length
+    ? stored
+    : normalizeFactSections([
+        { id: FACT_MAIN_SECTION, title: attrs.title, asOf: attrs.asOf, columns: attrs.columns },
+      ]);
+  const ids = new Set(sections.map((s) => s.id));
+  const first = ids.has(FACT_MAIN_SECTION) ? FACT_MAIN_SECTION : sections[0].id;
+  const settle = (cards: FactCard[]) => cards.map((c) => (ids.has(c.section) ? c : { ...c, section: first }));
+  const baseline = normalizeFactBaseline(attrs.baseline);
+  return {
+    sections,
+    cards: settle(normalizeFactCards(attrs.cards)),
+    baseline: baseline && { ...baseline, cards: settle(baseline.cards) },
+  };
+}
+
+/** Geänderter Inhalt -> Attribute */
+export function writeFactContent({ sections, ...rest }: Partial<FactContent>): Record<string, any> {
+  if (!sections?.length) return rest;
+  const list = normalizeFactSections(sections);
+  const { id, title, asOf, columns } = list[0];
+  const plain = list.length === 1 && id === FACT_MAIN_SECTION;
+  return { ...rest, title, asOf, columns, sections: plain ? [] : list };
+}
+
+/** Abschnitte nach Reihen, je Reihe höchstens FACT_MAX_BESIDE */
+export function factSectionRows<T extends { beside: boolean }>(sections: T[]): T[][] {
+  const rows: T[][] = [];
+  for (const s of sections) {
+    const row = rows[rows.length - 1];
+    if (s.beside && row && row.length < FACT_MAX_BESIDE) row.push(s);
+    else rows.push([s]);
+  }
+  return rows;
+}
+
+/** Neuen Abschnitt neben oder unter (nach der ganzen Reihe) einem anderen einfügen */
+export function insertFactSection(
+  sections: FactSection[],
+  nextTo: string,
+  fresh: FactSection,
+  beside: boolean,
+): FactSection[] {
+  if (sections.length >= FACT_MAX_SECTIONS) return sections;
+  const row = factSectionRows(sections).find((r) => r.some((s) => s.id === nextTo));
+  if (!row || (beside && row.length >= FACT_MAX_BESIDE)) return sections;
+  const after = beside ? nextTo : row[row.length - 1].id;
+  return sections.flatMap((s) => (s.id === after ? [s, { ...fresh, beside }] : [s]));
+}
+
+/** Abschnitt mit dem davor oder danach tauschen; die Aufteilung in Reihen bleibt */
+export function moveFactSection(sections: FactSection[], id: string, by: number): FactSection[] {
+  const from = sections.findIndex((s) => s.id === id);
+  const to = from + by;
+  if (from < 0 || to < 0 || to >= sections.length) return sections;
+  const out = [...sections];
+  out.splice(to, 0, ...out.splice(from, 1));
+  return out.map((s, i) => ({ ...s, beside: sections[i].beside }));
+}
+
+export function removeFactSection(sections: FactSection[], id: string): FactSection[] {
+  const at = sections.findIndex((s) => s.id === id);
+  if (at < 0 || sections.length < 2) return sections;
+  return sections
+    // Steht rechts davon noch einer, beginnt jetzt der die Reihe
+    .map((s, i) => (i === at + 1 && !sections[at].beside ? { ...s, beside: false } : s))
+    .filter((s) => s.id !== id);
 }
 
 /**
@@ -223,6 +355,28 @@ export function viewFactCards(cards: FactCard[], baseline: FactBaseline | null =
     .filter((c) => c.rows.length > 0);
 }
 
+export interface FactSectionView {
+  section: FactSection;
+  beside: boolean;
+  cards: FactCardView[];
+}
+
+/** Abschnitte mit sichtbaren Karten, nach Reihen */
+export function viewFactSections(content: FactContent, compare = true): FactSectionView[][] {
+  const cards = viewFactCards(content.cards, compare ? content.baseline : null);
+  return factSectionRows(content.sections)
+    .map((row) =>
+      row
+        .map((section) => ({
+          section,
+          beside: section.beside,
+          cards: cards.filter((c) => c.card.section === section.id),
+        }))
+        .filter((s) => s.cards.length > 0),
+    )
+    .filter((row) => row.length > 0);
+}
+
 /** Alten Wert einer Zeile setzen; leer = Zeile gab es früher nicht */
 export function setFactBaselineValue(
   baseline: FactBaseline,
@@ -254,12 +408,14 @@ export function setFactBaselineValue(
   };
 }
 
-/** Karte an die Stelle index (gezählt ohne die Karte selbst) */
-export function moveFactCard(cards: FactCard[], id: string, index: number): FactCard[] {
+/** Karte im Abschnitt section (sonst: im eigenen) an die Stelle index, gezählt ohne die Karte selbst */
+export function moveFactCard(cards: FactCard[], id: string, index: number, section?: string): FactCard[] {
   const card = cards.find((c) => c.id === id);
   if (!card) return cards;
+  const target = section ?? card.section;
   const rest = cards.filter((c) => c.id !== id);
-  rest.splice(Math.max(0, Math.min(index, rest.length)), 0, card);
+  const before = rest.filter((c) => c.section === target)[Math.max(0, index)];
+  rest.splice(before ? rest.indexOf(before) : rest.length, 0, { ...card, section: target });
   return rest;
 }
 
@@ -288,7 +444,15 @@ export function factCardToPlainText(card: FactCard): string {
   return [card.title, ...rows].filter((l, i) => i > 0 || l).join('\n');
 }
 
-export function factSheetToPlainText(title: string, asOf: string, cards: FactCard[]): string {
-  const head = [title, asOf ? `Stand ${asOf}` : ''].filter(Boolean).join(' – ');
-  return [head, ...viewFactCards(cards).map((v) => factCardToPlainText(v.card))].filter(Boolean).join('\n\n');
+export function factSectionHead({ title, asOf }: Pick<FactSection, 'title' | 'asOf'>): string {
+  return [title, asOf ? `Stand ${asOf}` : ''].filter(Boolean).join(' – ');
+}
+
+export function factSheetToPlainText(content: FactContent, onlySection?: string): string {
+  const shown = viewFactSections(content, false).flat();
+  const list = onlySection ? shown.filter((s) => s.section.id === onlySection) : shown;
+  return list
+    .flatMap(({ section, cards }) => [factSectionHead(section), ...cards.map((c) => factCardToPlainText(c.card))])
+    .filter(Boolean)
+    .join('\n\n');
 }

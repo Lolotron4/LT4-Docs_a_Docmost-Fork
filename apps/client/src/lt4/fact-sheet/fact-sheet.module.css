@@ -61,6 +61,23 @@
   margin-left: auto;
 }
 
+/* ------------------------------------------------------- Abschnitte */
+
+/* Unter 220px Breite rutscht ein Abschnitt unter den anderen */
+.sectionRow {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(220px, var(--fact-beside, 100%))), 1fr));
+  gap: 20px 24px;
+}
+
+.sectionRow + .sectionRow {
+  margin-top: 24px;
+}
+
+.section {
+  min-width: 0;
+}
+
 /* ------------------------------------------------------- Karten */
 
 /* --fact-min: gewünschte Kartenbreite; unter 170px rutschen Karten nach unten */
@@ -353,6 +370,17 @@
 .foot,
 .undo {
   margin-top: 10px;
+}
+
+.blockFoot {
+  margin-top: 12px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--mantine-color-default-border);
+}
+
+.dropInto {
+  border-color: var(--mantine-primary-color-filled);
+  background: var(--mantine-primary-color-light);
 }
 
 .undo {

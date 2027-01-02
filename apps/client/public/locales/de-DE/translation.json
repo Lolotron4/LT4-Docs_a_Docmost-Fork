@@ -12832,5 +12832,17 @@
   "There are no audio files on the pages of this space yet.": "Auf den Seiten dieses Bereichs gibt es noch keine Audiodateien.",
   "You have no playlists or saved albums yet.": "Du hast noch keine Playlisten oder gespeicherten Alben.",
   "Manage playlists and albums": "Playlisten und Alben verwalten",
-  "Playlists and albums": "Playlisten und Alben"
+  "Playlists and albums": "Playlisten und Alben",
+  "Add section below": "Abschnitt darunter einfügen",
+  "Add section beside": "Abschnitt daneben einfügen",
+  "Copy section as text": "Abschnitt als Text kopieren",
+  "Delete section": "Abschnitt löschen",
+  "Place beside the section above": "Neben den Abschnitt darüber stellen",
+  "Section": "Abschnitt",
+  "Section below": "Abschnitt darunter",
+  "Section beside": "Abschnitt daneben",
+  "Start a new row": "In eine neue Reihe stellen",
+  "Swap with next section": "Mit nächstem Abschnitt tauschen",
+  "Swap with previous section": "Mit vorherigem Abschnitt tauschen",
+  "MM/YYYY": "MM/JJJJ"
 }
