@@ -105,10 +105,6 @@ const CommentEditor = forwardRef(
                 "Enter",
               ].includes(event.key)
             ) {
-              const emojiCommand = document.querySelector("#emoji-command");
-              if (emojiCommand) {
-                return true;
-              }
               // ProseMirror forwards these keys to the mention list
               const mentionPopup = document.querySelector("#mention");
               if (mentionPopup) {

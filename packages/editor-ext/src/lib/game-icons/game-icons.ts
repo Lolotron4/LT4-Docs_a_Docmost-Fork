@@ -34,16 +34,6 @@ const RANGE = /[\u{F7000}-\u{F77FF}]/gu;
 
 export const gameIconById = (id: string): GameIcon | undefined => byId.get(id);
 
-export function searchGameIcons(query: string): GameIcon[] {
-  const q = query.toLowerCase().replace(/’/g, "'").trim();
-  if (!q) return [];
-  const starts = (i: GameIcon) =>
-    i.name.toLowerCase().startsWith(q) || i.search.includes(` ${q}`) ? 0 : 1;
-  return GAME_ICONS.filter((i) => i.search.includes(q)).sort(
-    (a, b) => starts(a) - starts(b),
-  );
-}
-
 /** Eigene Emojis des Arbeitsbereichs (Einstellungen > Emojis) */
 const CUSTOM = /[\u{F8000}-\u{FFFFD}]/gu;
 
