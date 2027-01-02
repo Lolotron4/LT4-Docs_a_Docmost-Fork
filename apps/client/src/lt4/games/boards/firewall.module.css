@@ -276,6 +276,12 @@
   gap: 6px;
   margin-top: 6px;
 }
+.group {
+  margin-top: 8px;
+}
+.group .shop {
+  margin-top: 3px;
+}
 .offer {
   all: unset;
   box-sizing: border-box;

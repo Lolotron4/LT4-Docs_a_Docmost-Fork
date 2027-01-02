@@ -65,4 +65,20 @@ export const FW_UPGRADE_TEXTS: Record<string, Long> = {
   ips: { name: { de: "Angriffserkennung", en: "Intrusion prevention" }, text: { de: "Erkennt jeden Angriff, der durch die Regeln kommt, mit etwas Glück.", en: "With some luck it detects any attack that gets past the rules." } },
   backup: { name: { de: "Sicherungen", en: "Backups" }, text: { de: "Geräte erholen sich schneller, Datenbank und Dateiserver nehmen weniger Schaden.", en: "Devices recover faster, database and file server take less damage." } },
   intel: { name: { de: "Aufklärung", en: "Threat intelligence" }, text: { de: "Stufe 1 meldet alle Angriffe des Tages, Stufe 2 auch die Netze dahinter.", en: "Level 1 reports all attacks of the day, level 2 also the networks behind them." } },
+  autoban: { name: { de: "Automatische Sperre", en: "Automatic ban" }, text: { de: "Stufe 1 stoppt einen Angriff nach zwei durchgekommenen Verbindungen, Stufe 2 schon nach einer.", en: "Level 1 stops an attack after two connections got through, level 2 after just one." } },
+  honeypot: { name: { de: "Köderserver", en: "Honeypot" }, text: { de: "Lockt Portscans und den Telnet-Wurm in eine Falle.", en: "Lures port scans and the Telnet worm into a trap." } },
+  segment: { name: { de: "Netztrennung", en: "Network separation" }, text: { de: "Hält Sprünge vom Webserver nach innen und neugierige Gäste auf.", en: "Stops jumps from the web server to the inside and nosy guests." } },
+  dlp: { name: { de: "Abflussschutz", en: "Leak protection" }, text: { de: "Erkennt, wenn Datenbank oder Dateiserver heimlich Daten nach draußen schicken.", en: "Notices when the database or file server secretly sends data out." } },
+  patch: { name: { de: "Updates", en: "Patching" }, text: { de: "Alle Geräte nehmen je Stufe 15 % weniger Schaden.", en: "All devices take 15 % less damage per level." } },
+  spare: { name: { de: "Ersatzgeräte", en: "Spare devices" }, text: { de: "Statt auszufallen läuft ein Gerät mit 40 Zustand weiter. Stufe 1 gilt für die DMZ, Stufe 2 für alle.", en: "Instead of going down, a device keeps running with condition 40. Level 1 covers the DMZ, level 2 everything." } },
+  crisis: { name: { de: "Notfallplan", en: "Emergency plan" }, text: { de: "Durchgekommene Angriffe kosten je Stufe ein Viertel weniger Vertrauen.", en: "Attacks that get through cost a quarter less trust per level." } },
+  insure: { name: { de: "Cyberversicherung", en: "Cyber insurance" }, text: { de: "Zahlt je durchgekommener Verbindung 2, dann 4 Tsd. €, am Tag höchstens 8, dann 16.", en: "Pays 2, then 4 thousand € per connection that got through, at most 8, then 16 a day." } },
+  service: { name: { de: "Servicevertrag", en: "Service contract" }, text: { de: "Bringt jeden Tag fest 3, dann 7, dann 12 Tsd. €.", en: "Brings a fixed 3, then 7, then 12 thousand € every day." } },
+  cert: { name: { de: "Sicherheitszertifikat", en: "Security certificate" }, text: { de: "Ein perfekter Tag bringt 5, dann 11 Tsd. € mehr und zusätzliches Vertrauen.", en: "A perfect day brings 5, then 11 thousand € more and extra trust." } },
+};
+export const FW_UPGRADE_GROUP_TEXTS: Record<string, Both> = {
+  wall: { de: "Firewall und Erkennung", en: "Firewall and detection" },
+  guard: { de: "Schutz gegen einzelne Angriffe", en: "Protection against single attacks" },
+  devices: { de: "Geräte", en: "Devices" },
+  office: { de: "Firma und Budget", en: "Company and budget" },
 };

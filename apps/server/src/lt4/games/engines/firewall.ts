@@ -2,8 +2,9 @@
 // "Hacker-Abwehr": Alle bauen gleichzeitig ihre Firewall-Regeln, dann läuft der Tag ab. Jede Person hat ihr eigenes Netz,
 // aber alle bekommen dieselben Verbindungen und Angriffe. Regelprüfung, Aufträge und Preise: lib/arcade/firewall.ts.
 import {
-  FW_ADDRESS, FW_ASSETS, FW_ATTACKS, FW_HOSTS, FW_NEEDS, FW_SCORE, FW_UPGRADE_IDS, fwAllowed, FwAsset, fwAttack, FwAttack, fwBackupShare, fwCleanRule, fwDay, fwDecide, FwEnd, FwEntry,
-  fwHeal, fwInNet, fwIpText, FwLevels, FwNeed, FwNet, fwNetText, fwParseNet, FwPlace, fwRaidPrice, fwRaids, FwRule, fwSlots, fwStop, fwTarget, FwUpgradeId, fwUpgradePrice,
+  FW_ADDRESS, FW_ASSETS, FW_ATTACKS, FW_HOSTS, FW_NEEDS, FW_SCORE, FW_UPGRADE_IDS, fwAllowed, FwAsset, fwAttack, FwAttack, fwBanAfter, fwCert, fwCleanRule, fwDamageShare, fwDay, fwDecide, FwEnd, FwEntry,
+  fwHeal, fwInNet, fwInsurance, fwIpText, fwLevel, FwLevels, FwNeed, FwNet, fwNetText, fwParseNet, FwPlace, fwRaidPrice, fwRaids, FwRule, fwService, fwSlots, FW_SPARE_HP, fwSpare, fwStop,
+  fwTarget, fwTrustShare, FwUpgradeId, fwUpgradePrice,
 } from '@docmost/editor-ext';
 import { best, fail, GameEngine, GameResult, index, log, LogEntry, pick, range, Rng, shuffle } from '../types';
 
@@ -50,7 +51,9 @@ export interface FwSeat {
   raid: string | null;
   last: FwEntry[];
   /** Zusammenfassung des letzten Tages */
-  sum: { day: number; money: number; trust: number; score: number; clean: boolean; hp: Record<FwAsset, number>; down: FwAsset[] } | null;
+  sum: { day: number; money: number; trust: number; score: number; clean: boolean; hp: Record<FwAsset, number>; down: FwAsset[];
+    /** Einnahmen aus dem Ausbau, fehlt in Partien von früher */
+    extra?: { service: number; insure: number; cert: number } } | null;
 }
 export interface FwState {
   level: string;
@@ -143,6 +146,8 @@ function runSeat(s: FwState, seat: number, flows: Flow[]) {
   const before = { money: x.money, trust: x.trust, score: x.score, hp: { ...x.hp } };
   const { down } = x;
   let clean = true;
+  /** durchgekommene Verbindungen je Angriff; Sabotage zählt für sich */
+  const passed: Record<string, number> = {};
   x.last = flows.map((f): FwEntry => {
     const r = fwDecide(x.rules, f.s, f.d, f.p);
     const e = { s: f.s, d: f.d, p: f.p, need: f.need, atk: f.atk, r, ...(f.raid === undefined ? {} : { raid: f.raid }) };
@@ -170,27 +175,39 @@ function runSeat(s: FwState, seat: number, flows: Flow[]) {
       x.score += FW_SCORE.attack;
       return { ...e, o: 'tech', by: f.luck < own ? a.by : 'ips' };
     }
+    const key = `${a.id}/${f.raid ?? ''}`;
+    if ((passed[key] ?? 0) >= fwBanAfter(x.up)) {
+      x.score += FW_SCORE.attack;
+      return { ...e, o: 'tech', by: 'autoban' };
+    }
+    passed[key] = (passed[key] ?? 0) + 1;
     const target = fwTarget(a.id, f.d.z);
-    const dmg = Math.round(a.dmg * lv.dmg * (target === 'db' || target === 'files' ? fwBackupShare(x.up) : 1));
+    const dmg = Math.round(a.dmg * lv.dmg * fwDamageShare(x.up, target));
     x.hp[target] = Math.max(0, x.hp[target] - dmg);
-    x.trust -= Math.ceil(dmg / 5);
+    x.trust -= Math.ceil((dmg / 5) * fwTrustShare(x.up));
     clean = false;
     if (f.raid !== undefined) s.seats[f.raid].score += FW_SCORE.raid;
     return { ...e, o: 'hit', dmg };
   });
+  const [perHit, most] = fwInsurance(x.up);
+  const [bonus, praise] = fwCert(x.up);
+  const extra = { service: fwService(x.up), insure: Math.min(most, perHit * x.last.filter((e) => e.o === 'hit').length), cert: clean ? bonus : 0 };
+  x.money += extra.service + extra.insure + extra.cert;
   if (clean) {
     x.score += FW_SCORE.clean;
     x.money += 5;
-    x.trust += 4;
+    x.trust += 4 + praise;
   }
   x.trust = Math.max(0, Math.min(100, x.trust));
   // Wer heute ausfiel, läuft morgen wieder; wer heute auf 0 fiel, fällt morgen aus
-  x.down = FW_ASSETS.filter((h) => x.hp[h] <= 0 && !down.includes(h));
+  const broken = FW_ASSETS.filter((h) => x.hp[h] <= 0 && !down.includes(h));
+  x.down = broken.filter((h) => !fwSpare(x.up, h));
   for (const h of FW_ASSETS) {
     if (down.includes(h)) x.hp[h] = 60;
+    else if (broken.includes(h) && !x.down.includes(h)) x.hp[h] = FW_SPARE_HP;
     else if (x.hp[h] > 0) x.hp[h] = Math.min(100, x.hp[h] + fwHeal(x.up));
   }
-  x.sum = { day: s.day, money: x.money - before.money, trust: x.trust - before.trust, score: x.score - before.score, clean, hp: before.hp, down };
+  x.sum = { day: s.day, money: x.money - before.money, trust: x.trust - before.trust, score: x.score - before.score, clean, hp: before.hp, down, extra };
 }
 
 function endDay(s: FwState, rng: Rng) {
@@ -244,7 +261,7 @@ function buy(x: FwSeat, id: unknown) {
   if (price === null) fail();
   if (price! > x.money) fail('Not enough money');
   x.money -= price!;
-  x.up[id as FwUpgradeId]++;
+  x.up[id as FwUpgradeId] = fwLevel(x.up, id as FwUpgradeId) + 1;
 }
 function rulesOf(raw: unknown, x: FwSeat): FwRule[] {
   if (!Array.isArray(raw)) fail();
@@ -264,7 +281,7 @@ function botPlan(s: FwState, x: FwSeat, rng: Rng) {
     const price = fwUpgradePrice(up, id);
     if (price === null || price > money) return;
     money -= price;
-    up[id]++;
+    up[id] = fwLevel(up, id) + 1;
     bought.push(id);
   };
   const needs = activeNeeds(s).sort((a, b) => b.pay - a.pay);

@@ -1,5 +1,5 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
-import { FW_ATTACKS, FW_NEEDS, FW_UPGRADES, fwAttack, fwCleanRule, fwDay, fwDecide, fwInNet, fwIpText, fwNeedState, fwNetText, fwParseNet, FwRule, fwSlots } from '@docmost/editor-ext';
+import { FW_ATTACKS, FW_NEEDS, FW_UPGRADE_GROUPS, FW_UPGRADE_IDS, FW_UPGRADES, fwAttack, fwCleanRule, fwDay, fwDecide, fwInNet, fwIpText, fwNeedState, fwNetText, fwParseNet, FwRule, fwSlots } from '@docmost/editor-ext';
 import { firewall, FwState } from './engines/firewall';
 import { cleanOptions } from './registry';
 import { range, Rng } from './types';
@@ -189,6 +189,73 @@ describe('Hacker-Abwehr', () => {
     expect(s.seats[0].last.filter((e) => e.need === 'shop').every((e) => e.o === 'down')).toBe(true);
     expect(s.seats[0].down).toEqual([]);
     expect(s.seats[0].hp.web).toBe(60);
+  });
+
+  describe('Ausbau', () => {
+    /** Ein Tag mit genau diesen Angriffen, alles offen */
+    const day = (up: object, plan: string[], hp: object = {}) => {
+      const s = start();
+      const x = s.seats[0];
+      Object.assign(x.up, up);
+      Object.assign(x.hp, hp);
+      x.trust = 80;
+      s.plan = plan.map((id) => ({ id, net: fwAttack(id)!.s === 'net' ? 0 : -1, hint: false }));
+      go(s, 0, [allow('any', 'any')]);
+      return { x, atk: x.last.filter((e) => e.atk) };
+    };
+
+    it('jeder Ausbau steht in genau einer Gruppe, jeder Schutz hilft gegen etwas', () => {
+      expect(FW_UPGRADE_GROUPS.flatMap((g) => g.list).sort()).toEqual([...FW_UPGRADE_IDS].sort());
+      for (const id of FW_UPGRADE_IDS.filter((k) => FW_UPGRADES[k].stop)) {
+        expect(FW_UPGRADES[id].stop).toHaveLength(FW_UPGRADES[id].cost.length);
+        if (id !== 'ips') expect(FW_ATTACKS.some((a) => a.by === id)).toBe(true);
+      }
+    });
+
+    it('automatische Sperre lässt zwei, dann eine Verbindung durch', () => {
+      expect(day({}, ['worm']).atk.map((e) => e.o)).toEqual(['hit', 'hit', 'hit']);
+      const one = day({ autoban: 1 }, ['worm']).atk;
+      expect(one.map((e) => e.o)).toEqual(['hit', 'hit', 'tech']);
+      expect(one[2].by).toBe('autoban');
+      expect(day({ autoban: 2 }, ['worm']).atk.map((e) => e.o)).toEqual(['hit', 'tech', 'tech']);
+    });
+
+    it('Updates und Sicherungen senken den Schaden, der Notfallplan den Vertrauensverlust', () => {
+      const dmg = (up: object) => day(up, ['dbsteal']).atk[0].dmg!;
+      expect(dmg({ patch: 1 })).toBeLessThan(dmg({}));
+      expect(dmg({ patch: 1, backup: 1 })).toBeLessThan(dmg({ patch: 1 }));
+      expect(dmg({ patch: 3, backup: 3 })).toBeGreaterThan(0);
+      expect(day({ crisis: 2 }, ['dbsteal']).x.trust).toBeGreaterThan(day({}, ['dbsteal']).x.trust);
+    });
+
+    it('Ersatzgeräte verhindern den Ausfall, Stufe 1 nur in der DMZ', () => {
+      expect(day({}, ['worm'], { web: 1 }).x.down).toEqual(['web']);
+      expect(day({ spare: 1 }, ['worm'], { web: 1 }).x).toMatchObject({ down: [], hp: { web: 40 } });
+      expect(day({ spare: 1 }, ['dbsteal'], { db: 1 }).x.down).toEqual(['db']);
+      expect(day({ spare: 2 }, ['dbsteal'], { db: 1 }).x.down).toEqual([]);
+    });
+
+    it('Versicherung, Servicevertrag und Zertifikat zahlen aus', () => {
+      const plain = day({}, ['worm']).x.sum!;
+      const paid = day({ insure: 1, service: 2, cert: 2 }, ['worm']).x.sum!;
+      expect(paid.extra).toEqual({ service: 7, insure: 6, cert: 0 });
+      expect(paid.money).toBe(plain.money + 13);
+      expect(day({ insure: 1 }, ['worm', 'rdp']).x.sum!.extra!.insure).toBe(8);
+      const perfect = day({ cert: 2 }, []).x.sum!;
+      expect(perfect).toMatchObject({ clean: true, extra: { cert: 11 }, trust: 6 });
+    });
+
+    it('Partien von früher laufen mit den neuen Ausbauten weiter', () => {
+      const s = start();
+      const x = s.seats[0];
+      x.up = { slots: 1, waf: 0, ddos: 0, spam: 0, mfa: 0, train: 0, ips: 0, backup: 0, intel: 0 };
+      x.money = 50;
+      firewall.move(s, 0, { t: 'buy', d: 1, id: 'patch' }, rngOf(1), 0);
+      expect(x.up.patch).toBe(1);
+      go(s, 0, [allow('any', 'any')]);
+      for (const n of [x.money, x.trust, x.score, ...Object.values(x.hp)]) expect(Number.isFinite(n)).toBe(true);
+      expect(() => firewall.auto(s, 0, rngOf(1))).not.toThrow();
+    });
   });
 
   it('kennt zu jedem Auftrag und Angriff gültige Orte', () => {

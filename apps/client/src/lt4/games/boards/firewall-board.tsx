@@ -6,12 +6,12 @@ import { useReducedMotion } from "@mantine/hooks";
 import { IconArrowDown, IconArrowUp, IconCloud, IconDatabase, IconDeviceLaptop, IconFolders, IconKey, IconMail, IconPlus, IconShieldLock, IconTrash, IconWifi, IconWorldWww } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import {
-  FW_ADDRESS, FW_ASSETS, FW_HOSTS, FW_SERVICES, FW_UPGRADE_IDS, FW_UPGRADES, FW_ZONES, FwAsset, fwCleanRule, FwEnd, FwEntry, fwIpText, FwLevels, FwNeed, fwNeedState, fwParseNet, fwRaidPrice, fwRaids, FwRule, fwSlots, fwTarget, FwUpgradeId, fwUpgradePrice,
+  FW_ADDRESS, FW_ASSETS, FW_HOSTS, FW_SERVICES, FW_UPGRADE_GROUPS, FW_UPGRADES, FW_ZONES, FwAsset, fwCleanRule, FwEnd, FwEntry, fwAttack, fwIpText, fwLevel, FwLevels, FwNeed, fwNeedState, fwParseNet, fwRaidPrice, fwRaids, FwRule, fwSlots, fwTarget, FwUpgradeId, fwUpgradePrice,
 } from "@docmost/editor-ext";
 import { BoardProps } from "../board-types";
 import { playSound, SoundName } from "../game-sound";
 import { SeatChips } from "../parts";
-import { FW_ATTACK_TEXTS, FW_NEED_TEXTS, FW_PLACES, FW_SERVICE_NAMES, FW_UPGRADE_TEXTS } from "./firewall-texts";
+import { FW_ATTACK_TEXTS, FW_NEED_TEXTS, FW_PLACES, FW_SERVICE_NAMES, FW_UPGRADE_GROUP_TEXTS, FW_UPGRADE_TEXTS } from "./firewall-texts";
 import classes from "./firewall.module.css";
 
 type Hp = Record<FwAsset, number>;
@@ -33,7 +33,7 @@ interface View {
     money: number;
     raid: string | null;
     last: FwEntry[];
-    sum: { day: number; money: number; trust: number; score: number; clean: boolean; hp: Hp; down: FwAsset[] } | null;
+    sum: { day: number; money: number; trust: number; score: number; clean: boolean; hp: Hp; down: FwAsset[]; extra?: { service: number; insure: number; cert: number } } | null;
   } | null;
 }
 /** Regel beim Bearbeiten; n = Treffer am letzten Tag, bis sie geändert wird */
@@ -47,7 +47,7 @@ function useTexts() {
   const lang = i18n.language?.startsWith("de") ? "de" : "en";
   const long = (list: Record<string, { name: { de: string; en: string }; text: { de: string; en: string } }>) => (id: string) => ({ name: list[id]?.name[lang] ?? id, text: list[id]?.text[lang] ?? "" });
   return {
-    place: (sel: string) => FW_PLACES[sel]?.[lang] ?? sel, need: long(FW_NEED_TEXTS), attack: long(FW_ATTACK_TEXTS), upgrade: long(FW_UPGRADE_TEXTS),
+    place: (sel: string) => FW_PLACES[sel]?.[lang] ?? sel, need: long(FW_NEED_TEXTS), attack: long(FW_ATTACK_TEXTS), upgrade: long(FW_UPGRADE_TEXTS), group: (id: string) => FW_UPGRADE_GROUP_TEXTS[id]?.[lang] ?? id,
     service: (p: string) => `${FW_SERVICE_NAMES[p]} ${FW_SERVICES[p].port}`,
   };
 }
@@ -245,7 +245,7 @@ const drafts = (rules: FwRule[], last: FwEntry[] = []): Draft[] => rules.map((r,
 
 export function FirewallBoard({ view, game, seat, myTurn, busy, move, nameOf }: BoardProps & { view: View }) {
   const { t } = useTranslation();
-  const { place, need, attack, upgrade, service } = useTexts();
+  const { place, need, attack, upgrade, group, service } = useTexts();
   const over = game.status !== "running";
   const { me } = view;
   const mine = seat === null ? null : view.seats[seat];
@@ -319,10 +319,13 @@ export function FirewallBoard({ view, game, seat, myTurn, busy, move, nameOf }: 
   const upgradeButton = (id: FwUpgradeId) => {
     const price = fwUpgradePrice(me!.up, id);
     const { name, text: about } = upgrade(id);
-    const stop = FW_UPGRADES[id].stop?.[Math.min(me!.up[id], FW_UPGRADES[id].stop!.length - 1)];
+    const level = fwLevel(me!.up, id);
+    const stop = FW_UPGRADES[id].stop?.[Math.min(level, FW_UPGRADES[id].stop!.length - 1)];
+    const helps = price !== null && view.warn.some((w) => fwAttack(w.id)?.by === id);
     return (
       <button key={id} type="button" className={classes.offer} data-upgrade={id} disabled={busy || price === null || price > me!.money - raidCost} onClick={() => { playSound("coin"); move({ t: "buy", d: view.day, id }); }}>
-        <Text size="sm" fw={700} component="span" display="block">{FW_UPGRADES[id].icon} {name} {me!.up[id]}/{FW_UPGRADES[id].cost.length}{price === null ? " ✓" : ` · 💰 ${price}`}</Text>
+        <Text size="sm" fw={700} component="span" display="block">{FW_UPGRADES[id].icon} {name} {level}/{FW_UPGRADES[id].cost.length}{price === null ? " ✓" : <> · <span style={{ whiteSpace: "nowrap" }}>💰 {price}</span></>}</Text>
+        {helps && <span className={`${classes.small} ${classes.warn}`}>🚨 {t("Helps against an attack today")}</span>}
         <span className={classes.small}>{about}{stop ? ` (${price === null ? t("{{n}} % chance", { n: stop }) : t("then {{n}} % chance", { n: stop })})` : ""}</span>
       </button>
     );
@@ -424,6 +427,9 @@ export function FirewallBoard({ view, game, seat, myTurn, busy, move, nameOf }: 
                       🛡️ {t("Attacks stopped: {{n}}", { n: last.filter((e) => e.o === "stop" || e.o === "tech").length })} · 💥 {t("got through: {{n}}", { n: last.filter((e) => e.o === "hit").length })} · ⛔ {t("wanted, but blocked: {{n}}", { n: last.filter((e) => e.need && e.o !== "ok").length })}
                     </Text>
                     <Text size="sm">{t("Points")} +{me.sum.score} · {t("Budget")} +{me.sum.money} · {t("Trust")} {me.sum.trust >= 0 ? "+" : "−"}{Math.abs(me.sum.trust)}</Text>
+                    {me.sum.extra && (["service", "insure", "cert"] as const).some((k) => me.sum!.extra![k] > 0) && (
+                      <Text size="sm" data-extra>💰 {t("Included in the budget")}: {(["service", "insure", "cert"] as const).filter((k) => me.sum!.extra![k] > 0).map((k) => `${upgrade(k).name} +${me.sum!.extra![k]}`).join(" · ")}</Text>
+                    )}
                     {FW_ASSETS.filter((h) => mine!.down.includes(h)).map((h) => <Text key={h} size="sm" className={classes.bad}>💤 {t("{{name}} is broken and is down for a day.", { name: place(h) })}</Text>)}
                   </div>
                 )}
@@ -441,7 +447,12 @@ export function FirewallBoard({ view, game, seat, myTurn, busy, move, nameOf }: 
                 {!full && <Button size="xs" variant="light" color="indigo" leftSection={<IconPlus size={15} />} data-add onClick={() => add({ a: 1, s: "inet", d: "web", p: "https" })}>{t("New rule")}</Button>}
                 <div className={classes.box}>
                   <Text size="sm" fw={700}>{t("Upgrades")}</Text>
-                  <div className={classes.shop}>{FW_UPGRADE_IDS.map(upgradeButton)}</div>
+                  {FW_UPGRADE_GROUPS.map((g) => (
+                    <div key={g.id} className={classes.group} data-group={g.id}>
+                      <span className={classes.small}>{group(g.id)}</span>
+                      <div className={classes.shop}>{g.list.map(upgradeButton)}</div>
+                    </div>
+                  ))}
                 </div>
                 {raids.length > 0 && goal !== undefined && (
                   <div className={classes.box} data-raids>
