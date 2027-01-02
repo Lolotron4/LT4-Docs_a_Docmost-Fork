@@ -2,11 +2,11 @@
 // "Datenwerk": oben Kennzahlen und Arbeitsfläche, darunter das ausgewählte Modul, dann Bauen, Aufträge, Forschung, Umzug und Erfolge.
 import { ReactNode, useEffect, useRef, useState } from "react";
 import { Alert, Button, Group, Progress, SegmentedControl, Select, Stack, Text } from "@mantine/core";
-import { IconBolt, IconLayoutGrid } from "@tabler/icons-react";
+import { IconArrowsMaximize, IconBolt, IconCopy, IconLayoutGrid } from "@tabler/icons-react";
 import { modals } from "@mantine/modals";
 import { useTranslation } from "react-i18next";
 import {
-  dwAiNeed, dwBonus, DwCable, dwCableError, dwChoices, dwCores, DW_FILES, dwFlow, DwFlow, DW_GOALS, dwGoalValue, dwHas, DW_KINDS, dwKey, dwLab, dwLabCost, dwLabOpen, DW_LABS, dwNextCore, dwNode, DW_PERKS,
+  dwAiNeed, dwArea, DW_AREA, dwAreaCost, dwAreaLevel, dwBonus, DwCable, dwCableError, dwChoices, dwCopyCost, dwCores, DW_FILES, dwFlow, DwFlow, dwFreeShift, DW_GOALS, dwGoalValue, dwHas, DW_KINDS, dwKey, dwLab, dwLabCost, dwLabOpen, DW_LABS, dwNextCore, dwNode, DW_PERKS,
   dwPowerCost, dwPrice, dwRate, dwRefund, DwResult, DwRun, dwSize, dwSpace, dwSpaceCost, DwStep, dwSupply, DW_JUMP, dwTo, dwUpgradeCost, dwUpgradeMax, dwValue, dwWatt,
 } from "@docmost/editor-ext";
 import { BoardProps } from "../board-types";
@@ -54,7 +54,16 @@ export function DataworksBoard({ view, game, seat, myTurn, busy, move, nameOf, c
   const lang = i18n.language ?? "en";
   const own = seat === null ? null : view.seats[seat];
   const [tab, setTab] = useState("build");
-  const [pick, setPick] = useState<DwPick>(null);
+  const [pick, setOne] = useState<DwPick>(null);
+  const [marked, setMarked] = useState<number[]>([]);
+  const setPick = (p: DwPick) => {
+    setOne(p);
+    setMarked([]);
+  };
+  const mark = (ids: number[]) => {
+    setOne(null);
+    setMarked(ids);
+  };
   const [news, setNews] = useState<{ id: number; text: string } | null>(null);
   const [greeting, setGreeting] = useState(true);
   /** Wessen Rechenzentrum zu sehen ist */
@@ -71,8 +80,6 @@ export function DataworksBoard({ view, game, seat, myTurn, busy, move, nameOf, c
     tell(`🏅 ${res.goals.map(goalText).join(", ")}`);
   };
   const c = useDataworks({ view, own, busy, active: myTurn, others: game.seats.length > 1, clockOffset, send: move, onResult });
-  const latest = useRef(c);
-  latest.current = c;
   useEffect(() => {
     if (!news) return;
     const timer = window.setTimeout(() => setNews(null), 5000);
@@ -99,7 +106,7 @@ export function DataworksBoard({ view, game, seat, myTurn, busy, move, nameOf, c
   const flow = dwFlow(r);
   const act: Act = (kind, ...values) => {
     const ok = c.act(kind, ...values);
-    playSound(ok ? (kind === "m" ? "stick" : kind === "c" ? "clack" : kind === "r" || kind === "t" || kind === "k" ? "powerup" : "coin") : "error");
+    playSound(ok ? (kind === "v" ? "stick" : kind === "c" ? "clack" : kind === "r" || kind === "t" || kind === "k" ? "powerup" : "coin") : "error");
     return ok;
   };
   const connect = (cable: DwCable) => {
@@ -112,6 +119,25 @@ export function DataworksBoard({ view, game, seat, myTurn, busy, move, nameOf, c
   const remove = (p: NonNullable<DwPick>) => {
     if ("cable" in p ? act("x", ...p.cable) : act("d", p.node)) setPick(null);
   };
+  /** full = mit Ausbau; ohne Angabe, wenn das Geld dafür reicht */
+  const copy = (ids: number[], full = r.credits >= dwCopyCost(r, ids, true)) => {
+    const way = dwFreeShift(r, ids);
+    const error = r.nodes.length + ids.length > dwSpace(r) ? "There are not enough places. Get more under Build."
+      : !way ? "There is not enough free room here. Enlarge the building area under Build."
+      : r.credits < dwCopyCost(r, ids, full) ? "You do not have enough credits for this copy." : "";
+    if (error) {
+      playSound("error");
+      return tell(t(error));
+    }
+    if (!act("y", full ? 1 : 0, ...way!, ...ids)) return;
+    // r ist der Stand vor dem Kopieren, neue Module zählen ab r.next
+    const twins = ids.map((_, i) => r.next + i);
+    if (ids.length === 1) setPick({ node: twins[0] });
+    else mark(twins);
+    canvas.current?.show(r.nodes.filter((n) => ids.includes(n.id)).map((n) => ({ ...n, x: n.x + way![0], y: n.y + way![1] })));
+    tell(t(full ? "Copied with upgrades" : "Copied without upgrades"));
+  };
+  const group = marked.filter((id) => dwNode(r, id));
   const picked = pick && "node" in pick ? dwNode(r, pick.node) : null;
   const cable = pick && "cable" in pick ? r.cables.findIndex((x) => x.every((v, i) => v === pick.cable[i])) : -1;
   const ready = r.jobs.filter((j) => j.got >= j.need).length;
@@ -146,12 +172,23 @@ export function DataworksBoard({ view, game, seat, myTurn, busy, move, nameOf, c
       </div>
 
       <DataworksCanvas
-        key={watch} ref={canvas} r={r} flow={flow} can={can} pick={pick} onPick={setPick} big={big} onConnect={connect} onRemove={remove}
-        onMove={(id, x, y) => act("m", id, x, y)}
+        key={watch} ref={canvas} r={r} flow={flow} can={can} pick={pick} onPick={setPick} marked={marked} onMark={mark} onCopy={(ids) => copy(ids)} big={big} onConnect={connect} onRemove={remove}
+        onMove={(ids, dx, dy) => act("v", dx, dy, ...ids)}
       />
       <Text size="sm" fw={600} mih={22} ta="center" aria-live="polite">{news?.text ?? (help && `💡 ${t(help)}`)}</Text>
 
-      {picked && <NodePanel r={r} flow={flow} id={picked.id} can={can} act={act} big={big} onRemove={() => remove({ node: picked.id })} />}
+      {picked && <NodePanel r={r} flow={flow} id={picked.id} can={can} act={act} big={big} onRemove={() => remove({ node: picked.id })} copy={<CopyButtons r={r} can={can} big={big} ids={[picked.id]} onCopy={copy} />} />}
+      {group.length > 0 && (
+        <div className={classes.pick} data-panel="group">
+          <Stack gap={6}>
+            <div>
+              <Text size="sm" fw={700}>{t("{{n}} modules", { n: group.length })}</Text>
+              <Text size="xs" c="dimmed">{t("Copies keep the file type and the cables between the modules.")}</Text>
+            </div>
+            <CopyButtons r={r} can={can} big={big} ids={group} onCopy={copy} />
+          </Stack>
+        </div>
+      )}
       {cable >= 0 && (
         <div className={classes.pick}>
           <Group justify="space-between">
@@ -179,7 +216,7 @@ export function DataworksBoard({ view, game, seat, myTurn, busy, move, nameOf, c
           />
         )}
       </Group>
-      {tab === "build" && <Build r={r} can={can} act={act} big={big} place={() => canvas.current?.free() ?? [600, 400]} onBuilt={() => setPick({ node: latest.current.run!.nodes.at(-1)!.id })} />}
+      {tab === "build" && <Build r={r} can={can} act={act} big={big} place={() => canvas.current?.free() ?? [600, 400]} onBuilt={() => setPick({ node: r.next })} />}
       {tab === "jobs" && <Jobs r={r} can={can} act={act} big={big} now={c.now} />}
       {tab === "labs" && <Labs r={r} can={can} act={act} big={big} />}
       {tab === "move" && <Move r={r} can={can} act={act} big={big} />}
@@ -200,7 +237,21 @@ export function DataworksBoard({ view, game, seat, myTurn, busy, move, nameOf, c
   );
 }
 
-function NodePanel({ r, flow, id, can, act, big, onRemove }: PanelProps & { flow: DwFlow; id: number; onRemove: () => void }) {
+function CopyButtons({ r, can, big, ids, onCopy }: Omit<PanelProps, "act"> & { ids: number[]; onCopy: (ids: number[], full: boolean) => void }) {
+  const { t } = useTranslation();
+  const [bare, full] = [dwCopyCost(r, ids, false), dwCopyCost(r, ids, true)];
+  const button = (cost: number, all: boolean, label: string) => (
+    <Button size="xs" variant="light" leftSection={<IconCopy size={14} />} disabled={!can || r.credits < cost} onClick={() => onCopy(ids, all)}>{label} · {big(cost)}</Button>
+  );
+  return (
+    <Group gap={6}>
+      {full > bare && button(full, true, t("Copy with upgrades"))}
+      {button(bare, false, full > bare ? t("Copy without upgrades") : t("Copy"))}
+    </Group>
+  );
+}
+
+function NodePanel({ r, flow, id, can, act, big, onRemove, copy }: PanelProps & { flow: DwFlow; id: number; onRemove: () => void; copy: ReactNode }) {
   const { t } = useTranslation();
   const node = dwNode(r, id)!;
   const kind = DW_KINDS[node.k];
@@ -251,6 +302,7 @@ function NodePanel({ r, flow, id, can, act, big, onRemove }: PanelProps & { flow
           {most > 1 && most !== jump && up(most, `+${most} (${t("Maximum")})`)}
         </Group>
         <Text size="xs" c="dimmed">{t("At level {{n}} the speed doubles.", { n: node.level + jump })}</Text>
+        {copy}
       </Stack>
     </div>
   );
@@ -269,6 +321,11 @@ function Row({ badge, title, text, children, id }: { badge?: ReactNode; title: R
 function Build({ r, can, act, big, place, onBuilt }: PanelProps & { place: () => [number, number]; onBuilt: () => void }) {
   const { t } = useTranslation();
   const space = dwSpaceCost(r);
+  const area = dwAreaCost(r);
+  const fields = (level: number) => {
+    const { w, h } = dwArea(r, level);
+    return `${w / DW_AREA.grid} × ${h / DW_AREA.grid}`;
+  };
   const full = r.nodes.length >= dwSpace(r);
   const known = DW_KINDS.map((k, i) => [k, i] as const).filter(([k]) => dwLab(r, k.know));
   return (
@@ -279,6 +336,12 @@ function Build({ r, can, act, big, place, onBuilt }: PanelProps & { place: () =>
         </Row>
         <Row id="space" badge={<span className={classes.badge} style={{ background: "#868e96" }}><IconLayoutGrid size={20} /></span>} title={t("Places")} text={t("{{n}} of {{max}} places used", { n: r.nodes.length, max: dwSpace(r) })}>
           {space !== null && <Button size="xs" disabled={!can || r.credits < space} onClick={() => act("w")}>+2 · {big(space)}</Button>}
+        </Row>
+        <Row
+          id="area" badge={<span className={classes.badge} style={{ background: "#a31515" }}><IconArrowsMaximize size={20} /></span>} title={t("Building area")}
+          text={area === null ? t("{{a}} fields, it cannot get any bigger", { a: fields(dwAreaLevel(r)) }) : t("From {{a}} to {{b}} fields", { a: fields(dwAreaLevel(r)), b: fields(dwAreaLevel(r) + 1) })}
+        >
+          {area !== null && <Button size="xs" disabled={!can || r.credits < area} onClick={() => act("f")} aria-label={t("Enlarge the building area for {{cost}} credits", { cost: big(area) })}>{big(area)}</Button>}
         </Row>
       </div>
       {full && <Text size="xs" c="orange">{t("All places are used. Get more space or remove a module.")}</Text>}

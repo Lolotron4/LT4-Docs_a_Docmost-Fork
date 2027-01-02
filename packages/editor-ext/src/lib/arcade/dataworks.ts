@@ -53,8 +53,13 @@ const GROWTH = 1.2;
 export const DW_JUMP = 10;
 const MAX_LEVEL = 400;
 const MAX_CABLES = 200;
-/** Arbeitsfläche in Punkten; Module rasten auf GRID ein */
-export const DW_AREA = { w: 2600, h: 1800, grid: 20 };
+/** So viele Module lassen sich höchstens auf einmal verschieben, mehr als es Stellplätze gibt */
+const MAX_GROUP = 100;
+/** Baufläche am Anfang und Zuwachs je Ausbau in Punkten, sie wächst nach rechts und unten; Module rasten auf grid ein */
+export const DW_AREA = { w: 960, h: 640, moreW: 160, moreH: 120, grid: 20 };
+/** Größe eines Moduls in Punkten */
+export const DW_NODE = { w: 156, h: 92 };
+const MAX_AREA = 16;
 
 // ----------------------------------------------------------------- Forschung
 
@@ -163,6 +168,8 @@ export interface DwRun {
   labs: number[];
   power: number;
   space: number;
+  /** Ausbauten der Baufläche; fehlt bei Ständen aus der Zeit, als sie fest war */
+  area?: number;
   /** Wert in der Mediathek, zahlt sich nach und nach aus */
   media: number;
   /** gesammelte Trainingsdaten und erreichte KI-Stufe */
@@ -181,12 +188,14 @@ export interface DwRun {
 }
 /**
  * Schritt: Art, Uhrzeit, Werte.
- * a = Modul aufstellen (Art, x, y), m = verschieben (Modul, x, y), d = abbauen (Modul), c = Kabel stecken, x = Kabel ziehen
+ * a = Modul aufstellen (Art, x, y), m = verschieben (Modul, x, y),
+ * v = mehrere zusammen verschieben (Weg x, Weg y, Module …),
+ * y = kopieren samt Dateiart und Kabeln dazwischen (1 = auch den Ausbau, Weg x, Weg y, Module …), d = abbauen (Modul), c = Kabel stecken, x = Kabel ziehen
  * (beide: von, Ausgang, nach, Eingang), u = ausbauen (Modul, Stufen), s = Dateiart wählen (Modul, Art), r = forschen (Nummer),
- * p = mehr Strom, w = mehr Stellplätze, o = Auftrag abrechnen (Platz), n = Auftrag tauschen (Platz), t = KI-Stufe,
+ * p = mehr Strom, w = mehr Stellplätze, f = mehr Baufläche, o = Auftrag abrechnen (Platz), n = Auftrag tauschen (Platz), t = KI-Stufe,
  * g = Umzug, k = Verbesserung für Rechenkerne (Nummer), h = nur weiterrechnen
  */
-export type DwStep = [kind: "a" | "m" | "d" | "c" | "x" | "u" | "s" | "r" | "p" | "w" | "o" | "n" | "t" | "g" | "k" | "h", at: number, ...values: number[]];
+export type DwStep = [kind: "a" | "m" | "v" | "y" | "d" | "c" | "x" | "u" | "s" | "r" | "p" | "w" | "f" | "o" | "n" | "t" | "g" | "k" | "h", at: number, ...values: number[]];
 
 const MAX = 1e300;
 const AWAY_AFTER = 5 * 60_000;
@@ -200,7 +209,7 @@ export function newDwRun(): DwRun {
   return {
     n: 0, start: 0, t: 0, credits: 60, total: 0, know: 0, files: 0,
     nodes: [{ id: 1, k: K.down, level: 1, x: 80, y: 200, set: 0 }, { id: 2, k: K.up, level: 1, x: 460, y: 200, set: 0 }],
-    cables: [], next: 3, labs: [], power: 0, space: 0, media: 0, data: 0, ai: 0, jobs: [], jobNo: 0, done: 0, swap: 0,
+    cables: [], next: 3, labs: [], power: 0, space: 0, area: 0, media: 0, data: 0, ai: 0, jobs: [], jobNo: 0, done: 0, swap: 0,
     cores: 0, spent: 0, perks: [], moves: 0, goals: [],
   };
 }
@@ -244,6 +253,44 @@ export const dwSupply = (r: DwRun, power = r.power) => 30 * 1.45 ** power * (dwH
 export const dwPowerCost = (r: DwRun) => Math.ceil(50 * 2.1 ** r.power);
 export const dwSpace = (r: DwRun) => 8 + 2 * r.space;
 const MAX_SPACE = 26;
+/** Ausbaustufe der Baufläche; ältere Stände bekommen so viel, dass alle ihre Module darauf stehen */
+export const dwAreaLevel = (r: DwRun): number =>
+  r.area ?? Math.min(MAX_AREA, r.nodes.reduce((n, x) => Math.max(n, Math.ceil((x.x + DW_NODE.w - DW_AREA.w) / DW_AREA.moreW), Math.ceil((x.y + DW_NODE.h - DW_AREA.h) / DW_AREA.moreH)), 0));
+export const dwArea = (r: DwRun, level = dwAreaLevel(r)) => ({ w: DW_AREA.w + level * DW_AREA.moreW, h: DW_AREA.h + level * DW_AREA.moreH });
+/** null = größer geht es nicht */
+export const dwAreaCost = (r: DwRun): number | null => (dwAreaLevel(r) < MAX_AREA ? Math.ceil(200 * 3 ** dwAreaLevel(r)) : null);
+/** Weg, den alle diese Module zusammen gehen können, ohne dass eines über den Rand ragt */
+export function dwShift(r: DwRun, ids: number[], dx: number, dy: number): [number, number] {
+  const nodes = r.nodes.filter((n) => ids.includes(n.id));
+  const end = dwPlace(r, Infinity, Infinity);
+  const way = (d: number, at: number[], max: number) => Math.max(-Math.min(...at), Math.min(max - Math.max(...at), Math.round(d / DW_AREA.grid) * DW_AREA.grid));
+  return [way(dx, nodes.map((n) => n.x), end.x), way(dy, nodes.map((n) => n.y), end.y)];
+}
+/** Halten die Module hier Abstand zu allen anderen? */
+export const dwRoom = (r: DwRun, x: number, y: number) => !r.nodes.some((n) => Math.abs(n.x - x) < DW_NODE.w + 20 && Math.abs(n.y - y) < DW_NODE.h + 10);
+/** Kürzester Weg, auf dem eine Kopie dieser Module auf freiem Platz steht; null = kein Platz */
+export function dwFreeShift(r: DwRun, ids: number[]): [number, number] | null {
+  const nodes = r.nodes.filter((n) => ids.includes(n.id));
+  const [x0, y0] = dwShift(r, ids, -Infinity, -Infinity);
+  const [x1, y1] = dwShift(r, ids, Infinity, Infinity);
+  let best: [number, number] | null = null;
+  let way = Infinity;
+  for (let dy = y0; dy <= y1; dy += DW_AREA.grid) {
+    for (let dx = x0; dx <= x1; dx += DW_AREA.grid) {
+      const d = Math.abs(dx) + Math.abs(dy);
+      if (d >= way || !nodes.every((n) => dwRoom(r, n.x + dx, n.y + dy))) continue;
+      best = [dx, dy];
+      way = d;
+    }
+  }
+  return best;
+}
+/** Nächster Rasterpunkt, auf dem ein ganzes Modul Platz hat */
+export function dwPlace(r: DwRun, x: number, y: number): { x: number; y: number } {
+  const { w, h } = dwArea(r);
+  const snap = (v: number, max: number) => Math.min(Math.floor(max / DW_AREA.grid), Math.max(0, Math.round(v / DW_AREA.grid))) * DW_AREA.grid;
+  return { x: snap(x, w - DW_NODE.w), y: snap(y, h - DW_NODE.h) };
+}
 export const dwSpaceCost = (r: DwRun): number | null => (r.space < MAX_SPACE ? Math.ceil(150 * 2.4 ** r.space) : null);
 /** Preis für ein weiteres Modul dieser Art */
 export const dwPrice = (r: DwRun, k: number) => Math.ceil(DW_KINDS[k].cost * 1.5 ** r.nodes.filter((n) => n.k === k).length);
@@ -256,6 +303,16 @@ export function dwUpgradeMax(r: DwRun, node: DwNode): number {
   return n;
 }
 const firstLevel = (r: DwRun) => (dwHas(r, "preset") ? 10 : 1);
+const copyLevel = (r: DwRun, n: DwNode, full: boolean) => (full ? Math.max(n.level, firstLevel(r)) : firstLevel(r));
+/** Kopien kosten so viel, wie dieselben Module einzeln aufzustellen und (full) auszubauen */
+export function dwCopyCost(r: DwRun, ids: number[], full: boolean): number {
+  const count: Record<number, number> = {};
+  return r.nodes.filter((n) => ids.includes(n.id)).reduce((sum, n) => {
+    const more = count[n.k] ?? 0;
+    count[n.k] = more + 1;
+    return sum + Math.ceil(dwPrice(r, n.k) * 1.5 ** more) + dwUpgradeCost(r, { ...n, level: firstLevel(r) }, copyLevel(r, n, full) - firstLevel(r));
+  }, 0);
+}
 /** So viel gibt es beim Abbauen zurück: die Hälfte des Ausbaus, geschenkte Stufen zählen nicht */
 export const dwRefund = (r: DwRun, node: DwNode) =>
   Math.floor((DW_KINDS[node.k].cost + dwUpgradeCost(r, { ...node, level: firstLevel(r) }, Math.max(0, node.level - firstLevel(r)))) / 2);
@@ -578,7 +635,6 @@ function pay(r: DwRun, cost: number): boolean {
   r.credits = Math.max(0, r.credits - cost);
   return true;
 }
-const place = (x: number, max: number) => Math.min(max, Math.max(0, Math.round(x / DW_AREA.grid) * DW_AREA.grid));
 
 export interface DwResult {
   /** neue Erfolge */
@@ -587,12 +643,13 @@ export interface DwResult {
 /** Führt einen Schritt aus; null = geht nicht. Danach kann nur die Uhr weitergelaufen sein. */
 export function dwStep(r: DwRun, seed: number, step: DwStep): DwResult | null {
   const [kind, at, a = -1, b = -1, c = -1, d = -1] = step;
-  if (!Number.isSafeInteger(at) || at < r.t || step.length > 6 || ![a, b, c, d].every(Number.isSafeInteger)) return null;
+  if (!Number.isSafeInteger(at) || at < r.t || step.length > (kind === "v" ? 4 + MAX_GROUP : kind === "y" ? 5 + MAX_GROUP : 6) || !step.slice(2).every(Number.isSafeInteger)) return null;
   if (!r.start) {
     r.start = r.t = at;
     for (let i = 0; i < DW_JOBS; i++) r.jobs = [...r.jobs, newJob(r, seed)];
   }
   dwTo(r, at);
+  r.area = dwAreaLevel(r);
   const node = dwNode(r, a);
   const change = (id: number, v: Partial<DwNode>) => (r.nodes = r.nodes.map((n) => (n.id === id ? { ...n, ...v } : n)));
   switch (kind) {
@@ -601,13 +658,33 @@ export function dwStep(r: DwRun, seed: number, step: DwStep): DwResult | null {
     case "a": {
       const k = DW_KINDS[a];
       if (!k || !dwLab(r, k.know) || r.nodes.length >= dwSpace(r) || !pay(r, dwPrice(r, a))) return null;
-      r.nodes = [...r.nodes, { id: r.next++, k: a, level: firstLevel(r), x: place(b, DW_AREA.w), y: place(c, DW_AREA.h), set: dwChoices(r, a).at(-1) ?? 0 }];
+      r.nodes = [...r.nodes, { id: r.next++, k: a, level: firstLevel(r), ...dwPlace(r, b, c), set: dwChoices(r, a).at(-1) ?? 0 }];
       break;
     }
     case "m":
       if (!node) return null;
-      change(a, { x: place(b, DW_AREA.w), y: place(c, DW_AREA.h) });
+      change(a, dwPlace(r, b, c));
       break;
+    case "v": {
+      const ids = step.slice(4) as number[];
+      if (!ids.length || !ids.every((id) => dwNode(r, id))) return null;
+      const [dx, dy] = dwShift(r, ids, a, b);
+      r.nodes = r.nodes.map((n) => (ids.includes(n.id) ? { ...n, x: n.x + dx, y: n.y + dy } : n));
+      break;
+    }
+    case "y": {
+      const ids = step.slice(5) as number[];
+      const from = r.nodes.filter((n) => ids.includes(n.id));
+      const wires = r.cables.filter((x) => ids.includes(x[0]) && ids.includes(x[2]));
+      if (!ids.length || from.length !== ids.length || (a !== 0 && a !== 1)) return null;
+      const [dx, dy] = dwShift(r, ids, b, c);
+      if (dx !== b || dy !== c || r.nodes.length + ids.length > dwSpace(r) || r.cables.length + wires.length > MAX_CABLES) return null;
+      if (!pay(r, dwCopyCost(r, ids, a === 1))) return null;
+      const twin = new Map(from.map((n) => [n.id, r.next++]));
+      r.nodes = [...r.nodes, ...from.map((n) => ({ ...n, id: twin.get(n.id)!, level: copyLevel(r, n, a === 1), x: n.x + dx, y: n.y + dy }))];
+      r.cables = [...r.cables, ...wires.map(([p, out, q, input]): DwCable => [twin.get(p)!, out, twin.get(q)!, input])];
+      break;
+    }
     case "d":
       if (!node) return null;
       r.credits += dwRefund(r, node);
@@ -645,6 +722,12 @@ export function dwStep(r: DwRun, seed: number, step: DwStep): DwResult | null {
       const cost = dwSpaceCost(r);
       if (cost === null || !pay(r, cost)) return null;
       r.space++;
+      break;
+    }
+    case "f": {
+      const cost = dwAreaCost(r);
+      if (cost === null || !pay(r, cost)) return null;
+      r.area++;
       break;
     }
     case "o":

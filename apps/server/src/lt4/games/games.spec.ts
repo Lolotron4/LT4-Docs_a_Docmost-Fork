@@ -35,7 +35,7 @@ import {
   solveWater, startDefenseWave, stepDefense, stepLand, stepPlanets, TOWERS, upgradeCost, WATER_COLORS, waterDone,
 } from '@docmost/editor-ext';
 import { clickerAway, clickerCost, clickerMax, clickerOffer, clickerNextPatent, clickerPatents, clickerPower, clickerRate, clickerRobotic, CLICKER_LABS, CLICKER_PERKS, clickerStep, ClickerStep, clickerTo, newClickerRun } from '@docmost/editor-ext';
-import { dwAiNeed, dwCableError, dwCores, dwFlow, DW_KINDS, DW_LABS, DW_PERKS, dwNode, dwPrice, dwRate, DwRun, dwStep, DwStep, DW_SWAP_MS, dwTo, newDwRun } from '@docmost/editor-ext';
+import { dwAiNeed, dwCableError, dwCores, dwFlow, dwFreeShift, DW_KINDS, DW_LABS, DW_PERKS, dwNode, dwPrice, dwRate, DwRun, dwStep, DwStep, DW_SWAP_MS, dwTo, newDwRun } from '@docmost/editor-ext';
 import { bestLevel, fitDesign, forecast, playerMakers, researchOf, withSuppliers, busyPlaces, fitsInto, emptyDesign, systemsFor, titlesOf, partsAt, rateDesign, specOf, suggestPrice, TYCOON_CAT_IDS, TYCOON_CATS, TYCOON_COMPONENTS, TYCOON_LINES, tycoonParts, unitCost, usualLevel, usualTech } from '@docmost/editor-ext';
 import {
   acrossRoad, applyOrder, bridgeCells, canBuild, cityWalkable, copyOutbreak, GROUND, lineCells, makeCity, newOutbreak, outbreakAlive, outbreakCount, outbreakMoney, OutbreakOrder, OutbreakSetup, runOutbreak, stepOutbreak,
@@ -1267,6 +1267,77 @@ describe('Mini-Games: die neun Neuen', () => {
       return { r, go, add };
     }
     const sold = (r: DwRun) => Object.fromEntries(dwFlow(r).sold);
+
+    it('verschiebt mehrere Module zusammen, keines ragt über den Rand', () => {
+      const r = newDwRun();
+      const go = (...v: number[]) => dwStep(r, 5, ['v', r.t || 1000, ...v]);
+      const at = () => r.nodes.map((n) => [n.x, n.y]);
+      expect(go(40, 60, 1, 2)).not.toBeNull();
+      expect(at()).toEqual([[120, 260], [500, 260]]);
+      expect(go(9999, -9999, 1, 2)).not.toBeNull();
+      expect(at()).toEqual([[420, 0], [800, 0]]);
+      expect(go(-20, 0, 2)).not.toBeNull();
+      expect(at()).toEqual([[420, 0], [780, 0]]);
+      expect(go(20, 0)).toBeNull();
+      expect(go(20, 0, 1, 99)).toBeNull();
+      expect(go(20, 0, 1, 1.5)).toBeNull();
+      expect(go(20, 0, ...Array(101).fill(1))).toBeNull();
+    });
+
+    it('kopiert Module mit Dateiart, Ausbau und Kabeln zum Preis einzelner Module', () => {
+      const { r, go } = rich();
+      Object.assign(r, { space: 3, cables: [[1, 0, 2, 0]] });
+      r.nodes = r.nodes.map((n) => (n.id === 1 ? { ...n, level: 7, set: 2 } : n));
+      const alone: DwRun = structuredClone(r);
+      const way = dwFreeShift(r, [1, 2])!;
+      expect(go('y', 1, ...way, 1, 2)).not.toBeNull();
+      const [x, y] = r.nodes.slice(-2);
+      expect([x.k, x.level, x.set, y.k, y.level]).toEqual([0, 7, 2, r.nodes[1].k, 1]);
+      expect([x.x - r.nodes[0].x, x.y - r.nodes[0].y]).toEqual(way);
+      expect(r.cables).toEqual([[1, 0, 2, 0], [x.id, 0, y.id, 0]]);
+      // einzeln aufgestellt und ausgebaut kostet es dasselbe
+      for (const s of [['a', 0, 0, 0], ['u', 3, 6], ['a', r.nodes[1].k, 0, 0]] as [DwStep[0], ...number[]][]) expect(dwStep(alone, 5, [s[0], 1000, ...(s.slice(1) as number[])])).not.toBeNull();
+      expect(r.credits).toBe(alone.credits);
+      // ohne Ausbau
+      expect(go('y', 0, ...dwFreeShift(r, [1])!, 1)).not.toBeNull();
+      expect(r.nodes.slice(-1)[0]).toMatchObject({ level: 1, set: 2 });
+      // über den Rand, unbekannt, doppelt, falsche Angabe, kein Geld
+      expect(go('y', 0, 9980, 0, 1)).toBeNull();
+      expect(go('y', 0, 0, 20, 99)).toBeNull();
+      expect(go('y', 0, 0, 20, 1, 1)).toBeNull();
+      expect(go('y', 2, 0, 20, 1)).toBeNull();
+      r.credits = 1;
+      expect(go('y', 0, 0, 20, 1)).toBeNull();
+      // keine Stellplätze mehr
+      Object.assign(r, { credits: 1e12, space: 0, nodes: [...r.nodes, ...range(3).map((i) => ({ ...r.nodes[0], id: 50 + i }))] });
+      expect(go('y', 0, 0, 20, 1)).toBeNull();
+    });
+
+    it('beginnt klein, lässt sich vergrößern und nimmt alten Ständen keinen Platz', () => {
+      const r = newDwRun();
+      const go = (kind: DwStep[0], ...v: number[]) => dwStep(r, 5, [kind, r.t || 1000, ...v]);
+      const at = () => [r.nodes[0].x, r.nodes[0].y];
+      expect(go('m', 1, 5000, 5000)).not.toBeNull();
+      expect(at()).toEqual([800, 540]);
+      expect(go('m', 1, -50, -50)).not.toBeNull();
+      expect(at()).toEqual([0, 0]);
+      expect(go('f')).toBeNull();
+      r.credits = 1e12;
+      expect(go('f')).not.toBeNull();
+      expect(r.credits).toBe(1e12 - 200);
+      go('m', 1, 5000, 5000);
+      expect(at()).toEqual([960, 660]);
+      for (let i = 1; i < 16; i++) expect(go('f')).not.toBeNull();
+      expect(go('f')).toBeNull();
+      // Stand aus der Zeit der festen Fläche, 2600 × 1800
+      const old = newDwRun();
+      delete old.area;
+      old.nodes = [{ ...old.nodes[0], x: 2600, y: 1800 }, old.nodes[1]];
+      expect(dwStep(old, 5, ['m', 1000, 1, 2600, 1800])).not.toBeNull();
+      expect([old.nodes[0].x, old.nodes[0].y, old.area]).toEqual([2600, 1800, 12]);
+      dwStep(old, 5, ['m', 1000, 1, 0, 0]);
+      expect(old.area).toBe(12);
+    });
 
     it('verdient erst mit Kabel und rechnet unabhängig von der Taktung', () => {
       const r = newDwRun();
