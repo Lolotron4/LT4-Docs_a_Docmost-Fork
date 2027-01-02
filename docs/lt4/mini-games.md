@@ -193,6 +193,7 @@ Ein Rechenzentrum aus Modulen und Kabeln aufbauen: Dateien herunterladen, verede
 - **Verkabeln**: vom Ausgang (rechts) zum Eingang (links) ziehen oder beide Punkte antippen. Ein Ausgang darf mehrere Ziele
   haben, ein Eingang mehrere Quellen. Module lassen sich verschieben, die Fläche auch, das Mausrad oder zwei Finger
   vergrößern sie. Entf entfernt das ausgewählte Modul oder Kabel, Pfeiltasten verschieben das Modul.
+  Dunkelrote statt grauer Rasterpunkte zeigen, wo die Baufläche zu Ende ist.
 - **Module** (11 Arten): Download, Upload, Labor, Virenscanner, Packer, Desinfektion, Veredelung, Studio, Mediathek,
   Verschlüsselung und KI-Training. Alle zehn Ausbaustufen verdoppelt sich der Durchsatz. Ein oranger Balken heißt
   ausgelastet, ein blauer wartet auf das nächste Modul.

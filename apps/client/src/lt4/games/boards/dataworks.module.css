@@ -25,11 +25,18 @@
   overflow: clip;
   border-radius: 14px;
   background-color: #101623;
-  background-image: radial-gradient(circle at 1px 1px, #ffffff1c 1px, transparent 1.5px);
+  /* Rote Punkte: hier ist das Raster zu Ende, .floor deckt die Baufläche ab */
+  background-image: radial-gradient(circle at 1px 1px, #a31515 1px, transparent 1.5px);
   touch-action: none;
+  outline: none;
   user-select: none;
   -webkit-user-select: none;
   cursor: grab;
+}
+.floor {
+  position: absolute;
+  background: #101623 radial-gradient(circle at 1px 1px, #ffffff1c 1px, transparent 1.5px);
+  pointer-events: none;
 }
 .world {
   position: absolute;

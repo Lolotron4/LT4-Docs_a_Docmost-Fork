@@ -232,19 +232,24 @@ export function DataworksCanvas({ r, flow, can, pick, onPick, onMove, onConnect,
     const way = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
     if (node && way && can) {
       e.preventDefault();
-      onMove(node.id, node.x + way[0] * DW_AREA.grid, node.y + way[1] * DW_AREA.grid);
+      const [x, y] = [node.x + way[0] * DW_AREA.grid, node.y + way[1] * DW_AREA.grid];
+      if (x >= 0 && y >= 0 && x <= DW_AREA.w - NODE_W && y <= DW_AREA.h - NODE_H) onMove(node.id, x, y);
     }
   };
 
   const nodes = r.nodes.map((n) => (moving?.id === n.id ? { ...n, x: moving.x, y: moving.y } : n));
   const byId = new Map(nodes.map((n) => [n.id, n]));
   const free = plug && tip && byId.get(plug.id);
+  const cell = DW_AREA.grid * view.z;
   return (
     <div
       ref={box} className={classes.canvas} data-plug={plug ? (plug.out ? "in" : "out") : undefined} role="group" aria-label={t("Work area")}
-      style={{ backgroundPosition: `${view.x}px ${view.y}px`, backgroundSize: `${DW_AREA.grid * view.z}px ${DW_AREA.grid * view.z}px` }}
+      // Klick auf Kabel oder Modul holt den Tastaturfokus hierher, sonst käme Entf nicht an
+      tabIndex={-1}
+      style={{ backgroundPosition: `${view.x}px ${view.y}px`, backgroundSize: `${cell}px ${cell}px` }}
       onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={cancel} onKeyDown={onKeyDown}
     >
+      <div className={classes.floor} style={{ left: view.x, top: view.y, width: DW_AREA.w * view.z, height: DW_AREA.h * view.z, backgroundSize: `${cell}px ${cell}px` }} />
       <div className={classes.world} style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.z})` }}>
         <svg className={classes.cables} width={DW_AREA.w} height={DW_AREA.h}>
           {r.cables.map((c, i) => {
