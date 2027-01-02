@@ -38,6 +38,7 @@ import {
   IconArrowsSort,
   IconHourglassHigh,
   IconBrandMinecraft,
+  IconBroadcast,
   IconServer2,
   IconTerminal2,
   IconPlaylist,
@@ -492,6 +493,15 @@ const CommandGroups: SlashMenuGroupedItemsType = {
       icon: IconPlaylist,
       command: ({ editor, range }: CommandProps) =>
         editor.chain().focus().deleteRange(range).insertMusicPlayer({ open: "files" }).run(),
+    },
+    {
+      // LT4: Stream-Player (Twitch, YouTube, Odysee, HLS) mit Ersatz bei Offline
+      title: "Stream player",
+      description: "Shows a live stream, or a video or message while it is offline.",
+      searchTerms: ["stream", "livestream", "live", "player", "video", "twitch", "youtube", "odysee", "vod", "hls", "m3u8", "obs", "offline", "kanal"],
+      icon: IconBroadcast,
+      command: ({ editor, range }: CommandProps) =>
+        editor.chain().focus().deleteRange(range).insertStreamPlayer().run(),
     },
     {
       // LT4: Webradio = Musik-Player, der gleich mit "Stream hinzufügen" startet

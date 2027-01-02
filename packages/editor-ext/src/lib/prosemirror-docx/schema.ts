@@ -58,6 +58,7 @@ import { networkToPlainText } from '../network/network-model';
 import { periodicToPlainText } from '../science/periodic';
 import { mindmapToLines } from '../mindmap/mindmap-utils';
 import { noteblockToPlainText } from '../noteblock/noteblock-utils';
+import { streamPlayerToPlainText } from '../stream-player/stream-player-utils';
 import { musicPlayerToPlainText, normalizeMusicTrack } from '../music-player/music-player-utils';
 
 export type DocxImageResolver = OptionsAsync['getImageBuffer'];
@@ -606,6 +607,11 @@ export const defaultAsyncNodes: NodeSerializerAsync = {
   },
   musicCover() {
     // Albumbild: in Word nur die Titelliste
+  },
+  // LT4: Stream-Player als Zeile mit Adresse (abspielen geht nur online)
+  streamPlayer(state, node) {
+    state.text(streamPlayerToPlainText(node.attrs as any), { bold: true });
+    state.closeBlock(node);
   },
   // LT4: Minecraft-Server-Status als Zeile mit Adresse (Live-Status gibt es nur online)
   minecraftStatus(state, node) {

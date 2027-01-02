@@ -9,6 +9,7 @@ import { Group, Paper, ScrollArea, Text, ThemeIcon, UnstyledButton } from "@mant
 import {
   IconBlockquote,
   IconBrandMinecraft,
+  IconBroadcast,
   IconServer2,
   IconTerminal2,
   IconPlaylist,
@@ -311,6 +312,8 @@ export const SLASH_ITEMS: SlashItem[] = [
     run: (e, r) => (e.chain().focus().deleteRange(r) as any).insertMusicPlayer({ open: "files" }).run() },
   { title: "Webradio", description: "Internetradio oder anderen Audio-Stream abspielen", keywords: ["webradio", "radio", "stream", "internetradio", "livestream", "icecast"], icon: IconRadio,
     run: (e, r) => (e.chain().focus().deleteRange(r) as any).insertMusicPlayer({ open: "stream" }).run() },
+  { title: "Stream-Player", description: "Zeigt einen Livestream, oder ein Video oder eine Nachricht, solange er offline ist", keywords: ["stream", "livestream", "live", "player", "video", "twitch", "youtube", "odysee", "vod", "hls", "offline"], icon: IconBroadcast,
+    run: (e, r) => (e.chain().focus().deleteRange(r) as any).insertStreamPlayer().run() },
   { title: "Minecraft-Server-Status", description: "Zeigt live, ob ein Minecraft-Server läuft und wer spielt", keywords: ["minecraft", "server", "status", "spieler", "online", "mc", "bedrock", "java", "motd"], icon: IconBrandMinecraft,
     run: (e, r) => (e.chain().focus().deleteRange(r) as any).insertMinecraftStatus().run() },
   { title: "Spiele-Server-Status", description: "Zeigt live, ob ein Server für Veloren, Terraria, Hytale, Palworld, 7 Days to Die oder Counter-Strike läuft", keywords: ["server", "status", "spiel", "game", "veloren", "terraria", "hytale", "palworld", "7 days to die", "7dtd", "counter-strike", "cs2", "csgo", "steam", "online"], icon: IconServer2,
