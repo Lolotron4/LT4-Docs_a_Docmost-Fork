@@ -44,12 +44,25 @@ export function searchGameIcons(query: string): GameIcon[] {
   );
 }
 
+/** Eigene Emojis des Arbeitsbereichs (Einstellungen > Emojis) */
+const CUSTOM = /[\u{F8000}-\u{FFFFD}]/gu;
+
+/** Zeichen der eigenen Emojis, die im Text vorkommen */
+export const customEmojiCodes = (text: string): number[] => [
+  ...new Set(Array.from(text.matchAll(CUSTOM), (m) => m[0].codePointAt(0)!)),
+];
+
 /** Zeichen durch den Namen ersetzen, für Text außerhalb von LT4-Docs. */
-export function gameIconsToText(text: string): string {
-  return text.replace(RANGE, (c) => byChar.get(c)?.name ?? "🎮");
+export function gameIconsToText(text: string, custom?: Map<number, string>): string {
+  return text
+    .replace(RANGE, (c) => byChar.get(c)?.name ?? "🎮")
+    .replace(CUSTOM, (c) => {
+      const name = custom?.get(c.codePointAt(0)!);
+      return name ? `:${name}:` : "🙂";
+    });
 }
 
 /** Zeichen durch ein normales Emoji ersetzen, z. B. im Browser-Tab. */
 export function gameIconsToEmoji(text: string): string {
-  return text.replace(RANGE, "🎮");
+  return text.replace(RANGE, "🎮").replace(CUSTOM, "🙂");
 }

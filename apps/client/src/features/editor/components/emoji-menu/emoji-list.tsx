@@ -10,8 +10,12 @@ import {
   incrementEmojiUsage,
 } from "./utils";
 import classes from "./emoji-menu.module.css";
+import { CUSTOM_PREFIX } from "@/lt4/game-icons/custom-emojis";
 
 const COLS = 8;
+
+/** LT4: interne Vorsilbe der eigenen Emojis nicht zeigen */
+const shownId = (id: string) => (id.startsWith(CUSTOM_PREFIX) ? id.slice(CUSTOM_PREFIX.length) : id);
 
 const CAT_ICONS: Record<string, string> = {
   people:   "😀",
@@ -24,6 +28,7 @@ const CAT_ICONS: Record<string, string> = {
   flags:    "🚩",
   games:    "🕹️",
   gaming:   "⚔️",
+  custom:   "⭐",
 };
 
 function EmojiList({
@@ -226,7 +231,7 @@ function EmojiList({
                   aria-selected={i === idx}
                 >
                   <span style={{ fontSize: 20, lineHeight: 1, minWidth: 26 }}>{item.emoji}</span>
-                  <Text size="sm" c="dimmed" ff="monospace" span>:{item.id}:</Text>
+                  <Text size="sm" c="dimmed" ff="monospace" span>:{shownId(item.id)}:</Text>
                 </UnstyledButton>
               ))}
             </div>
@@ -266,7 +271,7 @@ function EmojiList({
                 <button
                   key={entry.id}
                   data-i={i}
-                  title={`:${entry.id}:`}
+                  title={`:${shownId(entry.id)}:`}
                   role="option"
                   aria-selected={i === idx}
                   aria-label={entry.id}

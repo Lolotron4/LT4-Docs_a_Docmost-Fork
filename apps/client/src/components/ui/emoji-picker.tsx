@@ -34,8 +34,11 @@ const Picker = lazyWithPrefetch(async () => {
       [key: string]: any;
     }) => {
       const custom = useMemo(
-        () => gameIcons.gameIconCategories(gameIconNames, german),
-        [gameIconNames.games, gameIconNames.items, german],
+        () => {
+          gameIcons.forgetOldCustomEmojis(data as any);
+          return gameIcons.gameIconCategories(gameIconNames, german);
+        },
+        [gameIconNames.custom, gameIconNames.games, gameIconNames.items, german],
       );
       return <PickerComp {...props} data={data} custom={custom} />;
     },
@@ -152,7 +155,7 @@ function EmojiPicker({
         <Popover.Dropdown bg="000" style={{ border: "none" }} ref={setDropdown}>
           <Picker
             onEmojiSelect={handleEmojiSelect}
-            gameIconNames={{ games: t("Video games"), items: t("Gaming symbols") }}
+            gameIconNames={{ custom: t("Own emojis"), games: t("Video games"), items: t("Gaming symbols") }}
             german={!!i18n.language?.startsWith("de")}
             perLine={8}
             skinTonePosition="search"

@@ -1232,6 +1232,19 @@ export interface Lt4CircuitChips {
 }
 
 // LT4-Fork: Druckvorlagen
+// LT4-Fork: eigene Emojis
+export interface Lt4CustomEmojis {
+  id: Generated<string>;
+  workspaceId: string;
+  creatorId: string | null;
+  code: number;
+  name: string;
+  image: Buffer | null;
+  hidden: Generated<boolean>;
+  createdAt: Generated<Timestamp>;
+  deletedAt: Timestamp | null;
+}
+
 export interface Lt4PrintTemplates {
   id: Generated<string>;
   workspaceId: string;
@@ -1605,6 +1618,7 @@ export interface DB {
   lt4ClozeAnswers: Lt4ClozeAnswers;
   lt4PollVotes: Lt4PollVotes;
   lt4CircuitChips: Lt4CircuitChips;
+  lt4CustomEmojis: Lt4CustomEmojis;
   lt4PrintTemplates: Lt4PrintTemplates;
   lt4Attendance: Lt4Attendance;
   lt4CompetenceRatings: Lt4CompetenceRatings;

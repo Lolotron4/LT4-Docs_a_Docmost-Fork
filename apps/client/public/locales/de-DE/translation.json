@@ -12602,5 +12602,21 @@
   "Endless mode ended": "Endlos-Modus beendet",
   "Most solved levels win": "Die meisten gelösten Stufen gewinnen",
   "Video games": "Spiele",
-  "Gaming symbols": "Gaming-Symbole"
+  "Gaming symbols": "Gaming-Symbole",
+  "Emojis": "Emojis",
+  "Own emojis": "Eigene Emojis",
+  "Upload emojis": "Emojis hochladen",
+  "No own emojis yet": "Noch keine eigenen Emojis",
+  "Delete emoji": "Emoji löschen",
+  "Manage own emojis": "Eigene Emojis verwalten",
+  "Upload, rename, hide and delete own emojis for the workspace": "Eigene Emojis für den Arbeitsbereich hochladen, umbenennen, ausblenden und löschen",
+  "Own emojis for everyone in this workspace. They appear in the emoji picker and after typing a colon. Pictures are scaled to 128 × 128 pixels, animations stand still.": "Eigene Emojis für alle in diesem Arbeitsbereich. Sie erscheinen im Emoji-Wähler und nach dem Tippen eines Doppelpunkts. Bilder werden auf 128 × 128 Pixel verkleinert, Animationen stehen still.",
+  "The picture of {{name}} is deleted for good. Pages and messages that use it show an empty box instead. To only remove it from the emoji picker, hide it.": "Das Bild von {{name}} wird endgültig gelöscht. Seiten und Nachrichten, die es nutzen, zeigen dann ein leeres Kästchen. Soll es nur aus dem Emoji-Wähler verschwinden, blende es aus.",
+  "Hidden in the emoji picker": "Im Emoji-Wähler ausgeblendet",
+  "Show in the emoji picker": "Im Emoji-Wähler anzeigen",
+  "Hide in the emoji picker": "Im Emoji-Wähler ausblenden",
+  "Names have 2 to 32 letters, digits, _ or -.": "Namen haben 2 bis 32 Buchstaben, Ziffern, _ oder -.",
+  "There is already an emoji with this name.": "Es gibt schon ein Emoji mit diesem Namen.",
+  "There are already too many emojis.": "Es gibt schon zu viele Emojis.",
+  "The picture could not be read.": "Das Bild konnte nicht gelesen werden."
 }

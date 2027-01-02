@@ -1,4 +1,5 @@
 import { GAME_ICONS } from "@docmost/editor-ext";
+import { CUSTOM_PREFIX, pickableCustomEmojis } from "@/lt4/game-icons/custom-emojis";
 import { CommandProps, EmojiMartFrequentlyType, EmojiMenuItemType } from "./types";
 
 export const LOCAL_STORAGE_FREQUENT_KEY = "emoji-mart.frequently";
@@ -18,11 +19,16 @@ export const DEFAULT_FREQUENTLY_USED_EMOJI_MART = `{
 
 export type EmojiIndexEntry = { id: string; name: string; native: string };
 
-export const isGameIcon = (id: string) => /^(game|gaming)_/.test(id);
+export const isGameIcon = (id: string) => /^(game|gaming)_/.test(id) || id.startsWith(CUSTOM_PREFIX);
 
 let _emojiIndex: EmojiIndexEntry[] | null = null;
 
 export const buildEmojiIndex = async (): Promise<EmojiIndexEntry[]> => {
+  // LT4: eigene Emojis können sich jederzeit ändern, darum nicht im Zwischenspeicher
+  return [...pickableCustomEmojis(), ...(await buildFixedIndex())];
+};
+
+const buildFixedIndex = async (): Promise<EmojiIndexEntry[]> => {
   if (_emojiIndex) return _emojiIndex;
   const { default: data } = await import('@slidoapp/emoji-mart-data');
   _emojiIndex = (Object.values((data as any).emojis) as any[])
@@ -77,10 +83,16 @@ export type EmojiCategory = { id: string; emojis: EmojiIndexEntry[] };
 let _cats: EmojiCategory[] | null = null;
 
 export const getEmojiCategories = async (): Promise<EmojiCategory[]> => {
+  const custom = pickableCustomEmojis();
+  const fixed = await getFixedCategories();
+  return custom.length ? [...fixed, { id: "custom", emojis: custom }] : fixed;
+};
+
+const getFixedCategories = async (): Promise<EmojiCategory[]> => {
   if (_cats) return _cats;
   const [{ default: data }, index] = await Promise.all([
     import("@slidoapp/emoji-mart-data"),
-    buildEmojiIndex(),
+    buildFixedIndex(),
   ]);
   const byId = new Map(index.map((e) => [e.id, e]));
   _cats = ((data as any).categories as { id: string; emojis: string[] }[])

@@ -44,8 +44,10 @@ const red: MantineColorsTuple = [
   "#93151b",
 ];
 
-// LT4: Game-Icons sind Schriftzeichen, darum hängt ihre Schrift an jeder Schriftliste
-const withGameIcons = (fonts: string) => `${fonts}, "LT4 Game Icons"`;
+// LT4: Game-Icons und eigene Emojis sind Schriftzeichen, darum steht ihre Schrift in
+// jeder Schriftliste. Sie muss vorn stehen: Hinten zeigt Chromium das erste Zeichen
+// dauerhaft leer. Andere Zeichen berührt sie dank unicode-range nicht.
+const withGameIcons = (fonts: string) => `"LT4 Game Icons", ${fonts}`;
 
 export const theme = createTheme({
   fontFamily: withGameIcons(DEFAULT_THEME.fontFamily),
