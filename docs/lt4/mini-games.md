@@ -195,6 +195,14 @@ Ein Rechenzentrum aus Modulen und Kabeln aufbauen: Dateien herunterladen, verede
   haben, ein Eingang mehrere Quellen. Module lassen sich verschieben, die Fläche auch, das Mausrad oder zwei Finger
   vergrößern sie. Entf entfernt das ausgewählte Modul oder Kabel, Pfeiltasten verschieben das Modul.
   Dunkelrote statt grauer Rasterpunkte zeigen, wo die Baufläche zu Ende ist.
+- **Dateien mischen**: Mehrere Kabel an einem Eingang teilen sich den Platz gleichmäßig. Jede Datei behält ihre Art und ihren
+  Preis. Gemischte Kabel zeigen die Dateiarten mit ihrem Anteil an den MB.
+- **Mehrere Module verschieben**: mit gedrückter Umschalttaste einen Rahmen ziehen oder Module anklicken, Strg + A wählt
+  alle aus. Ohne Tastatur geht es über den Knopf mit dem Auswahlrahmen. Dann ein ausgewähltes Modul ziehen oder die
+  Pfeiltasten nehmen, Kabel bleiben stecken.
+- **Kopieren**: Ausgewählte Module lassen sich samt Dateiart und den Kabeln dazwischen kopieren, mit oder ohne Ausbau. Das
+  kostet so viel wie dieselben Module einzeln. Strg + C merkt sie sich, Strg + V setzt sie auf den nächsten freien Platz,
+  mit Ausbau, wenn das Geld dafür reicht.
 - **Module** (11 Arten): Download, Upload, Labor, Virenscanner, Packer, Desinfektion, Veredelung, Studio, Mediathek,
   Verschlüsselung und KI-Training. Alle zehn Ausbaustufen verdoppelt sich der Durchsatz. Ein oranger Balken heißt
   ausgelastet, ein blauer wartet auf das nächste Modul.
@@ -203,7 +211,9 @@ Ein Rechenzentrum aus Modulen und Kabeln aufbauen: Dateien herunterladen, verede
 - **Dateien** (9 Arten): fünf zum Herunterladen, vier baut das Studio aus zwei anderen, etwa Spielfilme aus Musik und Videos.
 - **Forschung** (26 Projekte) kostet Wissen aus dem Labor und schaltet Dateiarten, Module und Verbesserungen frei.
 - **Aufträge**: immer drei offen, für bestimmte Dateien mit bestimmten Merkmalen. Tauschen geht alle 90 Sekunden.
-- **Strom und Stellplätze** begrenzen den Ausbau. Bei zu wenig Strom läuft alles entsprechend langsamer.
+- **Strom, Stellplätze und Baufläche** begrenzen den Ausbau. Bei zu wenig Strom läuft alles entsprechend langsamer. Die
+  Baufläche beginnt mit 48 × 32 Feldern und wächst mit jedem Ausbau nach rechts und unten, bis 176 × 128. Ältere Spielstände
+  behalten so viel Fläche, wie ihre Module brauchen.
 - **Umzug**: Credits, Wissen und Stufen beginnen von vorn, Aufbau und Forschung bleiben. Dafür gibt es Rechenkerne, jeder
   bringt dauerhaft 10 % mehr Credits. Sie lassen sich außerdem für 12 Verbesserungen einsetzen.
 

@@ -83,3 +83,8 @@ export const GOALS: Record<DwGoalKind, string> = {
   total: "{{n}} credits earned", files: "{{n}} files uploaded", modules: "{{n}} modules at once", kinds: "{{n}} kinds of modules", level: "One module at level {{n}}", speed: "{{n}} MB per second uploaded",
   labs: "{{n}} research projects", jobs: "{{n}} orders completed", ai: "AI level {{n}}", moves: "{{n}} moves", perks: "{{n}} core improvements",
 };
+
+export const percent = (share: number) => (share < 0.01 ? "< 1 %" : `${Math.round(share * 100)} %`);
+/** Gemischtes Kabel: die drei größten Dateiarten mit ihrem Anteil */
+export const mixIcons = (mix: [file: number, share: number][]) =>
+  mix.slice(0, 3).map(([file, share]) => `${FILES[DW_FILES[file].id].icon} ${percent(share)}`).join("  ") + (mix.length > 3 ? "  …" : "");

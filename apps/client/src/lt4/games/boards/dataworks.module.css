@@ -212,6 +212,26 @@
 .head:focus-visible {
   outline: 3px solid #ffd43b;
 }
+.band {
+  position: absolute;
+  border: 2px dashed #ffd43b;
+  border-radius: 4px;
+  background: #ffd43b1f;
+  pointer-events: none;
+}
+.note {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  max-width: calc(100% - 16px);
+  padding: 2px 8px;
+  border-radius: 8px;
+  background: #ffd43b;
+  color: #212529;
+  font-size: 12px;
+  font-weight: 600;
+  pointer-events: none;
+}
 .tools {
   position: absolute;
   right: 8px;
