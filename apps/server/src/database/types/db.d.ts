@@ -842,6 +842,7 @@ export interface Lt4Tasks {
   assignedById: string | null;
   text: Generated<string>;
   checked: Generated<boolean>;
+  partial: Generated<boolean>;
   dueDate: string | null;
   completedAt: Timestamp | null;
   assignedNotifiedAt: Timestamp | null;

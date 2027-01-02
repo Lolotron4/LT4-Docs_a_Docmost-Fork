@@ -44,6 +44,7 @@ export class TaskService {
         't.itemId',
         't.text',
         't.checked',
+        't.partial',
         sql<string | null>`t.due_date::text`.as('dueDate'),
         't.completedAt',
         't.createdAt',
@@ -122,10 +123,11 @@ export class TaskService {
   }
 
   /**
-   * Abhaken/Wieder öffnen. Erlaubt für die zugewiesene Person (auch mit nur
+   * Abhaken/Wieder öffnen/Teilweise erledigt. Erlaubt für die zugewiesene Person (auch mit nur
    * Leserecht, es ist ja ihre Aufgabe) und alle, die die Seite bearbeiten dürfen.
    */
-  async setChecked(id: string, checked: boolean, user: User) {
+  async setChecked(id: string, checked: boolean, user: User, markPartial = false) {
+    const partial = !checked && markPartial;
     const task = await this.db
       .selectFrom('lt4Tasks')
       .selectAll()
@@ -147,7 +149,7 @@ export class TaskService {
     const found = await this.collaborationGateway.handleYjsEvent(
       'lt4SetTaskChecked',
       `page.${page.id}`,
-      { itemId: task.itemId, checked, user },
+      { itemId: task.itemId, checked, partial, user },
     );
     if (found === false) {
       // Eintrag gibt es nicht mehr (z. B. gerade gelöscht)
@@ -158,10 +160,10 @@ export class TaskService {
     const now = new Date();
     await this.db
       .updateTable('lt4Tasks')
-      .set({ checked, completedAt: checked ? now : null, updatedAt: now })
+      .set({ checked, partial, completedAt: checked ? now : null, updatedAt: now })
       .where('pageId', '=', task.pageId)
       .where('itemId', '=', task.itemId)
       .execute();
-    return { success: true, checked };
+    return { success: true, checked, partial };
   }
 }

@@ -9,7 +9,29 @@ import {
   resetFootnotes,
 } from "./footnotes.marked";
 
+// LT4: "- [/] Text" (auch "[~]") = teilweise erledigt. marked kennt nur [ ] und [x].
+const PARTIAL_TASK = /^\[[/~]\][ \t]+/;
+
+function markPartialTask(item: any) {
+  if (item.task || !PARTIAL_TASK.test(item.text)) return;
+  const block = item.tokens?.[0];
+  const inline = block?.tokens?.[0];
+  if (inline?.type !== "text" || !PARTIAL_TASK.test(inline.text)) return;
+  for (const token of [item, block, inline]) {
+    token.text = token.text.replace(PARTIAL_TASK, "");
+  }
+  inline.raw = inline.raw.replace(PARTIAL_TASK, "");
+  item.task = true;
+  item.checked = false;
+  item.partial = true;
+}
+
 marked.use({
+  walkTokens(token) {
+    if (token.type === "list" && !token.ordered) {
+      token.items.forEach(markPartialTask);
+    }
+  },
   renderer: {
     list({ ordered, start, items }) {
       let body = "";
@@ -26,14 +48,17 @@ marked.use({
       const dataType = isTaskList ? ' data-type="taskList"' : "";
       return `<ul${dataType}>\n${body}</ul>\n`;
     },
-    listitem({ tokens, task: isTask, checked: isChecked }) {
+    listitem(item) {
+      const { tokens, task: isTask, checked: isChecked } = item;
       const text = this.parser.parse(tokens);
       if (!isTask) {
         return `<li>${text}</li>\n`;
       }
       const checkedAttr = isChecked
         ? 'data-checked="true"'
-        : 'data-checked="false"';
+        : (item as any).partial
+          ? 'data-checked="false" data-partial="true"'
+          : 'data-checked="false"';
       return `<li data-type="taskItem" ${checkedAttr}>${text}</li>\n`;
     },
   },

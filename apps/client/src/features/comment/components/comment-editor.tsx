@@ -2,7 +2,7 @@ import { EditorContent, ReactNodeViewRenderer, useEditor } from "@tiptap/react";
 import { Placeholder } from "@tiptap/extension-placeholder";
 import { StarterKit } from "@tiptap/starter-kit";
 import { TextStyle } from "@tiptap/extension-text-style";
-import { Mention, LinkExtension, Color, CommentImage } from "@docmost/editor-ext";
+import { Mention, LinkExtension, Color, CommentImage, TaskItem } from "@docmost/editor-ext";
 import classes from "./comment.module.css";
 import { useFocusWithin } from "@mantine/hooks";
 import clsx from "clsx";
@@ -11,8 +11,9 @@ import { useTranslation } from "react-i18next";
 import EmojiCommand from "@/features/editor/extensions/emoji-command";
 import mentionRenderItems from "@/features/editor/components/mention/mention-suggestion";
 import MentionView from "@/features/editor/components/mention/mention-view";
+import { taskStateHint } from "@/lt4/tasks/task-state-hint";
 import { platformModifierKey } from "@/lib";
-import { TaskList, TaskItem } from "@tiptap/extension-list";
+import { TaskList } from "@tiptap/extension-list";
 
 // A div gives even plain-text HTML cells a block boundary in the comment schema.
 function separateTableCells(html: string): string {
@@ -87,6 +88,7 @@ const CommentEditor = forwardRef(
         TaskList,
         TaskItem.configure({
           nested: true,
+          stateHint: taskStateHint,
         }),
       ],
       editorProps: {

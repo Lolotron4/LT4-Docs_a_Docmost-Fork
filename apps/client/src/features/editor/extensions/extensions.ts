@@ -181,6 +181,7 @@ import { ReactNodeViewRenderer, ReactMarkViewRenderer } from "@tiptap/react";
 import MentionView from "@/features/editor/components/mention/mention-view.tsx";
 import LinkView from "@/features/editor/components/link/link-view.tsx";
 import i18n from "@/i18n.ts";
+import { taskStateHint } from "@/lt4/tasks/task-state-hint";
 import { MarkdownClipboard } from "@/features/editor/extensions/markdown-clipboard.ts";
 import EmojiCommand from "./emoji-command";
 import { countWords } from "alfaaz";
@@ -331,6 +332,7 @@ export const mainExtensions = [
   TaskList,
   TaskItem.configure({
     nested: true,
+    stateHint: taskStateHint,
   }),
   LinkExtension.configure({
     openOnClick: false,

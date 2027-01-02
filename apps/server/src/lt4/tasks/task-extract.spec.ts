@@ -31,6 +31,7 @@ describe('extractTasks', () => {
       itemId: 'a',
       text: 'Plakat malen @Max bis 01.12.2026',
       checked: false,
+      partial: false,
       dueDate: '2026-12-01',
       assignees: [{ userId: 'u1', mentionId: 'm1', assignedById: 'u-creator' }],
     });
@@ -46,5 +47,20 @@ describe('extractTasks', () => {
   it('ignoriert leere und kaputte Dokumente', () => {
     expect(extractTasks(null)).toEqual([]);
     expect(extractTasks({ type: 'doc' })).toEqual([]);
+  });
+});
+
+describe('teilweise erledigt', () => {
+  const item = (attrs: any) => ({
+    type: 'taskItem',
+    attrs,
+    content: [p('x', text('Plakat '), mention('m9', 'u1', 'Lea'))],
+  });
+
+  it('zählt als offen und wird mitgeführt', () => {
+    expect(extractTasks(item({ checked: false, partial: true }))[0]).toMatchObject({ checked: false, partial: true });
+    expect(extractTasks(item({ checked: false }))[0]).toMatchObject({ checked: false, partial: false });
+    // gleichzeitige Änderungen können beides setzen: erledigt gewinnt
+    expect(extractTasks(item({ checked: true, partial: true }))[0]).toMatchObject({ checked: true, partial: false });
   });
 });

@@ -29,6 +29,7 @@ export * from "./lib/highlight";
 export * from "./lib/text-color";
 export * from "./lib/indent";
 export * from "./lib/list-item";
+export * from "./lib/task-item";
 export * from "./lib/heading/heading";
 export * from "./lib/section-anchor";
 export * from "./lib/unique-id";

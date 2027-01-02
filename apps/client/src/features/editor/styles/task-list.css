@@ -37,3 +37,15 @@ ul[data-type="taskList"] li > label input[type="checkbox"] {
     cursor: pointer;
 }
 
+/* LT4: teilweise erledigt. Hängt am Eintrag statt an :indeterminate, damit es auch
+   in Kopien (Druck, Ziehen) stimmt. */
+ul[data-type="taskList"] li[data-partial="true"] > label input[type="checkbox"] {
+    appearance: none;
+    margin: 3px 3px 3px 4px;
+    border-radius: 2px;
+    background: #e8590c
+        linear-gradient(#fff, #fff) center / 60% 2px no-repeat;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+}
+
