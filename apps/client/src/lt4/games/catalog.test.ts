@@ -9,7 +9,7 @@ import { DUEL_ART_IDS } from "./boards/duel-art";
 import { CHESS_SETS, chessSet, ChessPiece, PIECE_KINDS } from "./boards/chess-sets";
 import { GAMES } from "./catalog";
 import { stateSounds } from "./game-sound";
-import { composeTune, GAME_MOOD } from "./music-tunes";
+import { composeTune, GAME_MOOD, OLD_TUNES } from "./music-tunes";
 import { RULES } from "./rules";
 
 const texts = de as Record<string, string>;
@@ -43,14 +43,22 @@ describe("Musik", () => {
     expect(JSON.stringify(composeTune("chess"))).toBe(tunes[GAMES.findIndex((g) => g.id === "chess")]);
   });
 
+  it("behält frühere Stücke unter einer Kennung, die in Playlisten passt", () => {
+    for (const [id, game] of Object.entries(OLD_TUNES)) {
+      expect(id).toMatch(/^[a-z0-9]{1,30}$/);
+      expect(GAMES.some((g) => g.id === id)).toBe(false);
+      expect(JSON.stringify(composeTune(id))).not.toBe(JSON.stringify(composeTune(game)));
+    }
+  });
+
   it("bleibt in der Tonart und in der Schleife", () => {
-    for (const { id } of GAMES) {
+    for (const id of [...GAMES.map((g) => g.id), ...Object.keys(OLD_TUNES)]) {
       const { notes, scale, root, beats, bpm } = composeTune(id);
       expect((beats * 60) / bpm).toBeGreaterThan(45);
       for (const x of notes) {
         expect(x.t).toBeGreaterThanOrEqual(0);
         expect(x.t).toBeLessThan(beats);
-        if (["kick", "snare", "hat", "brush", "rim"].includes(x.v)) continue;
+        if (["kick", "snare", "hat", "brush", "rim", "taiko", "crash"].includes(x.v)) continue;
         expect(scale, `${id} ${x.v} ${x.n}`).toContain((((x.n - root) % 12) + 12) % 12);
         expect(x.n).toBeGreaterThan(22);
         expect(x.n).toBeLessThan(100);

@@ -19,7 +19,8 @@ nur für die eigene Person, zuletzt gespeicherte Alben stehen vorn. Wird ein Alb
 
 Dieses Album ist immer da und enthält die Musik aller [Mini-Games](mini-games.md), auch neuer. Es lässt sich nicht ändern
 oder löschen, einzelne Stücke passen aber in eigene Playlisten und Alben. Es belegt keinen Speicher: Der Browser berechnet
-ein Stück beim Abspielen, darum dauert der Start ein bis zwei Sekunden.
+ein Stück beim Abspielen, darum dauert der Start ein paar Sekunden. Bekommt ein Spiel neue Musik, bleibt das frühere Stück
+im Album, zum Beispiel „Ewige Feinde v1“.
 
 ## Titel hinzufügen
 
