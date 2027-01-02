@@ -93,8 +93,12 @@ class SendDto extends ConversationDto {
   body?: string;
 
   @IsOptional()
-  @IsIn(['text', 'gif', 'poll'])
-  kind?: 'text' | 'gif' | 'poll';
+  @IsIn(['text', 'gif', 'sticker', 'poll'])
+  kind?: 'text' | 'gif' | 'sticker' | 'poll';
+
+  @IsOptional()
+  @IsUUID()
+  stickerId?: string;
 
   @IsOptional()
   @IsObject()
@@ -232,6 +236,10 @@ class ChatSettingsDto {
   @IsOptional()
   @IsBoolean()
   pollsEnabled?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  stickersEnabled?: boolean;
 
   @IsOptional()
   @IsBoolean()

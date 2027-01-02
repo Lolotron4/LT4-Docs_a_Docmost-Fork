@@ -39,6 +39,7 @@ export interface IChatFeatures {
   maxFileSizeMb: number;
   voiceEnabled: boolean;
   pollsEnabled: boolean;
+  stickersEnabled: boolean;
   groupsEnabled: boolean;
   callsEnabled: boolean;
   callMaxParticipants: number;
@@ -88,7 +89,7 @@ export interface IMonitorPerson {
   isSelf: boolean;
 }
 
-export type MessageKind = "text" | "gif" | "poll" | "file" | "voice" | "game" | "system";
+export type MessageKind = "text" | "gif" | "sticker" | "poll" | "file" | "voice" | "game" | "system";
 
 export interface IPollData {
   question: string;
@@ -434,7 +435,7 @@ export function useSendMessage(conversationId: string) {
   const queryClient = useQueryClient();
   const onError = useErrorToast();
   return useMutation({
-    mutationFn: (input: { body?: string; kind?: "text" | "gif" | "poll"; gif?: any; poll?: any }) =>
+    mutationFn: (input: { body?: string; kind?: "text" | "gif" | "sticker" | "poll"; stickerId?: string; gif?: any; poll?: any }) =>
       post<IChatMessage>("chat/send", { conversationId, ...input }),
     onSuccess: (message) => {
       addMessageToCache(queryClient, message);

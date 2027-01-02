@@ -13,6 +13,7 @@ import {
   IconShieldLock,
   IconSparkles,
   IconMoodSmile,
+  IconSticker,
   IconWebhook,
   IconClockPause,
   IconSpeakerphone,
@@ -146,6 +147,12 @@ const groupedData: DataGroup[] = [
         label: "Emojis",
         icon: IconMoodSmile,
         path: "/settings/emojis",
+        permission: "emojis",
+      },
+      {
+        label: "Stickers",
+        icon: IconSticker,
+        path: "/settings/stickers",
         permission: "emojis",
       },
       {

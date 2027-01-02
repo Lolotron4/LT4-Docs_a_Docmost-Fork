@@ -2,7 +2,7 @@
 //
 // Chat: Einzelchats zwischen Freunden und Gruppenchats.
 //
-// - Nachrichtenarten: text, gif, poll, file, voice, game (lt4/games), system (Gruppen-Ereignisse).
+// - Nachrichtenarten: text, gif, sticker, poll, file, voice, game (lt4/games), system (Gruppen-Ereignisse).
 // - Nachrichten sind "temporär": sie werden nach der Speicherdauer des
 //   Arbeitsbereichs (Einstellung, Standard 30 Tage) automatisch gelöscht,
 //   Dateien/Sprachnachrichten nach ihrer eigenen (kürzeren) Speicherdauer.
@@ -29,6 +29,7 @@ import { FriendsService } from './friends.service';
 import { chatSettingsFromWorkspace, defaultRetentionDays } from './chat-settings';
 import { isAllowedGifUrl } from './gif.service';
 import { gameSummaries } from '../games/game-summary';
+import { StickerService } from './sticker.service';
 import { ChatNotificationService } from './chat-notification.service';
 import { filterExamChatOpen } from '../exam/exam-gate';
 
@@ -42,7 +43,7 @@ const RATE_LIMIT = 15;
 const RATE_WINDOW_MS = 10_000;
 const CLEANUP_INTERVAL_MS = 60 * 60_000;
 
-export type MessageKind = 'text' | 'gif' | 'poll' | 'file' | 'voice' | 'game' | 'system';
+export type MessageKind = 'text' | 'gif' | 'sticker' | 'poll' | 'file' | 'voice' | 'game' | 'system';
 
 export interface PollData {
   question: string;
@@ -106,6 +107,7 @@ export class ChatService implements OnModuleInit, OnModuleDestroy {
     private readonly friends: FriendsService,
     private readonly storage: StorageService,
     private readonly notifications: ChatNotificationService,
+    private readonly stickers: StickerService,
   ) {}
 
   onModuleInit() {
@@ -762,7 +764,7 @@ export class ChatService implements OnModuleInit, OnModuleDestroy {
   async send(
     user: User,
     conversationId: string,
-    input: { body?: string; kind?: 'text' | 'gif' | 'poll'; gif?: any; poll?: any },
+    input: { body?: string; kind?: 'text' | 'gif' | 'sticker' | 'poll'; stickerId?: string; gif?: any; poll?: any },
   ) {
     await this.access(user, conversationId);
     const settings = await this.friends.chatSettings(user.workspaceId);
@@ -788,6 +790,12 @@ export class ChatService implements OnModuleInit, OnModuleDestroy {
         provider: settings.gifProvider,
       };
       body = cleanLine(g.title, 140) || 'GIF';
+    } else if (kind === 'sticker') {
+      if (!settings.stickersEnabled) throw new ForbiddenException('Stickers are turned off');
+      if (!input.stickerId) throw new BadRequestException('Sticker not found');
+      const sticker = await this.stickers.forMessage(user.workspaceId, input.stickerId);
+      data = sticker;
+      body = sticker.name;
     } else if (kind === 'poll') {
       if (!settings.pollsEnabled) throw new ForbiddenException('Polls are turned off');
       const poll = validatePoll(input.poll);

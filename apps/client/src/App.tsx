@@ -40,6 +40,7 @@ const AnnouncementSettings = lazyWithPrefetch(
 const TemplatesPage = lazyWithPrefetch(() => import("@/lt4/template/pages/templates-page"));
 const AuditLogPage = lazyWithPrefetch(() => import("@/lt4/audit/audit-log-page"));
 const RolesSettings = lazyWithPrefetch(() => import("@/lt4/roles/roles-settings"));
+const StickersSettings = lazyWithPrefetch(() => import("@/lt4/friends/stickers-settings"));
 const CustomEmojisSettings = lazyWithPrefetch(() => import("@/lt4/game-icons/custom-emojis-settings"));
 const WebhooksSettings = lazyWithPrefetch(() => import("@/lt4/webhooks/webhooks-settings"));
 const EditTimeoutsSettings = lazyWithPrefetch(() => import("@/lt4/edit-timeout/edit-timeouts-settings"));
@@ -243,6 +244,7 @@ export default function App() {
             <Route path={"announcements"} element={<AnnouncementSettings />} />
             <Route path={"audit-log"} element={<AuditLogPage />} />
             <Route path={"roles"} element={<RolesSettings />} />
+            <Route path={"stickers"} element={<StickersSettings />} />
             <Route path={"emojis"} element={<CustomEmojisSettings />} />
             <Route path={"webhooks"} element={<WebhooksSettings />} />
             <Route path={"edit-timeouts"} element={<EditTimeoutsSettings />} />
