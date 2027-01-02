@@ -21,9 +21,14 @@ interface Crumb {
   size: number;
   color: string;
 }
+/** Die Hand fährt über den ganzen Tisch: Der Tisch meldet jeder Schicht, wo sie gerade ist */
+export interface ScratchHand {
+  move: (e: { clientX: number; clientY: number }) => void;
+  lift: () => void;
+}
 const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-export function ScratchFoil({ boxes, open, over, disabled, size, need, instant, colors, onOpen }: {
+export function ScratchFoil({ boxes, open, over, disabled, size, need, instant, colors, hand, onOpen }: {
   /** Felder in Prozent der Fläche */
   boxes: Box[];
   open: number[];
@@ -36,6 +41,7 @@ export function ScratchFoil({ boxes, open, over, disabled, size, need, instant, 
   /** Felder springen beim ersten Rubbeln ganz auf, Hineinspähen geht nicht */
   instant: boolean;
   colors: [string, string];
+  hand: (h: ScratchHand | null) => void;
   onOpen: (cell: number) => boolean;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -142,6 +148,8 @@ export function ScratchFoil({ boxes, open, over, disabled, size, need, instant, 
     last.current = to;
     const now = live.current;
     if (now.disabled || now.over) return;
+    const edge = Math.max(w, h);
+    if (Math.max(from.x, to.x) < -edge || Math.min(from.x, to.x) > w + edge || Math.max(from.y, to.y) < -edge || Math.min(from.y, to.y) > h + edge) return;
     const boxesNow = boxes.map((_, c) => rect(c, w, h));
     const inside = boxesNow.findIndex((b) => to.x >= b.x && to.x <= b.x + b.w && to.y >= b.y && to.y <= b.y + b.h);
     const r = Math.max(7, now.size * boxesNow[0].w);
@@ -200,23 +208,15 @@ export function ScratchFoil({ boxes, open, over, disabled, size, need, instant, 
     const b = canvas.current!.getBoundingClientRect();
     return { x: e.clientX - b.left, y: e.clientY - b.top };
   };
+  const reach = useRef<ScratchHand>({ move: () => {}, lift: () => {} });
+  reach.current = { move: (e) => scratch(at(e)), lift: () => (last.current = null) };
+  useEffect(() => {
+    hand({ move: (e) => reach.current.move(e), lift: () => reach.current.lift() });
+    return () => hand(null);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <>
-      <canvas
-        ref={canvas} className={classes.foil} data-over={over || undefined} data-foil
-        onPointerDown={(e) => {
-          if (e.button) return;
-          e.currentTarget.setPointerCapture(e.pointerId);
-          last.current = null;
-          scratch(at(e));
-        }}
-        onPointerMove={(e) => {
-          if (!(e.buttons & 1)) return;
-          const all = e.nativeEvent.getCoalescedEvents?.() ?? [];
-          for (const x of all.length ? all : [e]) scratch(at(x));
-        }}
-        onPointerUp={() => (last.current = null)}
-      />
+      <canvas ref={canvas} className={classes.foil} data-over={over || undefined} data-foil />
       <canvas ref={dust} className={classes.dust} aria-hidden />
     </>
   );

@@ -1,13 +1,13 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
-// "Rubbelkiosk": links Tresen mit Los und Robotern, rechts Lose, Ausbau, Treuepunkte und Album.
+// "Rubbelkiosk": links Tisch mit Losen und Robotern, rechts Lose, Ausbau, Treuepunkte und Album.
 import { useEffect, useRef, useState } from "react";
 import { Alert, Button, Group, Progress, SegmentedControl, Stack, Switch, Text } from "@mantine/core";
 import { modals } from "@mantine/modals";
 import { useTranslation } from "react-i18next";
 import {
   scratchAirMax, scratchAirMs, scratchBlowerCost, scratchBotCost, scratchBotMax, scratchBotRate, SCRATCH_CAVE, scratchCurrent, SCRATCH_GAP, ScratchGoalKind, SCRATCH_GOALS, scratchGoalValue, scratchHas, scratchLuck, scratchLuckCost,
-  SCRATCH_LUCK_MAX, scratchMotorCost, scratchNextPoint, scratchOpenCost, scratchOver, ScratchPerk, SCRATCH_PERKS, scratchPlanCost, scratchPoints, scratchPrice, scratchRate, ScratchResult, ScratchRun, scratchSeries, SCRATCH_SERIES,
-  SCRATCH_SKILL, scratchStars, ScratchStep, SCRATCH_STICKERS, scratchStreak, scratchSweep, SCRATCH_TICKETS, scratchTo, scratchToolCost, SCRATCH_TOOLS, scratchWorth,
+  SCRATCH_LUCK_MAX, scratchMotorCost, scratchNextPoint, ScratchNow, scratchOpenCost, scratchOver, ScratchPerk, SCRATCH_PERKS, scratchPlanCost, scratchPoints, scratchPrice, scratchRate, ScratchResult, ScratchRun, scratchSeries, SCRATCH_SERIES,
+  SCRATCH_SKILL, scratchStars, ScratchStep, SCRATCH_STICKERS, scratchStreak, scratchSweep, SCRATCH_TABLE, scratchTableCost, SCRATCH_TICKETS, scratchTo, scratchToolCost, SCRATCH_TOOLS, scratchWorth,
 } from "@docmost/editor-ext";
 import { BoardProps } from "../board-types";
 import { formatBig } from "../big-number";
@@ -17,9 +17,12 @@ import { SaveButton } from "../tycoon-saves";
 import { useScratch } from "../use-scratch";
 import { CapPicture, RobotPicture, StickerPicture, TicketPicture, ToolPicture, UpgradePicture } from "./scratch-art";
 import { GOALS, PERKS, SERIES, STICKERS, TICKETS, TOOLS } from "./scratch-names";
+import type { ScratchHand } from "./scratch-foil";
 import { ScratchCard } from "./scratch-ticket";
 import classes from "./scratch.module.css";
 
+/** Bei diesen Losen kann ein Feld etwas kosten: Sie gehen nur auf, wenn die Hand auf ihnen angesetzt hat */
+const CAREFUL = ["cave", "pick", "storm", "comet"];
 const NEXT_KEY = "lt4-scratch-next";
 function clockText(ms: number) {
   const s = Math.ceil(ms / 1000);
@@ -35,11 +38,17 @@ export function ScratchBoard({ view, game, seat, myTurn, busy, move, nameOf, clo
   const own = seat === null ? null : view.seats[seat];
   const [tab, setTab] = useState("tickets");
   const [again, setAgain] = useState(() => localStorage.getItem(NEXT_KEY) !== "off");
-  const [won, setWon] = useState<{ id: number; text: string; bad: boolean } | null>(null);
+  const [won, setWon] = useState<{ id: number; place: number; text: string; bad: boolean }[]>([]);
+  const [zoom, setZoom] = useState(-1);
   const [news, setNews] = useState<{ id: number; text: string } | null>(null);
   const [greeting, setGreeting] = useState(true);
   const ids = useRef(0);
-  const nextTimer = useRef(0);
+  const timers = useRef<Record<number, number>>({});
+  const hands = useRef(new Map<number, ScratchHand>());
+  /** Platz, auf dem die Hand angesetzt hat; -1 = daneben, null = gerade keine */
+  const from = useRef<number | null>(null);
+  const touched = useRef(0);
+  const lastKind = useRef<number>(own?.run.desk.find(Boolean)?.i ?? 0);
   const big: Big = (n, small = 0) => formatBig(n, lang, small);
   const goalText = (i: number) => t(GOALS[SCRATCH_GOALS[i][0] as ScratchGoalKind], { n: big(SCRATCH_GOALS[i][1]) });
 
@@ -48,7 +57,10 @@ export function ScratchBoard({ view, game, seat, myTurn, busy, move, nameOf, clo
     if (step[0] === "e" && !x.idle) {
       const bad = x.got <= 0;
       playSound(bad ? "stick" : x.gold ? "powerup" : "coin");
-      setWon({ id: ++ids.current, text: x.back ? t("Blank, but you get the price back") : x.got < 0 ? `−${big(-x.got, 1)}` : bad ? t("Blank") : `+${big(x.got, 1)}`, bad });
+      const id = ++ids.current;
+      window.setTimeout(() => setWon((list) => list.filter((w) => w.id !== id)), 1300);
+      const text = x.back ? t("Blank, but you get the price back") : x.got < 0 ? `−${big(-x.got, 1)}` : bad ? t("Blank") : `+${big(x.got, 1)}`;
+      setWon((list) => [...list, { id, place: step[2] ?? 0, text, bad }]);
       if (x.sticker >= 0) texts.push(`${t("New sticker")}: ${t(STICKERS[x.sticker])}`);
     }
     if (x.goals.length) texts.push(`🏅 ${x.goals.map(goalText).join(", ")}`);
@@ -64,14 +76,13 @@ export function ScratchBoard({ view, game, seat, myTurn, busy, move, nameOf, clo
     const timer = window.setTimeout(() => setNews(null), 6000);
     return () => clearTimeout(timer);
   }, [news]);
-  useEffect(() => {
-    if (!won) return;
-    const timer = window.setTimeout(() => setWon(null), 1300);
-    return () => clearTimeout(timer);
-  }, [won]);
-  useEffect(() => () => clearTimeout(nextTimer.current), []);
+  const stop = () => {
+    Object.values(timers.current).forEach(clearTimeout);
+    timers.current = {};
+  };
+  useEffect(() => stop, []);
 
-  // Leertaste: einlösen oder dasselbe Los noch einmal
+  // Leertaste: Fertiges einlösen, sonst das zuletzt gerubbelte Los, sonst den Tisch füllen
   const keyed = useRef(() => {});
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
@@ -102,7 +113,6 @@ export function ScratchBoard({ view, game, seat, myTurn, busy, move, nameOf, clo
     <SeatChips game={game} turn={null} nameOf={nameOf} info={(i) => `${big(live(i).total)}${view.seats[i].done ? (view.seats[i].time !== null ? ` ✓ ${clockText(view.seats[i].time)}` : " ✓") : ""}`} />
   );
   const r = c.run;
-  const lastKind = useRef(0);
   if (!r) {
     return (
       <Stack gap="sm" align="center">
@@ -111,38 +121,77 @@ export function ScratchBoard({ view, game, seat, myTurn, busy, move, nameOf, clo
       </Stack>
     );
   }
-  if (r.now) lastKind.current = r.now.i;
   const can = myTurn && !c.over;
   const buy: Buy = (kind, a, b) => playSound(c.act(kind, a, b) ? "coin" : "error");
+  const desk = () => latest.current.latest()?.desk ?? [];
+  const isOver = (now: ScratchNow) => scratchOver(now.i, scratchCurrent(view.seed, now).cells, now.open);
+  /** Legt ein Los auf einen Platz. Kurz nach dem letzten dort klappt es erst einen Moment später. */
+  const put = (i: number, p: number) => {
+    clearTimeout(timers.current[p]);
+    if (latest.current.act("b", i, p)) return playSound("card");
+    timers.current[p] = window.setTimeout(() => latest.current.act("b", i, p) && playSound("card"), SCRATCH_GAP);
+  };
   const take = (i: number) => {
-    clearTimeout(nextTimer.current);
-    const cur = latest.current;
-    // Ein angefangenes Los wird vorher eingelöst
-    if (cur.latest()?.now?.open.length) cur.act("e");
-    if (cur.act("b", i)) playSound("card");
-    else nextTimer.current = window.setTimeout(() => latest.current.act("b", i) && playSound("card"), SCRATCH_GAP);
+    lastKind.current = i;
+    const all = desk();
+    // Erst freie Plätze, dann unberührte Lose tauschen, dann ein fertiges einlösen
+    let p = all.findIndex((x) => !x);
+    if (p < 0) p = all.findIndex((x) => x && x.i !== i && !x.open.length);
+    if (p < 0) {
+      p = all.findIndex((x) => x && isOver(x));
+      if (p >= 0) latest.current.act("e", p);
+    }
+    if (p >= 0) return put(i, p);
+    playSound("error");
+    setNews({ id: ++ids.current, text: t("The table is full. Redeem a ticket first.") });
   };
-  const redeem = () => {
-    const cur = latest.current;
-    const i = cur.latest()?.now?.i;
-    const touched = !!cur.latest()?.now?.open.length;
-    if (i === undefined || !cur.act("e")) return;
-    clearTimeout(nextTimer.current);
-    if (again && touched) nextTimer.current = window.setTimeout(() => { if (latest.current.act("b", i)) playSound("card"); }, SCRATCH_GAP);
+  const redeem = (p: number) => {
+    const now = desk()[p];
+    if (!now || !latest.current.act("e", p)) return;
+    clearTimeout(timers.current[p]);
+    if (again && now.open.length) put(now.i, p);
   };
-  const cards = r.now && scratchCurrent(view.seed, r.now).cells;
-  const over = !!r.now && scratchOver(r.now.i, cards!, r.now.open);
-  const worth = scratchWorth(r, view.seed);
+  const ready = r.desk.flatMap((x, p) => (x && isOver(x) ? [p] : []));
+  const redeemAll = () => ready.forEach(redeem);
+  const kind = lastKind.current <= r.open && scratchPrice(r, lastKind.current) <= r.caps ? lastKind.current : 0;
+  /** Freie Plätze und unberührte Lose einer anderen Sorte */
+  const gaps = r.desk.flatMap((x, p) => (!x || (!x.open.length && x.i !== kind) ? [p] : []));
+  const fill = () => gaps.forEach((p) => latest.current.act("b", kind, p) && playSound("card"));
   keyed.current = () => {
     if (!can) return;
-    if (!r.now) take(lastKind.current);
-    else if (r.now.open.length) redeem();
+    if (ready.length) redeemAll();
+    else if (r.desk[touched.current]?.open.length) redeem(touched.current);
+    else fill();
   };
-  const cave = r.now && SCRATCH_TICKETS[r.now.i].rule === "cave" && !over ? SCRATCH_CAVE[r.now.open.length + 1] / (SCRATCH_CAVE[r.now.open.length] || 1) : 0;
+  const airMax = scratchAirMax(r);
+  const places = r.desk.length;
+  const grab = (e: React.PointerEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement;
+    const foil = !!target.closest("[data-foil]");
+    // Mit der Maus darf man auch neben einem Los ansetzen, mit dem Finger scrollt man dort
+    if (e.button || !can || target.closest("button") || (!foil && e.pointerType !== "mouse")) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    from.current = foil ? Number(target.closest<HTMLElement>("[data-place]")?.dataset.place ?? -1) : -1;
+    if (from.current >= 0) touched.current = from.current;
+    hands.current.forEach((h) => h.lift());
+    rub(e);
+  };
+  const rub = (e: React.PointerEvent) => {
+    if (from.current === null) return;
+    const all = e.nativeEvent.getCoalescedEvents?.() ?? [];
+    hands.current.forEach((h, p) => {
+      const now = desk()[p];
+      if (!now || (p !== from.current && CAREFUL.includes(SCRATCH_TICKETS[now.i].rule))) return;
+      for (const x of all.length ? all : [e]) h.move(x);
+    });
+  };
+  const drop = () => {
+    from.current = null;
+    hands.current.forEach((h) => h.lift());
+  };
   const rate = scratchRate(r);
   const points = scratchPoints(r);
   const free = r.points - r.spent;
-  const airMax = scratchAirMax(r);
 
   const reopen = () =>
     modals.openConfirmModal({
@@ -151,7 +200,7 @@ export function ScratchBoard({ view, game, seat, myTurn, busy, move, nameOf, clo
       labels: { confirm: t("New kiosk"), cancel: t("Cancel") },
       zIndex: 450,
       onConfirm: () => {
-        clearTimeout(nextTimer.current);
+        stop();
         if (latest.current.act("g")) playSound("done");
       },
     });
@@ -164,7 +213,7 @@ export function ScratchBoard({ view, game, seat, myTurn, busy, move, nameOf, clo
           {t("While you were away your robots won {{n}} bottle caps.", { n: big(c.away) })}
         </Alert>
       )}
-      <div className={classes.layout}>
+      <div className={classes.layout} data-wide={places > 4 || undefined}>
         <div className={classes.kiosk}>
           <div style={{ textAlign: "center" }}>
             <div className={classes.bank} style={{ justifyContent: "center" }} data-caps={r.caps}><CapPicture size={30} />{big(r.caps, 1)}</div>
@@ -178,35 +227,66 @@ export function ScratchBoard({ view, game, seat, myTurn, busy, move, nameOf, clo
           </div>
           <Text size="sm" fw={700} mih={21} ta="center" c="yellow.3" aria-live="polite">{news?.text ?? ""}</Text>
           <div className={classes.counter}>
-            {r.now ? (
-              <>
-                <ScratchCard key={`${r.shops}/${r.now.no}/${r.now.i}`} r={r} now={r.now} seed={view.seed} can={can} big={big} onOpen={(cell) => c.act("o", cell)} />
-                <Text size="sm" ta="center" mih={21}>
-                  {r.now.open.length > 0 ? <>{t("Worth now")}: <b data-worth>{worth < 0 ? "−" : ""}{big(Math.abs(worth), 1)}</b></> : t("Hold the mouse button or use your finger to scratch.")}
-                  {cave > 0 && r.now.open.length > 0 && <> · {t("next field")}: <b>{big(worth * cave, 1)}</b></>}
-                </Text>
-                <Group gap="xs" justify="center">
-                  <Button color={over ? "yellow" : "gray"} c={over ? "dark.9" : "dark.6"} variant={over ? "filled" : "white"} disabled={!can} onClick={redeem}>
-                    {!r.now.open.length ? t("Put back (price refunded)") : worth > 0 ? t("Redeem") : t("Put away")}
-                  </Button>
-                  {airMax > 0 && (
-                    <Button
-                      variant="white" color="orange" disabled={!can || r.air < 1 || over || !scratchSweep(r.now.i, cards!, r.now.open).length} leftSection={<UpgradePicture id="blower" size={22} />}
-                      onClick={() => c.act("w") && playSound("slide")} title={r.air < airMax ? t("Next charge in {{n}} s", { n: Math.ceil(((1 - (r.air % 1)) * scratchAirMs(r)) / 1000) }) : undefined}
-                    >
-                      {t("Leaf blower")} ({Math.floor(r.air)}/{airMax})
-                    </Button>
-                  )}
-                </Group>
-              </>
-            ) : (
-              <div className={classes.empty}>
-                <Text fw={700}>{t("The counter is empty")}</Text>
-                <Text size="sm" mb="sm">{t("Choose a ticket. Trial tickets are always free.")}</Text>
-                <Button color="yellow" c="dark.9" disabled={!can} onClick={() => take(scratchPrice(r, lastKind.current) <= r.caps ? lastKind.current : 0)}>{t(TICKETS[scratchPrice(r, lastKind.current) <= r.caps ? lastKind.current : 0][0])}</Button>
-              </div>
+            {can && (
+              <Group gap="xs" justify="center">
+                <Button size="sm" color="yellow" c={ready.length ? "dark.9" : "dark.6"} variant={ready.length ? "filled" : "white"} disabled={!ready.length} onClick={redeemAll}>{t("Redeem finished tickets")}{ready.length > 0 && ` (${ready.length})`}</Button>
+                <Button size="sm" variant="white" c={gaps.length ? "dark.9" : "dark.6"} disabled={!gaps.length} onClick={fill}>{t("Fill the table: {{name}}", { name: t(TICKETS[kind][0]) })}</Button>
+              </Group>
             )}
-            {won && <span key={won.id} className={classes.won} data-bad={won.bad || undefined} aria-live="polite">{won.text}</span>}
+            <div className={classes.desk} data-places={places} onPointerDown={grab} onPointerMove={rub} onPointerUp={drop} onPointerCancel={drop}>
+              {r.desk.map((now, p) => {
+                const pops = won.filter((w) => w.place === p).map((w) => <span key={w.id} className={classes.won} data-bad={w.bad || undefined} aria-live="polite">{w.text}</span>);
+                if (!now) {
+                  return (
+                    <div key={p} className={classes.place} data-place={p}>
+                      <button type="button" className={classes.empty} disabled={!can} onClick={() => put(kind, p)} aria-label={t("Put a ticket here: {{name}}", { name: t(TICKETS[kind][0]) })}>
+                        <b aria-hidden>+</b>{t(TICKETS[kind][0])}
+                      </button>
+                      {pops}
+                    </div>
+                  );
+                }
+                const over = isOver(now);
+                const worth = scratchWorth(r, view.seed, p);
+                const n = now.open.length;
+                const next = SCRATCH_TICKETS[now.i].rule === "cave" && !over && n ? SCRATCH_CAVE[n + 1] / SCRATCH_CAVE[n] : 0;
+                return (
+                  <div key={p} className={classes.place} data-place={p} data-zoom={zoom === p || undefined}>
+                    <ScratchCard
+                      key={`${r.shops}/${now.no}/${now.i}`} r={r} now={now} seed={view.seed} can={can} big={big} zoomed={zoom === p} onZoom={() => setZoom(zoom === p ? -1 : p)}
+                      hand={(h) => (h ? hands.current.set(p, h) : hands.current.delete(p))}
+                      onOpen={(cell) => {
+                        touched.current = p;
+                        return c.act("o", cell, p);
+                      }}
+                    />
+                    <Text size="xs" ta="center" mih={19} lh={1.3} mt={4}>
+                      {n > 0 && <>{t("Worth now")}: <b data-worth>{worth < 0 ? "−" : ""}{big(Math.abs(worth), 1)}</b></>}
+                      {next > 0 && <> · {t("next field")}: <b>{big(worth * next, 1)}</b></>}
+                    </Text>
+                    <div className={classes.buttons}>
+                      <Button size="xs" px={6} flex={1} color={over ? "yellow" : "gray"} c={over ? "dark.9" : "dark.6"} variant={over ? "filled" : "white"} disabled={!can} onClick={() => redeem(p)} title={n ? undefined : t("Put back (price refunded)")}>
+                        {!n ? t("Put back") : worth > 0 ? t("Redeem") : t("Put away")}
+                      </Button>
+                      {airMax > 0 && (
+                        <Button
+                          size="xs" px={6} variant="white" color="orange" disabled={!can || r.air < 1 || over || !scratchSweep(now.i, scratchCurrent(view.seed, now).cells, now.open).length}
+                          onClick={() => c.act("w", p) && playSound("slide")} title={t("Leaf blower")} aria-label={t("Leaf blower")}
+                        >
+                          <UpgradePicture id="blower" size={20} />
+                        </Button>
+                      )}
+                    </div>
+                    {pops}
+                  </div>
+                );
+              })}
+            </div>
+            <Text size="xs" ta="center" opacity={0.85}>
+              {airMax > 0
+                ? <>{t("Leaf blower")} {Math.floor(r.air)}/{airMax}{r.air < airMax && <> · {t("Next charge in {{n}} s", { n: Math.ceil((1 - (r.air % 1)) * scratchAirMs(r) / 1000) })}</>}</>
+                : t("Hold the mouse button or use your finger to scratch, across several tickets too.")}
+            </Text>
           </div>
           <div className={classes.robots} aria-hidden>
             {r.bots.map((n, i) => n > 0 && <span key={i}><RobotPicture i={i} still={!scratchBotRate(r, i).net} /><b>{big(n)}</b></span>)}
@@ -215,7 +295,7 @@ export function ScratchBoard({ view, game, seat, myTurn, busy, move, nameOf, clo
 
         <Stack gap={8}>
           {can && (
-            <Group justify="space-between" mih={30}>
+            <Group justify="space-between" mih={30} wrap="nowrap" className={classes.top}>
               <Switch
                 size="xs" checked={again} label={t("Buy the same ticket again right away")}
                 onChange={(e) => {
@@ -269,6 +349,8 @@ export function ScratchBoard({ view, game, seat, myTurn, busy, move, nameOf, clo
 function Tickets({ r, can, big, buy, take }: { r: ScratchRun; can: boolean; big: Big; buy: Buy; take: (i: number) => void }) {
   const { t } = useTranslation();
   const unlock = scratchOpenCost(r);
+  // Ist der Tisch voll, tauscht ein Kauf das erste unberührte Los einer anderen Sorte
+  const refundFor = (i: number) => (r.desk.includes(null) ? 0 : (r.desk.find((x) => x && x.i !== i && !x.open.length)?.price ?? 0));
   return (
     <div className={classes.list}>
       {SCRATCH_TICKETS.slice(0, r.open + 1).map((x, i) => i).reverse().map((i) => {
@@ -277,14 +359,14 @@ function Tickets({ r, can, big, buy, take }: { r: ScratchRun; can: boolean; big:
         const price = scratchPrice(r, i);
         const name = t(TICKETS[i][0]);
         return (
-          <div key={i} className={classes.row} data-on={r.now?.i === i || undefined} data-kind={SCRATCH_TICKETS[i].id}>
+          <div key={i} className={classes.row} data-on={r.desk.some((x) => x?.i === i) || undefined} data-kind={SCRATCH_TICKETS[i].id}>
             <Group gap={9} wrap="nowrap">
               <TicketPicture i={i} />
               <div style={{ flex: 1, minWidth: 0 }}>
                 <Text size="sm" fw={600} lh={1.25}>{name}</Text>
                 <Text size="xs" c="dimmed" lh={1.3}>{t(TICKETS[i][1])}</Text>
               </div>
-              <Button size="xs" w={96} px={6} disabled={!can || price > r.caps + (r.now && !r.now.open.length ? r.now.price : 0)} onClick={() => take(i)} aria-label={t("Buy {{name}} for {{cost}} bottle caps", { name, cost: big(price) })}>{price ? big(price) : t("Free")}</Button>
+              <Button size="xs" w={96} px={6} disabled={!can || price > r.caps + refundFor(i)} onClick={() => take(i)} aria-label={t("Buy {{name}} for {{cost}} bottle caps", { name, cost: big(price) })}>{price ? big(price) : t("Free")}</Button>
             </Group>
             <Group gap={6} wrap="nowrap">
               <Text size="10px" c="orange" style={{ letterSpacing: 1 }} aria-label={t("{{n}} stars", { n: stars })}>{"★".repeat(stars)}{"☆".repeat(SCRATCH_SKILL.length - stars)}</Text>
@@ -329,6 +411,7 @@ function Upgrades({ r, can, big, buy }: { r: ScratchRun; can: boolean; big: Big;
   return (
     <div className={classes.list}>
       {row("tool", <ToolPicture n={tool} />, t(TOOLS[tool]), r.tool === tool ? t("The largest tool there is") : t("Scratches wider and faster than: {{name}}", { name: t(TOOLS[r.tool]) }), scratchToolCost(r), "t")}
+      {row("table", <UpgradePicture id="table" />, t("Table for {{n}} tickets", { n: SCRATCH_TABLE[Math.min(r.table + 1, SCRATCH_TABLE.length - 1)] }), scratchTableCost(r) === null ? t("The largest table there is") : t("More tickets side by side. You have room for {{n}} now.", { n: r.desk.length }), scratchTableCost(r), "d")}
       {row("luck", <UpgradePicture id="luck" />, t("Lucky charm {{n}} / {{max}}", { n: r.luck, max: SCRATCH_LUCK_MAX }), t("More winning fields on all new tickets, for robots too"), scratchLuckCost(r), "l")}
       {row("plan", <UpgradePicture id="plan" />, t("Prize plan {{n}}", { n: r.plan }), t("20 % higher prizes on all tickets"), scratchPlanCost(r), "p")}
       {row("motor", <UpgradePicture id="motor" />, t("Robot motors {{n}} / {{max}}", { n: r.motor, max: 15 }), t("Robots work 20 % faster"), scratchMotorCost(r), "m")}

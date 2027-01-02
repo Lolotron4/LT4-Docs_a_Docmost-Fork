@@ -46,7 +46,7 @@ import {
 import { newScrapRun, newScrapWorld, playScrap, SCRAP_MAX_TICKS, SCRAP_PERKS, SCRAP_SKILLS, scrapHit, scrapStep, scrapTick } from '@docmost/editor-ext';
 import {
   newScratchRun, scratchAverage, scratchAway, scratchBotCost, scratchBotMax, scratchBotRate, SCRATCH_CAVE, scratchCurrent, SCRATCH_LINE, scratchNextPoint, scratchOver, SCRATCH_PERKS, scratchPoints, scratchStep, ScratchStep,
-  scratchSweep, scratchTicket, SCRATCH_TICKETS, scratchTo, scratchUnit, SCRATCH_VAULT, scratchValue, scratchWorth,
+  scratchSweep, SCRATCH_TABLE, scratchTicket, SCRATCH_TICKETS, scratchTo, scratchUnit, SCRATCH_VAULT, scratchValue, scratchWorth,
 } from '@docmost/editor-ext';
 import {
   newPwSave, PW, PW_GROUND, PW_HALL, PW_KINDS, PW_ORDERS, PW_PAINT, PW_SIZE, pwApply, pwGround, pwHall, PwKind, pwLoad, pwMirror, pwMix, pwOrder, pwPattern, pwPress, pwRotate, pwRun, pwSave, pwSaw, PwCommand, PwWorld,
@@ -2951,12 +2951,12 @@ describe('Rubbelkiosk', () => {
     expect(go('b', 0)).not.toBeNull();
     // Unberührt tauschen oder zurücklegen: Geld und Nummer bleiben, golden wird es dadurch nicht
     Object.assign(r, { open: 1, caps: 7 });
-    const golden = scratchCurrent(5, r.now!).gold;
+    const golden = scratchCurrent(5, r.desk[0]!).gold;
     expect(go('b', 1)).not.toBeNull();
-    expect(r).toMatchObject({ caps: 2, no: 1, now: { i: 1, no: 0 } });
-    expect(scratchCurrent(5, r.now!).gold).toBe(golden);
+    expect(r).toMatchObject({ caps: 2, no: 1, desk: [{ i: 1, no: 0 }, null] });
+    expect(scratchCurrent(5, r.desk[0]!).gold).toBe(golden);
     expect(go('e')!.idle).toBe(true);
-    expect(r).toMatchObject({ caps: 7, no: 0, done: 0, now: null });
+    expect(r).toMatchObject({ caps: 7, no: 0, done: 0, desk: [null, null] });
     Object.assign(r, { open: 0, caps: 0 });
     go('b', 0);
     expect(go('o', 0)).not.toBeNull();
@@ -2965,7 +2965,7 @@ describe('Rubbelkiosk', () => {
     expect(go('o', 3)).toBeNull();
     const worth = scratchWorth(r, 5);
     expect(go('e')!.got).toBe(worth);
-    expect(r).toMatchObject({ caps: worth, total: worth, now: null, no: 1 });
+    expect(r).toMatchObject({ caps: worth, total: worth, desk: [null, null], no: 1 });
     // Zu schnell hintereinander
     go('b', 0);
     scratchStep(r, 5, ['e', at]);
@@ -2976,8 +2976,8 @@ describe('Rubbelkiosk', () => {
     for (let k = 0; k < 40; k++) {
       r.caps = SCRATCH_TICKETS[w].price;
       expect(go('b', w)).not.toBeNull();
-      scratchCurrent(5, r.now!).cells.forEach((c, j) => c.k === 2 && expect(go('o', j)).not.toBeNull());
-      const [total, streak, touched] = [r.total, r.streak, r.now!.open.length > 0];
+      scratchCurrent(5, r.desk[0]!).cells.forEach((c, j) => c.k === 2 && expect(go('o', j)).not.toBeNull());
+      const [total, streak, touched] = [r.total, r.streak, r.desk[0]!.open.length > 0];
       expect(go('e')!.got).toBeLessThanOrEqual(0);
       expect([r.caps, r.total, r.streak]).toEqual(touched ? [0, total, 0] : [SCRATCH_TICKETS[w].price, total, streak]);
     }
@@ -2987,10 +2987,60 @@ describe('Rubbelkiosk', () => {
     go('b', p);
     go('o', 8);
     expect(go('w')).not.toBeNull();
-    expect(r.now!.open).toHaveLength(3);
+    expect(r.desk[0]!.open).toHaveLength(3);
     expect(go('o', 5)).toBeNull();
     expect(go('w')).toBeNull();
     for (const bad of [['b', 99], ['a', 0, 1], ['a', 1, -1], ['a', 1, 1.5], ['x', 0], ['g'], ['z']] as any[]) expect((go as any)(...bad)).toBeNull();
+  });
+
+  it('Tisch: mehrere Lose nebeneinander, Nummern gehen nicht verloren, alte Stände laufen weiter', () => {
+    const r = newScratchRun();
+    let at = 1000;
+    const go = (...x: [ScratchStep[0], number?, number?]) => scratchStep(r, 5, [x[0], at, ...x.slice(1)] as ScratchStep);
+    // Zwei Plätze gleich zu Beginn, auch ohne Pause dazwischen
+    expect(go('b', 0, 0)).not.toBeNull();
+    expect(go('b', 0, 1)).not.toBeNull();
+    expect(go('b', 0, 2)).toBeNull();
+    expect(go('b', 0, -1)).toBeNull();
+    at += 300;
+    expect(go('o', 1, 1)).not.toBeNull();
+    expect(r.desk.map((x) => x!.open)).toEqual([[], [1]]);
+    // Der erste Platz geht unberührt zurück: seine Nummer kommt als nächste wieder dran
+    expect(go('e', 0)!.idle).toBe(true);
+    expect(r).toMatchObject({ no: 2, back: [0], done: 0 });
+    expect(go('b', 0, 0)).not.toBeNull();
+    expect(r).toMatchObject({ no: 2, back: [], desk: [{ no: 0 }, { no: 1 }] });
+    const worth = scratchWorth(r, 5, 1);
+    expect(go('e', 1)!.got).toBe(worth);
+    expect(r.desk[1]).toBeNull();
+    // Größerer Tisch: kostet, reicht bis zur letzten Stufe, die Lose bleiben liegen
+    r.caps = 0;
+    expect(go('d')).toBeNull();
+    r.caps = 1e12;
+    for (const n of SCRATCH_TABLE.slice(1)) {
+      expect(go('d')).not.toBeNull();
+      expect([r.desk.length, r.last.length]).toEqual([n, n]);
+    }
+    expect(go('d')).toBeNull();
+    expect(r.desk[0]).toMatchObject({ no: 0 });
+    Object.assign(r, { blower: 1, air: 1 });
+    expect(go('b', 0, 8)).not.toBeNull();
+    expect(go('w', 8)).not.toBeNull();
+    expect([r.desk[0]!.open.length, r.desk[8]!.open.length]).toEqual([0, 3]);
+    r.total = 1e20;
+    expect(go('g')).not.toBeNull();
+    expect(r).toMatchObject({ table: 0, desk: [null, null] });
+
+    // Stand aus der ersten Fassung mit angefangenem Los
+    const e = engineOf('scratch');
+    const s = e.setup(1, cleanOptions(e, {}), seeded(1), 0) as any;
+    const { desk, last, back, table, ...old } = newScratchRun();
+    s.seats[0].run = { ...old, n: 2, start: 1000, t: 1300, no: 1, last: 1000, now: { i: 0, no: 0, luck: 0, golden: 4, price: 0, open: [2] } };
+    e.shift!(s, 50);
+    expect(s.seats[0].run).toMatchObject({ desk: [{ no: 0, open: [2] }, null], last: [1050, 0], back: [], table: 0 });
+    expect(s.seats[0].run).not.toHaveProperty('now');
+    e.move(s, 0, { t: 'go', from: 2, q: [['o', 1400, 0], ['e', 1500], ['b', 1600, 0, 1]] }, seeded(1), 2000);
+    expect(s.seats[0].run).toMatchObject({ n: 5, done: 1, desk: [null, { no: 1 }] });
   });
 
   it('Roboter: egal wie oft gerechnet wird, Preise, Pause, Neueröffnung', () => {
@@ -3015,7 +3065,7 @@ describe('Rubbelkiosk', () => {
     r.stickers = [1, 2];
     const more = scratchPoints(r);
     expect(scratchStep(r, 5, ['g', 2000])).not.toBeNull();
-    expect(r).toMatchObject({ points: more, shops: 1, caps: 0, open: 0, plan: 0, now: null, stickers: [1, 2] });
+    expect(r).toMatchObject({ points: more, shops: 1, caps: 0, open: 0, plan: 0, desk: [null, null], stickers: [1, 2] });
     SCRATCH_PERKS.forEach((_, i) => expect(scratchStep(r, 5, ['x', 2000, i])).not.toBeNull());
     expect(scratchStep(r, 5, ['x', 2000, 0])).toBeNull();
     r.total *= 1e10;
@@ -3040,7 +3090,7 @@ describe('Rubbelkiosk', () => {
     expect(() => e.move(s, 0, { t: 'go', from: 5, q: [['b', t0 + 800, 5]] }, seeded(1), t0 + 1000)).toThrow();
     const later = structuredClone(s);
     e.shift!(later, 5 * 86_400_000);
-    expect(later.seats[0].run.last - s.seats[0].run.last).toBe(5 * 86_400_000);
+    expect(later.seats[0].run.last[0] - s.seats[0].run.last[0]).toBe(5 * 86_400_000);
     expect(later.seats[1].run.start).toBe(0);
     expect(e.deadline!(s)).toBe(t0 + 600_000);
     expect(e.tick!(s, t0 + 600_000, seeded(1))).toBe(true);

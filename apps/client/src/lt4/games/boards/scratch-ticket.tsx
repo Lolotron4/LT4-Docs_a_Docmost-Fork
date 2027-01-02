@@ -1,12 +1,12 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
-// Das Los auf dem Tresen: Felder mit Symbolen, darüber die Rubbelschicht.
+// Ein Los auf dem Tisch: Felder mit Symbolen, darüber die Rubbelschicht.
 import { useMemo } from "react";
 import { Text } from "@mantine/core";
 import { useTranslation } from "react-i18next";
 import { scratchCurrent, scratchGold, scratchLines, ScratchNow, scratchOver, ScratchRun, SCRATCH_TICKETS, SCRATCH_TOOLS, scratchUnit } from "@docmost/editor-ext";
 import { Die } from "../parts";
 import { ScratchSymbol, TICKET_THEMES } from "./scratch-art";
-import { ScratchFoil } from "./scratch-foil";
+import { ScratchFoil, ScratchHand } from "./scratch-foil";
 import { TICKETS } from "./scratch-names";
 import classes from "./scratch.module.css";
 
@@ -37,7 +37,7 @@ function winners(i: number, cells: ReturnType<typeof scratchCurrent>["cells"], o
   }
 }
 
-export function ScratchCard({ r, now, seed, can, big, onOpen }: { r: ScratchRun; now: ScratchNow; seed: number; can: boolean; big: (n: number, small?: number) => string; onOpen: (c: number) => boolean }) {
+export function ScratchCard({ r, now, seed, can, big, hand, zoomed, onZoom, onOpen }: { r: ScratchRun; now: ScratchNow; seed: number; can: boolean; big: (n: number, small?: number) => string; hand: (h: ScratchHand | null) => void; zoomed: boolean; onZoom: () => void; onOpen: (c: number) => boolean }) {
   const { t } = useTranslation();
   const { i, no, open } = now;
   const ticket = scratchCurrent(seed, now);
@@ -52,14 +52,14 @@ export function ScratchCard({ r, now, seed, can, big, onOpen }: { r: ScratchRun;
   const instant = rule === "cave" || rule === "pick";
   return (
     <div
-      className={classes.ticket} data-gold={ticket.gold || undefined} data-ticket={SCRATCH_TICKETS[i].id}
+      className={classes.ticket} data-gold={ticket.gold || undefined} data-ticket={SCRATCH_TICKETS[i].id} data-cols={cols}
       style={{ background: `linear-gradient(160deg, ${theme.from}, ${theme.to})`, color: theme.ink, "--cell": theme.cell, maxWidth: cols * 104 + 40 } as React.CSSProperties}
     >
       <div className={classes.head}>
-        <Text fw={800} size="lg" lh={1.1}>{t(TICKETS[i][0])}</Text>
-        {ticket.gold ? <span className={classes.gold}>{t("Golden ticket")} × {scratchGold(r)}</span> : <Text size="10px" opacity={0.75}>Nr. {String(no + 1).padStart(6, "0")}</Text>}
+        <button type="button" className={classes.title} onClick={onZoom} aria-pressed={zoomed} title={zoomed ? t("Make ticket smaller") : t("Enlarge ticket")}>{t(TICKETS[i][0])}</button>
+        {ticket.gold ? <span className={classes.gold}><span className={classes.long}>{t("Golden ticket")} </span>× {scratchGold(r)}</span> : <Text size="10px" opacity={0.75} className={classes.long}>Nr. {String(no + 1).padStart(6, "0")}</Text>}
       </div>
-      <Text size="xs" lh={1.3} mb={8}>{t(TICKETS[i][1])}</Text>
+      <Text size="xs" lh={1.3} mb={8} className={classes.long}>{t(TICKETS[i][1])}</Text>
       <div className={classes.field} style={{ aspectRatio: `${w} / ${h}` }}>
         {cells.map((cell, c) => {
           const seen = open.includes(c);
@@ -76,12 +76,12 @@ export function ScratchCard({ r, now, seed, can, big, onOpen }: { r: ScratchRun;
               <span aria-hidden className={classes.inner}>
                 {rule === "match" ? <b className={classes.number}>{cell.n}</b> : rule === "duel" ? <span className={classes.die}><Die n={cell.n!} color={c < 3 ? "#e03131" : "#1971c2"} size={64} /></span> : <ScratchSymbol i={i} k={cell.k} />}
                 {rule === "oven" && cell.k === 4 && <b className={classes.times}>× {cell.n}</b>}
-                {amount && <span className={classes.amount}>{amount}</span>}
+                {amount && <span className={classes.amount}>{amount.replace(/\u00a0/g, " ")}</span>}
               </span>
             </button>
           );
         })}
-        <ScratchFoil boxes={boxes} open={open} over={over} disabled={!can} size={tool.size} need={tool.need} instant={instant} colors={ticket.gold ? ["#ffe066", "#e6a100"] : theme.foil} onOpen={onOpen} />
+        <ScratchFoil boxes={boxes} open={open} over={over} disabled={!can} size={tool.size} need={tool.need} instant={instant} colors={ticket.gold ? ["#ffe066", "#e6a100"] : theme.foil} hand={hand} onOpen={onOpen} />
       </div>
     </div>
   );

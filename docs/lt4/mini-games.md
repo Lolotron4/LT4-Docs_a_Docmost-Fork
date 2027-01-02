@@ -229,6 +229,11 @@ geht also nicht. Wer Rubbellose als Thema trotzdem nicht möchte, schaltet das S
 | Sternschnuppen | Sterne zählen, Brocken halbieren, Sonnen verdoppeln |
 | Tresorknacker | drei Schlüssel, selten, aber 25-fach |
 
+- **Tisch**: Mehrere Lose liegen nebeneinander, am Anfang zwei. Größere Tische im Kiosk bieten Platz für 3, 4, 6 und 9 Lose. Ein
+  Zug mit der Maus oder dem Finger rubbelt über alle hinweg. Lose, bei denen ein Feld etwas kosten kann (Kristallhöhle, Drei
+  Wünsche, Wetterbericht, Sternschnuppen), gehen nur auf, wenn der Zug auf ihnen beginnt. Ein Klick auf den Namen vergrößert ein
+  Los. **Tisch füllen** legt auf alle freien Plätze die zuletzt gewählte Sorte, **Fertige einlösen** räumt alles ab, was ganz
+  aufgerubbelt ist.
 - **Einlösen** geht jederzeit und bringt, was gerade offen liegt. Ein unberührtes Los lässt sich zurücklegen oder gegen eine andere
   Sorte tauschen, der Preis kommt zurück. Wer bei Wetterbericht und Sternschnuppen erst ein Eckchen
   freirubbelt, kann schlechte Felder zugedeckt lassen. Bei Kristallhöhle und Drei Wünsche springen Felder darum sofort ganz auf.
@@ -241,7 +246,7 @@ geht also nicht. Wer Rubbellose als Thema trotzdem nicht möchte, schaltet das S
 - **Album**: 24 Sticker in vier Serien und 36 Erfolge bleiben für immer.
 
 Spielende, Speichern, Weiterlaufen bei geschlossenem Fenster und Aufbewahrung sind wie beim Hardware-Klicker. Mit Tastatur:
-Tab und Enter öffnen einzelne Felder, die Leertaste löst ein oder kauft dasselbe Los noch einmal.
+Tab und Enter öffnen einzelne Felder. Die Leertaste löst fertige Lose ein, sonst das zuletzt gerubbelte, und füllt danach den Tisch.
 
 ### Quizduell mit eigenen Fragen
 
@@ -1095,6 +1100,7 @@ aufbewahrt werden. Gespeicherte Spielstände vom Hardware-Tycoon sind davon nich
 - Rubbelkiosk: Was auf einem Los steht, würfelt `scratch-tickets.ts` aus Startzahl, Losnummer und Glück aus, die Wirtschaft steht in
   `scratch.ts` (Schritte mit Uhrzeit wie beim Klicker). `scratch-foil.tsx` ist die Rubbelschicht: Messpunkte entscheiden, ab wann ein
   Feld offen ist, gespeichert werden nur offene Felder. Neues Los: hinten an `SCRATCH_TICKETS` anfügen, dazu Regel, Bilder und Text.
+  Die Lose auf dem Tisch stehen in `desk`, Stände der ersten Fassung mit nur einem Los (`now`) stellt `scratchFix` um.
   Ein Spiel, das im Hintergrund weiterläuft, bekommt in `catalog.ts` `idle: true`.
 - Paketpost: `post.ts` leitet Schilder und Pakete jeder Schicht aus dem Startwert ab. Der Browser rechnet mit 20 Schritten pro
   Sekunde vor und schickt alle paar Sekunden seine Handgriffe, der Server spielt sie nach. Neue Aufgaben: `PLANS`, `postGates` und

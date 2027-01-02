@@ -5,7 +5,12 @@
   gap: 12px;
   align-items: start;
 }
-/* Kiosk: Markise oben, Tresen aus Holz */
+/* Kiosk: Markise oben, Tisch aus Holz */
+@media (min-width: 1001px) {
+  .layout[data-wide] {
+    grid-template-columns: minmax(300px, 11fr) minmax(280px, 6fr);
+  }
+}
 .kiosk {
   position: relative;
   display: flex;
@@ -31,6 +36,9 @@
     radial-gradient(circle at 17px 0, #d9480f 16.5px, transparent 17px) 0 0 / 68px 17px repeat-x,
     radial-gradient(circle at 17px 0, #fff4e6 16.5px, transparent 17px) 34px 0 / 68px 17px repeat-x;
 }
+.top button {
+  flex-shrink: 0;
+}
 .bank {
   display: flex;
   align-items: center;
@@ -41,6 +49,7 @@
   font-variant-numeric: tabular-nums;
 }
 .counter {
+  container-type: inline-size;
   width: 100%;
   flex: 1;
   display: flex;
@@ -49,10 +58,68 @@
   justify-content: center;
   gap: 10px;
 }
+.layout[data-wide] .counter {
+  justify-content: flex-start;
+}
+/* Tisch: ein Platz je Los */
+.desk {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 10px;
+  /* Die Knöpfe einer Reihe stehen auf gleicher Höhe */
+  align-items: end;
+  width: 100%;
+  user-select: none;
+}
+.desk[data-places="6"],
+.desk[data-places="9"] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+@container (max-width: 430px) {
+  .desk[data-places] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.place {
+  position: relative;
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.place[data-zoom] {
+  grid-column: 1 / -1;
+}
+.buttons {
+  display: flex;
+  gap: 5px;
+  width: 100%;
+  max-width: 260px;
+}
+.title {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: clamp(12px, 6.5cqw, 18px);
+  font-weight: 800;
+  line-height: 1.1;
+  text-align: left;
+  cursor: zoom-in;
+}
+.title[aria-pressed="true"] {
+  cursor: zoom-out;
+}
+@container (max-width: 290px) {
+  .long {
+    display: none;
+  }
+}
 .ticket {
   position: relative;
   width: 100%;
-  padding: 14px 18px 18px;
+  padding: clamp(8px, 4cqw, 14px) clamp(9px, 5cqw, 18px) clamp(9px, 5cqw, 18px);
   border-radius: 10px;
   box-shadow: 0 10px 22px #0007;
   animation: deal 0.22s ease-out;
@@ -124,6 +191,9 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
+  /* Nichts darf unter der Schicht hervorschauen */
+  overflow: hidden;
+  border-radius: inherit;
   user-select: none;
 }
 .inner > svg {
@@ -139,24 +209,36 @@
   width: 58%;
 }
 .number {
-  font-size: clamp(20px, 4.5vw, 34px);
+  font-size: clamp(13px, 9cqw, 34px);
   line-height: 1.1;
 }
 .amount {
   max-width: 100%;
-  padding: 0 4px;
+  padding: 0 clamp(1px, 1cqw, 4px);
   border-radius: 6px;
   background: #ffffffd9;
-  font-size: 12px;
+  font-size: clamp(8px, 4.1cqw, 12px);
+  letter-spacing: -0.01em;
   font-weight: 700;
   line-height: 1.35;
   white-space: nowrap;
+}
+/* Vier schmale Felder nebeneinander: „1,07 Mrd.“ passt nur in zwei Zeilen */
+@container (max-width: 290px) {
+  .ticket[data-cols="4"] .amount {
+    white-space: normal;
+    text-align: center;
+    line-height: 1;
+  }
+  .ticket[data-cols="4"] .inner > svg {
+    width: 44%;
+  }
 }
 .times {
   position: absolute;
   top: 44%;
   color: #fff;
-  font-size: 22px;
+  font-size: clamp(12px, 6cqw, 22px);
   text-shadow: 0 1px 3px #000c;
 }
 .foil,
@@ -186,11 +268,33 @@
   pointer-events: none;
 }
 .empty {
-  max-width: 290px;
-  padding: 30px 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 130px;
+  padding: 10px 6px;
   border: 2px dashed #fff4e666;
   border-radius: 12px;
-  text-align: center;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.empty b {
+  font-size: 28px;
+  line-height: 1;
+}
+.empty:hover:not(:disabled) {
+  background: #fff4e61f;
+}
+.empty:disabled {
+  cursor: default;
+}
+.empty:focus-visible {
+  outline: 3px solid #74c0fc;
 }
 .won {
   position: absolute;
@@ -199,7 +303,7 @@
   left: 50%;
   pointer-events: none;
   color: #ffe066;
-  font-size: 34px;
+  font-size: clamp(20px, 12cqw, 34px);
   font-weight: 900;
   white-space: nowrap;
   text-shadow: 0 2px 8px #000c;
@@ -207,7 +311,9 @@
 }
 .won[data-bad] {
   color: #ffc9c9;
-  font-size: 22px;
+  font-size: clamp(13px, 7cqw, 22px);
+  white-space: normal;
+  text-align: center;
 }
 @keyframes rise {
   from {

@@ -129,6 +129,7 @@ export function ToolPicture({ n, size = 38 }: { n: number; size?: number }) {
   return <svg width={size} height={size} viewBox="0 0 48 48" aria-hidden style={{ flexShrink: 0 }}>{TOOL_ART[n]}</svg>;
 }
 const UPGRADES: Record<string, ReactNode> = {
+  table: <><rect x="4" y="13" width="40" height="17" rx="3" fill="#a0602f" /><path d="M9 30v12M39 30v12" stroke="#7f4a22" strokeWidth="4" strokeLinecap="round" /><rect x="8" y="16" width="9" height="11" rx="1.5" fill="#ffd43b" /><rect x="19.5" y="16" width="9" height="11" rx="1.5" fill="#74c0fc" /><rect x="31" y="16" width="9" height="11" rx="1.5" fill="#8ce99a" /></>,
   luck: <><path d="M9 6v18a15 15 0 0 0 30 0V6h-9v18a6 6 0 0 1-12 0V6z" fill="#868e96" />{dots([[13.5, 12, 1.7], [34.5, 12, 1.7], [14, 24, 1.7], [34, 24, 1.7], [24, 34.5, 1.7]], "#343a40")}</>,
   plan: <><path d="M8 4h32v40H8z" fill="#fff3bf" stroke="#f08c00" strokeWidth="2.4" /><path d="M14 13h12M14 21h9M14 29h12" stroke="#e67700" strokeWidth="3" strokeLinecap="round" /><path d="m33 36V14m-5 6 5-6 5 6" fill="none" stroke="#2f9e44" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round" /></>,
   motor: <><polygon points={star(24, 24, 21, 10, 0.78)} fill="#495057" /><circle cx="24" cy="24" r="8" fill="#ffd43b" /></>,

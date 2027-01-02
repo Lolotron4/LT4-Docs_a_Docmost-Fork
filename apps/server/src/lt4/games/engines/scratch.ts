@@ -1,7 +1,7 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
-// "Rubbelkiosk": jede Person rubbelt an ihrem eigenen Tresen. Der Browser rechnet vor und schickt Käufe und
+// "Rubbelkiosk": jede Person rubbelt an ihrem eigenen Tisch. Der Browser rechnet vor und schickt Käufe und
 // freigerubbelte Felder gebündelt mit Uhrzeit, der Server rechnet sie mit demselben Code nach (lib/arcade/scratch).
-import { newScratchRun, ScratchRun, scratchStep, ScratchStep, scratchTo } from '@docmost/editor-ext';
+import { newScratchRun, scratchFix, ScratchRun, scratchStep, ScratchStep, scratchTo } from '@docmost/editor-ext';
 import { best, fail, GameEngine, log, LogEntry, range } from '../types';
 
 /** Älter dürfen nachgereichte Schritte nicht sein, z. B. nach einer Netzstörung */
@@ -80,15 +80,19 @@ export const scratch: GameEngine<ScratchState> = {
   },
   shift(s, ms) {
     for (const { run } of s.seats) {
+      scratchFix(run);
       if (!run.start) continue;
       run.start += ms;
       run.t += ms;
-      if (run.last) run.last += ms;
+      run.last = run.last.map((x) => x && x + ms);
     }
   },
   /** Die anderen brauchen nicht jedes Feld, ihr Browser rechnet die Roboter selbst weiter */
   quiet: (m) => (m?.t === 'go' && m.show !== true ? 'own' : false),
-  view: (s) => ({ seed: s.seed, goal: s.goal, limit: s.limit, seats: s.seats, log: s.log }),
+  view(s) {
+    for (const { run } of s.seats) scratchFix(run);
+    return { seed: s.seed, goal: s.goal, limit: s.limit, seats: s.seats, log: s.log };
+  },
   deadline(s) {
     const ends = s.seats.filter((x) => !x.done).map((x) => endOf(s, x.run)).filter(Number.isFinite);
     return ends.length ? Math.min(...ends) : null;

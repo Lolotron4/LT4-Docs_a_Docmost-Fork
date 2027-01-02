@@ -20,6 +20,9 @@ export const SCRATCH_TOOLS = [
 export const SCRATCH_SKILL = [10, 25, 50, 100, 175, 275, 400, 600];
 export const SCRATCH_LUCK_MAX = 25;
 export const SCRATCH_BLOWERS = 5;
+/** Plätze für Lose auf dem Tisch je Ausbaustufe, und was die nächste Stufe kostet */
+export const SCRATCH_TABLE = [2, 3, 4, 6, 9];
+const TABLE_COST = [300, 20_000, 3e6, 1e9];
 
 /** Verbesserungen für Treuepunkte, bleiben für immer. Reihenfolge nicht ändern, nur hinten anfügen */
 export const SCRATCH_PERKS = [
@@ -58,7 +61,7 @@ export const SCRATCH_GOALS: [ScratchGoalKind, number][] = [
   ["shops", 1], ["shops", 10], ["perks", SCRATCH_PERKS.length],
 ];
 
-/** Das Los auf dem Tresen */
+/** Ein Los auf dem Tisch */
 export interface ScratchNow {
   i: number;
   no: number;
@@ -78,9 +81,9 @@ export interface ScratchRun {
   /** gewonnen seit der Eröffnung und insgesamt */
   won: number;
   total: number;
-  /** gekaufte Lose insgesamt = Nummer des nächsten Loses, und wann zuletzt */
+  /** höchste vergebene Losnummer + 1, und Nummern unberührt zurückgelegter Lose: die kommen zuerst wieder dran */
   no: number;
-  last: number;
+  back: number[];
   /** eingelöst: insgesamt und je Sorte in diesem Kiosk */
   done: number;
   hand: number[];
@@ -94,7 +97,10 @@ export interface ScratchRun {
   /** Laubbläser: Stufe und Ladung */
   blower: number;
   air: number;
-  now: ScratchNow | null;
+  /** Ausbaustufe des Tisches, das Los auf jedem Platz, und wann dort zuletzt eines hingelegt wurde */
+  table: number;
+  desk: (ScratchNow | null)[];
+  last: number[];
   streak: number;
   points: number;
   spent: number;
@@ -109,13 +115,13 @@ export interface ScratchRun {
 }
 /**
  * Schritt: Art, Uhrzeit, Werte.
- * b = Los i kaufen (ein unberührtes geht dabei zurück), o = Feld i öffnen, e = einlösen oder unberührt zurücklegen, w = Laubbläser, f = nächste Sorte freischalten, a = n Roboter für Sorte i,
- * t = Werkzeug, l = Glück, p = Gewinnplan, m = Motoren, v = Laubbläser ausbauen, g = neu eröffnen, x = Verbesserung i, h = nur weiterrechnen
+ * b = Los i auf Platz n legen (ein unberührtes dort geht zurück), o = Feld i auf Platz n öffnen, e = Platz n einlösen oder unberührt zurücklegen, w = Laubbläser auf Platz n,
+ * f = nächste Sorte freischalten, a = n Roboter für Sorte i, d = größerer Tisch, t = Werkzeug, l = Glück, p = Gewinnplan, m = Motoren, v = Laubbläser ausbauen, g = neu eröffnen, x = Verbesserung i, h = nur weiterrechnen
  */
-export type ScratchStep = [kind: "b" | "o" | "e" | "w" | "f" | "a" | "t" | "l" | "p" | "m" | "v" | "g" | "x" | "h", at: number, a?: number, b?: number];
+export type ScratchStep = [kind: "b" | "o" | "e" | "w" | "f" | "a" | "d" | "t" | "l" | "p" | "m" | "v" | "g" | "x" | "h", at: number, a?: number, b?: number];
 
 const MAX = 1e300;
-/** Schneller hintereinander gibt es keine Lose */
+/** Schneller hintereinander gibt es auf demselben Platz keine Lose */
 export const SCRATCH_GAP = 250;
 /** Ein Roboter rubbelt ohne Ausbau so lange an einem Los */
 export const SCRATCH_BOT_MS = 12_000;
@@ -126,9 +132,17 @@ const BOT_GROWTH = 1.22;
 export function newScratchRun(): ScratchRun {
   const none = SCRATCH_TICKETS.map(() => 0);
   return {
-    n: 0, start: 0, t: 0, caps: 0, won: 0, total: 0, no: 0, last: 0, done: 0, hand: [...none], open: 0, bots: [...none], tool: 0, luck: 0, plan: 0, motor: 0,
-    blower: 0, air: 0, now: null, streak: 0, points: 0, spent: 0, perks: [], shops: 0, gold: 0, best: 0, top: { streak: 0, lines: 0, deep: 0, vault: 0 }, stickers: [], goals: [],
+    n: 0, start: 0, t: 0, caps: 0, won: 0, total: 0, no: 0, back: [], done: 0, hand: [...none], open: 0, bots: [...none], tool: 0, luck: 0, plan: 0, motor: 0,
+    blower: 0, air: 0, table: 0, desk: [null, null], last: [0, 0], streak: 0, points: 0, spent: 0, perks: [], shops: 0, gold: 0, best: 0, top: { streak: 0, lines: 0, deep: 0, vault: 0 }, stickers: [], goals: [],
   };
+}
+/** Stände von früher kannten nur ein Los: Es liegt jetzt auf dem ersten Platz */
+export function scratchFix(r: ScratchRun) {
+  if (r.desk) return;
+  const old = r as unknown as { now?: ScratchNow | null; last?: number };
+  const [now, last] = [old.now ?? null, old.last ?? 0];
+  delete old.now;
+  Object.assign(r, { back: [], table: 0, desk: [now, null], last: [last, 0] });
 }
 export const scratchHas = (r: ScratchRun, id: ScratchPerk) => r.perks.includes(SCRATCH_PERKS.findIndex((p) => p.id === id));
 
@@ -204,6 +218,7 @@ export const scratchLuckCost = (r: ScratchRun): number | null => (r.luck < SCRAT
 export const scratchPlanCost = (r: ScratchRun) => Math.ceil(50 * 3.2 ** r.plan);
 export const scratchMotorCost = (r: ScratchRun): number | null => (r.motor < 15 ? 20_000 * 12 ** r.motor : null);
 export const scratchBlowerCost = (r: ScratchRun): number | null => (r.blower < SCRATCH_BLOWERS ? 5_000 * 60 ** r.blower : null);
+export const scratchTableCost = (r: ScratchRun): number | null => TABLE_COST[r.table] ?? null;
 /** Preis für n weitere Roboter der Sorte i; für Probelose gibt es keine */
 export function scratchBotCost(r: ScratchRun, i: number, n = 1): number {
   return Math.ceil((SCRATCH_TICKETS[i].price * 110 * 1.7 ** i * BOT_GROWTH ** r.bots[i] * (BOT_GROWTH ** n - 1)) / (BOT_GROWTH - 1));
@@ -222,7 +237,7 @@ export const scratchNextPoint = (r: ScratchRun) => POINT * (r.points + scratchPo
 // --------------------------------------------------------------------- Schritte
 
 const tickets = new Map<string, ScratchTicket>();
-/** Was auf dem Los auf dem Tresen steht */
+/** Was auf einem Los steht */
 export function scratchCurrent(seed: number, now: ScratchNow): ScratchTicket {
   const key = `${seed}/${now.i}/${now.no}/${now.luck}/${now.golden}`;
   let t = tickets.get(key);
@@ -232,11 +247,12 @@ export function scratchCurrent(seed: number, now: ScratchNow): ScratchTicket {
   }
   return t;
 }
-/** Was das Los auf dem Tresen gerade brächte, in Kronkorken */
-export function scratchWorth(r: ScratchRun, seed: number): number {
-  if (!r.now) return 0;
-  const t = scratchCurrent(seed, r.now);
-  const v = scratchValue(r.now.i, t.cells, r.now.open) * scratchUnit(r, r.now.i);
+/** Was das Los auf Platz p gerade brächte, in Kronkorken */
+export function scratchWorth(r: ScratchRun, seed: number, p = 0): number {
+  const now = r.desk[p];
+  if (!now) return 0;
+  const t = scratchCurrent(seed, now);
+  const v = scratchValue(now.i, t.cells, now.open) * scratchUnit(r, now.i);
   // Abzüge werden nie vervielfacht
   return v > 0 ? v * (t.gold ? scratchGold(r) : 1) * scratchStreak(r) : v;
 }
@@ -268,10 +284,12 @@ function pay(r: ScratchRun, cost: number | null): boolean {
   return true;
 }
 /** Unberührtes Los zurück ins Regal: Geld zurück, und das nächste Los bekommt wieder diese Nummer */
-function putBack(r: ScratchRun) {
-  r.caps += r.now!.price;
-  r.no = r.now!.no;
-  r.now = null;
+function putBack(r: ScratchRun, p: number) {
+  const { price, no } = r.desk[p]!;
+  r.caps += price;
+  r.back = [...r.back, no].sort((a, b) => a - b);
+  while (r.back.at(-1) === r.no - 1) r.no = r.back.pop()!;
+  r.desk[p] = null;
 }
 const int = (v: unknown, min: number, max: number): v is number => Number.isInteger(v) && (v as number) >= min && (v as number) <= max;
 
@@ -292,6 +310,7 @@ export interface ScratchResult {
 /** Führt einen Schritt aus; null = geht nicht. Danach kann nur die Uhr weitergelaufen sein. */
 export function scratchStep(r: ScratchRun, seed: number, step: ScratchStep): ScratchResult | null {
   const [kind, at, a, b] = step;
+  scratchFix(r);
   if (!Number.isSafeInteger(at) || at < r.t) return null;
   if (!r.start) r.start = r.t = at;
   scratchTo(r, at);
@@ -299,38 +318,44 @@ export function scratchStep(r: ScratchRun, seed: number, step: ScratchStep): Scr
   switch (kind) {
     case "h":
       break;
-    case "b":
-      if (r.now?.open.length || !int(a, 0, r.open) || (r.last && at < r.last + SCRATCH_GAP)) return null;
-      if (r.now) putBack(r);
+    case "b": {
+      const p = b ?? 0;
+      if (!int(a, 0, r.open) || !int(p, 0, r.desk.length - 1) || r.desk[p]?.open.length || (r.last[p] && at < r.last[p] + SCRATCH_GAP)) return null;
+      if (r.desk[p]) putBack(r, p);
       if (!pay(r, scratchPrice(r, a))) return null;
-      r.now = { i: a, no: r.no++, luck: scratchLuck(r), golden: scratchHas(r, "gold") ? 8 : 4, price: scratchPrice(r, a), open: [] };
-      r.last = at;
+      r.desk[p] = { i: a, no: r.back.shift() ?? r.no++, luck: scratchLuck(r), golden: scratchHas(r, "gold") ? 8 : 4, price: scratchPrice(r, a), open: [] };
+      r.last[p] = at;
       break;
+    }
     case "o": {
-      if (!r.now) return null;
-      const { cells } = scratchCurrent(seed, r.now);
-      if (!int(a, 0, cells.length - 1) || r.now.open.includes(a) || scratchOver(r.now.i, cells, r.now.open)) return null;
-      r.now.open.push(a);
+      const now = r.desk[b ?? 0];
+      if (!now) return null;
+      const { cells } = scratchCurrent(seed, now);
+      if (!int(a, 0, cells.length - 1) || now.open.includes(a) || scratchOver(now.i, cells, now.open)) return null;
+      now.open.push(a);
       break;
     }
     case "w": {
-      if (!r.now || r.air < 1 - 1e-9) return null;
-      const more = scratchSweep(r.now.i, scratchCurrent(seed, r.now).cells, r.now.open);
+      const now = r.desk[a ?? 0];
+      if (!now || r.air < 1 - 1e-9) return null;
+      const more = scratchSweep(now.i, scratchCurrent(seed, now).cells, now.open);
       if (!more.length) return null;
       r.air = Math.max(0, r.air - 1);
-      r.now.open.push(...more);
+      now.open.push(...more);
       break;
     }
     case "e": {
-      if (!r.now) return null;
-      const { i, open } = r.now;
+      const p = a ?? 0;
+      const now = r.desk[p];
+      if (!now) return null;
+      const { i, open } = now;
       if (!open.length) {
-        putBack(r);
+        putBack(r, p);
         out.idle = true;
         break;
       }
-      const t = scratchCurrent(seed, r.now);
-      const got = scratchWorth(r, seed);
+      const t = scratchCurrent(seed, now);
+      const got = scratchWorth(r, seed, p);
       const price = scratchPrice(r, i);
       out.got = got;
       out.gold = t.gold;
@@ -353,7 +378,7 @@ export function scratchStep(r: ScratchRun, seed: number, step: ScratchStep): Scr
       r.done++;
       r.hand[i]++;
       if (t.sticker >= 0 && !r.stickers.includes(t.sticker)) r.stickers.push((out.sticker = t.sticker));
-      r.now = null;
+      r.desk[p] = null;
       break;
     }
     case "f":
@@ -367,6 +392,14 @@ export function scratchStep(r: ScratchRun, seed: number, step: ScratchStep): Scr
     case "t":
       if (!pay(r, scratchToolCost(r))) return null;
       r.tool++;
+      break;
+    case "d":
+      if (!pay(r, scratchTableCost(r))) return null;
+      r.table++;
+      while (r.desk.length < SCRATCH_TABLE[r.table]) {
+        r.desk.push(null);
+        r.last.push(0);
+      }
       break;
     case "l":
       if (!pay(r, scratchLuckCost(r))) return null;
@@ -391,7 +424,7 @@ export function scratchStep(r: ScratchRun, seed: number, step: ScratchStep): Scr
       const early = scratchHas(r, "start");
       Object.assign(r, {
         points: r.points + more, shops: r.shops + 1, caps: early ? 1_000 : 0, won: 0, open: early ? 2 : 0, bots: r.bots.map(() => 0), tool: scratchHas(r, "tool") ? 3 : 0,
-        luck: 0, plan: 0, motor: 0, blower: 0, air: 0, now: null, streak: 0, hand: scratchHas(r, "skill") ? r.hand : r.hand.map(() => 0),
+        luck: 0, plan: 0, motor: 0, blower: 0, air: 0, table: 0, desk: [null, null], last: [0, 0], streak: 0, hand: scratchHas(r, "skill") ? r.hand : r.hand.map(() => 0),
       });
       break;
     }
