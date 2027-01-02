@@ -49,7 +49,7 @@ import {
   scratchSweep, SCRATCH_TABLE, scratchTicket, SCRATCH_TICKETS, scratchTo, scratchUnit, SCRATCH_VAULT, scratchValue, scratchWorth,
 } from '@docmost/editor-ext';
 import {
-  newPwSave, PW, PW_GROUND, PW_HALL, PW_KINDS, PW_ORDERS, PW_PAINT, PW_SIZE, pwApply, pwGround, pwHall, PwKind, pwLoad, pwMirror, pwMix, pwOrder, pwPattern, pwPress, pwRotate, pwRun, pwSave, pwSaw, PwCommand, PwWorld,
+  newPwSave, PW, PW_CUTS, PW_GROUND, PW_KINDS, PW_ORDERS, PW_PAINT, PW_SIZE, PW_TURNS, pwApply, pwGround, pwHall, PwKind, pwLoad, pwMirror, pwMix, pwOrder, pwPattern, pwPress, pwRotate, pwRun, pwSave, pwSaw, pwTunnelEnd, PwCommand, PwWorld,
 } from '@docmost/editor-ext';
 import {
   hpAddress, hpCarry, hpCleared, hpCost, hpDone, hpHall, HP_HALLS, hpInHeap, hpOver, hpPort, hpPullMs, HP_RACK, hpReach, hpSpeed, hpStep, HpStep, hpTangle, HP_UPGRADES, HpWorld, newHpWorld,
@@ -3114,7 +3114,9 @@ describe('Musterwerk', () => {
   const p = pwPattern;
   const at = (x: number, y: number) => y * PW_SIZE + x;
   /** Leere Karte mit allen Gebäuden; der Boden lässt sich im Test frei belegen */
-  const world = (order = PW_ORDERS.length): PwWorld => ({ ...pwLoad({ ...newPwSave(5), order }), ground: new Uint8Array(PW_SIZE * PW_SIZE) });
+  const HALL = 58;
+  /** Technik wie in alten Spielständen: Halle 4 × 4 ab Feld 58 */
+  const world = (order = PW_ORDERS.length, tech = [1, 4, 0, 0, 0]): PwWorld => ({ ...pwLoad({ ...newPwSave(5), order, lvl: [0, 0, 0, 0, ...tech] }), ground: new Uint8Array(PW_SIZE * PW_SIZE) });
   /** Baut aus Zeichnungen: [Gebäude, x, y, Richtung, Länge] */
   const put = (w: PwWorld, ...list: [PwKind, number, number, number, number?][]) => {
     for (const [kind, x, y, dir, n = 1] of list) {
@@ -3140,7 +3142,7 @@ describe('Musterwerk', () => {
 
   it('Aufträge: verschieden, alle Gebäude kommen vor, Zufallsmuster bleiben gleich', () => {
     expect(new Set(PW_ORDERS.map((o) => o.pattern)).size).toBe(PW_ORDERS.length);
-    expect(['belt', 'miner', ...PW_ORDERS.flatMap((o) => o.unlock)].sort()).toEqual([...PW_KINDS].sort());
+    expect(['belt', 'miner', ...PW_ORDERS.flatMap((o) => o.unlock), 'tunnel', 'exit'].sort()).toEqual([...PW_KINDS].sort());
     for (let i = 24; i < 200; i++) {
       const o = pwOrder(77, i);
       expect(o).toEqual(pwOrder(77, i));
@@ -3151,12 +3153,12 @@ describe('Musterwerk', () => {
 
   it('jede Karte hat alle Rohstoffe in der Nähe und die Halle ist frei', () => {
     for (let seed = 0; seed < 60; seed++) {
-      const g = pwGround(seed * 7919);
+      const g = pwGround(seed * 7919, 1);
       const near = new Set<number>();
       g.forEach((v, i) => {
-        if (v && pwHall(i)) throw new Error('hall');
+        if (v && pwHall({ lvl: [0, 0, 0, 0, 12] }, i)) throw new Error('hall');
         const [dx, dy] = [(i % PW_SIZE) - 60, Math.floor(i / PW_SIZE) - 60];
-        if (v && dx * dx + dy * dy < 32 * 32) near.add(v);
+        if (v && dx * dx + dy * dy < 35 * 35) near.add(v);
       });
       expect([...near].sort()).toEqual([1, 2, 3, 4, 5, 6]);
     }
@@ -3164,7 +3166,7 @@ describe('Musterwerk', () => {
 
   it('Bänder: volle Leistung, keine Fliese geht verloren', () => {
     const w = world(0);
-    const y = PW_HALL.y;
+    const y = HALL;
     // Zwei Förderer speisen dasselbe Band, zusammen eine Fliese pro Sekunde
     mine(w, 40, y, 0, 1);
     mine(w, 42, y - 1, 1, 1);
@@ -3196,7 +3198,7 @@ describe('Musterwerk', () => {
 
   it('Säge, Drehen, Presse, Färben, Mischen in einer Fabrik', () => {
     const w = world(PW_ORDERS.findIndex((o) => o.id === 'clover'));
-    const y = PW_HALL.y;
+    const y = HALL;
     // Gelb und Blau zu Grün, damit ein Kreuz färben und in die Halle
     mine(w, 40, y - 2, 0, 5);
     put(w, ['mixer', 41, y - 2, 0], ['belt', 42, y - 2, 0, 3], ['belt', 45, y - 2, 1, 2]);
@@ -3230,7 +3232,7 @@ describe('Musterwerk', () => {
   });
 
   it('Kreuzung, Verteiler und Sortierer', () => {
-    const y = PW_HALL.y;
+    const y = HALL;
     const w = world();
     mine(w, 40, y, 0, 1);
     mine(w, 42, y - 2, 1, 2);
@@ -3261,7 +3263,7 @@ describe('Musterwerk', () => {
 
   /** Echte Karte: vom nächsten Vorkommen der Fliese ein Band in die Halle legen */
   const start = (s: ReturnType<typeof newPwSave>): PwCommand => {
-    const g = pwGround(s.seed);
+    const g = pwGround(s.seed, s.map);
     let cell = -1;
     g.forEach((v, i) => {
       const far = (c: number) => Math.abs((c % PW_SIZE) - 60) + Math.abs(Math.floor(c / PW_SIZE) - 60);
@@ -3269,8 +3271,8 @@ describe('Musterwerk', () => {
     });
     const list: [number, number, number][] = [];
     let [x, y] = [cell % PW_SIZE, Math.floor(cell / PW_SIZE)];
-    while (!pwHall(at(x, y))) {
-      const dir = x < 58 ? 0 : x > 61 ? 2 : y < 58 ? 1 : 3;
+    while (!pwHall(s, at(x, y))) {
+      const dir = x < 59 ? 0 : x > 61 ? 2 : y < 59 ? 1 : 3;
       list.push([at(x, y), list.length ? PW.belt : PW.miner, dir]);
       if (dir % 2) y += dir === 1 ? 1 : -1;
       else x += dir ? -1 : 1;
@@ -3299,7 +3301,7 @@ describe('Musterwerk', () => {
 
   it('nur Freigeschaltetes, nur an erlaubten Stellen, Ausbau nur mit Geld', () => {
     const w = world(0);
-    pwApply(w, ['b', 0, [[at(3, 3), PW.miner, 0], [at(4, 3), PW.saw, 0], [at(PW_HALL.x, PW_HALL.y), PW.belt, 0], [at(5, 3), PW.belt, 1]]]);
+    pwApply(w, ['b', 0, [[at(3, 3), PW.miner, 0], [at(4, 3), PW.saw, 0], [at(HALL, HALL), PW.belt, 0], [at(5, 3), PW.belt, 1]]]);
     expect(w.count).toBe(1);
     pwApply(w, ['u', 0, 0]);
     expect(w.lvl[0]).toBe(0);
@@ -3323,7 +3325,7 @@ describe('Musterwerk', () => {
     // Fenster einen Tag zu: höchstens eine Minute wird nachgeholt
     e.move(s, 0, { t: 'go', from: 1, to: 99_999, q: [] }, seeded(1), t0 + 86_400_000);
     expect(s.worlds[0].w.t).toBe(150 + 620);
-    for (const m of [null, {}, { t: 'go', from: 9, to: 1, q: [] }, { t: 'go', from: 1, to: 1, q: [['b', 1, [[-1, 1, 0]]]] }, { t: 'go', from: 1, to: 1, q: [['b', 1, [[5, 99, 0]]]] }, { t: 'go', from: 1, to: 1, q: [['u', 1, 7]] }, { t: 'go', from: 1, to: 1, q: [['x', 1]] }]) {
+    for (const m of [null, {}, { t: 'go', from: 9, to: 1, q: [] }, { t: 'go', from: 1, to: 1, q: [['b', 1, [[-1, 1, 0]]]] }, { t: 'go', from: 1, to: 1, q: [['b', 1, [[5, 99, 0]]]] }, { t: 'go', from: 1, to: 1, q: [['u', 1, 9]] }, { t: 'go', from: 1, to: 1, q: [['b', 1, [[5, 3, 0, -1]]]] }, { t: 'go', from: 1, to: 1, q: [['x', 1]] }]) {
       expect(() => e.move(s, 0, m, seeded(1), t0 + 86_400_000)).toThrow();
     }
     // Nach 30 Minuten Spielzeit ist Schluss
@@ -3349,11 +3351,130 @@ describe('Musterwerk', () => {
     expect(e.active(s)).toEqual([1]);
     s.worlds[0].w.order = 8;
     s.worlds[0].w.have = 1e6;
-    s.worlds[0].w.lvl = [7, 7, 7, 7];
+    s.worlds[0].w.lvl.fill(7, 0, 4);
     expect(e.result(s)).toBeNull();
     s.worlds[0].w.order = 9;
     e.move(s, 1, { t: 'go', from: 1, to: 60, q: [] }, seeded(1), t0 + 7_000);
     expect(e.result(s)).toMatchObject({ winners: [1] });
+  });
+
+  it('Sägemuster und Drehwinkel: je Gebäude, erst nach dem Ausbau, bleiben beim Drehen und Speichern', () => {
+    expect(pwSaw(p('123/456/712'), 0b101000101)).toEqual([p('103/000/702'), p('020/456/010')]);
+    expect(pwRotate(p('123/456/700'), 1)).toBe(p('412/753/006'));
+    expect(pwRotate(p('123/456/700'), 4)).toBe(p('007/654/321'));
+    for (let k = 1; k < 8; k++) expect(pwRotate(pwRotate(p('123/456/712'), k), 8 - k)).toBe(p('123/456/712'));
+    // Jedes Sägemuster und jede Drehung genau einmal
+    expect(new Set(PW_CUTS.flat()).size).toBe(PW_CUTS.flat().length);
+    expect(PW_TURNS.flat().sort()).toEqual([1, 2, 3, 4, 5, 6, 7]);
+
+    const row = 0b111;
+    const low = world();
+    put(low, ['saw', 41, HALL, 0]);
+    pwApply(low, ['f', 0, at(41, HALL), row]);
+    expect(low.b[at(41, HALL)]).toBe(0);
+    const w = world(24, [1, 4, 2, 2, 0]);
+    mine(w, 40, HALL, 0, 1);
+    put(w, ['belt', 42, HALL, 0], ['belt', 41, HALL - 1, 3], ['belt', 41, HALL + 1, 1]);
+    pwApply(w, ['b', 0, [[at(41, HALL), PW.saw, 0, row]]]);
+    pwRun(w, [], 60);
+    expect(w.a[at(41, HALL - 1)]).toBe(p('111/000/000'));
+    expect(w.a[at(42, HALL)]).toBe(p('000/111/111'));
+    // Drehen behält das Muster, auch gespeichert; zu hohe Stufen und leere Muster werden abgelehnt
+    pwApply(w, ['b', 60, [[at(41, HALL), PW.saw, 1]]]);
+    for (const bad of [0b10000, 511, 512]) pwApply(w, ['f', 60, at(41, HALL), bad]);
+    expect(pwLoad(pwSave(w)).b[at(41, HALL)]).toBe(row);
+    pwApply(w, ['b', 60, [[at(50, 9), PW.turner, 0, 4], [at(50, 10), PW.turner, 0, 1]]]);
+    expect([w.b[at(50, 9)], w.b[at(50, 10)]]).toEqual([4, 0]);
+  });
+
+  it('Förderer in Reihe: nur so viele wie ausgebaut schieben durch', () => {
+    const sold = (row: number, n: number) => {
+      const w = world(24, [1, row, 0, 0, 0]);
+      // Schnelle Bänder, sonst bremst das Band ab dem vierten Förderer
+      w.lvl[0] = 2;
+      for (let k = 0; k < n; k++) mine(w, 50 - k, HALL, 0, 1);
+      put(w, ['belt', 51, HALL, 0, 7]);
+      pwRun(w, [], 1000);
+      return w.sold;
+    };
+    expect(sold(0, 2)).toBe(sold(0, 1));
+    expect(sold(1, 2)).toBeGreaterThan(sold(0, 1) * 1.8);
+    expect(sold(1, 4)).toBe(sold(1, 2));
+    expect(sold(4, 5)).toBeGreaterThan(sold(3, 5));
+    expect(sold(4, 8)).toBe(sold(4, 5));
+  });
+
+  it('Halle wächst von 3 × 3 auf 15 × 15, verdrängt Gebäude und nimmt weiter an', () => {
+    const w = world(0, [0, 0, 0, 0, 0]);
+    const size = () => range(PW_SIZE * PW_SIZE).filter((c) => pwHall(w, c)).length;
+    mine(w, 46, 60, 0, 1);
+    put(w, ['belt', 47, 60, 0, 12]);
+    expect(size()).toBe(9);
+    pwApply(w, ['u', 0, 4]);
+    expect(size()).toBe(9);
+    w.coins = 1e9;
+    for (let k = 4; k <= 15; k++) {
+      pwApply(w, ['u', 0, 4]);
+      expect(size()).toBe(k * k);
+    }
+    const coins = w.coins;
+    pwApply(w, ['u', 0, 4]);
+    expect([size(), w.coins]).toEqual([225, coins]);
+    expect(w.count).toBe(7);
+    pwRun(w, [], 200);
+    expect(w.sold).toBeGreaterThan(3);
+    // Technik für Gebäude, die es noch nicht gibt, ist gesperrt
+    pwApply(w, ['u', 0, 6]);
+    pwApply(w, ['u', 0, 8]);
+    expect(w.lvl.slice(6)).toEqual([0, 0, 0]);
+  });
+
+  it('Tunnel: unterquert 3, 5 oder 7 Felder mit voller Bandleistung, keine Fliese geht verloren', () => {
+    const line = (level: number, under: number) => {
+      const w = world(24, [1, 4, 0, 0, level]);
+      for (const x of [40, 41, 42]) mine(w, x, HALL, 0, 1);
+      put(w, ['belt', 43, HALL, 0], ['tunnel', 44, HALL, 0], ['trash', 45, HALL, 0], ['exit', 45 + under, HALL, 0], ['belt', 46 + under, HALL, 0, 12 - under]);
+      pwRun(w, [], 1000);
+      return w;
+    };
+    expect(line(0, 1).sold).toBe(0);
+    [3, 5, 7].forEach((max, i) => {
+      expect(line(i + 1, max).sold).toBeGreaterThan(125);
+      expect(line(i + 1, max + 1).sold).toBe(0);
+    });
+    // Ein zweiter Eingang gleicher Richtung nimmt sich den Ausgang, quer liegende stören nicht
+    const w = world(24, [1, 4, 0, 0, 3]);
+    put(w, ['tunnel', 10, 10, 0], ['exit', 16, 10, 0], ['tunnel', 13, 8, 1], ['exit', 13, 12, 1], ['exit', 14, 10, 2]);
+    expect(pwTunnelEnd(w, at(10, 10))).toBe(at(16, 10));
+    expect(pwTunnelEnd(w, at(16, 10))).toBe(at(10, 10));
+    expect(pwTunnelEnd(w, at(13, 8))).toBe(at(13, 12));
+    put(w, ['tunnel', 12, 10, 0]);
+    expect(pwTunnelEnd(w, at(10, 10))).toBe(-1);
+    expect(pwTunnelEnd(w, at(16, 10))).toBe(at(12, 10));
+    // Verstopft: Es staut sich und läuft danach weiter; zerlegt gerechnet kommt dasselbe heraus
+    const jam = world(24, [1, 4, 0, 0, 1]);
+    mine(jam, 40, HALL, 0, 1);
+    put(jam, ['tunnel', 41, HALL, 0], ['exit', 44, HALL, 0]);
+    pwRun(jam, [], 400);
+    const before = items(jam);
+    pwRun(jam, [], 500);
+    expect(items(jam)).toBe(before);
+    expect(jam.a[at(44, HALL)]).toBe(PW_GROUND[1]);
+    const again = { ...pwLoad(JSON.parse(JSON.stringify(pwSave(jam)))), ground: jam.ground };
+    for (const x of [jam, again]) put(x, ['belt', 45, HALL, 0, 13]);
+    pwRun(jam, [], 900);
+    for (let t = 510; t <= 900; t += 13) pwRun(again, [], t);
+    expect(pwSave(again)).toEqual(pwSave(jam));
+    expect(jam.sold).toBeGreaterThan(10);
+  });
+
+  it('alte Spielstände: gleiche Karte, Halle 4 × 4, Förderer schieben weiter durch', () => {
+    const { map: _, ...rest } = newPwSave(5);
+    const w = pwLoad({ ...rest, lvl: [2, 1, 0, 0] });
+    expect(w.lvl).toEqual([2, 1, 0, 0, 1, 4, 0, 0, 0]);
+    expect(w.ground).toBe(pwGround(5));
+    expect(pwHall(w, at(58, 58)) && !pwHall(w, at(57, 58))).toBe(true);
+    expect(pwLoad(pwSave(w)).ground).toBe(w.ground);
   });
 
   it('Schnelligkeit: eine volle Fabrik rechnet eine Minute in Bruchteilen einer Sekunde', () => {

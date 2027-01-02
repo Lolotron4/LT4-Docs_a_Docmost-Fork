@@ -14,12 +14,23 @@ export const pwPattern = (text: string) => [...text.replace(/\//g, "")].reduce((
 export const pwCell = (pattern: number, i: number) => (pattern >> (3 * i)) & 7;
 /** Fliese neu zusammensetzen: Stein i kommt von Stelle from(i), -1 = leer */
 const build = (pattern: number, from: number[]) => from.reduce((n, at, i) => (at < 0 ? n : n | (pwCell(pattern, at) << (3 * i))), 0);
-const ROTATE = [6, 3, 0, 7, 4, 1, 8, 5, 2];
+/** Die acht äußeren Steine im Uhrzeigersinn; eine Achteldrehung schiebt sie um eine Stelle weiter */
+const RING = [0, 1, 2, 5, 8, 7, 6, 3];
 const MIRROR = [2, 1, 0, 5, 4, 3, 8, 7, 6];
-export const pwRotate = (p: number) => build(p, ROTATE);
+/** Dreht im Uhrzeigersinn um eighths × 45 Grad */
+export function pwRotate(p: number, eighths = 2) {
+  const from = [0, 1, 2, 3, 4, 5, 6, 7, 8];
+  RING.forEach((at, k) => (from[at] = RING[(k + 8 - eighths) % 8]));
+  return build(p, from);
+}
 export const pwMirror = (p: number) => build(p, MIRROR);
-/** Säge: linke Spalte und der Rest, jeweils an ihrem Platz */
-export const pwSaw = (p: number): [number, number] => [build(p, [0, -1, -1, 3, -1, -1, 6, -1, -1]), build(p, [-1, 1, 2, -1, 4, 5, -1, 7, 8])];
+/** Sägemuster sind neun Bit, eins je Stein: Was gesetzt ist, kommt links heraus. Ohne Einstellung die linke Spalte */
+export const PW_CUT = 0b001001001;
+/** Säge: das Ausgesägte und der Rest, jeweils an ihrem Platz */
+export function pwSaw(p: number, cut = PW_CUT): [number, number] {
+  const part = (on: number) => build(p, Array.from({ length: 9 }, (_, i) => (((cut >> i) & 1) === on ? i : -1)));
+  return [part(1), part(0)];
+}
 /** Presse: top liegt über base */
 export function pwPress(base: number, top: number) {
   let n = 0;
@@ -38,7 +49,7 @@ export function pwMix(a: number, b: number) {
 }
 
 // ---------------------------------------------------------------- Gebäude
-export const PW = { belt: 1, miner: 2, saw: 3, turner: 4, press: 5, painter: 6, mixer: 7, cross: 8, splitter: 9, trash: 10, sorter: 11, mirror: 12 } as const;
+export const PW = { belt: 1, miner: 2, saw: 3, turner: 4, press: 5, painter: 6, mixer: 7, cross: 8, splitter: 9, trash: 10, sorter: 11, mirror: 12, tunnel: 13, exit: 14 } as const;
 export type PwKind = keyof typeof PW;
 export const PW_KINDS = Object.keys(PW) as PwKind[];
 /** Dauer eines Arbeitsgangs in Zehntelsekunden, Stufe 0 */
@@ -46,16 +57,47 @@ export const PW_WORK: Record<number, number> = { [PW.miner]: 20, [PW.saw]: 10, [
 /** Höchstens so viele Gebäude pro Fabrik */
 export const PW_MAX = 3000;
 
-/** Ausbau: 0 Bänder, 1 Förderer, 2 Werkstatt, 3 Farbe */
-export const PW_LEVELS = 8;
+/** Ausbau: 0 Bänder, 1 Förderer, 2 Werkstatt, 3 Farbe, dann die Technik. Reihenfolge nicht ändern: Spielstände merken sich die Nummer */
+export const PW_UPGRADES = ["belts", "miners", "workshop", "paint", "hall", "row", "saw", "turner", "tunnel"] as const;
+/** Nummern der Technik in PW_UPGRADES */
+export const PW_TECH = { hall: 4, row: 5, saw: 6, turner: 7, tunnel: 8 } as const;
 /** Hundertstel Feld pro Zehntelsekunde */
 export const PW_BELT_SPEED = [20, 28, 36, 46, 58, 72, 86, 100];
 /** Prozent */
 export const PW_SPEED = [100, 150, 210, 290, 400, 540, 720, 1000];
 const PRICES = [60, 220, 750, 2_400, 7_500, 22_000, 60_000];
-export const PW_UPGRADES = ["belts", "miners", "workshop", "paint"] as const;
+const TECH_PRICES = [
+  [40, 100, 220, 450, 900, 1_700, 3_200, 6_000, 11_000, 20_000, 35_000, 60_000],
+  [40, 150, 600, 2_000],
+  [150, 500, 1_500, 4_000, 10_000],
+  [80, 300, 1_200],
+  [150, 1_000, 5_000],
+];
 /** Preis der nächsten Stufe, null = voll ausgebaut */
-export const pwUpgradeCost = (kind: number, level: number): number | null => (level >= PRICES.length ? null : Math.round(PRICES[level] * [1, 0.8, 1.2, 1.5][kind]));
+export const pwUpgradeCost = (kind: number, level: number): number | null =>
+  (kind < 4 ? (level >= PRICES.length ? null : Math.round(PRICES[level] * [1, 0.8, 1.2, 1.5][kind])) : (TECH_PRICES[kind - 4][level] ?? null));
+/** So viele Aufträge müssen vorher fertig sein: Säge, Drehtisch und Kreuzung gibt es erst dann */
+export const pwUpgradeFrom = (kind: number): number => [0, 0, 0, 0, 0, 0, 1, 2, 4][kind];
+/** Ausbau in Spielständen von vor der Technik: Halle 4 × 4, Förderer schoben ohne Grenze durch */
+export const PW_OLD_TECH = [1, 4, 0, 0, 0];
+/** Kantenlänge der Halle */
+export const pwHallSize = (level: number) => 3 + level;
+/** So viele Förderer schieben höchstens hintereinander durch */
+export const pwRowMax = (level: number) => 1 + level;
+/** So viele Felder darf ein Tunnel höchstens unterqueren */
+export const pwTunnelMax = (level: number) => [0, 3, 5, 7][level];
+/** Sägemuster, die mit der jeweiligen Stufe dazukommen: Spalten, Zeilen, Mitte und Ecken, Diagonalen und Schachbrett; zuletzt jedes eigene */
+export const PW_CUTS = [[PW_CUT], [0b010010010, 0b100100100], [0b000000111, 0b000111000, 0b111000000], [0b000010000, 0b101000101], [0b100010001, 0b001010100, 0b101010101]];
+/** Drehungen in Achteln im Uhrzeigersinn, je Stufe: 90° rechts; 90° links; 180°; 45° und 135° in beide Richtungen */
+export const PW_TURNS = [[2], [6], [4], [1, 7, 3, 5]];
+/** Gebäude mit Einstellung: Muster des Sortierers, Sägemuster, Drehung. 0 = Grundeinstellung */
+export const pwHasSetting = (kind: number) => kind === PW.sorter || kind === PW.saw || kind === PW.turner;
+export function pwSettingOk(lvl: number[], kind: number, value: number): boolean {
+  if (!value || kind === PW.sorter) return pwHasSetting(kind);
+  if (kind === PW.turner) return PW_TURNS.slice(0, lvl[PW_TECH.turner] + 1).some((list) => list.includes(value));
+  if (kind !== PW.saw || value >= 511) return false;
+  return lvl[PW_TECH.saw] >= PW_CUTS.length || PW_CUTS.slice(0, lvl[PW_TECH.saw] + 1).some((list) => list.includes(value));
+}
 
 // ---------------------------------------------------------------- Rohstoffe
 /** Vorkommen im Boden, Nummer = Wert auf der Karte (ab 1) */

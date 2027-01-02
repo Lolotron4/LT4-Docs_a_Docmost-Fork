@@ -5,7 +5,8 @@ import { ActionIcon, Badge, Button, Group, Progress, Stack, Text, Tooltip, useCo
 import { IconArrowBackUp, IconHome, IconMinus, IconPlus, IconRotateClockwise } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import {
-  PW, PW_BATCH, PW_HZ, PW_KINDS, PW_MAX, PW_SIZE, PW_UPGRADES, pwCanBuild, pwCell, pwHall, PwKind, pwNext, pwOrder, pwOver, pwUnlocked, pwUpgradeCost, PwWorld,
+  PW, PW_BATCH, PW_CUT, PW_CUTS, PW_DX, PW_DY, PW_HZ, PW_KINDS, PW_MAX, PW_SIZE, PW_TECH, PW_TURNS, PW_UPGRADES, pwAvailable, pwCanBuild, pwCell, pwHall, pwHallSize, pwHasSetting, PwKind, pwNext, pwOrder, pwOver, PwPlaced as Placed,
+  pwRowMax, pwRowPlace, pwTunnelEnd, pwTunnelMax, pwUnlocked, pwUpgradeCost, pwUpgradeFrom, PwWorld,
 } from "@docmost/editor-ext";
 import { formatBig } from "../big-number";
 import { BoardProps } from "../board-types";
@@ -15,17 +16,16 @@ import { formatClock, SeatChips } from "../parts";
 import { SaveButton } from "../tycoon-saves";
 import { isTyping } from "../use-directions";
 import { usePatterns } from "../use-patterns";
-import { Ghost, kindName, Look, paintFactory, PatternPicture } from "./patterns-art";
-import { BUILDINGS, COLOR_NAMES, ORDER_HINTS, ORDER_NAMES, UPGRADE_HINTS, UPGRADE_NAMES } from "./patterns-names";
+import { cutPicture, Ghost, kindName, Look, paintFactory, PatternPicture, turnText } from "./patterns-art";
+import { BUILDINGS, COLOR_NAMES, ORDER_HINTS, ORDER_NAMES, SAW_STEPS, TURNER_STEPS, UPGRADE_HINTS, UPGRADE_NAMES } from "./patterns-names";
 import classes from "./patterns.module.css";
 
 type Tool = PwKind | "hand" | "remove" | "select" | "paste";
-type Placed = [number, number, number];
 interface Clip {
   w: number;
   h: number;
-  /** [x, y, Gebäude, Richtung] */
-  list: [number, number, number, number][];
+  /** [x, y, Gebäude, Richtung, Einstellung] */
+  list: [number, number, number, number, number][];
 }
 interface Hud {
   t: number;
@@ -77,17 +77,32 @@ export function beltPlan(w: PwWorld, trail: number[], rot: number): Placed[] {
     const came = i ? direction(trail[i - 1], cell) : -1;
     const dir = last ? came : direction(cell, trail[i + 1]);
     const old = w.kind[cell];
-    if (pwHall(cell) || (old && old !== PW.belt)) return;
+    if (pwHall(w, cell) || (old && old !== PW.belt)) return;
     if (old) {
       const front = pwNext(cell, w.dir[cell]);
       // Am Anfang nur ein loses Ende weiterführen, am Ende einmünden
-      if (last || w.dir[cell] === dir || (!i && front >= 0 && (w.kind[front] || pwHall(front)))) return;
+      if (last || w.dir[cell] === dir || (!i && front >= 0 && (w.kind[front] || pwHall(w, front)))) return;
       if (i && came === dir && (w.dir[cell] - dir) % 2) return void out.push([cell, cross ? PW.cross : PW.belt, dir]);
     }
     out.push([cell, PW.belt, dir]);
   });
   return out;
 }
+
+/** Eingang und Ausgang: so weit gezogen, wie es die Ausbaustufe erlaubt; nur getippt in voller Länge */
+export function tunnelPlan(w: PwWorld, from: number, to: number, rot: number): Placed[] {
+  const [[ax, ay], [bx, by]] = [xy(from), xy(to)];
+  const [dx, dy] = [bx - ax, by - ay];
+  const flat = Math.abs(dx) >= Math.abs(dy);
+  const dir = from === to ? rot : flat ? (dx > 0 ? 0 : 2) : dy > 0 ? 1 : 3;
+  const max = pwTunnelMax(w.lvl[PW_TECH.tunnel]) + 1;
+  const far = from === to ? max : Math.min(max, Math.abs(flat ? dx : dy));
+  const [x, y] = [ax + PW_DX[dir] * far, ay + PW_DY[dir] * far];
+  return [[from, PW.tunnel, dir], ...(x >= 0 && y >= 0 && x < PW_SIZE && y < PW_SIZE ? [[y * PW_SIZE + x, PW.exit, dir] as Placed] : [])];
+}
+/** Grundeinstellung, im Spielstand als 0 */
+const PLAIN: Record<number, number> = { [PW.saw]: PW_CUT, [PW.turner]: 2 };
+const settingOf = (w: PwWorld, cell: number) => (pwHasSetting(w.kind[cell]) ? w.b[cell] : 0);
 
 export function PatternsBoard(p: BoardProps) {
   const { t } = useTranslation();
@@ -112,6 +127,8 @@ function Factory({ view, game, seat, myTurn, busy, move }: BoardProps) {
   const [hud, setHud] = useState<Hud>(() => hudOf(f.world(), false));
   const [tool, setTool] = useState<Tool>("hand");
   const [rot, setRot] = useState(0);
+  /** Einstellung für neu gebaute Sägen und Drehtische */
+  const [setup, setSetup] = useState({ saw: PW_CUT, turner: 2 });
   const [area, setArea] = useState<[number, number] | null>(null);
   const [clip, setClip] = useState<Clip | null>(null);
   const [mark, setMark] = useState<number | null>(null);
@@ -127,7 +144,8 @@ function Factory({ view, game, seat, myTurn, busy, move }: BoardProps) {
   const nextNews = useRef(1);
   const can = active && !hud.over;
   const w0 = f.world();
-  const unlocked = pwUnlocked(hud.order);
+  const levels = hud.lvl.split(",").map(Number);
+  const unlocked = pwAvailable({ order: hud.order, lvl: levels });
   const order = pwOrder(w0.seed, hud.order);
   const goal = w0.goal;
   const orderName = (i: number) => {
@@ -145,7 +163,7 @@ function Factory({ view, game, seat, myTurn, busy, move }: BoardProps) {
   /** Ändert Felder in einem Rutsch und merkt sich, was vorher dort stand */
   const change = (put: Placed[], gone: number[]) => {
     const w = f.world();
-    const fits = put.filter(([c, k, d]) => pwCanBuild(w, c, k) && !(w.kind[c] === k && w.dir[c] === d));
+    const fits = put.filter(([c, k, d, x]) => pwCanBuild(w, c, k) && !(w.kind[c] === k && w.dir[c] === d && (x === undefined || x === settingOf(w, c))));
     const drop = gone.filter((c) => w.kind[c]);
     if (!fits.length && !drop.length) return false;
     if (w.count + fits.filter(([c]) => !w.kind[c]).length > PW_MAX) {
@@ -153,7 +171,7 @@ function Factory({ view, game, seat, myTurn, busy, move }: BoardProps) {
       return false;
     }
     const back = { put: [] as Placed[], gone: [] as number[] };
-    for (const c of [...fits.map((x) => x[0]), ...drop]) w.kind[c] ? back.put.push([c, w.kind[c], w.dir[c]]) : back.gone.push(c);
+    for (const c of [...fits.map((x) => x[0]), ...drop]) w.kind[c] ? back.put.push([c, w.kind[c], w.dir[c], settingOf(w, c)]) : back.gone.push(c);
     past.current = [...past.current.slice(-49), back];
     setUndos(past.current.length);
     send(fits, drop);
@@ -174,13 +192,16 @@ function Factory({ view, game, seat, myTurn, busy, move }: BoardProps) {
     if (!clip) return [];
     const [cx, cy] = xy(cell);
     const [ox, oy] = [cx - Math.floor((clip.w - 1) / 2), cy - Math.floor((clip.h - 1) / 2)];
-    return clip.list.filter(([x, y]) => ox + x >= 0 && oy + y >= 0 && ox + x < PW_SIZE && oy + y < PW_SIZE).map(([x, y, k, d]) => [(oy + y) * PW_SIZE + ox + x, k, d]);
+    return clip.list.filter(([x, y]) => ox + x >= 0 && oy + y >= 0 && ox + x < PW_SIZE && oy + y < PW_SIZE).map(([x, y, k, d, s]) => [(oy + y) * PW_SIZE + ox + x, k, d, s]);
   };
   const turn = (back = false) => {
-    if (tool === "paste") setClip((c) => c && { w: c.h, h: c.w, list: c.list.map(([x, y, k, d]) => [c.h - 1 - y, x, k, (d + 1) % 4]) });
+    if (tool === "paste") setClip((c) => c && { w: c.h, h: c.w, list: c.list.map(([x, y, k, d, s]) => [c.h - 1 - y, x, k, (d + 1) % 4, s]) });
     else if (tool === "hand" && mark !== null && f.world().kind[mark]) {
       const w = f.world();
-      change([[mark, w.kind[mark], (w.dir[mark] + (back ? 3 : 1)) % 4]], []);
+      const end = pwTunnelEnd(w, mark);
+      // Ein Tunnel dreht sich als Ganzes um: Aus dem Eingang wird der Ausgang
+      if (end >= 0) change([mark, end].map((c): Placed => [c, w.kind[c] === PW.tunnel ? PW.exit : PW.tunnel, (w.dir[c] + 2) % 4]), []);
+      else change([[mark, w.kind[mark], (w.dir[mark] + (back ? 3 : 1)) % 4]], []);
     } else setRot((r) => (r + (back ? 3 : 1)) % 4);
     playSound("tick");
   };
@@ -195,11 +216,16 @@ function Factory({ view, game, seat, myTurn, busy, move }: BoardProps) {
   const place = (cell: number) => {
     const w = f.world();
     const kind = PW[tool as PwKind];
-    if (w.kind[cell] === kind && w.dir[cell] === rot) return;
-    if (change([[cell, kind, rot]], [])) return playSound("place");
+    const setting = tool === "saw" || tool === "turner" ? setup[tool] : undefined;
+    if (w.kind[cell] === kind && w.dir[cell] === rot && (setting === undefined || (settingOf(w, cell) || PLAIN[kind]) === setting)) return;
+    if (change([setting === undefined ? [cell, kind, rot] : [cell, kind, rot, setting]], [])) {
+      const most = pwRowMax(w.lvl[PW_TECH.row]);
+      if (kind === PW.miner && pwRowPlace(w, cell) > most) say(most > 1 ? t("Only {{n}} diggers in a row pass their tiles on. Coins buy more below.", { n: most }) : t("This digger cannot pass its tiles through the one in front yet. Coins buy that below."));
+      return playSound("place");
+    }
     if (trail.current.length <= 1) {
       playSound("error");
-      if (kind === PW.miner && !pwHall(cell)) say(t("Diggers only work on a deposit, the colored areas in the ground."));
+      if (kind === PW.miner && !pwHall(w, cell)) say(t("Diggers only work on a deposit, the colored areas in the ground."));
     }
   };
 
@@ -224,6 +250,7 @@ function Factory({ view, game, seat, myTurn, busy, move }: BoardProps) {
     if (tool === "remove") return w.kind[at] ? { cells: [[at, 0, 0]], ok: () => false } : null;
     const ok = (cell: number, kind: number) => pwCanBuild(w, cell, kind);
     if (tool === "paste") return { cells: clipAt(at), ok: (c, k) => ok(c, k) && !w.kind[c] };
+    if (tool === "tunnel") return { cells: tunnelPlan(w, trail.current[0] ?? at, at, rot), ok };
     return { cells: tool === "belt" ? beltPlan(w, trail.current.length ? trail.current : [at], rot) : [[at, PW[tool], rot]], ok };
   };
   const live = useRef({ zoomBy, setLook, home, ghost, say, dark, area, mark, orderName, t });
@@ -313,7 +340,7 @@ function Factory({ view, game, seat, myTurn, busy, move }: BoardProps) {
     trail.current = before.length ? (tool === "belt" ? extend(before, cell) : [...before, cell]) : [cell];
     if (tool === "select") setArea([trail.current[0], cell]);
     else if (tool === "remove") change([], before.length ? extend([before[before.length - 1]], cell) : [cell]) && playSound("take");
-    else if (tool !== "belt" && tool !== "paste") place(cell);
+    else if (!["belt", "paste", "tunnel"].includes(tool)) place(cell);
   };
   const down = (e: React.PointerEvent) => {
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -372,6 +399,10 @@ function Factory({ view, game, seat, myTurn, busy, move }: BoardProps) {
         if (cell !== null) reach(cell);
         const w = f.world();
         if (tool === "belt" && trail.current.length) playSound(change(beltPlan(w, trail.current, rot), []) ? "place" : "error");
+        if (tool === "tunnel" && trail.current.length) {
+          const plan = tunnelPlan(w, trail.current[0], trail.current[trail.current.length - 1], rot);
+          playSound(plan.length === 2 && plan.every(([c, k]) => pwCanBuild(w, c, k)) && change(plan, []) ? "place" : "error");
+        }
         if (tool === "paste" && cell !== null) playSound(change(clipAt(cell).filter(([c]) => !w.kind[c]), []) ? "place" : "error");
       } else if (!d.moved && cell !== null) {
         if (d.button === 2 && tool !== "hand") choose("hand");
@@ -391,17 +422,20 @@ function Factory({ view, game, seat, myTurn, busy, move }: BoardProps) {
     const xs = cells.map((c) => xy(c)[0]);
     const ys = cells.map((c) => xy(c)[1]);
     const [x0, y0] = [Math.min(...xs), Math.min(...ys)];
-    setClip({ w: Math.max(...xs) - x0 + 1, h: Math.max(...ys) - y0 + 1, list: cells.map((c) => [xy(c)[0] - x0, xy(c)[1] - y0, w.kind[c], w.dir[c]]) });
+    setClip({ w: Math.max(...xs) - x0 + 1, h: Math.max(...ys) - y0 + 1, list: cells.map((c) => [xy(c)[0] - x0, xy(c)[1] - y0, w.kind[c], w.dir[c], settingOf(w, c)]) });
     choose("paste");
   };
   const upgrade = (i: number) => {
     const w = f.world();
     const cost = pwUpgradeCost(i, w.lvl[i]);
-    if (cost === null || w.coins < cost) return playSound("error");
+    if (cost === null || w.coins < cost || w.order < pwUpgradeFrom(i)) return playSound("error");
     f.act(["u", i]);
     playSound("powerup");
     setHud(hudOf(w, false));
   };
+
+  /** Gebäude samt Gegenstück, falls es ein Tunnel ist */
+  const whole = (cell: number) => [cell, pwTunnelEnd(f.world(), cell)].filter((c) => c >= 0);
 
   const keys = useRef((_: KeyboardEvent) => {});
   keys.current = (e) => {
@@ -424,7 +458,7 @@ function Factory({ view, game, seat, myTurn, busy, move }: BoardProps) {
     else if (key === "+") zoomBy(1.3);
     else if (key === "-") zoomBy(1 / 1.3);
     else if (key === "delete" && can && area) change([], inside(area));
-    else if (key === "delete" && can && mark !== null) change([], [mark]);
+    else if (key === "delete" && can && mark !== null) change([], whole(mark));
     else if (pan[key]) setLook({ ...look.current, x: look.current.x + pan[key][0], y: look.current.y + pan[key][1] });
     else return;
     e.preventDefault();
@@ -435,11 +469,20 @@ function Factory({ view, game, seat, myTurn, busy, move }: BoardProps) {
     return () => window.removeEventListener("keydown", on);
   }, []);
 
+  /** Was eine Stufe der Technik bedeutet; short = aktueller Stand für das Schildchen */
+  const stepText = (i: number, level: number, short = false): string => {
+    const id = PW_UPGRADES[i];
+    if (id === "hall") return [pwHallSize(level), pwHallSize(level)].join(short ? "×" : " × ");
+    if (id === "row") return short ? `${pwRowMax(level)}` : t("{{n}} in a row", { n: pwRowMax(level) });
+    if (id === "tunnel") return short ? (level ? `${pwTunnelMax(level)}` : "–") : t("under {{n}} fields", { n: pwTunnelMax(level) });
+    if (short) return `${level} / ${id === "saw" ? SAW_STEPS.length : TURNER_STEPS.length}`;
+    return id === "saw" ? t(SAW_STEPS[level - 1]) : id === "turner" ? t(TURNER_STEPS[level - 1]) : "";
+  };
+
   const w = f.world();
   const marked = mark !== null && w.kind[mark] ? kindName(w.kind[mark]) : null;
   const hint = tool === "paste" ? "Tap where the copy should go. Occupied fields stay as they are." : (EXTRA.find((x) => x[0] === tool)?.[3] ?? BUILDINGS[tool as PwKind][1]);
   const rows = Array.from({ length: 3 }, (_, y) => Array.from({ length: 3 }, (_, x) => t(COLOR_NAMES[pwCell(order.pattern, y * 3 + x)])).join(" ")).join(", ");
-  const levels = hud.lvl.split(",").map(Number);
   const showTurn = can && (tool === "paste" || !["hand", "remove", "select"].includes(tool));
   return (
     <>
@@ -468,11 +511,16 @@ function Factory({ view, game, seat, myTurn, busy, move }: BoardProps) {
                 <Button size="compact-xs" onClick={copy}>{t("Copy")}</Button>
                 <Button size="compact-xs" color="red" variant="light" onClick={() => { change([], inside(area)); setArea(null); playSound("take"); }}>{t("Tear down")}</Button>
               </div>
+            ) : can && (tool === "saw" || tool === "turner") && levels[PW_TECH[tool]] > 0 ? (
+              <div data-setup={tool}><SettingPicks kind={tool} level={levels[PW_TECH[tool]]} value={setup[tool]} pick={(n) => setSetup((x) => ({ ...x, [tool]: n }))} /></div>
             ) : tool === "hand" && marked && can && (
               <div data-inspect={marked}>
                 <b>{t(BUILDINGS[marked][0])}</b>
                 <Button size="compact-xs" variant="default" leftSection={<IconRotateClockwise size={14} />} onClick={() => turn()}>{t("Turn")}</Button>
-                <Button size="compact-xs" color="red" variant="light" onClick={() => { change([], [mark!]); setMark(null); playSound("take"); }}>{t("Tear down")}</Button>
+                <Button size="compact-xs" color="red" variant="light" onClick={() => { change([], whole(mark!)); setMark(null); playSound("take"); }}>{t("Tear down")}</Button>
+                {(marked === "saw" || marked === "turner") && levels[PW_TECH[marked]] > 0 && (
+                  <SettingPicks kind={marked} level={levels[PW_TECH[marked]]} value={w.b[mark!] || PLAIN[PW[marked]]} pick={(n) => { f.act(["f", mark!, n]); setHud((h) => ({ ...h })); }} />
+                )}
                 {marked === "sorter" && (
                   <>
                     <Button size="compact-xs" variant="default" onClick={() => f.act(["f", mark!, 0])}>{t("Learn the next pattern")}</Button>
@@ -521,21 +569,30 @@ function Factory({ view, game, seat, myTurn, busy, move }: BoardProps) {
           </Group>
         )}
       </div>
-      <div className={classes.upgrades}>
-        {PW_UPGRADES.map((id, i) => {
-          const cost = pwUpgradeCost(i, levels[i]);
-          return (
-            <Tooltip key={id} label={t(UPGRADE_HINTS[i])} withArrow zIndex={450}>
-              <Button
-                size="sm" h={46} px={8} variant="default" disabled={!can || cost === null || hud.coins < cost} data-upgrade={id} onClick={() => upgrade(i)}
-                rightSection={<Badge size="sm" variant="light" tt="none">{t("Level {{n}}", { n: levels[i] + 1 })}</Badge>}
-              >
-                <Stack gap={0} align="flex-start"><Text size="xs" fw={600}>{t(UPGRADE_NAMES[i])}</Text><Text size="xs">{cost === null ? t("Maximum") : `🪙 ${formatBig(cost, lang)}`}</Text></Stack>
-              </Button>
-            </Tooltip>
-          );
-        })}
-      </div>
+      {[PW_UPGRADES.slice(0, 4), PW_UPGRADES.slice(4)].map((list, row) => (
+        <div key={row} className={classes.upgrades}>
+          {list.map((id) => {
+            const i = PW_UPGRADES.indexOf(id);
+            const cost = pwUpgradeCost(i, levels[i]);
+            const from = pwUpgradeFrom(i);
+            const next = cost === null ? "" : stepText(i, levels[i] + 1);
+            return (
+              <Tooltip key={id} label={t(UPGRADE_HINTS[i])} withArrow multiline maw={280} zIndex={450}>
+                <Button
+                  size="sm" h={row ? 58 : 46} px={8} variant="default" justify="space-between" disabled={!can || cost === null || hud.coins < cost || hud.order < from} data-upgrade={id} onClick={() => upgrade(i)}
+                  rightSection={<Badge size="sm" variant="light" tt="none">{row ? stepText(i, levels[i], true) : t("Level {{n}}", { n: levels[i] + 1 })}</Badge>}
+                >
+                  <Stack gap={0} align="flex-start">
+                    <Text size="xs" fw={600}>{t(UPGRADE_NAMES[i])}</Text>
+                    {next && <Text size="xs">→ {next}</Text>}
+                    <Text size="xs">{cost === null ? t("Maximum") : hud.order < from ? `🔒 ${t("after {{n}} orders", { n: from })}` : `🪙 ${formatBig(cost, lang)}`}</Text>
+                  </Stack>
+                </Button>
+              </Tooltip>
+            );
+          })}
+        </div>
+      ))}
     </>
   );
 }
@@ -555,4 +612,33 @@ function SorterPicks({ w, value, pick }: { w: PwWorld; value: number; pick: (ite
     </div>
   );
 }
+/** Sägemuster oder Drehung wählen; auf der letzten Stufe lässt sich jedes Sägemuster Stein für Stein antippen */
+function SettingPicks({ kind, level, value, pick }: { kind: "saw" | "turner"; level: number; value: number; pick: (n: number) => void }) {
+  const { t } = useTranslation();
+  if (kind === "turner") return (
+    <div className={classes.picks} role="group" aria-label={t("Angle and direction")}>
+      {PW_TURNS.slice(0, level + 1).flat().map((n) => <button key={n} type="button" data-turn={n} aria-pressed={n === value} onClick={() => pick(n)}><span>{turnText(n)}</span></button>)}
+    </div>
+  );
+  return (
+    <>
+      <div className={classes.picks} role="group" aria-label={t("Cutting pattern")}>
+        {PW_CUTS.slice(0, level + 1).flat().map((n) => <button key={n} type="button" data-cut={n} aria-pressed={n === value} onClick={() => pick(n)}><PatternPicture item={cutPicture(n)} size={28} label={cutLabel(n, t)} /></button>)}
+      </div>
+      {level >= PW_CUTS.length && (
+        <div className={classes.own} role="group" aria-label={t("Own cutting pattern")}>
+          {Array.from({ length: 9 }, (_, i) => (
+            <button
+              key={i} type="button" data-stone={i} aria-pressed={((value >> i) & 1) === 1} aria-label={t("Stone {{n}}", { n: i + 1 })}
+              onClick={() => { const n = value ^ (1 << i); if (n && n !== 511) pick(n); }}
+            />
+          ))}
+        </div>
+      )}
+      <span className={classes.dim}>{t("Orange comes out on the left.")}</span>
+    </>
+  );
+}
+const cutLabel = (cut: number, t: (key: string, o?: Record<string, string>) => string) =>
+  t("Cuts out stones {{list}}", { list: Array.from({ length: 9 }, (_, i) => i + 1).filter((i) => (cut >> (i - 1)) & 1).join(", ") });
 const Fact = ({ label, value }: { label: string; value: string | number }) => <div className={classes.fact}><span>{label}</span><b>{value}</b></div>;
