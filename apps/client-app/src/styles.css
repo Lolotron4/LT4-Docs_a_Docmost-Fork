@@ -66,6 +66,12 @@ html, body, #root { height: 100%; margin: 0; }
 #lt4-print-root [data-callout-type="success"] { background: #ebfbee; }
 #lt4-print-root [data-callout-type="warning"] { background: #fff9db; }
 #lt4-print-root [data-callout-type="danger"] { background: #fff5f5; }
+/* Steckbrief: im Druck kommen die Karten aus dem HTML des Knotens */
+#lt4-print-root .lt4-fact-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin: 0.5em 0 0.75em; }
+#lt4-print-root .lt4-fact-card { padding: 8px 12px; border: 1px solid #ccc; border-radius: 10px; break-inside: avoid; }
+#lt4-print-root .lt4-fact-card p { margin: 0 0 4px; }
+#lt4-print-root .lt4-fact-card ul { margin: 0 0 6px; padding: 0; list-style: none; }
+#lt4-print-root .lt4-fact-card li { padding: 3px 0; overflow-wrap: anywhere; }
 @media print {
   @page { margin: 15mm; }
   body > *:not(#lt4-print-root) { display: none !important; }

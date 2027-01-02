@@ -40,6 +40,7 @@ import {
   IconBrandMinecraft,
   IconServer2,
   IconTerminal2,
+  IconId,
   IconPlaylist,
   IconRadio,
   IconTriangle,
@@ -447,6 +448,15 @@ const CommandGroups: SlashMenuGroupedItemsType = {
       icon: IconHighlight,
       command: ({ editor, range }: CommandProps) =>
         editor.chain().focus().deleteRange(range).insertWordHunt().run(),
+    },
+    {
+      // LT4: Steckbrief (Karten mit Bezeichnung und Wert, Vorlagen im Block)
+      title: "Fact sheet",
+      description: "Cards side by side with labels and values, e.g. PC setup, server or profile.",
+      searchTerms: ["steckbrief", "karten", "karte", "setup", "pc", "hardware", "server", "person", "profil", "datenblatt", "übersicht", "eigenschaften", "infos", "minecraft", "specs", "fact", "sheet", "profile", "cards"],
+      icon: IconId,
+      command: ({ editor, range }: CommandProps) =>
+        editor.chain().focus().deleteRange(range).insertFactSheet().run(),
     },
     {
       // LT4: Timer für Arbeitsphasen und Countdown bis Termin

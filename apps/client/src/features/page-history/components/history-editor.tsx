@@ -94,6 +94,7 @@ export function HistoryEditor({
           "excalidraw",
           "whiteboard",
           "mindmap",
+          "factSheet",
           "noteblock",
           "redstone",
           "drawio",
