@@ -27,7 +27,7 @@ import {
 } from "./friends-service";
 import { previewText } from "./friends-panel";
 import { gameInfo } from "../games/catalog";
-import { GAME_KEY, IGame, IGameState, inviteToast, isShared, MY_GAMES_KEY, openGameAtom } from "../games/games-service";
+import { GAME_KEY, IGame, IGameState, inlineGameAtom, inviteToast, isShared, MY_GAMES_KEY, openGameAtom } from "../games/games-service";
 import { activeChatAtom, friendsDrawerAtom } from "./friends-atoms";
 
 type FriendsEvent =
@@ -59,8 +59,9 @@ export function useFriendsSocket(enabled: boolean) {
   const drawerOpen = useAtomValue(friendsDrawerAtom);
   const [activeChat, setActiveChat] = useAtom(activeChatAtom);
   const [openGame, setOpenGame] = useAtom(openGameAtom);
-  const state = useRef({ drawerOpen, activeChat, openGame });
-  state.current = { drawerOpen, activeChat, openGame };
+  const inlineGame = useAtomValue(inlineGameAtom)?.id ?? null;
+  const state = useRef({ drawerOpen, activeChat, openGame, inlineGame });
+  state.current = { drawerOpen, activeChat, openGame, inlineGame };
   /** Spiel -> war ich zuletzt am Zug? */
   const turns = useRef(new Map<string, boolean>());
   /** Einladungen ohne Chat, die schon gemeldet wurden */
@@ -162,7 +163,7 @@ export function useFriendsSocket(enabled: boolean) {
       if (!myTurn) return void notifications.hide(toast);
       // Gerade selbst gestartet oder allein: Das Fenster geht ohnehin auf
       if (game.seats.length === 1 || isShared(game) || (game.seq === 1 && game.createdBy === me.id)) return;
-      if (before || (state.current.openGame === game.id && document.visibilityState === "visible")) return;
+      if (before || ([state.current.openGame, state.current.inlineGame].includes(game.id) && document.visibilityState === "visible")) return;
       const info = gameInfo(game.game);
       notifications.show({
         id: toast,

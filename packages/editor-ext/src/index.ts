@@ -68,6 +68,7 @@ export * from "./lib/timer";
 export * from "./lib/minecraft-status";
 export * from "./lib/command-block";
 export * from "./lib/fact-sheet";
+export * from "./lib/game-block";
 export * from "./lib/plot";
 export * from "./lib/geometry";
 export * from "./lib/arcade";

@@ -146,7 +146,7 @@ export default function GameWindow({ id, onOpen, onClose }: { id: string; onOpen
         </Modal.Header>
         <Modal.Body className={music ? classes.withPlayer : undefined}>
           {query.data ? (
-            <Content key={id} side={showSide} state={query.data} fetchedAt={query.dataUpdatedAt} onOpen={onOpen} onClose={onClose} onPick={chat?.gamesEnabled ? () => setPicking(true) : undefined} />
+            <GameContent key={id} side={showSide} state={query.data} fetchedAt={query.dataUpdatedAt} onOpen={onOpen} onClose={onClose} onPick={chat?.gamesEnabled ? () => setPicking(true) : undefined} />
           ) : (
             <Center mih={200}>{query.isError ? <Text c="red">{t(errorText(query.error))}</Text> : <Loader />}</Center>
           )}
@@ -172,7 +172,8 @@ function HeaderButton({ label, pressed, onClick, children }: { label: string; pr
   );
 }
 
-function Content({ state, side, fetchedAt, onOpen, onClose, onPick }: { state: IGameState; side: boolean; fetchedAt: number; onOpen: (id: string) => void; onClose: () => void; onPick?: () => void }) {
+/** Spiel ohne Fenster drumherum, auch für den Block auf Seiten (block/inline-game.tsx) */
+export function GameContent({ state, side, fetchedAt, onOpen, onClose, onPick }: { state: IGameState; side: boolean; fetchedAt: number; onOpen: (id: string) => void; onClose: () => void; onPick?: () => void }) {
   const { t, i18n } = useTranslation();
   const { game, seat, view } = state;
   useStateSounds(state);

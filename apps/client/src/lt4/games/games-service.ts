@@ -68,6 +68,9 @@ export const isShared = (game: Pick<IGame, "seats">) => game.seats.some((s) => t
 /** Geöffnetes Spielfenster (Spiel-ID). */
 export const openGameAtom: PrimitiveAtom<string | null> = atom<string | null>(null) as PrimitiveAtom<string | null>;
 
+/** Spiel, das gerade in einem Block auf der Seite läuft. Höchstens eines, damit Tasten eindeutig bleiben. */
+export const inlineGameAtom: PrimitiveAtom<{ block: string; id: string } | null> = atom<{ block: string; id: string } | null>(null) as PrimitiveAtom<{ block: string; id: string } | null>;
+
 const post = async <T>(url: string, body: object = {}) => (await api.post<T>(`/lt4-games/${url}`, body)).data;
 
 export function useGame(id: string) {

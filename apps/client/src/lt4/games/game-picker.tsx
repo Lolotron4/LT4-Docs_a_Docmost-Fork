@@ -11,7 +11,7 @@ import { userAtom } from "@/features/user/atoms/current-user-atom.ts";
 import { useFriendsOverview } from "../friends/friends-service";
 import { PageLinkPicker } from "../friends/page-link-picker";
 import { PresenceAvatar } from "../friends/presence-avatar";
-import { GameInfo, isIdle, OptionDef } from "./catalog";
+import { GameInfo, GameOptions, isIdle, OptionDef, startOptions } from "./catalog";
 import { GameTarget, openGameAtom, startGame, useCreateGame } from "./games-service";
 import { GameBrowser } from "./game-browser";
 import { NO_FILTER } from "./library";
@@ -22,7 +22,7 @@ import classes from "./games.module.css";
 
 const SavedChessSet = lazy(() => import("./boards/chess-set-picker").then((m) => ({ default: m.SavedChessSet })));
 
-export function GamePicker({ opened, onClose, conversationId, round, disabledGames, onCreated, first }: {
+export function GamePicker({ opened, onClose, conversationId, round, disabledGames, onCreated, first, preset }: {
   opened: boolean;
   onClose: () => void;
   /** fehlt im Freunde-Menü: Dann wählt man aus, wer mitspielt, und es geht ohne Chat los. */
@@ -33,6 +33,8 @@ export function GamePicker({ opened, onClose, conversationId, round, disabledGam
   onCreated: () => void;
   /** gleich mit den Einstellungen dieses Spiels beginnen; „Zurück“ schließt dann */
   first?: GameInfo;
+  /** Einstellungen dazu, z. B. aus dem Spiel-Block */
+  preset?: { options: GameOptions; bots: number };
 }) {
   const { t } = useTranslation();
   const small = useMediaQuery("(max-width: 48em)");
@@ -63,7 +65,7 @@ export function GamePicker({ opened, onClose, conversationId, round, disabledGam
       size={game ? "md" : 980} fullScreen={small && !game}
     >
       {game ? (
-        <Setup key={game.id} game={game} conversationId={conversationId} round={round} onBack={first ? onClose : () => setGame(null)} onDone={() => { onCreated(); onClose(); }} />
+        <Setup key={game.id} game={game} preset={game === first ? preset : undefined} conversationId={conversationId} round={round} onBack={first ? onClose : () => setGame(null)} onDone={() => { onCreated(); onClose(); }} />
       ) : (
         <div ref={list}>
           <GameBrowser disabledGames={disabledGames} filter={filter} onFilter={setFilter} onPick={setGame} />
@@ -73,14 +75,40 @@ export function GamePicker({ opened, onClose, conversationId, round, disabledGam
   );
 }
 
-function Setup({ game, conversationId, round, onBack, onDone }: { game: GameInfo; conversationId?: string; round?: boolean; onBack: () => void; onDone: () => void }) {
+export function OptionFields({ game, options, onChange: setOptions }: { game: GameInfo; options: GameOptions; onChange: (change: (old: GameOptions) => GameOptions) => void }) {
+  const { t } = useTranslation();
+  return (
+    <>
+      {(game.options ?? []).filter((o) => !o.when || o.when(options)).map((o) =>
+        o.pages ? (
+          <PageOption key={o.key} option={o} value={String(options[o.key])} onChange={(v) => setOptions((x) => ({ ...x, [o.key]: v }))} />
+        ) : o.values ? (
+          <Select
+            key={o.key} label={t(o.label)} allowDeselect={false} comboboxProps={{ zIndex: 500 }}
+            data={o.values.map((v, i) => ({ value: String(i), label: t(v.label) }))}
+            value={String(o.values.findIndex((v) => v.value === options[o.key]))}
+            onChange={(i) => setOptions((x) => ({ ...x, [o.key]: o.values![Number(i)].value }))}
+          />
+        ) : (
+          <TextInput
+            key={o.key} label={t(o.label)} placeholder={t(o.text!.placeholder)} maxLength={o.text!.max} value={String(options[o.key])}
+            onChange={(e) => {
+              const v = e.currentTarget.value;
+              setOptions((x) => ({ ...x, [o.key]: v }));
+            }}
+          />
+        ),
+      )}
+    </>
+  );
+}
+
+function Setup({ game, preset, conversationId, round, onBack, onDone }: { game: GameInfo; preset?: { options: GameOptions; bots: number }; conversationId?: string; round?: boolean; onBack: () => void; onDone: () => void }) {
   const { t } = useTranslation();
   const open = useSetAtom(openGameAtom);
   const create = useCreateGame();
-  const [options, setOptions] = useState<Record<string, string | number | boolean>>(() =>
-    Object.fromEntries((game.options ?? []).map((o) => [o.key, o.values ? o.values[0].value : ""])),
-  );
-  const [bots, setBots] = useState(0);
+  const [options, setOptions] = useState(() => startOptions(game, preset?.options));
+  const [bots, setBots] = useState(preset?.bots ?? 0);
   const [turnMinutes, setTurnMinutes] = useState("1440");
   const [min, max] = game.players;
   /** Namen aller Personen an diesem Gerät, null = jede Person spielt an ihrem eigenen */
@@ -110,26 +138,7 @@ function Setup({ game, conversationId, round, onBack, onDone }: { game: GameInfo
     <Stack gap="sm">
       <Text size="sm" c="dimmed">{t(game.about)}</Text>
       {game.saves && <SavedGames game={game.id} target={target} onLoaded={(id) => { open(id); onDone(); }} />}
-      {(game.options ?? []).filter((o) => !o.when || o.when(options)).map((o) =>
-        o.pages ? (
-          <PageOption key={o.key} option={o} value={String(options[o.key])} onChange={(v) => setOptions((x) => ({ ...x, [o.key]: v }))} />
-        ) : o.values ? (
-          <Select
-            key={o.key} label={t(o.label)} allowDeselect={false} comboboxProps={{ zIndex: 500 }}
-            data={o.values.map((v, i) => ({ value: String(i), label: t(v.label) }))}
-            value={String(o.values.findIndex((v) => v.value === options[o.key]))}
-            onChange={(i) => setOptions((x) => ({ ...x, [o.key]: o.values![Number(i)].value }))}
-          />
-        ) : (
-          <TextInput
-            key={o.key} label={t(o.label)} placeholder={t(o.text!.placeholder)} maxLength={o.text!.max} value={String(options[o.key])}
-            onChange={(e) => {
-              const v = e.currentTarget.value;
-              setOptions((x) => ({ ...x, [o.key]: v }));
-            }}
-          />
-        ),
-      )}
+      <OptionFields game={game} options={options} onChange={setOptions} />
       {game.local && (
         <SegmentedControl
           orientation={small ? "vertical" : "horizontal"}

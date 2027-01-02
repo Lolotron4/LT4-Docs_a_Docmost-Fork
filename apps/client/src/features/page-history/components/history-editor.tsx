@@ -97,6 +97,7 @@ export function HistoryEditor({
           "factSheet",
           "noteblock",
           "redstone",
+          "gameBlock",
           "drawio",
           "mermaid",
           "mathBlock",

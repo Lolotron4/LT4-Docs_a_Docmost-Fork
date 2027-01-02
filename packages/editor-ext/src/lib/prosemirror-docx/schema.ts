@@ -43,6 +43,7 @@ import { normalizeVocabEntries, vocabUsableEntries } from '../vocab/vocab-utils'
 import { matchingTask, matchingToPlainLines } from '../matching/matching-utils';
 import { timerToPlainText } from '../timer/timer-utils';
 import { mcStatusToPlainText } from '../minecraft-status/minecraft-status-utils';
+import { gameBlockToPlainLines } from '../game-block/game-block-utils';
 import { mcCommandLines, normalizeMcEntries } from '../command-block/command-block-utils';
 import { factRowHref, normalizeFactBaseline, normalizeFactCards, viewFactCards } from '../fact-sheet/fact-sheet-utils';
 import { plotToPlainText } from '../plot/plot-utils';
@@ -666,6 +667,13 @@ export const defaultAsyncNodes: NodeSerializerAsync = {
         state.closeBlock(node);
       }
     }
+  },
+  // LT4: Mini-Game: Name und Hinweis, gespielt wird nur auf der Seite
+  gameBlock(state, node) {
+    gameBlockToPlainLines(node.attrs as any).forEach((line, i) => {
+      state.text(line, { bold: !i });
+      state.closeBlock(node);
+    });
   },
   pageBreak(state, node) {
     state.closeBlock(node, { pageBreakBefore: true });

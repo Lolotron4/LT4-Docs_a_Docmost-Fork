@@ -30,6 +30,7 @@ import {
   MinecraftStatus,
   CommandBlock,
   FactSheet,
+  GameBlock,
   MusicPlayer,
   StreamPlayer,
   Plot,
@@ -96,6 +97,7 @@ import MatchingView from "./matching-view";
 import TimerView from "./timer-view";
 import MinecraftStatusView from "./minecraft-status-view";
 import FactSheetView from "../../../client/src/lt4/fact-sheet/fact-sheet-view";
+import GameBlockView from "./game-block-view";
 import CommandBlockView from "../../../client/src/lt4/command-block/command-block-view";
 import StreamPlayerView from "./stream-player-view";
 import MusicPlayerView from "./music-player-view";
@@ -173,6 +175,7 @@ export function buildExtensions(opts: { placeholder?: string } = {}) {
     Timer.configure({ view: TimerView }),
     MinecraftStatus.configure({ view: MinecraftStatusView }),
     FactSheet.configure({ view: FactSheetView }),
+    GameBlock.configure({ view: GameBlockView }),
     CommandBlock.configure({ view: CommandBlockView }),
     MusicPlayer.configure({ view: MusicPlayerView }),
     StreamPlayer.configure({ view: StreamPlayerView }),
