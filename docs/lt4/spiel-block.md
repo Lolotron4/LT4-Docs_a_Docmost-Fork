@@ -12,7 +12,30 @@ Ein [Mini-Game](mini-games.md) steht als Karte auf der Seite und wird gleich dor
 Über die Symbole oben rechts auf der Karte änderst du später die Einstellungen, tauschst das Spiel aus oder löschst den Block.
 Sie erscheinen nur beim Bearbeiten.
 
-## Spielen
+## Zusammen oder Lokal
+
+| | Lokal (Voreinstellung) | Zusammen |
+|---|---|---|
+| Wer spielt was? | jede Person und jeder Gast ein eigenes Spiel | alle auf der Seite dieselbe Partie, z. B. für Gruppenspiele |
+| Mit Konto | Stand auf dem Server, an jedem Gerät | Stand auf dem Server |
+| Gäste geteilter Seiten | Stand im Browser des Gastes | spielen unter einem selbst gewählten Namen mit, dahinter steht „(Gast)“ |
+
+**Lesende & Gäste können ein Spiel auswählen**: Dann zeigt die Karte „Anderes Spiel auswählen“. Das Spiel im Block ist nur noch der
+Vorschlag. Über „Kein festes Spiel, Lesende wählen“ in der Spieleliste geht es auch ganz ohne Vorschlag. Die eigene Auswahl merkt
+sich der Browser, im Dokument ändert sich nichts.
+
+### So läuft eine Partie mit „Zusammen“
+
+1. Jemand klickt auf „Spielen“. Alle anderen sehen auf der Karte sofort, wer dabei ist, und können „Mitspielen“.
+2. Sind genug da, startet jede Person mit Platz das Spiel. Sind alle Plätze besetzt, geht es von allein los. Mit „Mit Computern
+   starten“ übernehmen Computer die fehlenden Plätze, wenn das Spiel das kann.
+3. Wer keinen Platz hat, kann zuschauen.
+4. Nach dem Ende bleibt das Ergebnis stehen, bis jemand ein neues Spiel startet.
+
+Eine laufende Partie kann nur beenden, wer die Seite bearbeiten darf, oder jede Person, sobald alle anderen seit 10 Minuten nichts
+gemacht haben. Kommt jemand 5 Minuten lang nicht zum Zug, darf der Computer vertreten.
+
+## Spielen mit „Lokal“
 
 - **Spielen / Gegen den Computer spielen**: startet im Block. Jede Person hat ihr eigenes Spiel, niemand sieht das der anderen.
 - **Weiterspielen**: Ein angefangenes Spiel geht weiter, auch nach dem Neuladen oder an einem anderen Gerät. Es gehört zum Block,
@@ -33,15 +56,19 @@ Spiele in Echtzeit laufen wie im Spielfenster weiter, wenn man sie schließt.
 ## Wer spielen darf
 
 - Es gelten dieselben Regeln wie im Freunde-Menü: Rollenrecht „Freunde und Chat“, abgeschaltete Spiele, Sperre während einer Prüfung.
-- Auf öffentlich geteilten Seiten steht nur die Karte mit dem Hinweis, sich anzumelden.
-- Stadt Land Fluss sowie Malen und Raten brauchen mehrere Personen, dort gibt es nur „Mit anderen spielen“.
+- Über einen geteilten Link spielen auch Gäste ohne Konto. Ablaufdatum und Passwort des Links gelten auch fürs Spiel. Wer einen
+  geteilten Link öffnet, gilt dort als Gast, auch mit Konto.
+- In veröffentlichten Bereichen spielen Gäste immer für sich, auch wenn der Block auf „Zusammen“ steht.
+- Das Spiel eines Gastes gehört zu dessen Browser: In einem anderen Browser oder nach dem Löschen der Website-Daten ist es weg. Mit
+  zwei offenen Tabs gilt der zuletzt gespeicherte Stand.
+- Stadt Land Fluss sowie Malen und Raten brauchen mehrere Personen. Mit „Lokal“ gibt es dort nur „Mit anderen spielen“ und für Gäste nichts, mit „Zusammen“ gehen sie für alle.
 - Die Fragen „Aus meinen Seiten“ im Quizduell lädt der Server mit den Rechten der Person, die spielt. Wer die Seiten nicht öffnen
-  darf, kann dieses Spiel nicht starten.
+  darf, kann dieses Spiel nicht starten. Gäste können bei „Zusammen“ mitspielen, wenn jemand mit Konto es öffnet.
 
 ## Client-App
 
 Der Block funktioniert auch ohne Internet. Das Spiel öffnet sich im Spielfenster, der Stand bleibt auf dem Gerät. Die beiden Spiele
-für mehrere Personen gehen dort nicht.
+für mehrere Personen gehen dort nicht. „Zusammen“ braucht den Server: In der App spielt man stattdessen für sich.
 
 ## Export
 

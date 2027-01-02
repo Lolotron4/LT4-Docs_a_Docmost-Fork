@@ -16,7 +16,7 @@ import { GameTarget, openGameAtom, startGame, useCreateGame } from "./games-serv
 import { GameBrowser } from "./game-browser";
 import { NO_FILTER } from "./library";
 import { SeatDot } from "./parts";
-import { ONE_DEVICE } from "./place";
+import { guestPlace, oneDevice } from "./place";
 import { SavedGames } from "./tycoon-saves";
 import classes from "./games.module.css";
 
@@ -85,7 +85,7 @@ export function OptionFields({ game, options, onChange: setOptions }: { game: Ga
         ) : o.values ? (
           <Select
             key={o.key} label={t(o.label)} allowDeselect={false} comboboxProps={{ zIndex: 500 }}
-            data={o.values.map((v, i) => ({ value: String(i), label: t(v.label) }))}
+            data={o.values.map((v, i) => ({ value: String(i), label: t(v.label) })).filter((_, i) => o.values![i].value !== "pages" || !guestPlace())}
             value={String(o.values.findIndex((v) => v.value === options[o.key]))}
             onChange={(i) => setOptions((x) => ({ ...x, [o.key]: o.values![Number(i)].value }))}
           />
@@ -144,13 +144,13 @@ function Setup({ game, preset, conversationId, round, onBack, onDone }: { game: 
           orientation={small ? "vertical" : "horizontal"}
           fullWidth value={names ? "here" : "apart"} onChange={(v) => setNames(v === "here" ? Array(Math.max(2, min)).fill("") : null)}
           data={[
-            { value: "apart", label: ONE_DEVICE ? t("Against the computer") : t("Everyone on their own device") },
+            { value: "apart", label: oneDevice() ? t("Against the computer") : t("Everyone on their own device") },
             { value: "here", label: t("Together on this device") },
           ]}
         />
       )}
       {names && <PeopleHere game={game} names={names} onChange={setNames} />}
-      {!names && !ONE_DEVICE && !conversationId && max > 1 && <InviteFriends value={invited} onChange={setInvite} max={max - 1 - bots} />}
+      {!names && !oneDevice() && !conversationId && max > 1 && <InviteFriends value={invited} onChange={setInvite} max={max - 1 - bots} />}
       {game.id === "chess" && <Suspense fallback={null}><SavedChessSet /></Suspense>}
       {game.bots && maxBots > 0 && (
         <NumberInput
@@ -158,7 +158,7 @@ function Setup({ game, preset, conversationId, round, onBack, onDone }: { game: 
           min={0} max={maxBots} clampBehavior="strict" allowDecimal={false} value={Math.min(bots, maxBots)} onChange={(v) => setBots(Number(v) || 0)}
         />
       )}
-      {!names && !ONE_DEVICE && max > 1 && !isIdle(game.id) && (
+      {!names && !oneDevice() && max > 1 && !isIdle(game.id) && (
         <Select
           label={t("Thinking time per move")} description={t("After that, others may let the computer play for an absent person.")}
           allowDeselect={false} comboboxProps={{ zIndex: 500 }} value={turnMinutes} onChange={(v) => v && setTurnMinutes(v)}
@@ -170,11 +170,11 @@ function Setup({ game, preset, conversationId, round, onBack, onDone }: { game: 
         <Group gap="xs">
           {names && <Button loading={run.isPending} onClick={() => run.mutate(true)}>{t("Start game")}</Button>}
           {!names && (min === 1 || game.bots) && (
-            <Button variant={ONE_DEVICE ? "filled" : "default"} loading={run.isPending} onClick={() => run.mutate(true)}>
+            <Button variant={oneDevice() ? "filled" : "default"} loading={run.isPending} onClick={() => run.mutate(true)}>
               {min === 1 && !bots ? t("Play alone now") : t("Play against the computer now")}
             </Button>
           )}
-          {!names && !ONE_DEVICE && (conversationId || max > 1) && (
+          {!names && !oneDevice() && (conversationId || max > 1) && (
             <Button loading={run.isPending} disabled={!conversationId && !invited.length} onClick={() => run.mutate(false)}>
               {conversationId && !round ? t("Invite to the chat") : t("Invite")}
             </Button>
@@ -194,7 +194,7 @@ function PeopleHere({ game, names, onChange }: { game: GameInfo; names: string[]
     <Stack gap={6}>
       <Text size="sm" fw={500}>{t("Who is playing?")}</Text>
       {names.map((name, i) => {
-        const label = `${(!ONE_DEVICE && !i && me?.name) || t("Player {{n}}", { n: i + 1 })}${game.sides ? ` (${t(game.sides[i])})` : ""}`;
+        const label = `${(!oneDevice() && !i && me?.name) || t("Player {{n}}", { n: i + 1 })}${game.sides ? ` (${t(game.sides[i])})` : ""}`;
         return (
           <Group key={i} gap={6} wrap="nowrap">
             <SeatDot seat={i} size={18} />
@@ -274,7 +274,7 @@ function PageOption({ option, value, onChange }: { option: OptionDef; value: str
       {ids.length < option.pages! && (
         <Button variant="light" size="xs" leftSection={<IconPlus size={14} />} onClick={() => setOpened(true)}>{t("Choose page")}</Button>
       )}
-      {!ONE_DEVICE && <Text size="xs" c="dimmed">{t("The others see the questions in the game, even if they cannot open the page.")}</Text>}
+      {!oneDevice() && <Text size="xs" c="dimmed">{t("The others see the questions in the game, even if they cannot open the page.")}</Text>}
       <PageLinkPicker
         opened={opened} onClose={() => setOpened(false)}
         onPick={(_, page) => {

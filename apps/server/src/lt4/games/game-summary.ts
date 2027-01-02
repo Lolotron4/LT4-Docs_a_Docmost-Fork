@@ -3,6 +3,7 @@
 import { sql } from 'kysely';
 import { KyselyDB } from '@docmost/db/types/kysely.types';
 import { engineOf, GAME_IDS, hasEngine } from './registry';
+import { PageKey, parsePageKey } from './page-games';
 import { GameOptions, GameResult } from './types';
 
 export interface Seat {
@@ -15,6 +16,10 @@ export interface Seat {
   away?: boolean;
   /** gewähltes Design der eigenen Figuren */
   look?: string;
+  /** Gast einer geteilten Seite: angegebener Name. u ist dann die Kennung aus dem Cookie, kein Konto. */
+  guest?: string;
+  /** nur auf Seiten: letzte eigene Handlung (ms) */
+  at?: number;
   /** Platz am gemeinsamen Gerät (shared-seats.ts): eingegebener Name. Gäste haben kein Konto, u ist dort null. */
   local?: string;
 }
@@ -46,7 +51,7 @@ export interface GameSummary {
   status: GameStatus;
   min: number;
   max: number;
-  seats: { userId: string | null; name: string | null; avatarUrl: string | null; bot: boolean; left: boolean; away: boolean; look: string | null; local: string | null }[];
+  seats: { userId: string | null; name: string | null; avatarUrl: string | null; bot: boolean; left: boolean; away: boolean; look: string | null; local: string | null; guest: boolean }[];
   /** Plätze, die am Zug sind */
   active: number[];
   seq: number;
@@ -58,13 +63,15 @@ export interface GameSummary {
   round: boolean;
   /** nur ohne Chat: Eingeladene, die (noch) keinen Platz haben */
   invited: { userId: string; name: string | null }[];
+  /** gemeinsames Spiel eines Blocks auf dieser Seite */
+  page: PageKey | null;
 }
 
 /** Spiele im Chat hängen an ihrer Nachricht, Spielrunden aus dem Freunde-Menü haben keine. */
 export const isRound = (g: Pick<GameRow, 'messageId'>) => g.messageId === null;
 
 export async function summarize(db: KyselyDB, rows: GameRow[]): Promise<GameSummary[]> {
-  const ids = [...new Set(rows.flatMap((r) => r.seats.map((s) => s.u)).filter(Boolean))] as string[];
+  const ids = [...new Set(rows.flatMap((r) => r.seats.map((s) => (s.guest === undefined ? s.u : null))).filter(Boolean))] as string[];
   const users = ids.length
     ? await db.selectFrom('users').select(['id', 'name', 'avatarUrl']).where('id', 'in', ids).execute()
     : [];
@@ -79,6 +86,10 @@ export async function summarize(db: KyselyDB, rows: GameRow[]): Promise<GameSumm
         .orderBy('u.name')
         .execute()
     : [];
+  const keys = rounds.length
+    ? await db.selectFrom('lt4ChatConversations').select(['id', 'pairKey']).where('id', 'in', rounds).where('pairKey', 'is not', null).execute()
+    : [];
+  const pages = new Map(keys.map((c) => [c.id, parsePageKey(c.pairKey)]));
   return rows.filter((r) => hasEngine(r.game)).map((r) => {
     const e = engineOf(r.game);
     return {
@@ -86,15 +97,16 @@ export async function summarize(db: KyselyDB, rows: GameRow[]): Promise<GameSumm
       status: r.status, min: e.min, max: e.max,
       seats: r.seats.map((s) => ({
         userId: s.u,
-        name: (s.u && byId.get(s.u)?.name) ?? null,
+        name: s.guest ?? (s.u && byId.get(s.u)?.name) ?? null,
         avatarUrl: (s.u && byId.get(s.u)?.avatarUrl) ?? null,
-        bot: !!s.bot, left: !!s.left, away: !!s.away, look: s.look ?? null, local: s.local ?? null,
+        bot: !!s.bot, left: !!s.left, away: !!s.away, look: s.look ?? null, local: s.local ?? null, guest: s.guest !== undefined,
       })),
       active: r.status === 'running' ? e.active(r.state) : [],
       seq: r.seq, turnAt: new Date(r.turnAt).toISOString(), turnMinutes: r.turnMinutes, result: r.result, createdBy: r.createdBy,
       round: isRound(r),
+      page: pages.get(r.conversationId) ?? null,
       invited: members
-        .filter((m) => m.conversationId === r.conversationId && !r.seats.some((s) => s.u === m.userId))
+        .filter((m) => !pages.get(r.conversationId) && m.conversationId === r.conversationId && !r.seats.some((s) => s.u === m.userId))
         .map(({ userId, name }) => ({ userId, name })),
     };
   });
@@ -126,10 +138,12 @@ export async function gameInvitesOf(db: KyselyDB, userId: string, workspaceId: s
   const rows = (await db
     .selectFrom('lt4ChatGames as g')
     .innerJoin('lt4ChatMembers as m', 'm.conversationId', 'g.conversationId')
+    .innerJoin('lt4ChatConversations as c', 'c.id', 'g.conversationId')
     .selectAll('g')
     .where('g.workspaceId', '=', workspaceId)
     .where('g.status', '=', 'open')
     .where('g.messageId', 'is', null)
+    .where('c.pairKey', 'is', null)
     .where('m.userId', '=', userId)
     .where('g.game', 'in', GAME_IDS)
     .orderBy('g.createdAt', 'desc')

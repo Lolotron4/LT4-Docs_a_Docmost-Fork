@@ -1,18 +1,21 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 /**
  * Spiel-Block ("gameBlock"): ein Mini-Game mit festen Einstellungen auf der Seite. Im Dokument steht nur, welches
- * Spiel es ist. Gespielt wird pro Person, der Spielstand liegt wie bei allen Mini-Games auf dem Server.
+ * Spiel es ist und ob alle zusammen oder jede Person für sich spielt. Der Spielstand liegt nie im Dokument.
  */
 import { mergeAttributes, Node } from '@tiptap/core';
+import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { ReactNodeViewRenderer } from '@tiptap/react';
 import { lt4FieldDragStop, lt4UnlockBlockDrag } from '../lt4-field-drag';
-import { type GameBlockAttributes, gameBlockToPlainLines, normalizeGameBlockId, normalizeGameBots, normalizeGameOptions } from './game-block-utils';
+import { createGameBlockId, type GameBlockAttributes, gameBlockToPlainLines, normalizeGameBlockId, normalizeGameBots, normalizeGameOptions } from './game-block-utils';
 
 export interface GameBlockNodeOptions {
   HTMLAttributes: Record<string, any>;
   view: any;
-  /** Öffentliche Freigabe: ohne Konto lässt sich nicht spielen */
+  /** Öffentliche Seite: Wer sie liest, hat kein Konto */
   shared: boolean;
+  /** Seite einer Freigabe, damit Gäste zusammen spielen können */
+  sharePageId: string | null;
 }
 
 declare module '@tiptap/core' {
@@ -38,11 +41,22 @@ export const GameBlock = Node.create<GameBlockNodeOptions>({
   isolating: true,
 
   addOptions() {
-    return { HTMLAttributes: {}, view: null, shared: false };
+    return { HTMLAttributes: {}, view: null, shared: false, sharePageId: null };
   },
 
   addAttributes() {
     return {
+      blockId: text('data-block-id', 'blockId'),
+      mode: {
+        default: 'local',
+        parseHTML: (el: HTMLElement) => (el.getAttribute('data-mode') === 'together' ? 'together' : 'local'),
+        renderHTML: (attrs: Record<string, any>) => (attrs.mode === 'together' ? { 'data-mode': 'together' } : {}),
+      },
+      choose: {
+        default: false,
+        parseHTML: (el: HTMLElement) => el.getAttribute('data-choose') === 'true',
+        renderHTML: (attrs: Record<string, any>) => (attrs.choose ? { 'data-choose': 'true' } : {}),
+      },
       game: { ...text('data-game', 'game'), parseHTML: (el: HTMLElement) => normalizeGameBlockId(el.getAttribute('data-game')) },
       label: text('data-label', 'label'),
       options: {
@@ -102,7 +116,28 @@ export const GameBlock = Node.create<GameBlockNodeOptions>({
       insertGameBlock:
         (opts = {}) =>
         ({ commands }) =>
-          commands.insertContent({ type: this.name, attrs: { game: '', label: '', options: {}, bots: 0, note: '', ...opts } }),
+          commands.insertContent({ type: this.name, attrs: { ...opts, blockId: createGameBlockId() } }),
     };
+  },
+
+  addProseMirrorPlugins() {
+    const type = this.name;
+    return [
+      // Jeder Block braucht eine eigene Kennung, sonst spielten zwei kopierte Blöcke dieselbe Partie
+      new Plugin({
+        key: new PluginKey('lt4GameBlockIds'),
+        appendTransaction: (transactions, _old, state) => {
+          if (!transactions.some((tr) => tr.docChanged) || transactions.some((tr) => tr.getMeta('y-sync$'))) return null;
+          const seen = new Set<string>();
+          const tr = state.tr;
+          state.doc.descendants((node, pos) => {
+            if (node.type.name !== type) return;
+            if (!node.attrs.blockId || seen.has(node.attrs.blockId)) tr.setNodeMarkup(pos, undefined, { ...node.attrs, blockId: createGameBlockId() });
+            else seen.add(node.attrs.blockId);
+          });
+          return tr.docChanged ? tr : null;
+        },
+      }),
+    ];
   },
 });
