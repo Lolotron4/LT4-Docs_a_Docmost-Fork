@@ -1,7 +1,9 @@
 // LT4-Fork: eigenständige Implementierung (AGPL-3.0). Kein Docmost-Enterprise-Code.
 // Musik für die Mini-Games: Jedes Spiel bekommt ein eigenes Stück. Es sind keine Aufnahmen, die Noten entstehen
 // aus Stimmung, Tonart und einem festen Zufallswert je Spiel. Darum klingt ein Spiel immer gleich.
-export type Voice = "pad" | "pluck" | "bell" | "lead" | "flute" | "keys" | "bass" | "kick" | "snare" | "hat" | "brush" | "rim";
+import { composeEpic } from "./music-epic";
+
+export type Voice = "strings" | "spiccato" | "brass" | "choir" | "taiko" | "crash" | "pad" | "pluck" | "bell" | "lead" | "flute" | "keys" | "bass" | "kick" | "snare" | "hat" | "brush" | "rim";
 /** t und d in Schlägen, n als MIDI-Nummer, g = Lautstärke 0–1 */
 export interface Note {
   v: Voice;
@@ -120,7 +122,14 @@ function random(text: string) {
   };
 }
 
-export function composeTune(game: string): Tune {
+/** Ausgeschriebene Stücke statt der berechneten */
+const WRITTEN: Record<string, () => Tune> = { feud: composeEpic };
+/** Frühere Stücke bleiben im Album: eigene Kennung (nur a-z und 0-9, siehe music-lists.rules.ts) und Spiel */
+export const OLD_TUNES: Record<string, string> = { feudv1: "feud" };
+
+export function composeTune(id: string): Tune {
+  if (WRITTEN[id]) return WRITTEN[id]();
+  const game = OLD_TUNES[id] ?? id;
   const mood = MOODS[GAME_MOOD[game] ?? "jolly"];
   const rng = random(`lt4-${game}`);
   const pick = <T,>(list: T[]): T => list[Math.floor(rng() * list.length)];

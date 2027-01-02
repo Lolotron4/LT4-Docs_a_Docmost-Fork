@@ -1024,6 +1024,7 @@ aufbewahrt werden. Gespeicherte Spielstände vom Hardware-Tycoon sind davon nich
   Zeichenflächen fester Größe nehmen `boardPixels()` aus `full-screen.ts`, damit sie auch groß scharf sind.
 - Musik: `music-tunes.ts` komponiert jedes Stück aus einer Stimmung (`GAME_MOOD`, `MOODS`) und der Kennung des Spiels,
   `music-player.ts` spielt es mit Web Audio. Es gibt keine Tondateien. Ein neues Spiel braucht einen Eintrag in `GAME_MOOD`.
+  Ewige Feinde hat ein ausgeschriebenes Stück in `music-epic.ts`. Frühere Stücke stehen in `OLD_TUNES` und bleiben im Album.
 - Soundeffekte: `game-sound.ts` erzeugt alle Klänge mit Web Audio (`SOUNDS`, `playSound`). `useStateSounds` leitet Klänge
   für jedes Spiel aus dem Spielstand ab, Spiele mit eigenen Klängen im Brett stehen dort in den Listen `OWN` und `ALONE`.
   Die Knöpfe für Musik und Soundeffekte liegen in `audio-control.tsx`, der Mini-Player im Spielfenster in `game-music-player.tsx`.

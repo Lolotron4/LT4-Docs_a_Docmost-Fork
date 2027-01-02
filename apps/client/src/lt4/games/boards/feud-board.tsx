@@ -207,7 +207,8 @@ function Battle(p: BoardProps) {
     say(t(text), true);
   };
   const order = (o: FeudCommand) => {
-    push({ t: "turn", ...o } as unknown as Omit<FeudOrder, "k" | "s">);
+    // Ohne das t der Übertragung: Sonst erkennt der Haken den bestätigten Befehl nicht wieder und führt ihn doppelt aus
+    push(o as unknown as Omit<FeudOrder, "k" | "s">);
     redraw((n) => n + 1);
   };
   const ready = () => {

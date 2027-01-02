@@ -9,6 +9,20 @@ interface Input {
   k: number;
   s: number;
 }
+/**
+ * Eigene Eingaben, die der Server noch nicht kennt. Eine Eingabe gilt, bis er sie bestätigt oder ihr Schritt gesichert ist.
+ * Sie muss dafür dieselben Felder haben wie beim Server, sonst zählt sie doppelt.
+ */
+export function unconfirmed<I extends Input>(own: I[], turns: I[], saved: number): I[] {
+  const same = (a: any, b: any) => a.s === b.s && a.k === b.k && Object.keys(b).every((x) => JSON.stringify(a[x]) === JSON.stringify(b[x]));
+  const left = [...turns];
+  return own.filter((o) => {
+    if (o.k < saved) return false;
+    const i = left.findIndex((x) => same(x, o));
+    if (i >= 0) left.splice(i, 1);
+    return i < 0;
+  });
+}
 export function useLiveWorld<W extends { tick: number }, I extends Input>(p: BoardProps, g: {
   copy: (w: W) => W;
   run: (w: W, inputs: I[], tick: number) => void;
@@ -28,15 +42,7 @@ export function useLiveWorld<W extends { tick: number }, I extends Input>(p: Boa
   live.current = { view, move, running: game.status === "running" && !view.pause, g };
   useEffect(() => {
     const v = live.current.view;
-    // Eine Eingabe gilt, bis der Server sie bestätigt oder ihr Schritt gesichert ist
-    const same = (a: any, b: any) => a.s === b.s && a.k === b.k && Object.keys(b).every((x) => JSON.stringify(a[x]) === JSON.stringify(b[x]));
-    const left = [...v.turns] as I[];
-    own.current = own.current.filter((o) => {
-      if (o.k < v.base.tick) return false;
-      const i = left.findIndex((x) => same(x, o));
-      if (i >= 0) left.splice(i, 1);
-      return i < 0;
-    });
+    own.current = unconfirmed(own.current, v.turns as I[], v.base.tick);
     world.current = live.current.g.copy(v.base);
     before.current = world.current;
   }, [view]);
